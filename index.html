@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#111820">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Escape from Castle Wolfenstein — v12</title>
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<div id="shell">
+<canvas id="game" width="1280" height="720" aria-label="Escape from castle Wolfenstein — health and separate armor"></canvas>
+<div id="topbar">
+ <div class="statgroup">
+  <div class="stat"><small>DISTANCE</small><b id="distance">0000 m</b></div>
+  <div class="stat"><small>SCORE</small><b id="score">000000</b></div>
+  <div class="stat"><small>VITALITY</small><b id="health">♥</b></div><div class="stat"><small>ARMOR</small><b id="armor">0</b></div><div class="stat"><small>GRENADES</small><b id="grenades">0 / 2</b></div>
+ </div>
+ <div class="rightstats">
+  <div class="stat"><small>WEAPON</small><b id="weapon">LUGER P08</b></div>
+  <div class="stat"><small>AMMO / RELOADS</small><b id="ammo">12 / ∞</b></div>
+  <div class="pill" id="mode">STANDING BY</div>
+ </div>
+</div>
+<div id="bottomHint">E ДВЕРЬ · ← ВПЕРЁД · → НАЗАД · ↑ / SPACE ПРЫЖОК · SHIFT СПРИНТ · G ГРАНАТА · X БРОСИТЬ ПУСТОЕ ОРУЖИЕ · R ПЕРЕЗАРЯДКА · ESC ПАУЗА</div>
+<div id="touchStick" aria-label="Движение: левый джойстик"><div id="touchKnob"></div></div><div id="touchAim" aria-label="Прицел: правый джойстик"><div id="touchAimKnob"></div></div><div id="touchActions"><button data-touch="jump">ПРЫЖОК</button><button data-touch="fire">ОГОНЬ</button><button data-touch="melee">УДАР</button></div><div id="actionPad" aria-label="Игровые действия"><button data-action="forward">ВПЕРЁД</button><button data-action="backward">НАЗАД</button><button data-action="jump">ПРЫЖОК</button><button data-action="crouch">ПРИСЕСТЬ</button><button data-action="fire">ОГОНЬ</button><button data-action="aimUp">↑ ПРИЦЕЛ</button><button data-action="aimDown">↓ ПРИЦЕЛ</button><button data-action="climb">ЛЕСТНИЦА</button><button data-action="descend">СПУСК ВНИЗ</button><button data-action="interact">E ДВЕРЬ</button><button data-action="melee">УДАР</button><button data-action="throw">БРОСИТЬ (X)</button><button data-action="reload">ПЕРЕЗАРЯДКА</button><button data-action="grenade">ГРАНАТА</button><button data-action="pause">ПАУЗА</button></div>
+<div id="status"></div>
+<div id="overlay">
+ <div class="panel startPanel" id="menuPanel">
+  <div class="menuTopline"><span>CLASSIFIED FIELD DOSSIER</span><span class="menuSerial">1944&nbsp; // &nbsp;EUROPEAN THEATRE</span></div>
+  <div class="menuHeading"><div class="menuEmblem" aria-hidden="true"><span>W</span></div><div class="menuTitleGroup"><div class="kicker">OPERATION WOLFENSTEIN&nbsp; · &nbsp;TOP SECRET</div><h1 class="logo">Escape from <span>castle</span><em>Wolfenstein</em></h1></div></div>
+  <div class="subtitle">Б.Дж. Бласковиц прорывается через сектор руин и укреплений. Поднимайся в разрушенные двухэтажные здания: внутри разные гарнизоны: казармы и промышленные корпуса с несколькими комнатами, а также одноэтажные посты максимум с тремя защитниками и как минимум одним мутантом разных типов, боеприпасы и ровно одна золотая реликвия. Tesla Gun может случайно появиться в одном из зданий. Броня подбирается отдельно от здоровья. Остерегайся биомеханических Лоперов, пикирующих Geist и редкого элитного босса Ubermutant.</div>
+  <div class="menuMeta"><span>INFILTRATION</span><i></i><span>COMBAT</span><i></i><span>SURVIVAL</span></div>
+  <div class="rule"></div>
+  <div class="sectionCaption">FIELD MANUAL <span> / </span> CONTROLS</div>
+  <div class="controls">
+   <div><span class="key">← / D</span> бежать вперёд</div><div><span class="key">→ / A</span> идти назад</div>
+   <div><span class="key">SPACE</span> прыгнуть</div><div><span class="key">S / ↓</span> присесть / ползти</div><div><span class="key">↑ / SPACE</span> прыгнуть</div>
+   <div><span class="key">J / K / ЛКМ</span> огонь; мышь задаёт направление</div><div><span class="key">F / V</span> удар / оттолкнуть собаку · <span class="key">X</span> выбросить пустое оружие</div><div><span class="key">I / O / U / M</span> вверх / вниз / диагональный огонь</div><div><span class="key">СОБАКА</span> перепрыгни её SPACE или оттолкни F / V при захвате</div>
+   <div><span class="key">R</span> перезарядка · <span class="key">Q</span> смена оружия · <span class="key">E</span> открыть / закрыть дверь</div><div><span class="key">ESC</span> пауза · <span class="key">T</span> рестарт</div>
+  </div>
+  <div class="actions"><button id="startBtn">НАЧАТЬ ПРОРЫВ</button><button class="secondary" id="soundBtn">ЗВУК: ВКЛ</button></div>
+  <div class="note">Бронежилет имеет отдельную шкалу и поглощает урон до здоровья. Лопер прыгает и выпускает круговой разряд с тесла-диска по земле. Geist пикирует и оставляет электрический след. Новые объекты: прожекторная вышка, каменная горгулья, радиомачта, разбитый полугусеничный броневик, взрывающиеся красные бочки и парящие бонус-платформы. Прожектор и радиомачта всегда имеют автоматический обходной верхний трап; лестницы проходятся шаг за шагом. Tesla Gun цепляет электрической дугой до трёх целей и оглушает их. На смартфоне игра автоматически поворачивает сцену в альбомную ориентацию; полноэкранный режим не запрашивается.</div>
+ </div>
+</div>
+</div>
+<script type="module" src="./js/game.js"></script>
+</body>
+</html>

@@ -1,0 +1,106 @@
+
+:root{--bg:#0b1118;--panel:#141e28;--line:#334351;--text:#e9f0ed;--muted:#91a3ad;--gold:#e5b85d;--mint:#7ce0bd;--red:#e36f65}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#070c11;color:var(--text);font-family:Consolas,Menlo,monospace;overscroll-behavior:none}body{position:fixed;inset:0}
+#shell{position:fixed;inset:0;width:100vw;height:100dvh;aspect-ratio:auto;background:#101a23;overflow:hidden;border:0;box-shadow:none;isolation:isolate}
+canvas{display:block;width:100%;height:100%;image-rendering:auto;outline:none;touch-action:none;will-change:transform}
+#shell:after{content:'';position:absolute;inset:0;pointer-events:none;z-index:1;box-shadow:inset 0 0 85px #02070bbb,inset 0 -36px 55px #050a0e88}
+#topbar{position:absolute;top:14px;left:16px;right:16px;display:flex;gap:10px;align-items:flex-start;justify-content:space-between;pointer-events:none;text-shadow:0 2px 3px #000}
+.statgroup{display:flex;gap:8px;flex-wrap:wrap}.stat{background:#101922d9;border:1px solid #53647188;padding:8px 11px;min-width:95px;backdrop-filter:blur(4px)}.stat small{display:block;color:#9fb0b7;font-size:9px;letter-spacing:1.6px}.stat b{font-size:15px;display:block;margin-top:3px;letter-spacing:.4px}.rightstats{display:flex;gap:8px;align-items:flex-start}.pill{border:1px solid #6d838e;background:#101922e8;padding:8px 11px;font-size:11px;color:#c7d4d7}
+#bottomHint{position:absolute;left:16px;bottom:13px;color:#b2c0c4;font-size:10px;text-shadow:0 2px 3px #000;pointer-events:none;max-width:40%;line-height:1.45}
+#actionPad{position:absolute;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:5px;z-index:4;width:min(97%,1160px);pointer-events:auto}
+#actionPad button{padding:9px 10px;font-size:10px;letter-spacing:.55px;background:linear-gradient(180deg,#1b2a34ed,#0d151deF);color:#e9f0ed;border:1px solid #81919a;border-radius:4px;min-width:70px;min-height:36px;touch-action:none;box-shadow:0 3px 10px #0008;backdrop-filter:blur(7px);-webkit-tap-highlight-color:transparent}
+#actionPad button:active,#actionPad button.active{background:#b88e3f;color:#101820}
+#actionPad button[data-action=fire]{border-color:#c98762}#actionPad button[data-action=forward],#actionPad button[data-action=backward]{border-color:#7ce0bd}
+#actionPad button[data-action=reload]{border-color:#d6b66c}
+#actionPad button[data-action=pause]{border-color:#91a3ad}
+#actionPad button[data-action=aimUp],#actionPad button[data-action=aimDown]{min-width:42px;border-color:#8aaac2}
+#actionPad button[data-action=melee]{border-color:#9f8ac2}
+@media(max-width:650px){#bottomHint{font-size:8px;max-width:35%}#actionPad{bottom:40px;gap:3px;width:98%}#actionPad button{min-width:0;padding:7px 6px;font-size:7px;letter-spacing:.2px}.statgroup{gap:4px}.stat{min-width:60px}}
+#status{position:absolute;bottom:13px;right:16px;color:var(--mint);font-size:11px;letter-spacing:1.5px;text-shadow:0 2px 3px #000;pointer-events:none;text-align:right}
+#overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 36%,#33434dbb 0,#101922ee 47%,#050a10f7 100%);padding:clamp(12px,3vw,36px);z-index:5;backdrop-filter:blur(5px)}
+.panel{width:min(760px,95%);max-height:min(92dvh,880px);overflow:auto;border:1px solid #84949a;background:linear-gradient(145deg,#1d2c35f5,#101820f8 57%,#0c141bf7);padding:clamp(20px,4vw,44px);box-shadow:0 28px 100px #000d, inset 0 1px #c7d1d022;position:relative;border-radius:5px}
+.panel:before{content:'';position:absolute;left:0;right:0;top:0;height:4px;background:linear-gradient(90deg,#5e6f72,#e2b85d 42%,#f0d08a 55%,#52656b)}
+.panel:after{content:'FIELD COMMAND / 1944';position:absolute;right:18px;top:16px;color:#80939a66;font-size:8px;letter-spacing:2px}
+.kicker{color:#e7c275;letter-spacing:4px;font-size:10px;margin-bottom:14px;text-shadow:0 0 18px #d19d3d55}.logo{font-size:clamp(34px,6vw,64px);line-height:.9;font-weight:900;letter-spacing:-2.5px;margin:0 0 15px;text-shadow:0 5px 0 #05090c,0 0 28px #d9ad5733}.logo span{color:var(--gold)}.subtitle{color:#c2cdd0;font-size:13px;line-height:1.65;max-width:610px}.rule{height:1px;background:linear-gradient(90deg,transparent,#81909988,#d3a95f99,#81909988,transparent);margin:21px 0}
+.controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 18px;color:#c7d3d4;font-size:11px}.controls div{display:flex;gap:9px;align-items:center}.key{border:1px solid #63747c;background:#0a1118;min-width:34px;text-align:center;padding:5px 6px;color:#fff;font-weight:bold}
+.actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:24px}button{font:700 12px Consolas,monospace;letter-spacing:1.3px;padding:13px 19px;border:1px solid #e7bd6a;border-radius:3px;background:linear-gradient(180deg,#e6c06e,#b78a3e);color:#14191b;cursor:pointer;transition:filter .12s,transform .12s;box-shadow:0 5px 16px #0006}button:hover{filter:brightness(1.12);transform:translateY(-1px)}button:active{transform:translateY(1px)}button.secondary{background:linear-gradient(180deg,#1b2a34,#121c25);color:#dce5e2;border-color:#697d88}button.secondary:hover{background:#243440}
+#overlay.hidden{display:none}.note{font-size:10px;color:#7f929b;margin-top:18px;line-height:1.5}
+@media(max-width:650px){.stat{min-width:70px;padding:6px 8px}.stat b{font-size:12px}.controls{grid-template-columns:1fr}.panel{padding:20px;max-height:92%;overflow:auto}.rightstats{display:none}}
+@media(max-width:700px){#topbar{top:max(5px,env(safe-area-inset-top));left:7px;right:7px;gap:4px}.statgroup{gap:4px}.stat{min-width:58px;padding:5px 6px}.stat small{font-size:7px;letter-spacing:.6px}.stat b{font-size:10px}#bottomHint{display:none}#status{bottom:5px;right:7px;font-size:8px}#actionPad{bottom:max(7px,env(safe-area-inset-bottom));width:99%;gap:3px}#actionPad button{min-width:0;flex:1 0 13%;padding:7px 3px;font-size:8px;min-height:34px}.rightstats{display:none}.panel{max-height:94dvh;padding:18px}.controls{grid-template-columns:repeat(2,minmax(0,1fr))}.subtitle{font-size:11px}}
+@media (orientation:portrait) and (max-width:700px){#actionPad{bottom:max(5px,env(safe-area-inset-bottom));width:100%;gap:2px}#actionPad button{flex:1 0 13%;font-size:8px;min-height:32px}#topbar{flex-wrap:nowrap}.statgroup{max-width:100%}}
+
+/* Main title screen: an archival military dossier with a restrained steel-and-brass palette. */
+#overlay{background:radial-gradient(ellipse at 50% 18%,#334b53c9 0,#172832ed 42%,#050a10fa 100%),repeating-linear-gradient(0deg,#ffffff05 0 1px,transparent 1px 5px);backdrop-filter:blur(8px)}
+.startPanel{width:min(900px,96%);max-height:min(94dvh,940px);padding:clamp(22px,4vw,46px);border:1px solid #82969a;border-radius:3px;background:linear-gradient(135deg,#1a2a33f7 0%,#101a22fa 54%,#0a1219fc 100%);box-shadow:0 34px 110px #000e,0 0 0 5px #07101788,inset 0 1px #dce8e522;}
+.startPanel:before{height:3px;background:linear-gradient(90deg,#54666b 0%,#a47c3b 23%,#f0d18a 49%,#9b7336 74%,#54666b 100%)}
+.startPanel:after{content:'CLASSIFIED  //  EYES ONLY';right:22px;top:17px;color:#b4c3c044;font-size:8px;letter-spacing:2.2px}
+.menuTopline{display:flex;justify-content:space-between;gap:16px;align-items:center;padding-bottom:13px;margin-bottom:22px;border-bottom:1px solid #81959a45;color:#9aadb0;font-size:9px;font-weight:700;letter-spacing:2.1px}
+.menuSerial{color:#71858b;letter-spacing:1.5px;text-align:right}
+.menuHeading{display:flex;align-items:center;gap:clamp(15px,3vw,28px);margin-bottom:16px}
+.menuEmblem{width:76px;height:88px;flex:0 0 76px;display:grid;place-items:center;position:relative;clip-path:polygon(50% 0,91% 16%,84% 76%,50% 100%,16% 76%,9% 16%);background:linear-gradient(145deg,#d6b46b,#5f5035 45%,#192832 46%);filter:drop-shadow(0 8px 10px #0009)}
+.menuEmblem:before{content:'';position:absolute;inset:4px;clip-path:inherit;background:linear-gradient(145deg,#293d45,#0b151d 72%);border:1px solid #e1c37c}
+.menuEmblem span{position:relative;color:#e7c779;font:bold 43px Georgia,serif;text-shadow:0 2px 0 #080d10,0 0 18px #e4ba5b66}
+.menuTitleGroup{min-width:0}
+.startPanel .kicker{margin:0 0 9px;color:#d8b66d;font-size:9px;letter-spacing:3.2px;text-shadow:0 0 18px #d19d3d55}
+.startPanel .logo{font-family:Impact,'Arial Narrow',Consolas,sans-serif;font-size:clamp(31px,5.5vw,58px);line-height:.91;font-weight:900;letter-spacing:1.2px;margin:0;text-transform:uppercase;color:#f0eee5;text-shadow:0 3px 0 #05090c,0 0 25px #b8d0d333}
+.startPanel .logo span{color:#dfb968}
+.startPanel .logo em{display:block;margin-top:5px;color:#c9d5d4;font-style:normal;letter-spacing:clamp(3px,.8vw,8px);font-size:1.13em}
+.startPanel .subtitle{max-width:760px;color:#b8c7c8;font-size:12px;line-height:1.75;padding-left:13px;border-left:2px solid #b58b4d}
+.menuMeta{display:flex;align-items:center;gap:11px;margin-top:17px;color:#9cacae;font-size:8px;font-weight:700;letter-spacing:2px}
+.menuMeta i{width:4px;height:4px;transform:rotate(45deg);background:#c69c55;display:block}
+.startPanel .rule{margin:19px 0 14px;background:linear-gradient(90deg,#6f8389aa,#d8b16a99,#6f838955)}
+.sectionCaption{margin:0 0 11px;color:#d7b66e;font-size:9px;font-weight:700;letter-spacing:2.6px}
+.sectionCaption span{color:#60747c}
+.startPanel .controls{gap:7px 9px;color:#cbd5d3;font-size:10px}
+.startPanel .controls div{min-height:38px;padding:7px 9px;gap:9px;background:linear-gradient(90deg,#0a131bcc,#13212a88);border:1px solid #71868c35;border-left:2px solid #71868c80}
+.startPanel .key{min-width:70px;padding:6px 7px;background:#091219;border:1px solid #927c50;color:#f0d28f;font-size:9px;letter-spacing:.4px;box-shadow:inset 0 1px #ffffff0b}
+.startPanel .actions{margin-top:19px;gap:12px}
+.startPanel #startBtn{min-width:220px;padding:15px 22px;border:1px solid #f0d28c;background:linear-gradient(180deg,#e9cb83,#b58a42);color:#141a1d;font-size:12px;letter-spacing:2px;box-shadow:0 6px 20px #0008,inset 0 1px #fff8}
+.startPanel #startBtn:before{content:'▶';margin-right:10px;font-size:10px}
+.startPanel button.secondary{padding:14px 18px;border-color:#758991;color:#d2dedd}
+.startPanel .note{margin-top:18px;padding-top:13px;border-top:1px solid #70858b36;color:#84989d;font-size:9px;line-height:1.65}
+@media(max-width:650px){
+ .startPanel{padding:17px 15px;max-height:95dvh}
+ .menuTopline{font-size:7px;letter-spacing:1.1px;margin-bottom:16px;padding-bottom:9px}
+ .menuEmblem{width:52px;height:62px;flex-basis:52px}.menuEmblem span{font-size:30px}
+ .menuHeading{gap:12px;margin-bottom:12px}
+ .startPanel .kicker{font-size:7px;letter-spacing:1.5px}
+ .startPanel .logo{font-size:clamp(26px,7vw,38px);letter-spacing:.5px}
+ .startPanel .logo em{letter-spacing:3px}
+ .startPanel .subtitle{font-size:10px;line-height:1.55}
+ .menuMeta{margin-top:12px;font-size:7px;gap:7px}
+ .startPanel .controls{gap:5px}
+ .startPanel .controls div{min-height:33px;padding:5px 6px;font-size:9px;gap:6px}
+ .startPanel .key{min-width:58px;font-size:8px;padding:5px 4px}
+ .startPanel .note{font-size:8px;margin-top:12px;padding-top:9px}
+ .startPanel #startBtn{min-width:0;padding:12px 14px;font-size:10px}
+ .startPanel button.secondary{padding:11px 13px;font-size:10px}
+}
+
+
+@media (pointer:coarse){
+ #topbar{top:5px;left:6px;right:6px;gap:4px;transform:scale(.78);transform-origin:top left;width:128%}
+ #bottomHint{display:none}
+ #actionPad{left:auto;right:8px;bottom:8px;transform:none;width:48%;max-width:560px;gap:4px;justify-content:flex-end}
+ #actionPad button{min-width:48px;min-height:42px;padding:7px 6px;font-size:9px;flex:0 1 auto}
+ #touchStick{position:absolute;z-index:8;left:18px;bottom:24px;width:142px;height:142px;border:2px solid #9cb4b477;border-radius:50%;background:#101c28aa;touch-action:none;display:block}
+ #touchStick:before{content:'';position:absolute;left:50%;top:50%;width:48px;height:48px;transform:translate(-50%,-50%);border:1px solid #c5d5d566;border-radius:50%}
+ #touchKnob{position:absolute;left:47px;top:47px;width:48px;height:48px;border-radius:50%;background:#91b8b9bb;border:2px solid #d9e6d8;box-shadow:0 2px 12px #0009;pointer-events:none}
+ #touchActions{position:absolute;z-index:8;left:174px;bottom:24px;display:flex;flex-direction:column;gap:8px}
+ #touchActions button{width:58px;height:58px;border-radius:50%;border:1px solid #d7e4d7aa;background:#172733d9;color:#fff;font:bold 10px Consolas;touch-action:none}
+}
+@media (pointer:fine){#touchStick,#touchActions{display:none}}
+
+/* Dual-stick mobile layout: left thumb moves, right thumb aims; action buttons stay reachable. */
+@media (pointer:coarse){
+ #touchStick{left:18px;bottom:22px;width:132px;height:132px}
+ #touchKnob{left:42px;top:42px;width:44px;height:44px}
+ #touchAim{position:absolute;z-index:8;right:18px;bottom:22px;width:132px;height:132px;border:2px solid #9cb4b477;border-radius:50%;background:#101c28aa;touch-action:none;display:block}
+ #touchAim:before{content:'';position:absolute;left:50%;top:50%;width:44px;height:44px;transform:translate(-50%,-50%);border:1px solid #c5d5d566;border-radius:50%}
+ #touchAimKnob{position:absolute;left:42px;top:42px;width:44px;height:44px;border-radius:50%;background:#d2a65bbb;border:2px solid #f0dfb8;box-shadow:0 2px 12px #0009;pointer-events:none}
+ #touchActions{left:50%;bottom:18px;transform:translateX(-50%);flex-direction:row;gap:6px}
+ #touchActions button{width:52px;height:52px}
+ #actionPad{left:50%;right:auto;bottom:158px;transform:translateX(-50%);width:94%;max-width:760px;justify-content:center}
+ #actionPad button{min-height:36px;min-width:42px;font-size:8px;padding:5px}
+}
+@media (pointer:fine){#touchAim{display:none}}
