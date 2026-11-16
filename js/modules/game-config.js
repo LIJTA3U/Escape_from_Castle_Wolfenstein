@@ -45,7 +45,6 @@ export const weapons=[
     kind: 'tesla',
     label: 'Электропушка'
 },
- {name:'TESLA GUN',rarity:'UNIQUE',color:'#83eaff',mag:45,ammo:45,reloads:2,damage:1.7,rate:.16,speed:0,spread:0,kind:'tesla',label:'Электропушка'}
 ];
 export const enemyTypes=[
  {name:'Пехотинец вермахта',kind:'soldier',hp:2,color:'#56634f',armor:'#3d493f',range:660,fire:1.0},

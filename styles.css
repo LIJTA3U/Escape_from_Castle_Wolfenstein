@@ -104,3 +104,9 @@ canvas{display:block;width:100%;height:100%;image-rendering:auto;outline:none;to
  #actionPad button{min-height:36px;min-width:42px;font-size:8px;padding:5px}
 }
 @media (pointer:fine){#touchAim{display:none}}
+
+/* Precision touch controls: allow independent pointers without page panning or text selection. */
+#touchStick,#touchAim,#touchActions,#actionPad,#touchActions button,#actionPad button{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#touchActions{display:flex;flex-wrap:wrap;gap:6px}
+#touchActions button{min-width:56px;min-height:42px}
+@media (pointer:fine){#touchActions{display:none}}
