@@ -1,4 +1,4 @@
-/** Shared declarative dimensions for world obstacles. Encounter probabilities stay in game.js. */
+/** Shared declarative dimensions for world obstacles; encounter policies live in environment-spawn.js. */
 export const WORLD_OBSTACLE_DIMENSIONS = Object.freeze({
   barrel: [37, 52], debris: [64, 34], barbed: [86, 43], mine: [44, 24],
   electric: [40, 116], concrete: [68, 104], flame: [58, 92], overhang: [100, 64],

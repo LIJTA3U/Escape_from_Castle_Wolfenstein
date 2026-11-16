@@ -42,3 +42,13 @@ export function buildHudSnapshot({
     status: notice || coverStatus
   };
 }
+
+/** Render a previously computed HUD snapshot. No gameplay calculations occur here. */
+export function renderHudSnapshot(snapshot, documentRef = document) {
+  if (!snapshot || !documentRef?.getElementById) return false;
+  const fields = ['distance', 'score', 'grenades', 'armor', 'health', 'weapon', 'ammo', 'mode', 'status'];
+  const elements = Object.fromEntries(fields.map(id => [id, documentRef.getElementById(id)]));
+  for (const id of fields) if (elements[id]) elements[id].textContent = snapshot[id] ?? '';
+  if (elements.weapon) elements.weapon.style.color = snapshot.weaponColor || '#fff';
+  return true;
+}

@@ -1,7 +1,7 @@
 /**
  * Deterministic building blueprints.
  * This module owns architectural geometry and safe local placement points only.
- * Garrison composition, item rewards, and encounter rules remain in game.js.
+ * Garrison/item placement is owned by building-population.js; rewards and loot are separate systems.
  */
 
 const ARCHETYPES = Object.freeze({

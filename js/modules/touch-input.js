@@ -17,6 +17,7 @@ export function bindTouchInput({
   aimKnob = null,
   touchActions = null,
   keys,
+  commands = null,
   getAimTarget = () => ({ x: 0, y: 0 }),
   setMouseAim = () => {},
   setMouseAimActive = () => {},
@@ -36,12 +37,14 @@ export function bindTouchInput({
     if (!sources) heldSources.set(key, sources = new Set());
     if (active) sources.add(source);
     else sources.delete(source);
-    keys[key] = sources.size > 0;
+    if (commands) commands.setHeld(key, source, active);
+    else keys[key] = sources.size > 0;
     if (!sources.size) heldSources.delete(key);
   };
+  const dispatch = (name, ...args) => commands ? commands.trigger(name, ...args) : (handlers[name]?.(...args), true);
   const clearSource = source => {
     for (const [key, sources] of heldSources) {
-      if (sources.delete(source)) keys[key] = sources.size > 0;
+      if (sources.delete(source) && !commands) keys[key] = sources.size > 0;
       if (!sources.size) heldSources.delete(key);
     }
   };
@@ -134,15 +137,15 @@ export function bindTouchInput({
       const key = ACTION_KEYS[action];
       if (key) hold(key, `button:${event.pointerId}`, true);
       switch (action) {
-        case 'fire': handlers.fire?.(); break;
-        case 'melee': handlers.melee?.(); break;
-        case 'interact': handlers.interact?.(); break;
-        case 'throw': handlers.throwWeapon?.(); break;
-        case 'climb': handlers.climb?.(); break;
-        case 'descend': handlers.descend?.(); break;
-        case 'reload': handlers.reload?.(); break;
-        case 'grenade': handlers.grenade?.(); break;
-        case 'pause': handlers.pause?.(); break;
+        case 'fire': dispatch('fire'); break;
+        case 'melee': dispatch('melee'); break;
+        case 'interact': dispatch('interact'); break;
+        case 'throw': dispatch('throwWeapon'); break;
+        case 'climb': dispatch('climb'); break;
+        case 'descend': dispatch('descend'); break;
+        case 'reload': dispatch('reload'); break;
+        case 'grenade': dispatch('grenade'); break;
+        case 'pause': dispatch('pause'); break;
         default: break;
       }
     });
@@ -169,8 +172,8 @@ export function bindTouchInput({
       const action = button.dataset.touch;
       touchPointers.set(event.pointerId, action);
       if (ACTION_KEYS[action]) hold(ACTION_KEYS[action], `touch:${event.pointerId}`, true);
-      if (action === 'fire') handlers.fire?.();
-      if (action === 'melee') handlers.melee?.();
+      if (action === 'fire') dispatch('fire');
+      if (action === 'melee') dispatch('melee');
     });
     touchActions.addEventListener('pointerup', endTouchPointer);
     touchActions.addEventListener('pointercancel', endTouchPointer);
@@ -178,9 +181,9 @@ export function bindTouchInput({
   }
 
   const releaseAll = () => {
+    for (const [key, owners] of heldSources) for (const source of owners) if (commands) commands.setHeld(key, source, false);
     heldSources.clear();
-    for (const key of Object.values(ACTION_KEYS)) keys[key] = false;
-    keys.shift = false;
+    if (!commands) { for (const key of Object.values(ACTION_KEYS)) keys[key] = false; keys.shift = false; }
     pointerActions.clear();
     touchPointers.clear();
     movePointer = null;

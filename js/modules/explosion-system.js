@@ -1,4 +1,4 @@
-/** Pure helpers for radial blast queries. Side effects and kill rewards remain in game.js. */
+/** Pure radial blast target selection; damage and death rewards are delegated to their systems. */
 export function collectBlastTargets(enemies, center, {
   radius,
   floorY,

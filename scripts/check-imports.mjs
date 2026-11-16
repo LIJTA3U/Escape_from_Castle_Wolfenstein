@@ -26,6 +26,10 @@ for (const file of files) {
       console.error(`BROKEN IMPORT: ${path.relative(root, file)} -> ${specifier}`);
       failures++;
     } else {
+      if (path.basename(resolved) === 'game.js' && path.resolve(file) !== path.resolve(jsRoot, 'game.js')) {
+        console.error(`ARCHITECTURE VIOLATION: ${path.relative(root, file)} must not import game.js`);
+        failures++;
+      }
       graph.get(file).push(resolved);
     }
   }

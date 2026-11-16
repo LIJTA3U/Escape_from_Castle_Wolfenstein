@@ -1,5 +1,5 @@
 // Projectile motion primitives shared by player and enemy projectile loops.
-// Collision, damage, effects and lifetime policy remain in game.js.
+// Projectiles delegate world collision through the coordinator; impact callbacks remain source-aware.
 export function advancePlayerProjectile(projectile, dt) {
   const previous = { x: projectile.x, y: projectile.y };
   const step = 60 * dt;
