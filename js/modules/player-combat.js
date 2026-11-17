@@ -44,13 +44,17 @@ export function createPlayerProjectiles({
       angle: shotAngle,
       w: Math.abs(Math.cos(shotAngle)) * wide + Math.abs(Math.sin(shotAngle)) * thick,
       h: Math.abs(Math.sin(shotAngle)) * wide + Math.abs(Math.cos(shotAngle)) * thick,
-      damage: weapon.damage,
+      damage: weaponIndex === 5 ? 6 : weapon.damage,
       color: weapon.color,
       life: weaponIndex === 4 ? 1.3 : weaponIndex === 5 ? 1.7 : 1.5,
       type: weaponIndex,
-      kind: weaponIndex === 4 ? 'panzerRocket' : 'bullet',
+      kind: weaponIndex === 4 ? 'panzerRocket' : weaponIndex === 5 ? 'rail' : 'bullet',
       trailTimer: 0,
-      floorY
+      floorY,
+      railEnemyHits: 0,
+      railHitEnemies: [],
+      railObstaclePenetrations: weaponIndex === 5 ? 1 : 0,
+      railPiercedObjects: []
     });
   }
   return projectiles;

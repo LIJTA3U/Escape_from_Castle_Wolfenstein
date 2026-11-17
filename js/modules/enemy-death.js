@@ -3,7 +3,7 @@ import { decrementBuildingPopulation } from './building-rewards.js';
 
 /** Unified damage/death/reward transaction. All sources must call this system. */
 export function createEnemyDeathSystem({
-  game, enemyTypes, rand, addParticles, playGoldSound, playUberDeathSound
+  game, enemyTypes, rand, random = Math.random, addParticles, playGoldSound, playUberDeathSound
 } = {}) {
   if (!game || !Array.isArray(enemyTypes)) throw new TypeError('enemy death system requires game state and enemy types');
   const randomRange = rand || ((a, b) => a + Math.random() * (b - a));
@@ -23,11 +23,18 @@ export function createEnemyDeathSystem({
         playRewardSound: goldSound
       });
     } else if (enemy.type !== 11) {
-      const roll = Math.random();
+      const roll = random();
       if (roll < 0.16) game.pickups.push({ x: enemy.x + randomRange(-8, 12), y: (enemy.floorY ?? 590) - randomRange(42, 95), w: 30, h: 30, kind: 'grenade', bob: randomRange(0, 6) });
-      else if (roll < 0.21 && !game.pickups.some(p => Math.abs(p.x - enemy.x) < 95)) game.pickups.push({ x: enemy.x, y: (enemy.floorY ?? 590) - randomRange(48, 105), w: 30, h: 30, kind: 'weapon', weapon: 1 + Math.floor(Math.random() * 5), bob: randomRange(0, 6) });
+      else if (roll < 0.21 && !game.pickups.some(p => Math.abs(p.x - enemy.x) < 95)) {
+        const available = Array.isArray(game.unlocked)
+          ? game.unlocked.map((owned, index) => ({ owned, index })).filter(item => item.index < 6 && !item.owned).map(item => item.index)
+          : [];
+        const weaponPool = available.length ? available : [0, 1, 2, 3, 4, 5];
+        game.pickups.push({ x: enemy.x, y: (enemy.floorY ?? 590) - randomRange(48, 105), w: 30, h: 30,
+          kind: 'weapon', weapon: weaponPool[Math.floor(random() * weaponPool.length)], bob: randomRange(0, 6) });
+      }
       else if (roll < 0.48 && !game.pickups.some(p => Math.abs(p.x - enemy.x) < 95)) {
-        const itemRoll = Math.random();
+        const itemRoll = random();
         game.pickups.push({ x: enemy.x, y: (enemy.floorY ?? 590) - randomRange(48, 105), w: 30, h: 30,
           kind: itemRoll < 0.58 ? 'ammo' : itemRoll < 0.82 ? 'health' : 'armor', bob: randomRange(0, 6) });
       }

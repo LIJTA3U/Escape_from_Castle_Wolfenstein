@@ -10,7 +10,7 @@ export function createBuildingPopulationSystem({
 
   function spawnBuilding() {
     const id = game.buildingSerial++;
-    const buildingType = chooseBuildingType();
+    const buildingType = chooseBuildingType(random);
     const single = buildingType === 2;
     const x = width + 220;
     const building = createBuildingBlueprint(id, x, buildingType, ground);

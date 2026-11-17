@@ -31,6 +31,9 @@ export function createWorldCollisionSystem({ game, ground = 590, pointBlockedByC
       const top = building.top ?? ground - 250, upper = building.floorYs?.[1];
       if (y < top || y > ground) continue;
       const wall = building.geometry?.outerWall ?? 28;
+      // Match the visible horizontal roof slab; projectiles and sight rays cannot pass through it.
+      const insideRoofSpan = x >= building.x + 16 && x <= building.x + building.w - 16;
+      if (insideRoofSpan && y >= top + 18 && y <= top + 30) return true;
       if (y >= top + 8) {
         const atLeftWall = x >= building.x && x <= building.x + wall;
         const atRightWall = x >= building.x + building.w - wall && x <= building.x + building.w;
@@ -55,19 +58,22 @@ export function createWorldCollisionSystem({ game, ground = 590, pointBlockedByC
     return false;
   }
 
-  function traceWorldImpact(x1, y1, x2, y2, floorY = ground, halfWidth = 0, halfHeight = 0, excludeObstacle = null) {
+  function traceWorldImpact(x1, y1, x2, y2, floorY = ground, halfWidth = 0, halfHeight = 0,
+    excludeObstacle = null, ignoredObjects = null) {
     const length = Math.hypot(x2 - x1, y2 - y1), steps = Math.max(2, Math.ceil(length / 5));
+    const ignored = ignoredObjects instanceof Set ? ignoredObjects : new Set(ignoredObjects || []);
+    const activeCovers = ignored.size ? game.covers.filter(cover => !ignored.has(cover)) : game.covers;
     for (let i = 1; i <= steps; i++) {
       const t = i / steps, x = x1 + (x2 - x1) * t, y = y1 + (y2 - y1) * t;
       const left = x - halfWidth, right = x + halfWidth, top = y - halfHeight, bottom = y + halfHeight;
-      const coverBlocked = pointBlockedByCover(x, y, game.covers,
+      const coverBlocked = pointBlockedByCover(x, y, activeCovers,
         { groundY: ground, floorY, halfWidth, halfHeight });
       if (coverBlocked) {
-        return { x, y, kind: 'cover', object: game.covers.find(c => c.blocksProjectiles !== false
+        return { x, y, kind: 'cover', object: activeCovers.find(c => c.blocksProjectiles !== false
           && right >= c.x && left <= c.x + c.w && bottom >= ground - c.h && top <= ground) || null };
       }
       const obstacle = game.obstacles.find(o => {
-        if (o === excludeObstacle || o.dead || ['bypass_route', 'bonus_platform'].includes(o.type)) return false;
+        if (o === excludeObstacle || ignored.has(o) || o.dead || ['bypass_route', 'bonus_platform'].includes(o.type)) return false;
         const bounds = o.type === 'overhang' ? { x: o.x, y: ground - 148, w: o.w, h: 54 }
           : { x: o.x, y: ground - o.h, w: o.w, h: o.h };
         return right >= bounds.x && left <= bounds.x + bounds.w && bottom >= bounds.y && top <= bounds.y + bounds.h;

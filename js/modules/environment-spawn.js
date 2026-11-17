@@ -84,8 +84,12 @@ export function createEnvironmentSpawnSystem({
     const x = width + 80;
     if (game.pickups.some(p => Math.abs((p.x + p.w * 0.5) - (x + 15)) < 105)
       || game.obstacles.some(o => o.type !== 'bypass_route' && x < o.x + o.w + 35 && x + 30 > o.x - 35)) return false;
-    const candidates = [1, 2, 3, 4, 5].filter(i => !game.unlocked[i]);
-    const weapon = candidates.length ? candidates[Math.floor(random() * candidates.length)] : [1, 2, 3, 5][Math.floor(random() * 4)];
+    // A dropped Luger returns to the same ordinary bonus-pickup pool as other weapons.
+    // Tesla Gun remains a building reward rather than a roadside random weapon.
+    const candidates = [0, 1, 2, 3, 4, 5].filter(i => !game.unlocked[i]);
+    const fallback = [0, 1, 2, 3, 5];
+    const pool = candidates.length ? candidates : fallback;
+    const weapon = pool[Math.floor(random() * pool.length)];
     game.pickups.push({ x, y: ground - rand(48, 112), w: 30, h: 30, kind, weapon, bob: rand(0, 6) });
     return true;
   }

@@ -18,19 +18,28 @@ export function evaluateEnemyAwareness(enemy, {
 
 export function isPlayerHiddenFromEnemy({
   player, covers, enemy, playerBox, peekActive = false, isDoorBlocked = () => false,
-  isCovered = null
+  isCovered = null, isWorldBlocked = null
 } = {}) {
   if (!player || !enemy || !playerBox) return false;
   const covered = isCovered
     ? isCovered(player, covers, enemy.x + enemy.w * 0.5, { peeking: peekActive })
     : false;
-  return covered || isDoorBlocked(
+  const doorBlocked = isDoorBlocked(
     enemy.x + enemy.w * 0.5,
     enemy.y - enemy.h * 0.55,
     playerBox.x + playerBox.w * 0.5,
     player.y - (player.crouch ? 34 : 54),
     enemy.floorY ?? 590
   );
+  const dogWorldBlocked = enemy.type === 7 && typeof isWorldBlocked === 'function'
+    && isWorldBlocked(
+      enemy.x + enemy.w * 0.5,
+      enemy.y - 34,
+      playerBox.x + playerBox.w * 0.5,
+      player.y - (player.crouch ? 34 : 54),
+      enemy.floorY ?? 590
+    );
+  return covered || doorBlocked || dogWorldBlocked;
 }
 
 /** Searchlight sweep reports a single recent player position to the whole nearby squad. */
