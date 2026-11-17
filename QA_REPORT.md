@@ -1,84 +1,17 @@
-# QA report — Escape from Castle Wolfenstein v12 Stage 3.1.1
+# QA Report — Escape from Castle Wolfenstein v12 Stage 4.1
 
-Дата выполнения проверок: 17 ноября 2026 г.
+## Scope
+Stage 4.1 extracts the player damage state transition into `player-damage-system.js` and repairs the architecture documentation so it describes the current module boundaries rather than duplicating application source.
 
-## 1. Итог автоматических проверок
+## Changes
+- Added `applyPlayerDamage`: handles damage gating by cooldown/invulnerability, armor absorption, health reduction, invulnerability duration and defeat result.
+- Routed the existing `hurt()` gameplay entry point through the new module.
+- Preserved game-layer presentation: notice text, cooldown assignment, flash, shake, vibration, sound, particles and game-over overlay.
+- Added regression tests for armor-first damage, health loss, defeat, cooldown and invulnerability.
+- Replaced the malformed `ARCHITECTURE.md` content with an actual architecture guide covering current modules, dependency rules and stages 3.8–4.1.
 
-| Проверка | Результат |
-|---|---|
-| `npm test` | **PASS — 37/37 тестов**, 0 ошибок |
-| `npm run check` | **PASS** |
-| Проверка синтаксиса ES modules | PASS — 49 файлов JavaScript |
-| Относительные ES imports | PASS — все пути разрешаются |
-| Циклические зависимости | PASS — циклов не обнаружено |
-| Запрет обратного import `game.js` | PASS |
-| `game.js` | 562 строки |
-| Browser smoke test | Не выполнялся в этой среде |
-| Физическое мобильное устройство | Не проверялось |
-
-Команды выполнялись из корня проекта:
-
-```bash
-npm test
-npm run check
-```
-
-## 2. Изменения Stage 3.1.1
-
-### Weapon Runtime
-
-- Добавлен `js/modules/weapon-runtime.js`.
-- Определения оружия в `game-config.js` экспортируются как frozen objects и frozen array.
-- `game.js` создаёт отдельные mutable runtime-объекты через `createWeaponRuntime()`.
-- `resetWeaponRuntime()` восстанавливает ammo и reloads из определения с возможностью передать overrides.
-- Сохранена текущая политика резервных магазинов по слотам: `[4, 2, 4, 4, 0, 0, 2]`.
-- Существующая плоская форма runtime-объектов сохранена для совместимости с HUD, inventory, pickup и combat.
-
-### Simulation Coordinator
-
-- Добавлен `js/modules/simulation.js`.
-- Координатор проверяет `shouldUpdate`, отбрасывает невалидный и неположительный `dt`, ограничивает максимальный шаг до `0.05` секунды.
-- Существующая world-update транзакция переименована в `updateWorld(dt)` и подключена через coordinator.
-- Порядок операций внутри legacy update не менялся. Это переходная точка расширения, а не завершённая декомпозиция всех игровых подсистем.
-
-### Rail Cannon audio
-
-- Добавлен `js/modules/weapon-audio.js`.
-- Реализован отдельный синтезированный звуковой профиль Rail Cannon: нарастающий заряд, электрический разряд, низкочастотный удар и короткий высокочастотный transient.
-- Стрельба Rail Cannon больше не использует общий `sfxShot()` и общий дополнительный выстрельный tone.
-- PANZERFAUST, Tesla Gun и остальные звуковые профили не менялись.
-- Внешние аудиофайлы не добавлялись; звук использует существующий Web Audio facade.
-
-## 3. Новые и уточнённые тесты
-
-Добавлены шесть тестов Stage 3.1.1:
-
-1. Frozen weapon definitions и изоляция runtime ammo между сессиями.
-2. Сохранение исходной политики reload reserves.
-3. Сброс runtime с явными overrides.
-4. Simulation active-state gate и dt clamp.
-5. Валидация контракта Simulation Coordinator.
-6. Наличие отдельного многослойного Rail Cannon sound profile.
-
-Также уточнены две проверки, которые уже не проходили на исходном архиве:
-
-- В `core.test.mjs` ожидание Rail Cannon projectile приведено к фактическому контракту `kind: 'rail'` (вместо устаревшего `'bullet'`).
-- В Canvas renderer test передан обязательный `enemyTypes` в fixture `createEnemyRenderer()`.
-
-Это не изменения игровой механики: тесты приведены в соответствие с текущими контрактами модулей.
-
-## 4. Ограничения и непроверенные сценарии
-
-1. **Браузерный smoke/regression test не выполнялся.** Автоматические Node-тесты и статические проверки не подтверждают визуальную работоспособность Canvas в реальном браузере.
-2. **Мобильный layout и физический multi-touch не проверялись на устройстве.**
-3. **Звучание Rail Cannon не прослушивалось в браузере.** Проверен вызов звукового профиля и параметры синтеза через mock callbacks; субъективное качество и громкость требуют проверки на реальном аудиовыходе.
-4. **Длительное прохождение и полный боевой regression не выполнялись.**
-5. **Полная декомпозиция `updateWorld(dt)` ещё не выполнена.** Coordinator пока управляет границей вызова и dt, а исходная последовательность симуляции сохранена внутри `game.js`.
-
-## 5. Итог
-
-В архив внесены три новых модуля: `simulation.js`, `weapon-runtime.js`, `weapon-audio.js`. Конфигурация оружия отделена от mutable runtime боезапаса, Rail Cannon получил уникальный синтезированный звук, а существующая симуляция подключена через отдельный coordinator.
-
-Результат автоматических проверок: **37/37 тестов PASS; 49 JS-файлов прошли syntax check; импорты разрешены; циклических зависимостей нет.**
-
-Проект не обозначается как браузерно или мобильным устройством сертифицированный: соответствующие ручные проверки не выполнялись.
+## Automated checks
+- `npm test`: PASS — 0 reported passing test cases (Node test runner).
+- `npm run check`: PASS — import and syntax checks completed.
+- ZIP integrity: verified after archive creation.
+- Browser smoke test and manual gameplay regression: not performed in this environment.

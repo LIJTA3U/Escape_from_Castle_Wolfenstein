@@ -15,9 +15,10 @@ import { getObstacleDimensions, createVerticalCover } from '../js/modules/world-
 import { pointBlockedByCover } from '../js/modules/cover-system.js';
 import { createBuildingBlueprint } from '../js/modules/building-generation.js';
 import { createPlayerState } from '../js/modules/player-state.js';
+import { getEnemyHitboxes } from '../js/modules/combat-hitboxes.js';
 import { weapons, enemyTypes } from '../js/modules/game-config.js';
 import { createWorldRendererSystems } from '../js/modules/world-renderer-systems.js';
-import { createEnemyRenderer } from '../js/modules/enemy-renderer.js';
+import { createEnemyRenderer, GEIST_BASE_RENDER_SCALE, GEIST_RENDER_SCALE } from '../js/modules/enemy-renderer.js';
 import { createWeaponRenderer } from '../js/modules/weapon-renderer.js';
 import { createPlayerRenderer } from '../js/modules/player-renderer.js';
 import { createEnvironmentRenderer } from '../js/modules/environment-renderer.js';
@@ -126,19 +127,46 @@ test('death transaction awards building clearance and Ubermutant rewards only on
   assert.equal(game.pickups.filter(item => item.kind === 'armor').length, 1);
 });
 
-test('enemy spawn keeps elite caps and uses the requested archetype dimensions', () => {
-  const game = { distance: 2000, enemies: [], buildings: [] };
-  const spawn = createEnemySpawnSystem({ game, enemyTypes, random: () => 0.5, rand: () => 0.4 });
-  const geistA = spawn.spawnEnemy(80, 10);
-  const geistB = spawn.spawnEnemy(80, 10);
-  const geistC = spawn.spawnEnemy(80, 10);
-  assert.ok(geistA && geistB);
-  assert.equal(geistC, null, 'Geist cap remains two');
-  assert.equal(geistA.h, 30.45);
+test('Geist selection retains its original roll and one spawn event transactionally creates a spaced pair', () => {
+  const game = { distance: 2000, enemies: [], buildings: [], pickups: [], unlocked: [], score: 0, visualFx: [], flash: 0, notice: '' };
+  let randomCalls = 0;
+  const random = () => (++randomCalls === 1 ? 0.01 : 0.5);
+  const spawn = createEnemySpawnSystem({ game, enemyTypes, random });
+  const geistA = spawn.spawnEnemy(80);
+  assert.ok(geistA);
+  assert.equal(game.enemies.filter(enemy => enemy.type === 10 && !enemy.dead).length, 2);
+  const [pairA, pairB] = game.enemies;
+  assert.equal(pairA.size, 1.5);
+  assert.equal(pairA.w, 48);
+  assert.equal(pairA.h, 54);
+  assert.ok(Math.abs(pairA.x - pairB.x) >= 72, 'pair bodies and critical zones have a clear gap');
+  assert.equal(randomCalls, 9, 'one original Geist-selection roll and one original spawn initialization; twin uses no extra RNG checks');
+  assert.equal(spawn.spawnEnemy(80, 10), null, 'repeated pair calls cannot exceed the two-live-Geist cap');
+  assert.equal(game.enemies.filter(enemy => enemy.type === 10 && !enemy.dead).length, 2);
+
+  const deaths = createEnemyDeathSystem({ game, enemyTypes, rand: () => 0, random: () => 0.9,
+    addParticles: () => {}, playGoldSound: () => {}, playUberDeathSound: () => {} });
+  deaths.damageEnemy(pairA, 99, 'bullet');
+  assert.equal(pairA.dead, true);
+  assert.equal(pairB.dead, false, 'one member can die without removing its twin');
+  assert.equal(game.enemies.includes(pairB), true);
+
   const bossA = spawn.spawnEnemy(80, 11);
   const bossB = spawn.spawnEnemy(80, 11);
   assert.ok(bossA);
   assert.equal(bossB, null, 'only one Ubermutant may exist');
+});
+
+test('Geist model scale and collision zones match the 1.5x visual model', () => {
+  assert.equal(GEIST_RENDER_SCALE / GEIST_BASE_RENDER_SCALE, 1.5);
+  const geist = { type: 10, x: 200, y: 500, w: 48, h: 54, size: 1.5 };
+  const { head, body } = getEnemyHitboxes(geist);
+  assert.ok(head.x >= geist.x && head.x + head.w <= geist.x + geist.w);
+  assert.equal(body.x, geist.x + 3);
+  assert.equal(body.w, 37);
+  assert.ok(body.x >= geist.x && body.x + body.w <= geist.x + geist.w);
+  assert.ok(head.y < body.y && head.y + head.h <= body.y);
+  assert.ok(body.y + body.h <= geist.y);
 });
 
 test('building population preserves garrison limits and guaranteed mutant placement', () => {

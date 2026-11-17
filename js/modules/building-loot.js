@@ -1,3 +1,4 @@
+import { BUILDING_FLOOR_SPACING } from './building-geometry.js';
 /** Chest loot and door interaction rules; no DOM access is performed here. */
 export function createBuildingLootSystem({
   game, ground = 590, random = Math.random,
@@ -44,7 +45,7 @@ export function createBuildingLootSystem({
       if (door.floor !== floor) continue;
       const dx = building.x + door.x;
       const distance = Math.abs(dx + 20 - playerX);
-      if (distance < bestDistance && Math.abs(game.player.y - (floor ? ground - 145 : ground)) < 45) {
+      if (distance < bestDistance && Math.abs(game.player.y - (floor ? ground - BUILDING_FLOOR_SPACING : ground)) < 45) {
         best = { building, door, dx };
         bestDistance = distance;
       }

@@ -1,6 +1,16 @@
 /** Anatomical critical zones and body silhouettes for enemy sprites. */
 export function specialHeadHitbox(e) {
-  if (e.type === 7) return { x: e.x + e.w * 0.40, y: e.y - 76, w: e.w * 0.55, h: 58 }; // dog muzzle/skull
+  if (e.type === 7) {
+    // drawWarDog mirrors around its center. The critical region follows the
+    // visible muzzle and skull, not a fixed side of the world-space sprite.
+    const facing = (e.facing ?? -1) < 0 ? -1 : 1;
+    return {
+      x: facing < 0 ? e.x - 12 : e.x + e.w - 18,
+      y: e.y - 64,
+      w: 30,
+      h: 40
+    };
+  }
   if (e.type === 4) return { x: e.x + e.w * 0.17, y: e.y - e.h - 3, w: e.w * 0.66, h: Math.max(48, e.h * 0.43) }; // hunter: arms excluded
   return null;
 }
@@ -27,9 +37,14 @@ export function getEnemyHitboxes(e) {
     },
     hunter: { body: { x: x - 2, y: y - h + 54, w: w + 4, h: h - 54 }, head: { x: x - 10, y: y - h - 8, w: w + 20, h: Math.max(86, h * 0.70) } },
     robot: { body: { x: x - 2, y: y - h + 52, w: w + 4, h: h - 52 }, head: { x: x - 11, y: y - h - 8, w: w + 22, h: Math.max(84, h * 0.68) } },
-    dog: { body: { x: x + 3, y: y - 42, w: Math.max(1, w - 6), h: 41 }, head: { x: x - 3, y: y - 68, w: 31, h: 39 } },
+    // The broad lower silhouette covers torso and articulated legs; the
+    // directional head zone above is the only region eligible for a headshot.
+    dog: { body: { x: x - 7, y: y - 48, w: w + 14, h: 44 }, head: { x: x, y: y, w: 1, h: 1 } },
     looper: { body: { x: x + 5, y: y - 88, w: Math.max(1, w - 10), h: 86 }, head: { x: x + 10, y: y - 139, w: Math.max(1, w - 18), h: 57 } },
-    geist: { body: { x: x + 4, y: y - 105, w: Math.max(1, w - 8), h: 103 }, head: { x: x + 2, y: y - 155, w: Math.max(1, w - 4), h: 63 } },
+    // At the 0.375 renderer scale the visible Geist silhouette spans about
+    // x+3..x+40 and y-54..y-2. These non-overlapping zones follow that model.
+    geist: { body: { x: x + 3, y: y - 35, w: Math.min(37, Math.max(1, w - 3)), h: 33 },
+      head: { x: x + 10, y: y - 54, w: Math.max(1, w - 26), h: 19 } },
     uber: { body: { x: x - 2, y: y - 139, w: w + 4, h: 137 }, head: { x: x + 22, y: y - 202, w: Math.max(1, w - 44), h: 66 } }
   };
   const selected = e.type === 7 ? hitboxes.dog

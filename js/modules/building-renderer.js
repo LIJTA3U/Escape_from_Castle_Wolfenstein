@@ -1,3 +1,4 @@
+import { drawRoofGargoyle } from './building-roof-renderer.js';
 /** Canvas-only renderer. It reads the live game view and owns no gameplay state. */
 export function createBuildingRenderer({ ctx: canvasContext, game, width = 1280, height = 720, ground = 590, playerX = 210, documentRef = globalThis.document, rand = (a,b)=>a+Math.random()*(b-a), getAimAngle = ()=>0, getSearchlightPose = null, isHidden = ()=>false, drawUberMutantSprite = null }) {
   let ctx = canvasContext;
@@ -128,6 +129,8 @@ function drawBuildingDecor(b){
  });
 }
 
+
+
 function drawBuilding(b){
  const x=b.x,w=b.w,top=b.top,upper=b.floorYs[1]??GROUND,ladderX=x+b.ladderOffset;if(x>W+180||x+w<-40)return;ctx.save();
  if(b.singleStorey){
@@ -160,11 +163,15 @@ function drawBuilding(b){
  else if(b.variant===1){ctx.fillStyle='#596366';ctx.fillRect(x-10,top-25,w+20,27);ctx.fillStyle='#89918b';ctx.fillRect(x-6,top-28,w+12,6);ctx.fillStyle='#343e42';ctx.fillRect(x+35,top-48,74,22);ctx.fillRect(x+w-120,top-44,85,18);}
  else{ctx.fillStyle='#303a40';ctx.beginPath();ctx.moveTo(x-12,top+15);ctx.lineTo(x+130,top-45);ctx.lineTo(x+270,top+15);ctx.lineTo(x+w+10,top-20);ctx.lineTo(x+w+10,top+24);ctx.closePath();ctx.fill();ctx.fillStyle='#77817d';ctx.fillRect(x+8,top+12,w-16,5);}
  ctx.fillStyle='#697278';ctx.fillRect(x+22,top+8,82,14);ctx.fillRect(x+w-132,top+11,108,12);ctx.fillStyle='#343e43';ctx.beginPath();ctx.moveTo(x+94,top+22);ctx.lineTo(x+160,top-18);ctx.lineTo(x+224,top+22);ctx.closePath();ctx.fill();ctx.fillRect(x+250,top+8,44,11);
+ // Roof gargoyles are visible set pieces, placed at the roof edges.
+ for (const gargoyle of (b.roofGargoyles || [])) {
+  drawRoofGargoyle(ctx, x + gargoyle.x + gargoyle.w * 0.5, top + 18, 0.78);
+ }
  // Upper-floor slab and lower lintel.
  ctx.fillStyle='#5a6262';ctx.fillRect(x+26,upper,w-52,12);ctx.fillStyle='#858b80';ctx.fillRect(x+32,upper,w-64,3);ctx.fillStyle='#293238';ctx.fillRect(x+30,upper+12,w-60,5);
  ctx.fillStyle='#424e52';for(let px=x+60;px<x+w-40;px+=92){ctx.fillRect(px,top+28,9,upper-top-28);ctx.fillRect(px,upper+18,9,GROUND-upper-18);}
  // Stairs rise from the ground floor to the upper gallery; the ladder is a second route.
- ctx.fillStyle='#737b76';for(let i=0;i<9;i++){const sx=x+92+i*16,sy=GROUND-10-i*15;ctx.fillRect(sx,sy,19,8);ctx.fillStyle=i%2?'#505c60':'#838a80';ctx.fillRect(sx,sy+7,19,3);}
+ ctx.fillStyle='#737b76';const stairSteps=Math.max(1,Math.ceil((GROUND-upper)/16)),stairRise=(GROUND-upper)/stairSteps,stairRun=144/stairSteps;for(let i=0;i<stairSteps;i++){const sx=x+92+i*stairRun,sy=GROUND-10-(i+1)*stairRise;ctx.fillRect(sx,sy,stairRun+4,8);ctx.fillStyle=i%2?'#505c60':'#838a80';ctx.fillRect(sx,sy+7,stairRun+4,3);}
  ctx.strokeStyle='#a4aaa0';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(ladderX-10,GROUND-4);ctx.lineTo(ladderX-10,upper-4);ctx.moveTo(ladderX+10,GROUND-4);ctx.lineTo(ladderX+10,upper-4);ctx.stroke();ctx.lineWidth=2;for(let yy=upper+8;yy<GROUND-4;yy+=16){ctx.beginPath();ctx.moveTo(ladderX-10,yy);ctx.lineTo(ladderX+10,yy);ctx.stroke();}
  // Room partitions: visible masonry separators, one exterior entry and separate doors inside each floor.
  const lowerDividers=(b.lowerDividers||[]).map(local=>x+local);for(const dx of lowerDividers){ctx.fillStyle='#465257';ctx.fillRect(dx-5,upper+17,10,GROUND-upper-96);ctx.fillStyle='#87918a';ctx.fillRect(dx-7,upper+17,14,4);ctx.fillStyle='#333e42';ctx.fillRect(dx-7,GROUND-7,14,7);}

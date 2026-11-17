@@ -40,7 +40,7 @@ export function createEnvironmentSpawnSystem({
         const pool = d < 250
           ? ['barrel', 'debris', 'barbed', 'mine', 'concrete', 'flame', 'overhang', 'sandbag']
           : ['barrel', 'debris', 'barbed', 'mine', 'electric', 'concrete', 'flame', 'overhang', 'pillar',
-            'caltrops', 'searchlight', 'stone_sentinel', 'signal_mast', 'halftrack', 'sandbag', 'gothic_column', 'reliquary_arch'];
+            'caltrops', 'searchlight', 'signal_mast', 'halftrack', 'sandbag', 'gothic_column', 'reliquary_arch'];
         type = pool[Math.floor(random() * pool.length)];
       }
     }

@@ -1,3 +1,4 @@
+import { BUILDING_FLOOR_SPACING } from './building-geometry.js';
 /** Player weapon geometry and projectile construction; damage/impact remains in combat systems. */
 const MUZZLE_DISTANCE = Object.freeze([18, 43, 57, 63, 70, 74, 78]);
 
@@ -29,7 +30,7 @@ export function createPlayerProjectiles({
   const count = Math.min(maxCount, Math.max(1, Math.floor(weapon.pellets || 1)));
   const wide = weaponIndex === 4 ? 58 : weaponIndex === 5 ? 30 : weaponIndex === 2 ? 9 : weaponIndex === 1 ? 10 : weaponIndex === 3 ? 15 : 8;
   const thick = weaponIndex === 4 ? 15 : weaponIndex === 5 ? 2 : weaponIndex === 2 ? 7 : 4;
-  const floorY = player.floorIndex === 1 ? groundY - 145 : groundY;
+  const floorY = player.floorIndex === 1 ? groundY - BUILDING_FLOOR_SPACING : groundY;
   const pose = getPlayerMuzzlePose(player, angle, weaponIndex);
   const projectiles = [];
 

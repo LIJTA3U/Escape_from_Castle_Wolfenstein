@@ -1,3 +1,6 @@
+import { chooseHunterMeleeVariant } from './enemy-attack-system.js';
+import { advanceEnemyStatus } from './enemy-status-system.js';
+import { getEnemyTargeting } from './enemy-targeting-system.js';
 /** Complete enemy runtime state machine. Physics is advanced only by the fixed-step game loop. */
 import { evaluateEnemyAwareness } from './enemy-perception.js';
 import { advanceEnemyNavigation, advanceEnemyBuildingNavigation } from './enemy-navigation.js';
@@ -5,7 +8,7 @@ import { advanceEnemyNavigation, advanceEnemyBuildingNavigation } from './enemy-
 export function createEnemyUpdateSystem({
   game, enemyTypes, ground = 590, width = 1280, playerBox, hiddenBy,
   hurt, addParticles, tone, sweepTone, sfxGeist, sfxTesla, launchEnemyAttack,
-  segmentBlockedByWorld, resolveActorCoverCollision, rectHit
+  segmentBlockedByWorld, resolveActorCoverCollision, rectHit, random = Math.random
 } = {}) {
   if (!game || !Array.isArray(enemyTypes)) throw new TypeError('enemy update requires game state and enemy types');
   const update = ({ dt, scroll = 0, pb = playerBox() } = {}) => {
@@ -76,8 +79,10 @@ export function createEnemyUpdateSystem({
  }
 }
    else e.x-=scroll*.82;
-  e.stun=Math.max(0,e.stun-dt);e.hit=Math.max(0,e.hit-dt);e.launchRecoil=Math.max(0,(e.launchRecoil||0)-dt*60);e.attackPhase=(e.attackPhase||0)+dt;if([0,1,2,8].includes(e.type)){e.runPhase=(e.runPhase||0)+dt*(e.alerted?7.2:3.8);e.walkBlend=Math.min(1,(e.walkBlend||0)+dt*2.4);}
+  advanceEnemyStatus(e,dt);
   if(e.type===7){
+    // The dog sprite and front-head hitbox both face the player from either side.
+    e.facing=(e.x+e.w*.5)>=(player.x+player.w*.5)?-1:1;
     // Reliable attack-dog state machine: acquire, bark/wind up, leap, latch and maul.
     const dogGap=e.x-player.x;
     const dogSameFloor=Math.abs((e.floorY??GROUND)-player.y)<58;
@@ -112,9 +117,35 @@ export function createEnemyUpdateSystem({
         e.dogRecover-=dt;e.x+=70*dt;e.y=e.floorY??GROUND;e.aim=0;if(e.dogRecover<=0)e.dogState='approach';
       }
     }
+    e.facing=(e.x+e.w*.5)>=(player.x+player.w*.5)?-1:1;
     if(e.dogState!=='leap')e.y=(e.floorY??GROUND)+Math.sin(e.runPhase)*1.1;
   }
-  if(e.type===4&&e.stun<=0&&!hiddenByEnemy(e)){const hunterGap=e.x-player.x,hunterSameLevel=Math.abs((e.floorY??GROUND)-player.y)<66;if(hunterGap>20&&hunterGap<102&&hunterSameLevel){e.meleeCooldown=Math.max(0,e.meleeCooldown-dt);if(e.meleeWindup>0){e.meleeWindup-=dt;if(e.meleeWindup<=0){if(Math.abs(e.x-player.x)<112&&damageCooldown<=0){hurt();notice='МУТАНТ-ОХОТНИК УДАРИЛ ВБЛИЗИ';}e.meleeCooldown=1.65;}}else if(e.meleeCooldown<=0){e.meleeWindup=.34;e.aim=0;notice='МУТАНТ-ОХОТНИК ЗАМЫХАЕТСЯ ДЛЯ УДАРА';}}else{e.meleeWindup=0;}}
+  if(e.type===4&&e.stun<=0&&!hiddenByEnemy(e)){
+    const hunterDistance=Math.abs(e.x-player.x);
+    const hunterSameLevel=Math.abs((e.floorY??GROUND)-player.y)<66;
+    if(hunterDistance<100&&hunterSameLevel){
+      e.meleeCooldown=Math.max(0,(e.meleeCooldown||0)-dt);
+      if(e.meleeWindup>0){
+        e.meleeWindup-=dt;
+        if(e.meleeWindup<=0){
+          if(hunterDistance<100&&damageCooldown<=0){
+            hurt();
+            if(e.meleeVariant==='powerPunch'){
+              const away=player.x+player.w*.5 >= e.x+e.w*.5 ? 1 : -1;
+              player.knockbackVelocity=away*1140; player.knockbackTime=.28;
+              notice='МУТАНТ-ОХОТНИК МОЩНО УДАРИЛ КУЛАКОМ · ОТБРАСЫВАНИЕ';
+              addParticles(player.x+player.w*.5,player.y-42,'#a6d56d',16);
+            }else notice='МУТАНТ-ОХОТНИК УДАРИЛ ВБЛИЗИ';
+          }
+          e.meleeCooldown=1.65; e.meleeVariant=null;
+        }
+      }else if(e.meleeCooldown<=0){
+        e.meleeVariant=chooseHunterMeleeVariant(random);
+        e.meleeWindup=e.meleeVariant==='powerPunch'?.42:.34; e.aim=0;
+        notice=e.meleeVariant==='powerPunch'?'МУТАНТ-ОХОТНИК ЗАНОСИТ КУЛАК ДЛЯ МОЩНОГО УДАРА':'МУТАНТ-ОХОТНИК ЗАМЫХАЕТСЯ ДЛЯ УДАРА';
+      }
+    }else{e.meleeWindup=0;e.meleeVariant=null;}
+  }
   if(e.type===9&&!e.dead&&e.stun<=0){
    e.leapCooldown-=dt;e.teslaCooldown-=dt;const gap=e.x-player.x,levelMatch=Math.abs((e.floorY??GROUND)-player.y)<62;
    if(e.charging){e.chargeTimer-=dt;if(e.chargeTimer<=0){enemyBullets.push({type:'teslaPulse',x:e.x+e.w*.48,y:e.y-7,vx:0,vy:0,life:.46,maxLife:.46,age:0,hit:false,floorY:e.floorY??GROUND});e.charging=false;e.teslaCooldown=2.65;sfxTesla();addParticles(e.x+e.w*.5,e.y-8,'#7ceaff',16);}}
@@ -125,10 +156,9 @@ export function createEnemyUpdateSystem({
   }
   if(e.buildingId){const home=buildings.find(b=>b.id===e.buildingId);if(home){const margin=34;e.x=Math.max(home.x+margin,Math.min(home.x+home.w-e.w-margin,e.x));e.floorY=home.floorYs[e.floorY<GROUND-10?1:0]??GROUND;e.y=e.floorY;}}
   if(e.x+e.w<0)e.dead=true;if(e.dead)continue;
-  const playerTargetX=pb.x+pb.w*.5;const dx=(e.x+e.w*.5)-playerTargetX;
-  // Define sameLevel before use; V6 read it in the TDZ and crashed on contact.
-  const enemyUpper=(e.floorY??GROUND)<GROUND-10;const sameLevel=e.type===10?true:(enemyUpper?player.floorIndex===1:player.floorIndex===0&&Math.abs((e.floorY??GROUND)-player.y)<66);
   const localHidden=hiddenByEnemy(e);
+  const targeting=getEnemyTargeting(e,pb,player,GROUND,localHidden,enemyTypes[e.type]?.range||760);
+  const {playerCenterX:playerTargetX,dx,sameLevel}=targeting;
   const awareness=evaluateEnemyAwareness(e,{sameLevel,hidden:localHidden,dx,range:enemyTypes[e.type]?.range||760,playerX:playerTargetX});
   const localVisible=awareness.visible;
   advanceEnemyNavigation(e,{dt,sameLevel,visible:localVisible,playerX:playerTargetX,player,buildings});

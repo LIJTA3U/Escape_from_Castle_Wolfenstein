@@ -27,3 +27,37 @@ export function collectBlastTargets(enemies, center, {
   }
   return targets;
 }
+
+/**
+ * Shared explosion damage resolver. Visual/audio presentation remains with the
+ * caller so each weapon keeps its characteristic feedback and balance.
+ */
+export function createExplosionSystem({ getEnemies, damageEnemy, addParticles }) {
+  if (typeof getEnemies !== 'function' || typeof damageEnemy !== 'function' ||
+      typeof addParticles !== 'function') {
+    throw new TypeError('Explosion system requires enemy, damage and particle callbacks');
+  }
+
+  function applyBlast(center, options = {}) {
+    const {
+      damageType = 'explosion',
+      damageForTarget,
+      onTarget,
+      particleColor = '#e7a75d',
+      particleCount = 8,
+      ...selection
+    } = options;
+    const targets = collectBlastTargets(getEnemies(), center, selection);
+    for (const hit of targets) {
+      const amount = typeof damageForTarget === 'function'
+        ? damageForTarget(hit)
+        : hit.damage;
+      if (amount > 0) damageEnemy(hit.enemy, amount, damageType);
+      if (typeof onTarget === 'function') onTarget(hit, amount);
+      if (particleCount > 0) addParticles(hit.x, hit.y, particleColor, particleCount);
+    }
+    return targets;
+  }
+
+  return Object.freeze({ applyBlast });
+}

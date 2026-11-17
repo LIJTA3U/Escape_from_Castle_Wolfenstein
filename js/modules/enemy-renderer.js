@@ -1,4 +1,7 @@
 /** Canvas-only renderer. It reads the live game view and owns no gameplay state. */
+
+export const GEIST_BASE_RENDER_SCALE = 0.25;
+export const GEIST_RENDER_SCALE = GEIST_BASE_RENDER_SCALE * 1.5;
 export function createEnemyRenderer({ ctx: canvasContext, game, enemyTypes, width = 1280, height = 720, ground = 590, playerX = 210, documentRef = globalThis.document, rand = (a,b)=>a+Math.random()*(b-a), getAimAngle = ()=>0, getSearchlightPose = null, isHidden = ()=>false, drawUberMutantSprite = null }) {
   if (!game || !Array.isArray(enemyTypes)) throw new TypeError('enemy renderer requires game state and enemy types');
   let ctx = canvasContext;
@@ -256,7 +259,10 @@ function drawLooper(e){
 }
 
 function drawWarDog(e){
- const x=e.x,y=e.y,phase=e.runPhase||0;ctx.save();ctx.translate(x+35,0);ctx.scale(-1,1);ctx.translate(-(x+35),0);if(e.hit>0)ctx.globalAlpha=.6;
+ const x=e.x,y=e.y,phase=e.runPhase||0;ctx.save();
+ const facing=(e.facing??-1)<0?-1:1;
+ ctx.translate(x+35,0);ctx.scale(facing,1);ctx.translate(-(x+35),0);
+ if(e.hit>0)ctx.globalAlpha=.6;
  const stride=Math.sin(phase)*7,lift=Math.max(0,Math.cos(phase))*4;
  ctx.fillStyle='#a16d42';ctx.beginPath();ctx.ellipse(x+34,y-30,28,13,-.08,0,Math.PI*2);ctx.fill();
  ctx.fillStyle='#252729';ctx.beginPath();ctx.moveTo(x+10,y-39);ctx.lineTo(x+27,y-47);ctx.lineTo(x+52,y-43);ctx.lineTo(x+61,y-30);ctx.lineTo(x+47,y-22);ctx.lineTo(x+18,y-24);ctx.closePath();ctx.fill();
@@ -279,7 +285,7 @@ function drawGeist(e){
 
  // Уменьшенная модель
  ctx.translate(x,y);
- ctx.scale(.25,.25);
+ ctx.scale(GEIST_RENDER_SCALE, GEIST_RENDER_SCALE);
  ctx.translate(-x,-y);
 
  ctx.globalAlpha=(e.hit>0?.48:.72)+pulse*.10;

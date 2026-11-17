@@ -1,3 +1,4 @@
+import { BUILDING_FLOOR_SPACING } from './building-geometry.js';
 /** World-space line/point collision policy for cover, doors, architecture and obstacles. */
 export function createWorldCollisionSystem({ game, ground = 590, pointBlockedByCover } = {}) {
   if (!game || typeof pointBlockedByCover !== 'function') {
@@ -8,7 +9,7 @@ export function createWorldCollisionSystem({ game, ground = 590, pointBlockedByC
     for (const building of game.buildings) {
       for (const door of building.doors || []) {
         if (door.open) continue;
-        const doorFloor = door.floor === 0 ? ground : ground - 145;
+        const doorFloor = door.floor === 0 ? ground : ground - BUILDING_FLOOR_SPACING;
         if (Math.abs(doorFloor - floorY) > 54) continue;
         const dx = building.x + door.x - 21;
         if (x >= dx && x <= dx + 42 && y >= doorFloor - 78 && y <= doorFloor + 4) return true;

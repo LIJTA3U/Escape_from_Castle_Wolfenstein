@@ -1,7 +1,7 @@
 /** Create a complete player state with all optional movement/combat fields initialized. */
 export function createPlayerState({ x = 210, y = 590, width = 42, height = 86 } = {}) {
   return {
-    x, y, w: width, h: height, vy: 0, onGround: true, crouch: false,
+    x, y, w: width, h: height, vy: 0, knockbackVelocity: 0, knockbackTime: 0, onGround: true, crouch: false,
     panzerLoadTimer: 0, peekState: null, hp: 2, maxHp: 5, armor: 0, maxArmor: 100,
     invuln: 0, walk: 0, facing: 1, meleeAnim: 0, meleeCooldownAnim: 0,
     climbTargetY: null, climbBuildingId: null, floorIndex: 0, climbLatch: false,

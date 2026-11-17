@@ -1,3 +1,4 @@
+import { getBuildingFloorY } from './modules/building-geometry.js';
 import { weapons as GAME_WEAPONS, enemyTypes as GAME_ENEMY_TYPES } from './modules/game-config.js';
 import { createWeaponRuntime, resetWeaponRuntime } from './modules/weapon-runtime.js';
 import { createSimulation } from './modules/simulation.js';
@@ -21,9 +22,15 @@ import { sweptRect } from './modules/geometry.js';
 import { getSearchlightPose, pointInSearchlight } from './modules/spotlight-system.js';
 import { classifyEnemyHit } from './modules/combat-hitboxes.js';
 import { advancePlayerProjectile, advanceEnemyProjectile } from './modules/projectile-system.js';
+import { createPlayerProjectileImpactSystem } from './modules/player-projectile-impact.js';
+import { createEnemyProjectileSystem } from './modules/enemy-projectile-system.js';
+import { createPlayerUpdateSystem } from './modules/player-update-system.js';
+import { createPickupSystem } from './modules/pickup-system.js';
+import { createWorldSpawnSystem } from './modules/world-spawn-system.js';
 import { createEnemyAttackProjectiles } from './modules/enemy-attack-system.js';
 import { createBuildingBlueprint, chooseBuildingType } from './modules/building-generation.js';
-import { collectBlastTargets } from './modules/explosion-system.js';
+import { createExplosionSystem } from './modules/explosion-system.js';
+import { applyPlayerDamage } from './modules/player-damage-system.js';
 import { getPeekState, getPlayerCombatBox, isCoveredFromEnemy, resolveActorCoverCollision, findPlayerCover, pointBlockedByCover, segmentBlockedByCover } from './modules/cover-system.js';
 import { getObstacleDimensions, createVerticalCover } from './modules/world-generation.js';
 import { createPlayerState } from './modules/player-state.js';
@@ -210,6 +217,15 @@ const worldCollisionSystem = createWorldCollisionSystem({ game: gameState, groun
  pointBlockedByCover: (x, y, covers, options) => pointBlockedByCover(x, y, covers, options) });
 const { pointBlockedByClosedDoor, segmentBlockedByClosedDoor, pointBlockedByBuildingGeometry,
  traceWorldImpact, segmentBlockedByWorld } = worldCollisionSystem;
+const explosionSystem = createExplosionSystem({ getEnemies: () => enemies, damageEnemy, addParticles });
+const applyBlast = explosionSystem.applyBlast;
+
+const enemyProjectileSystem = createEnemyProjectileSystem({
+ game: gameState, ground: GROUND, width: W, height: H, getPlayerBox: playerBox,
+ getPlayerFloor: () => player.floorIndex === 1 ? getBuildingFloorY(GROUND, 1) : GROUND,
+ rectHit, advanceProjectile: advanceEnemyProjectile, segmentBlockedByWorld, segmentBlockedByCover,
+ segmentBlockedByClosedDoor, hurt, damageEnemy, addParticles, tone, applyBlast, visualRandom: visualRand
+});
 
 function sfxPanzerLoad(){sweepTone(420,185,.19,'metal',.028);tone(680,.035,'square',.012,.06);}
 function sfxRocketFlight(){sweepTone(260,105,.32,'sawtooth',.019);sweepTone(720,330,.24,'triangle',.009,.04);}
@@ -227,25 +243,17 @@ function detonatePanzerRocket(rocket){
  );
  addParticles(x,y,'#ffb15c',34);addParticles(x,y,'#ff5b32',22);addParticles(x,y,'#c9c5b9',28);addParticles(x,y,'#fff0b5',12);
  shake=Math.max(shake,7);flash=Math.max(flash,.085);sfxExplosion();
- const targets=collectBlastTargets(enemies,{x,y},{radius:PANZER_BLAST_RADIUS,floorY,maxFloorDelta:68,maxDamage:99,minDamage:1,isBlocked:(ax,ay,bx,by)=>segmentBlockedByWorld(ax,ay,bx,by,floorY)});
- for(const hit of targets){const e=hit.enemy;damageEnemy(e,hit.damage,'explosion');e.hit=.2;e.stun=Math.max(e.stun,1.05);addParticles(hit.x,hit.y,'#e7a75d',8);}
+ applyBlast({x,y},{radius:PANZER_BLAST_RADIUS,floorY,maxFloorDelta:68,maxDamage:99,minDamage:1,
+  damageType:'explosion',particleColor:'#e7a75d',particleCount:8,
+  isBlocked:(ax,ay,bx,by)=>segmentBlockedByWorld(ax,ay,bx,by,floorY),
+  onTarget:({enemy})=>{enemy.hit=.2;enemy.stun=Math.max(enemy.stun,1.05);}
+ });
  return true;
 }
-function resolvePlayerProjectileImpact(b,impact){
- if(!impact)return false;
- const o=impact.object;
- if(b.kind==='panzerRocket'){
-  b.x=impact.x;b.y=impact.y;
-  if(o?.type==='searchlight'&&!o.dead){o.hp=0;o.dead=true;score+=35;notice='ПРОЖЕКТОР УНИЧТОЖЕН';}
-  if(o?.type==='barrel'&&!o.dead)o.dead=true;
-  detonatePanzerRocket(b);return true;
- }
- b.life=0;
- if(o?.type==='searchlight'&&!o.dead){o.hp=(o.hp??2)-1;addParticles(impact.x,impact.y,'#ffe7a0',10);visualFx.push({kind:'searchlightSpark',x:impact.x,y:impact.y,life:.28,max:.28});if(o.hp<=0){o.dead=true;score+=35;notice='ПРОЖЕКТОР УНИЧТОЖЕН';addParticles(o.x+o.w*.5,GROUND-o.h+25,'#ffcf78',24);visualFx.push({kind:'blast',x:o.x+o.w*.5,y:GROUND-o.h+25,life:.42,max:.42,radius:58});tone(75,.2,'sawtooth',.05);}}
- else if(o?.type==='barrel'&&!o.dead)detonateBarrel(o);
- else addParticles(impact.x,impact.y,impact.kind==='cover'?'#9ba6a8':'#b3a68b',4);
- return true;
-}
+const playerProjectileImpactSystem = createPlayerProjectileImpactSystem({
+ game: gameState, ground: GROUND, detonatePanzerRocket, detonateBarrel, addParticles, tone
+});
+const resolvePlayerProjectileImpact = playerProjectileImpactSystem.resolveWorldImpact;
 const enemyUpdateSystem = createEnemyUpdateSystem({game:gameState,enemyTypes,ground:GROUND,width:W,
  playerBox,hiddenBy:(enemy,pb)=>isPlayerHiddenFromEnemy({
   player,covers,enemy,playerBox:pb,peekActive:!!player.peekState?.active,
@@ -255,10 +263,27 @@ const enemyUpdateSystem = createEnemyUpdateSystem({game:gameState,enemyTypes,gro
   isWorldBlocked:enemy.type===7?segmentBlockedByWorld:null
  }),
  hurt,addParticles,tone,sweepTone,sfxGeist,sfxTesla,launchEnemyAttack,
- segmentBlockedByWorld,resolveActorCoverCollision,rectHit});
-function updateWorld(dt){gameClock+=dt;const kRun=!!keys.forward,kBack=!!keys.backward,kCrouch=!!keys.crouch,kSprint=!!keys.shift;
+ segmentBlockedByWorld,resolveActorCoverCollision,rectHit,random});
+const playerUpdateSystem = createPlayerUpdateSystem({
+  game: gameState,
+  onReloadComplete: () => tone(470,.1,'triangle',.035)
+});
+const pickupSystem = createPickupSystem({
+  game: gameState, rectHit, applyAmmoPickup, collectWeaponPickup,
+  playGoldSound: sfxGold, addParticles, tone
+});
+// Pass the live validated state view directly. A hand-built object with both
+// shorthand values and same-named setters shadows its values with setter-only
+// properties, making the timers undefined and silently disabling all spawning.
+const worldSpawnSystem = createWorldSpawnSystem({
+  getState: () => gameState,
+  random, rand, spawnEncounter, spawnCover, spawnPickup, spawnBuilding
+});
+function updateWorld(dt){gameClock+=dt;
+ if((player.knockbackTime||0)>0){const step=Math.min(dt,player.knockbackTime);player.x+=(player.knockbackVelocity||0)*step;player.knockbackTime=Math.max(0,player.knockbackTime-step);player.knockbackVelocity=(player.knockbackVelocity||0)*Math.max(0,1-step/.28);if(player.knockbackTime===0)player.knockbackVelocity=0;}
+ const kRun=!!keys.forward,kBack=!!keys.backward,kCrouch=!!keys.crouch,kSprint=!!keys.shift;
  // Forward sprint; the vertical controls are separate from jumping so the two-storey ruins are traversable.
- if(player.sprintCooldown>0){player.sprintCooldown=Math.max(0,player.sprintCooldown-dt);if(player.sprintCooldown===0)player.sprintEnergy=1;}if(player.exhausted>0)player.exhausted=Math.max(0,player.exhausted-dt);let sprinting=kSprint&&kRun&&!kBack&&player.sprintEnergy>0&&player.exhausted<=0;if(sprinting){player.sprintEnergy=Math.max(0,player.sprintEnergy-dt/3);if(player.sprintEnergy===0){player.exhausted=5;player.sprintCooldown=15;}}let target=0;if(player.climbTargetY!==null||player.stairBuildingId){target=0;keys.forward=keys.backward=false;}else if(kRun&&!kBack)target=kCrouch?2.5:(sprinting?28.8:player.exhausted>0?7.2:14.4);else if(kBack&&!kRun)target=kCrouch?-2.0:(kSprint?-14.4:-4.8);
+ playerUpdateSystem.updateSprintTimers(dt);let sprinting=kSprint&&kRun&&!kBack&&player.sprintEnergy>0&&player.exhausted<=0;if(sprinting){player.sprintEnergy=Math.max(0,player.sprintEnergy-dt/3);if(player.sprintEnergy===0){player.exhausted=5;player.sprintCooldown=15;}}let target=0;if(player.climbTargetY!==null||player.stairBuildingId){target=0;keys.forward=keys.backward=false;}else if(kRun&&!kBack)target=kCrouch?2.5:(sprinting?28.8:player.exhausted>0?7.2:14.4);else if(kBack&&!kRun)target=kCrouch?-2.0:(kSprint?-14.4:-4.8);
  if(Math.abs(target)>=14){runCharge=Math.min(1.5,runCharge+dt)}else runCharge=Math.max(0,runCharge-dt*1.8);
  const accel=Math.abs(target)>Math.abs(worldSpeed)?24:30;worldSpeed+=(target-worldSpeed)*Math.min(1,dt*accel);if(Math.abs(worldSpeed)<.08&&!kRun&&!kBack)worldSpeed=0;player.crouch=kCrouch;if(Math.abs(worldSpeed)>.55)player.facing=Math.sign(worldSpeed);if(Math.abs(worldSpeed)>.5&&!player.crouch)player.walk+=dt*Math.abs(worldSpeed)*.9;
  if(keys.climb&&!player.climbLatch){tryClimb();player.climbLatch=true;}if(!keys.climb)player.climbLatch=false;
@@ -267,7 +292,7 @@ function updateWorld(dt){gameClock+=dt;const kRun=!!keys.forward,kBack=!!keys.ba
  else {if(keys.jump){if(player.onGround&&!player.crouch){player.vy=-14.8;player.onGround=false;tone(300,.12,'square',.04);keys.jump=false;}}
   if(!player.onGround){player.vy+=34*dt;player.y+=player.vy*60*dt;}}
  if(player.stairBuildingId||player.climbTargetY!==null)worldSpeed=0;const scroll=worldSpeed*60*dt;worldOffset+=scroll*.075;if(scroll>0){distance+=scroll*.075;score+=scroll*.11}
- for(const b of buildings){b.x-=scroll;for(const d of (b.doors||[])){if(d.open||d.floor!==player.floorIndex)continue;const dx=b.x+d.x-21,pbx=playerBox();if(dx<pbx.x+pbx.w&&dx+42>pbx.x&&Math.abs(player.y-(d.floor?GROUND-145:GROUND))<52){b.x+=scroll;worldSpeed=0;notice='ДВЕРЬ ЗАКРЫТА · НАЖМИ E';}}}
+ for(const b of buildings){b.x-=scroll;for(const d of (b.doors||[])){if(d.open||d.floor!==player.floorIndex)continue;const dx=b.x+d.x-21,pbx=playerBox();if(dx<pbx.x+pbx.w&&dx+42>pbx.x&&Math.abs(player.y-(d.floor?getBuildingFloorY(GROUND,1):GROUND))<52){b.x+=scroll;worldSpeed=0;notice='ДВЕРЬ ЗАКРЫТА · НАЖМИ E';}}}
  // Keep the player attached to the ladder while climbing; otherwise the scrolling world
  // would slide the ladder away before the vertical traversal finishes.
  if(player.climbTargetY!==null&&player.climbBuildingId){const ladderBuilding=buildings.find(b=>b.id===player.climbBuildingId);if(ladderBuilding)player.x=ladderBuilding.x+ladderBuilding.ladderOffset-player.w*.5;else{player.y=player.climbTargetY;player.floorIndex=player.y<GROUND-10?1:0;player.climbTargetY=null;player.climbBuildingId=null;player.onGround=true;player.vy=0;}}
@@ -282,13 +307,10 @@ function updateWorld(dt){gameClock+=dt;const kRun=!!keys.forward,kBack=!!keys.ba
  // A falling player lands on the first crossed floor, otherwise on the road.
  if(!player.onGround&&player.vy>=0){let landing=GROUND;for(const b of buildings){if(player.x+player.w>b.x+24&&player.x<b.x+b.w-24){const fy=b.floorYs[1];if(prevY<=fy&&player.y>=fy)landing=Math.min(landing,fy);}}for(const o of obstacles){if(o.type==='bonus_platform'&&player.x+player.w>o.x+8&&player.x<o.x+o.w-8&&prevY<=o.platformY&&player.y>=o.platformY)landing=Math.min(landing,o.platformY);}if(player.y>=landing){player.y=landing;player.vy=0;player.onGround=true;player.floorIndex=landing<GROUND-10?1:0;addParticles(player.x+20,player.y-3,'#c3b58e',5);}}
  else if(!player.stairBuildingId&&player.onGround&&player.y<GROUND-10){const supported=buildings.some(b=>player.x+player.w>b.x+24&&player.x<b.x+b.w-24&&Math.abs(player.y-b.floorYs[1])<3)||obstacles.some(o=>(o.type==='bonus_platform'||o.type==='bypass_route')&&player.x+player.w>o.x+8&&player.x<o.x+o.w-8&&Math.abs(player.y-o.platformY)<3)||player.stairBuildingId!==null||player.bypassRouteId!==null;if(!supported){player.onGround=false;player.vy=0;}}
- if(player.panzerLoadTimer>0){player.panzerLoadTimer=Math.max(0,player.panzerLoadTimer-dt);if(player.panzerLoadTimer===0&&weaponIndex===4)notice='PANZERFAUST ГОТОВ · '+weapons[4].ammo+' РАКЕТА';}if(player.reloadTimer>0){player.reloadTimer=Math.max(0,player.reloadTimer-dt);player.reloadAnim=player.reloadTimer/.82;if(player.reloadTimer===0&&player.reloadTarget===weaponIndex){const rw=weapons[weaponIndex];rw.ammo=rw.mag;notice='МАГАЗИН ГОТОВ';tone(470,.1,'triangle',.035);}}player.throwAnim=Math.max(0,(player.throwAnim||0)-dt);attackCooldown=Math.max(0,attackCooldown-dt);if(keys.fire&&attackCooldown<=0)shoot();meleeCooldown=Math.max(0,meleeCooldown-dt);player.meleeAnim=Math.max(0,(player.meleeAnim||0)-dt);damageCooldown=Math.max(0,damageCooldown-dt);player.invuln=Math.max(0,player.invuln-dt);flash=Math.max(0,flash-dt);shake=Math.max(0,shake-dt*24);
- spawnTimer-=dt;if(spawnTimer<=0){spawnEncounter();spawnTimer=rand(2.45,3.8)*.97/(1+Math.min(.28,distance/11000));}
- coverTimer-=dt;if(coverTimer<=0){if(random()<.8)spawnCover();coverTimer=rand(2.4,4.2);}
- if(distance>=healthNext){spawnPickup('health');healthNext=distance+rand(620,920);}
- if(distance>=nextBuildingDistance){spawnBuilding();nextBuildingDistance=distance+rand(1050,1450);}
+ playerUpdateSystem.updateActionTimers(dt,{fireHeld:!!keys.fire,fire:shoot});
+ worldSpawnSystem.updateSpawning(dt);
  for(const arr of [covers,obstacles,pickups,hazards])for(const o of arr)o.x-=scroll;
- for(const o of obstacles){o.phase+=dt*2.6;if(o.type==='electric')o.active=Math.sin(o.phase)>-.18;else if(o.type==='flame')o.active=Math.sin(o.phase*1.25)>.12;}
+ worldSpawnSystem.updateObstacleAnimation(dt, obstacles);
  // Searchlight detection and squad alerting are owned by enemy perception.
  scanSearchlights({game:gameState,dt,clock:gameClock,ground:GROUND,
   getPlayerTarget:()=>({x:playerRenderX()+player.w*.5,y:player.y-45}),
@@ -314,34 +336,8 @@ function updateWorld(dt){gameClock+=dt;const kRun=!!keys.forward,kBack=!!keys.ba
   }else if(damageCooldown<=0){hurt();o.x+=o.type==='flame'?40:95;}
  }
  obstacles=obstacles.filter(o=>!o.dead);
- // Pickups
- for(const p of pickups){
-  p.bob+=dt*4;
-  const pickupBox={x:p.x,y:p.y+Math.sin(p.bob)*5,w:p.w,h:p.h};
-  if(!rectHit(pb,pickupBox))continue;
-  if(p.kind==='grenade'){
-   player.grenades=Math.min(2,player.grenades+1);notice='ГРАНАТА +1';tone(520,.12,'sine',.05);
-  }else if(p.kind==='health'){
-   player.hp=Math.min(player.maxHp,player.hp+1);notice='ЗАПАС ЗДОРОВЬЯ +1';tone(690,.2,'sine',.06);
-  }else if(p.kind==='armor'){
-   player.armor=Math.min(player.maxArmor,player.armor+35);notice='БРОНЕЖИЛЕТ +35';tone(760,.16,'triangle',.05);
-  }else if(p.kind==='weapon'){
-   if(collectWeaponPickup({weaponIndex:p.weapon,weapons,unlocked,player})){
-    weaponIndex=p.weapon;notice='ОРУЖИЕ: '+weapons[weaponIndex].name;tone(560,.12,'square',.05);
-   }
-  }else if(p.kind==='gold'||p.kind==='gold_idol'||p.kind==='gold_watch'){
-   score+=p.value||200;notice=(p.kind==='gold_idol'?'ЗОЛОТОЙ ИДОЛ':p.kind==='gold_watch'?'ЗОЛОТЫЕ ЧАСЫ':'ЗОЛОТО')+' +'+(p.value||200)+' ОЧКОВ';sfxGold();addParticles(p.x+15,p.y+15,'#f5d47b',12);
-  }else{
-   const currentWeapon=unlocked[weaponIndex]&&!player.weaponThrown?weapons[weaponIndex]:null;
-   if(currentWeapon){
-    const result=applyAmmoPickup(currentWeapon);
-    notice=weaponIndex===4?(result.added?'PANZERFAUST · +1 РАКЕТА':'БОЕЗАПАС PANZERFAUST ПОЛОН'):'БОЕПРИПАСЫ'+(result.added?' +'+result.added:'');
-   }else notice='НЕТ ОРУЖИЯ ДЛЯ ЭТИХ БОЕПРИПАСОВ';
-   tone(480,.12,'sine',.05);
-  }
-  p.gone=true;
- }
- pickups=pickups.filter(p=>!p.gone);
+ // Pickups retain their original frame position: after enemy and obstacle updates.
+ pickupSystem.update({dt,playerBox:pb});
  // Player projectiles travel along the selected aim vector.
  for(const b of bullets){
   const previous=advancePlayerProjectile(b,dt),prevX=previous.x,prevY=previous.y;
@@ -411,33 +407,7 @@ function updateWorld(dt){gameClock+=dt;const kRun=!!keys.forward,kBack=!!keys.ba
   if(struck)continue;
  }
  bullets=bullets.filter(b=>b.life>0&&b.x>-80&&b.x<W+80&&b.y>-80&&b.y<H+80);
- for(const b of enemyBullets){
-  if(b.type==='teslaPulse'){b.age+=dt;b.life-=dt;const targetX=playerBox().x+playerBox().w*.5,targetY=player.y-(player.crouch?34:54),radius=170*Math.min(1,b.age/b.maxLife),gap=Math.abs(targetX-b.x),sameFloor=Math.abs((player.floorIndex===1?GROUND-145:GROUND)-(b.floorY??GROUND))<55,blocked=segmentBlockedByWorld(b.x,b.y,targetX,targetY,b.floorY??GROUND)||segmentBlockedByCover(b.x,b.y,targetX,targetY,covers,{groundY:GROUND,floorY:b.floorY??GROUND,halfWidth:8,halfHeight:8});if(!b.hit&&sameFloor&&!blocked&&gap<radius&&gap>radius-34&&player.y>(b.floorY??GROUND)-42&&damageCooldown<=0){hurt();b.hit=true;}if(b.life<=0)b.dead=true;continue;}
-  const f=dt*60,impactFloor=b.floorY??GROUND;
-  if(b.type==='playergrenade'){
-   // A thrown grenade is not a hostile projectile: the owner cannot collide with it in-hand.
-   b.fuse-=dt;b.x+=b.vx*f;b.y+=b.vy*f;b.vy+=b.gravity*f;b.life-=dt;
-   if(b.y>=impactFloor-10){b.y=impactFloor-10;b.bounces=(b.bounces||0)+1;b.vy=-Math.abs(b.vy)*.38;b.vx*=.72;if(Math.abs(b.vy)<2.2){b.vy=0;b.vx*=.84;}}
-   if(b.fuse<=0||b.life<=0){
-    b.dead=true;const blastRadius=142;addParticles(b.x,b.y,'#f08b42',28);addParticles(b.x,b.y,'#c6b69a',18);visualFx.push({kind:'blast',x:b.x,y:b.y,life:.52,max:.52,radius:blastRadius});shake=Math.max(shake,6);flash=Math.max(flash,.07);tone(62,.24,'sawtooth',.055);
-    for(const e of enemies){if(e.dead||Math.abs((e.floorY??GROUND)-impactFloor)>68)continue;const ex=e.x+e.w*.5,ey=e.y-e.h*.48,d=Math.hypot(ex-b.x,ey-b.y);if(d<blastRadius){const damage=Math.max(1,Math.ceil(4*(1-d/blastRadius))+2);damageEnemy(e,damage,'explosion');e.stun=Math.max(e.stun,1.25);e.hit=.16;addParticles(ex,ey,'#e3b16d',8);}}
-   }
-   continue;
-  }
-  const enemyProjectilePrev={x:b.x,y:b.y};advanceEnemyProjectile(b,dt);if(b.type==='grenade'&&b.launched&&visualRand(0,1)<.7){addParticles(b.x,b.y,'#b5a18a',2);visualFx.push({kind:'muzzleSmoke',x:b.x,y:b.y,life:.22,max:.22});}
-  if(b.type==='grenade'&&b.y>=impactFloor-12){
-   b.dead=true;addParticles(b.x,impactFloor-10,'#f08b42',16);visualFx.push({kind:'blast',x:b.x,y:impactFloor-10,life:.42,max:.42,radius:90});shake=Math.max(shake,3);
-   if(Math.abs((player.x+player.w/2)-b.x)<82&&Math.abs(player.y-impactFloor)<70)hurt();continue;
-  }
-  if(b.type==='acid'&&b.y>=impactFloor-20){hazards.push({type:'acid',x:b.x-22,y:impactFloor-9,w:48,h:10,life:2.4,tick:0,floorY:impactFloor});b.dead=true;addParticles(b.x,impactFloor-11,'#a6d56d',7);continue;}
-  const br={x:b.x-(b.r||5),y:b.y-(b.r||5),w:(b.r||5)*2,h:(b.r||5)*2};
-  if(segmentBlockedByCover(enemyProjectilePrev.x,enemyProjectilePrev.y,b.x,b.y,covers,{groundY:GROUND,floorY:impactFloor,halfWidth:b.r||5,halfHeight:b.r||5})){b.dead=true;addParticles(b.x,b.y,'#c3a46c',3);continue;}
-  if(segmentBlockedByClosedDoor(b.x-b.vx*f,b.y-b.vy*f,b.x,b.y,impactFloor)){b.dead=true;addParticles(b.x,b.y,'#b7a98b',4);continue;}
-  const playerFloor=player.floorIndex===1?GROUND-145:GROUND;if(player.invuln<=0&&Math.abs(playerFloor-impactFloor)<58&&rectHit(br,pb)){b.dead=true;hurt();if(b.type==='acid')hazards.push({type:'acid',x:b.x-20,y:impactFloor-8,w:44,h:9,life:1.7,tick:0,floorY:impactFloor});}
- }
- for(const h of hazards){h.life-=dt;h.tick-=dt;if(Math.abs((h.floorY??GROUND)-player.y)<60&&h.tick<=0&&rectHit(pb,{x:h.x,y:h.y-h.h/2,w:h.w,h:h.h})&&damageCooldown<=0){hurt();h.tick=.65;}}
- hazards=hazards.filter(h=>h.life>0);
- enemyBullets=enemyBullets.filter(b=>!b.dead&&b.life>0&&b.x>-80&&b.x<W+100&&b.y>-100&&b.y<H+100);
+ enemyProjectileSystem.update(dt, pb);
  for(const p of particles){p.x+=p.vx*60*dt;p.y+=p.vy*60*dt;p.vy+=12*dt;p.life-=dt}particles=particles.filter(p=>p.life>0);for(const f of muzzleFlashes)f.life-=dt;muzzleFlashes=muzzleFlashes.filter(f=>f.life>0);for(const fx of visualFx){fx.life-=dt;if(fx.kind==='casing'){fx.x+=fx.vx*60*dt;fx.y+=fx.vy*60*dt;fx.vy+=13*dt;fx.rot+=fx.spin*dt;}else if(fx.kind==='rocketSmoke'||fx.kind==='rocketFlame'){fx.x+=(fx.vx||0)*60*dt;fx.y+=(fx.vy||0)*60*dt;fx.radius=(fx.radius||6)+dt*(fx.kind==='rocketSmoke'?18:5);}}visualFx=visualFx.filter(fx=>fx.life>0);
  hudTimer-=dt;if(hudTimer<=0){updateHud();hudTimer=.08;}
 }
@@ -455,8 +425,34 @@ function launchEnemyAttack(e){
  else if(e.type===2)tone(235,.1,'triangle',.03);
  else tone(105,.13,'sawtooth',.025);
 }
-function detonateBarrel(o){if(o.dead||o.type!=='barrel')return;o.dead=true;const cx=o.x+o.w/2,cy=GROUND-25,r=150;addParticles(cx,cy,'#ff5b32',30);addParticles(cx,cy,'#e8b56b',20);visualFx.push({kind:'blast',x:cx,y:cy,life:.55,max:.55,radius:r});shake=Math.max(shake,6);flash=Math.max(flash,.08);tone(58,.28,'sawtooth',.065);for(const e of enemies){if(e.dead||Math.abs((e.floorY??GROUND)-GROUND)>60)continue;const d=Math.hypot(e.x+e.w/2-cx,e.y-e.h*.5-cy);if(d<r){damageEnemy(e,Math.max(1,Math.ceil(4*(1-d/r))),'barrel');e.stun=Math.max(e.stun,1.1);e.hit=.18;}}for(const other of obstacles){if(other!==o&&other.type==='barrel'&&!other.dead&&Math.abs(other.x+other.w/2-cx)<r*.72)detonateBarrel(other);}if(Math.abs(player.x+player.w/2-cx)<r&&Math.abs(player.y-cy)<95)hurt();}
-function hurt(){if(damageCooldown>0||player.invuln>0)return;if(player.armor>0){player.armor=Math.max(0,player.armor-25);notice='БРОНЯ ПОГЛОТИЛА УРОН';}else player.hp--;damageCooldown=1.1;player.invuln=1.2;flash=.24;shake=8;if(navigator.vibrate)navigator.vibrate(18);tone(78,.25,'sawtooth',.08);addParticles(player.x+20,player.y-45,'#e36f65',12);if(player.hp<=0){state='gameover';showOverlay('gameover')}}
+function detonateBarrel(o){
+ if(o.dead||o.type!=='barrel')return;
+ o.dead=true;
+ const cx=o.x+o.w/2,cy=GROUND-25,r=150;
+ addParticles(cx,cy,'#ff5b32',30);addParticles(cx,cy,'#e8b56b',20);
+ visualFx.push({kind:'blast',x:cx,y:cy,life:.55,max:.55,radius:r});
+ shake=Math.max(shake,6);flash=Math.max(flash,.08);tone(58,.28,'sawtooth',.065);
+ applyBlast({x:cx,y:cy},{radius:r,floorY:GROUND,maxFloorDelta:60,maxDamage:4,minDamage:1,
+  damageType:'barrel',particleCount:0,
+  damageForTarget:hit=>Math.max(1,Math.ceil(4*hit.falloff)),
+  onTarget:({enemy})=>{enemy.stun=Math.max(enemy.stun,1.1);enemy.hit=.18;}
+ });
+ for(const other of obstacles){
+  if(other!==o&&other.type==='barrel'&&!other.dead&&Math.abs(other.x+other.w/2-cx)<r*.72)detonateBarrel(other);
+ }
+ if(Math.abs(player.x+player.w/2-cx)<r&&Math.abs(player.y-cy)<95)hurt();
+}
+function hurt(){
+  const result=applyPlayerDamage(player,{cooldown:damageCooldown,cooldownDuration:1.1,invulnerabilityDuration:1.2,armorDamage:25});
+  if(!result.applied)return;
+  damageCooldown=result.cooldown;
+  if(result.armorAbsorbed)notice='БРОНЯ ПОГЛОТИЛА УРОН';
+  flash=.24;shake=8;
+  if(navigator.vibrate)navigator.vibrate(18);
+  tone(78,.25,'sawtooth',.08);
+  addParticles(player.x+20,player.y-45,'#e36f65',12);
+  if(result.defeated){state='gameover';showOverlay('gameover')}
+}
 function getAimAngle(){
  if(keys.aimUp)return -Math.PI/2;
  if(keys.aimDown)return Math.PI/2;
@@ -470,7 +466,7 @@ function getAimAngle(){
 }
 function makeTeslaArc(x1,y1,x2,y2){const points=[{x:x1,y:y1}],segments=7;for(let i=1;i<segments;i++){const t=i/segments;points.push({x:x1+(x2-x1)*t+visualRand(-13,13),y:y1+(y2-y1)*t+visualRand(-17,17)});}points.push({x:x2,y:y2});visualFx.push({kind:'teslaArc',points,life:.17,max:.17});}
 function fireTesla(originX,originY,angle){
- const floor=player.floorIndex===1?GROUND-145:GROUND;
+ const floor=player.floorIndex===1?getBuildingFloorY(GROUND,1):GROUND;
  const candidates=enemies.filter(e=>!e.dead&&Math.abs((e.floorY??GROUND)-floor)<65).map(e=>{const tx=e.x+e.w*.5,ty=e.y-e.h*.53,dx=tx-originX,dy=ty-originY,dist=Math.hypot(dx,dy),a=Math.atan2(dy,dx),diff=Math.atan2(Math.sin(a-angle),Math.cos(a-angle)),projection=dx*Math.cos(angle)+dy*Math.sin(angle),perp=Math.abs(dx*Math.sin(angle)-dy*Math.cos(angle));return{e,tx,ty,dist,projection,perp,diff};}).filter(v=>v.dist<370&&v.projection>10&&Math.abs(v.diff)<.62&&v.perp<72&&!segmentBlockedByWorld(originX,originY,v.tx,v.ty,floor)).sort((a,b)=>a.projection-b.projection);
  const chain=[];if(candidates.length)chain.push(candidates[0]);while(chain.length<3&&chain.length<candidates.length){const lastTarget=chain[chain.length-1];const next=candidates.find(v=>!chain.some(c=>c.e===v.e)&&Math.hypot(v.tx-lastTarget.tx,v.ty-lastTarget.ty)<156&&!segmentBlockedByWorld(lastTarget.tx,lastTarget.ty,v.tx,v.ty,floor));if(!next)break;chain.push(next);}
  let from={x:originX,y:originY};if(!chain.length){const end={x:originX+Math.cos(angle)*230,y:originY+Math.sin(angle)*230};makeTeslaArc(from.x,from.y,end.x,end.y);addParticles(originX,originY,'#8deeff',5);}
@@ -497,7 +493,7 @@ function melee(){
  if(state!=='playing'||meleeCooldown>0)return;
  meleeCooldown=.58;player.meleeAnim=.34;player.meleeCooldownAnim=.34;tone(125,.08,'square',.035);
  const reach=player.facing===1?player.x+player.w:player.x-105;
- const playerFloor=player.floorIndex===1?GROUND-145:GROUND;const light=obstacles.find(o=>o.type==='searchlight'&&!o.dead&&Math.abs((o.x+o.w*.5)-(player.x+player.w*.5))<112&&Math.abs((GROUND-o.h)-playerFloor)<220);if(light){light.dead=true;score+=35;notice='ПРОЖЕКТОР РАЗБИТ УДАРОМ';addParticles(light.x+light.w*.5,GROUND-light.h+24,'#ffcf78',22);visualFx.push({kind:'blast',x:light.x+light.w*.5,y:GROUND-light.h+24,life:.42,max:.42,radius:54});tone(82,.18,'sawtooth',.05);sweepTone(260,65,.2,'triangle',.025);return;}let target=enemies.find(e=>!e.dead&&Math.abs((e.floorY??GROUND)-playerFloor)<55&&(player.facing===1?e.x>player.x+12&&e.x<reach+75:e.x<player.x-8&&e.x+e.w>reach-20));
+ const playerFloor=player.floorIndex===1?getBuildingFloorY(GROUND,1):GROUND;const light=obstacles.find(o=>o.type==='searchlight'&&!o.dead&&Math.abs((o.x+o.w*.5)-(player.x+player.w*.5))<112&&Math.abs((GROUND-o.h)-playerFloor)<220);if(light){light.dead=true;score+=35;notice='ПРОЖЕКТОР РАЗБИТ УДАРОМ';addParticles(light.x+light.w*.5,GROUND-light.h+24,'#ffcf78',22);visualFx.push({kind:'blast',x:light.x+light.w*.5,y:GROUND-light.h+24,life:.42,max:.42,radius:54});tone(82,.18,'sawtooth',.05);sweepTone(260,65,.2,'triangle',.025);return;}let target=enemies.find(e=>!e.dead&&Math.abs((e.floorY??GROUND)-playerFloor)<55&&(player.facing===1?e.x>player.x+12&&e.x<reach+75:e.x<player.x-8&&e.x+e.w>reach-20));
  if(target){if(target.type===11){const side=Math.sign((player.x+player.w*.5)-(target.x+target.w*.5))||1,back=side!==Math.sign(target.lookDir||1);damageEnemy(target,back?2:1,'melee');target.hit=.22;target.stun=back?0:.18;notice=back?'УДАР В СПИНУ UBERMUTANT · ДВОЙНОЙ УРОН':'УДАР ПО UBERMUTANT';addParticles(target.x+target.w*.5,target.y-82,back?'#ffd27a':'#b8a58a',back?12:7);if(back)visualFx.push({kind:'uberBackstab',x:target.x+target.w*.5,y:target.y-90,life:.3,max:.3});return;}if(target.type===7){const latched=target.dogState==='latched';damageEnemy(target,latched?2:1,'melee');target.stun=latched?.95:.55;target.dogState='recover';target.dogRecover=.9;target.dogLatch=0;target.dogWindup=0;target.x+=player.facing*82;target.y=target.floorY??GROUND;target.hit=.3;score+=5;notice=latched?'ОВЧАРКА ОТБРОШЕНА · ДВОЙНОЙ УРОН':'ОВЧАРКА ОТБРОШЕНА УДАРОМ';addParticles(target.x+30,target.y-30,'#c5a77b',14);tone(92,.12,'sawtooth',.045);return;}if(target.type<3){killEnemy(target,'melee');}else{target.stun=1.25;target.aim=0;target.attackPending=false;target.charging=false;target.diving=false;notice=target.type===7?'ОВЧАРКА ОГЛУШЕНА · 1,25 СЕК':'ВРАГ ОГЛУШЁН · 1,25 СЕК';addParticles(target.x+20,target.y-45,'#d1bd77',8)}}
 }
 
@@ -506,10 +502,10 @@ function throwWeapon(){
  const w=weapons[weaponIndex];
  if(state!=='playing'||weaponIndex===5||!dropEmptyWeapon({weapon:w,weaponIndex,unlocked,player,allowDrop:weaponIndex!==5}))return;
  player.throwAnim=.32;const dir=player.facing||1;
- bullets.push({x:player.x+32,y:player.y-48,vx:dir*18,vy:-1.4,angle:dir===1?0:Math.PI,w:35,h:12,damage:.5,color:'#b6bfc0',life:.7,type:0,floorY:player.floorIndex===1?GROUND-145:GROUND,thrown:true});
+ bullets.push({x:player.x+32,y:player.y-48,vx:dir*18,vy:-1.4,angle:dir===1?0:Math.PI,w:35,h:12,damage:.5,color:'#b6bfc0',life:.7,type:0,floorY:player.floorIndex===1?getBuildingFloorY(GROUND,1):GROUND,thrown:true});
  notice='ОРУЖИЕ БРОШЕНО';tone(180,.12,'triangle',.05);
 }
-function throwGrenade(){if(state!=='playing'||player.grenades<=0)return;player.grenades--;const dir=player.facing||1,handX=dir>0?player.x+player.w+5:player.x-5,handY=player.y-(player.crouch?31:52);enemyBullets.push({type:'playergrenade',x:handX,y:handY,vx:dir*9.2,vy:-10.4,gravity:.34,r:8,life:2.15,fuse:1.72,bounces:0,floorY:player.floorIndex===1?GROUND-145:GROUND});notice='ГРАНАТА БРОШЕНА · ВЗРЫВ ЧЕРЕЗ 1,7 С';tone(160,.1,'triangle',.05);tone(95,.14,'sine',.025);}
+function throwGrenade(){if(state!=='playing'||player.grenades<=0)return;player.grenades--;const dir=player.facing||1,handX=dir>0?player.x+player.w+5:player.x-5,handY=player.y-(player.crouch?31:52);enemyBullets.push({type:'playergrenade',x:handX,y:handY,vx:dir*9.2,vy:-10.4,gravity:.34,r:8,life:2.15,fuse:1.72,bounces:0,floorY:player.floorIndex===1?getBuildingFloorY(GROUND,1):GROUND});notice='ГРАНАТА БРОШЕНА · ВЗРЫВ ЧЕРЕЗ 1,7 С';tone(160,.1,'triangle',.05);tone(95,.14,'sine',.025);}
 function cycle(d){
  const next=findNextUnlockedWeapon(weaponIndex,d,unlocked);
  if(next<0){player.weaponThrown=true;notice='НЕТ ДОСТУПНОГО ОРУЖИЯ';return;}
@@ -519,7 +515,7 @@ function updateHud(){
  const snapshot=buildHudSnapshot({distance,score,player,weapon:weapons[weaponIndex],weaponIndex,grenadeLimit:2,worldSpeed,keys,hidden:isHidden(),notice});
  renderHudSnapshot(snapshot,document);
 }
-function isHidden(){const pb=playerBox(),px=pb.x+pb.w/2,py=player.y-54,pf=player.floorIndex===1?GROUND-145:GROUND;const cover=findPlayerCover(player,covers);const coverHidden=!!cover&&!player.peekState?.active&&(!!cover.high||(player.crouch&&(cover.bush||cover.h>=42)));return coverHidden||pointBlockedByClosedDoor(px,py,pf)}
+function isHidden(){const pb=playerBox(),px=pb.x+pb.w/2,py=player.y-54,pf=player.floorIndex===1?getBuildingFloorY(GROUND,1):GROUND;const cover=findPlayerCover(player,covers);const coverHidden=!!cover&&!player.peekState?.active&&(!!cover.high||(player.crouch&&(cover.bush||cover.h>=42)));return coverHidden||pointBlockedByClosedDoor(px,py,pf)}
 const rendererOptions = { ctx, game: gameState, enemyTypes, width: W, height: H, ground: GROUND, playerX: PLAYER_X, rand:visualRand, getAimAngle, getSearchlightPose, isHidden, drawUberMutantSprite };
 const worldRendererSystems = createWorldRendererSystems(rendererOptions);
 const enemyRenderer = createEnemyRenderer(rendererOptions);

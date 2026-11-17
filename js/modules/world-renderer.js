@@ -1,3 +1,4 @@
+import { BUILDING_FLOOR_SPACING } from './building-geometry.js';
 /** Coordinates independent Canvas renderers in the established draw order. */
 export function createWorldRenderer({ ctx, game, world, buildings, player, weapons, enemies, environment, effects, width = 1280, height = 720, ground = 590, rand = (a,b)=>a+Math.random()*(b-a) }) {
   const W = width, H = height, GROUND = ground;
@@ -13,7 +14,7 @@ export function createWorldRenderer({ ctx, game, world, buildings, player, weapo
     for (const obstacle of obstacles) if (obstacle.x > -100 && obstacle.x < W + 100) world.drawDynamicShadow(obstacle.x, GROUND, obstacle.w, obstacle.h * .12, .2);
     for (const cover of covers) if (cover.x > -100 && cover.x < W + 100) world.drawDynamicShadow(cover.x, GROUND, cover.w, cover.h * .15, .22);
     for (const enemy of currentEnemies) if (enemy.x > -120 && enemy.x < W + 120) world.drawDynamicShadow(enemy.x, enemy.type === 10 ? enemy.y + 38 : (enemy.floorY ?? GROUND), enemy.w, Math.max(0, (enemy.floorY ?? GROUND) - enemy.y), enemy.type === 7 ? .42 : enemy.type === 10 ? .10 : .30);
-    const playerFloor = currentPlayer.floorIndex === 1 ? GROUND - 145 : GROUND;
+    const playerFloor = currentPlayer.floorIndex === 1 ? GROUND - BUILDING_FLOOR_SPACING : GROUND;
     world.drawDynamicShadow(currentPlayer.x, playerFloor, currentPlayer.w, Math.max(0, playerFloor - currentPlayer.y), .38);
     for (const obstacle of obstacles) if (obstacle.x > -120 && obstacle.x < W + 120) environment.drawObstacle(obstacle);
     for (const cover of covers) if (cover.x > -120 && cover.x < W + 120) environment.drawCover(cover);

@@ -16,7 +16,10 @@ export function createEnemyAttackProjectiles(enemy, playerCenterX, groundY, rand
   } else if (enemy.type === 3) {
     add({type:'grenade',x:dir<0?enemy.x-40:enemy.x+enemy.w+20,y:enemy.y-50,vx:dir*10.2,vy:-4.6,gravity:.22,r:9,life:2.5,floorY,launched:true});
   } else if (enemy.type === 4) {
-    add({type:'acid',x,y:y+4,vx:dir*10.2,vy:.4,gravity:.035,r:7,life:2.2,floorY});
+    // Hunter fires a synchronized pair with a slight vertical separation.
+    for (const offset of [-8, 8]) {
+      add({type:'acid',x,y:y+4+offset,vx:dir*10.2,vy:.4+offset*.012,gravity:.035,r:7,life:2.2,floorY});
+    }
   } else if (enemy.type === 5) {
     for (const spread of [-.12,0,.12]) add({type:'energy',x,y:y+spread*80,vx:dir*13.5,vy:spread*4,r:5,life:2.1,floorY});
   } else if (enemy.type === 6) {
@@ -31,4 +34,9 @@ export function createEnemyAttackProjectiles(enemy, playerCenterX, groundY, rand
     add({type:'bullet',x:dir<0?enemy.x-12:enemy.x+enemy.w+12,y:enemy.y-48,vx:dir*random(8,10),vy:0,r:5,life:2,floorY});
   }
   return {dir, projectiles: shots};
+}
+
+/** Selects one of the hunter's two equally likely melee attacks using the gameplay RNG. */
+export function chooseHunterMeleeVariant(random = Math.random) {
+  return random() < 0.5 ? 'powerPunch' : 'classic';
 }

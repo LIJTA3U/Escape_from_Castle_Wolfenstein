@@ -13,7 +13,7 @@ export function createBuildingPopulationSystem({
     const buildingType = chooseBuildingType(random);
     const single = buildingType === 2;
     const x = width + 220;
-    const building = createBuildingBlueprint(id, x, buildingType, ground);
+    const building = createBuildingBlueprint(id, x, buildingType, ground, random);
     const w = building.w;
     const floorYs = building.floorYs;
     game.buildings.push(building);

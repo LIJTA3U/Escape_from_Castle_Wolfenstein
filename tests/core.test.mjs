@@ -120,16 +120,26 @@ test('vertical stone cover blocks enemy movement and projectiles without becomin
   assert.ok(actor.x + actor.w <= cover.x || actor.x >= cover.x + cover.w);
 });
 
-test('Hunter and dog critical zones are independently defined', () => {
+test('dog headshots follow the visible muzzle and skull, with back, torso and legs remaining body hits', () => {
   const hunter = { type: 4, x: 100, y: 590, w: 62, h: 91 };
-  const dog = { type: 7, x: 100, y: 590, w: 70, h: 64 };
-  const hunterHead = specialHeadHitbox(hunter);
-  const dogHead = specialHeadHitbox(dog);
-  assert.ok(hunterHead.x > hunter.x);
-  assert.ok(hunterHead.x + hunterHead.w < hunter.x + hunter.w);
-  assert.equal(hunterHead.y, hunter.y - hunter.h - 3);
-  assert.ok(dogHead.x >= dog.x + dog.w * 0.4);
-  assert.ok(dogHead.w < dog.w);
+  assert.ok(specialHeadHitbox(hunter).x > hunter.x);
+  assert.equal(specialHeadHitbox(hunter).y, hunter.y - hunter.h - 3);
+
+  const shotAt = (x, y) => ({ x, y, w: 4, h: 4 });
+  for (const facing of [-1, 1]) {
+    for (const state of ['approach', 'leap', 'latched', 'recover']) {
+      const dog = { type: 7, x: 100, y: state === 'leap' ? 548 : 590, w: 70, h: 64, facing, dogState: state };
+      const head = specialHeadHitbox(dog);
+      const frontShot = shotAt(head.x + head.w * .5 - 2, head.y + head.h * .5 - 2);
+      const rearShot = facing < 0 ? shotAt(dog.x + 58, dog.y - 38) : shotAt(dog.x + 8, dog.y - 38);
+      const torsoShot = shotAt(dog.x + 35, dog.y - 36);
+      const legShot = shotAt(dog.x + 35, dog.y - 10);
+      assert.equal(classifyEnemyHit(frontShot, dog), 'head', `${state}: muzzle/skull at facing ${facing}`);
+      assert.equal(classifyEnemyHit(rearShot, dog), 'body', `${state}: rear at facing ${facing}`);
+      assert.equal(classifyEnemyHit(torsoShot, dog), 'body', `${state}: torso at facing ${facing}`);
+      assert.equal(classifyEnemyHit(legShot, dog), 'body', `${state}: legs at facing ${facing}`);
+    }
+  }
 });
 
 test('enemy AI awareness and investigation use stateless module helpers', () => {

@@ -1,3 +1,4 @@
+import { BUILDING_FLOOR_SPACING, getBuildingTopY, UPPER_STOREY_CLEARANCE } from './building-geometry.js';
 /**
  * Deterministic building blueprints.
  * This module owns architectural geometry and safe local placement points only.
@@ -67,7 +68,7 @@ function buildDoors(type, width) {
       { x: 260, floor: 0, open: false },
       { x: 525, floor: 0, open: false },
       { x: 390, floor: 1, open: false },
-      { x: width - 62, floor: 1, outer: true, open: false }
+      { x: width - 62, floor: 0, outer: true, open: false }
     ];
   }
   if (type === 4) {
@@ -76,7 +77,7 @@ function buildDoors(type, width) {
       { x: 320, floor: 0, open: false },
       { x: 685, floor: 0, open: false },
       { x: 472, floor: 1, open: false },
-      { x: width - 66, floor: 1, outer: true, open: false }
+      { x: width - 66, floor: 0, outer: true, open: false }
     ];
   }
   return [
@@ -84,7 +85,7 @@ function buildDoors(type, width) {
     { x: 286, floor: 0, open: false },
     { x: 566, floor: 0, open: false },
     { x: 410, floor: 1, open: false },
-    { x: width - 65, floor: 1, outer: true, open: false }
+    { x: width - 65, floor: 0, outer: true, open: false }
   ];
 }
 
@@ -97,12 +98,12 @@ function decorFor(type) {
 }
 
 /** Returns a blueprint for archetypes 0..4; unknown values safely map to barracks. */
-export function createBuildingBlueprint(id, x, buildingType, ground) {
+export function createBuildingBlueprint(id, x, buildingType, ground, random = Math.random) {
   const type = Number.isInteger(buildingType) && ARCHETYPES[buildingType] ? buildingType : 0;
   const archetype = ARCHETYPES[type];
   const width = archetype.width;
   const singleStorey = archetype.singleStorey;
-  const upperFloor = ground - 145;
+  const upperFloor = ground - BUILDING_FLOOR_SPACING;
   const stair = type === 3
     ? { offset: 244, start: 172, end: 316 }
     : type === 4
@@ -121,12 +122,16 @@ export function createBuildingBlueprint(id, x, buildingType, ground) {
         ? [{ x: 585, floor: 1, room: 'CRYPT' }]
         : [{ x: type === 1 ? 745 : 690, floor: 1, room: '05' }];
 
+  const roofGargoyleChance = singleStorey ? 0 : type === 3 ? 1 : 0.35 * 1.4;
+  const roofGargoyles = !singleStorey && Number(random()) < roofGargoyleChance
+    ? [{ x: 34, w: 54, h: 48 }, { x: width - 88, w: 54, h: 48 }] : [];
+
   return {
     id,
     x,
     w: width,
     floorYs: singleStorey ? [ground] : [ground, upperFloor],
-    top: singleStorey ? ground - 205 : ground - (type === 3 ? 300 : type === 4 ? 286 : 278),
+    top: getBuildingTopY(ground, singleStorey ? 0 : 1),
     stairOffset: stair.offset,
     stairStart: stair.start,
     stairEnd: stair.end,
@@ -140,6 +145,9 @@ export function createBuildingBlueprint(id, x, buildingType, ground) {
     rewarded: false,
     rooms: buildRooms(type, width),
     doors: buildDoors(type, width),
+    // Gothic chapels always carry roof gargoyles; other multi-storey buildings use a 49% roll (+40% relative to the 35% baseline).
+    roofGargoyleChance,
+    roofGargoyles,
     lowerDividers,
     upperDividers,
     chestSlots,
@@ -150,7 +158,8 @@ export function createBuildingBlueprint(id, x, buildingType, ground) {
       upperFloorThickness: 12,
       stairWidth: stair.end - stair.start,
       ladderOffset,
-      floorHeight: singleStorey ? null : ground - upperFloor
+      floorHeight: singleStorey ? null : BUILDING_FLOOR_SPACING,
+      upperStoreyClearance: singleStorey ? null : UPPER_STOREY_CLEARANCE
     }
   };
 }
