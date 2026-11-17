@@ -1,0 +1,207 @@
+/** Canvas-only renderer. It reads the live game view and owns no gameplay state. */
+export function createEnvironmentRenderer({ ctx: canvasContext, game, width = 1280, height = 720, ground = 590, playerX = 210, documentRef = globalThis.document, rand = (a,b)=>a+Math.random()*(b-a), getAimAngle = ()=>0, getSearchlightPose = null, isHidden = ()=>false, drawUberMutantSprite = null }) {
+  let ctx = canvasContext;
+  const W = width, H = height, GROUND = ground, PLAYER_X = playerX;
+  const document = documentRef;
+  let player;
+  let enemies;
+  let covers;
+  let obstacles;
+  let pickups;
+  let bullets;
+  let enemyBullets;
+  let hazards;
+  let particles;
+  let muzzleFlashes;
+  let visualFx;
+  let drops;
+  let buildings;
+  let unlocked;
+  let weapons;
+  let weaponIndex;
+  let gameClock;
+  let distance;
+  let score;
+  let worldSpeed;
+  let worldOffset;
+  let runCharge;
+  let spawnTimer;
+  let coverTimer;
+  let healthNext;
+  let flash;
+  let shake;
+  let notice;
+  let state;
+  let mouseAim;
+  let mouseAimActive;
+  let backgroundCanvas = null;
+  const sync = () => {
+    player = game.player;
+    enemies = game.enemies;
+    covers = game.covers;
+    obstacles = game.obstacles;
+    pickups = game.pickups;
+    bullets = game.bullets;
+    enemyBullets = game.enemyBullets;
+    hazards = game.hazards;
+    particles = game.particles;
+    muzzleFlashes = game.muzzleFlashes;
+    visualFx = game.visualFx;
+    drops = game.drops;
+    buildings = game.buildings;
+    unlocked = game.unlocked;
+    weapons = game.weapons;
+    weaponIndex = game.weaponIndex;
+    gameClock = game.gameClock;
+    distance = game.distance;
+    score = game.score;
+    worldSpeed = game.worldSpeed;
+    worldOffset = game.worldOffset;
+    runCharge = game.runCharge;
+    spawnTimer = game.spawnTimer;
+    coverTimer = game.coverTimer;
+    healthNext = game.healthNext;
+    flash = game.flash;
+    shake = game.shake;
+    notice = game.notice;
+    state = game.state;
+    mouseAim = game.mouseAim;
+    mouseAimActive = game.mouseAimActive;
+  };
+
+function drawCover(c){const y=GROUND-c.h;ctx.save();
+ if(c.type==='gothic_column'){
+  // Former world obstacle: now a non-jump-blocking stone cover object.
+  ctx.fillStyle='#343b3c';ctx.fillRect(c.x+10,y+24,c.w-20,c.h-30);
+  ctx.fillStyle='#68716d';ctx.fillRect(c.x+4,y+15,c.w-8,15);ctx.fillRect(c.x,y+4,c.w,15);ctx.fillRect(c.x+6,GROUND-19,c.w-12,19);
+  ctx.fillStyle='#8f9487';for(let k=0;k<3;k++)ctx.fillRect(c.x+17+k*10,y+28,3,c.h-58);
+  ctx.fillStyle='#292f31';ctx.fillRect(c.x+22,y+43,4,c.h-73);ctx.fillRect(c.x+33,y+43,4,c.h-73);
+  ctx.strokeStyle='#a7a58f';ctx.lineWidth=1.5;ctx.strokeRect(c.x+5,y+5,c.w-10,8);
+  ctx.fillStyle='#d0b46d';ctx.beginPath();ctx.arc(c.x+c.w/2,y+31,3,0,Math.PI*2);ctx.fill();
+ }else if(c.type==='reliquary_arch'){
+  ctx.fillStyle='#343c3f';ctx.fillRect(c.x+5,y+56,22,c.h-56);ctx.fillRect(c.x+c.w-27,y+56,22,c.h-56);
+  ctx.fillStyle='#69746f';ctx.fillRect(c.x,y+45,33,15);ctx.fillRect(c.x+c.w-33,y+45,33,15);
+  ctx.beginPath();ctx.moveTo(c.x+16,y+58);ctx.lineTo(c.x+16,y+45);ctx.quadraticCurveTo(c.x+c.w/2,y-18,c.x+c.w-16,y+45);ctx.lineTo(c.x+c.w-16,y+58);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#131c20';ctx.beginPath();ctx.moveTo(c.x+34,GROUND);ctx.lineTo(c.x+34,y+57);ctx.quadraticCurveTo(c.x+c.w/2,y+6,c.x+c.w-34,y+57);ctx.lineTo(c.x+c.w-34,GROUND);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='#8d958b';ctx.lineWidth=2;for(let gx=c.x+45;gx<c.x+c.w-36;gx+=13){ctx.beginPath();ctx.moveTo(gx,y+75);ctx.lineTo(gx,GROUND-3);ctx.stroke();}
+  ctx.strokeStyle='#b58c4c';ctx.beginPath();ctx.moveTo(c.x+38,y+116);ctx.lineTo(c.x+c.w-38,y+116);ctx.stroke();
+ }else if(c.bunker){ctx.fillStyle='#59625b';ctx.fillRect(c.x,y+13,c.w,c.h-13);ctx.fillStyle='#737e72';ctx.beginPath();ctx.moveTo(c.x-8,y+17);ctx.lineTo(c.x+8,y+5);ctx.lineTo(c.x+c.w-8,y+5);ctx.lineTo(c.x+c.w+8,y+17);ctx.closePath();ctx.fill();ctx.fillStyle='#171f20';ctx.fillRect(c.x+12,y+25,c.w-24,24);ctx.fillStyle='#a1a18c';ctx.fillRect(c.x+4,y+13,c.w-8,4);ctx.fillStyle='#3d4742';ctx.fillRect(c.x+15,GROUND-9,c.w-30,9);ctx.fillStyle='#202a27';ctx.fillRect(c.x+12,y+22,c.w-24,3);ctx.fillRect(c.x+12,y+48,c.w-24,3);}
+ else if(c.bush){
+  // A tall, irregular hedge of overlapping leaf masses; no box frame or rectangular backing.
+  ctx.fillStyle='#1d2b25';ctx.beginPath();ctx.ellipse(c.x+c.w*.5,GROUND-17,c.w*.52,18,0,0,Math.PI*2);ctx.fill();
+  const dark=[[-2,42,21],[18,29,24],[38,40,23],[58,25,25],[78,39,22],[96,31,18]];
+  ctx.fillStyle='#293a2e';for(const [dx,cy,r] of dark){ctx.beginPath();ctx.arc(c.x+dx,GROUND-cy,r,0,Math.PI*2);ctx.fill();}
+  ctx.fillStyle='#4a6245';const leaves=[[5,52,14],[24,52,16],[45,58,15],[66,49,17],[86,53,14],[104,44,12],[35,36,14],[72,34,15]];
+  for(const [dx,cy,r] of leaves){ctx.beginPath();ctx.arc(c.x+dx,GROUND-cy,r,0,Math.PI*2);ctx.fill();}
+  ctx.fillStyle='#71805a';for(let i=0;i<10;i++){const lx=c.x+5+(i*19)%86,ly=GROUND-43-(i%3)*8;ctx.beginPath();ctx.ellipse(lx,ly,4,8,(i%2?-.6:.6),0,Math.PI*2);ctx.fill();}
+  ctx.strokeStyle='#87956a';ctx.lineWidth=1.5;ctx.globalAlpha=.7;for(let i=0;i<5;i++){ctx.beginPath();ctx.moveTo(c.x+12+i*17,GROUND-8);ctx.quadraticCurveTo(c.x+7+i*17,GROUND-25,c.x+15+i*17,GROUND-39);ctx.stroke();}ctx.globalAlpha=1;
+ }
+ else{ctx.fillStyle=c.high?'#58636a':'#75684f';ctx.fillRect(c.x,y,c.w,c.h);ctx.fillStyle=c.high?'#879197':'#a28d68';ctx.fillRect(c.x,y,c.w,7);ctx.fillStyle='#303a3e';for(let xx=c.x+12;xx<c.x+c.w-5;xx+=25)ctx.fillRect(xx,y+14,4,c.h-18);}
+ if(!c.bush&&!c.bunker&&!c.type){ctx.strokeStyle='#a9b0ab';ctx.globalAlpha=.16;ctx.beginPath();ctx.moveTo(c.x+4,y+1);ctx.lineTo(c.x+c.w-4,y+1);ctx.moveTo(c.x+4,GROUND-2);ctx.lineTo(c.x+c.w-4,GROUND-2);ctx.stroke();}ctx.restore();}
+
+function drawObstacle(o){
+ const x=o.x,y=GROUND-o.h;ctx.save();
+ if(o.type==='barrel'){
+  ctx.fillStyle='#8f302b';ctx.fillRect(x,y,o.w,o.h);ctx.fillStyle='#d0b5a0';ctx.fillRect(x,y+9,o.w,6);ctx.fillRect(x,GROUND-12,o.w,5);ctx.fillStyle='#542523';ctx.fillRect(x+7,y+16,o.w-14,24);ctx.fillStyle='#f0d0a5';ctx.font='bold 9px Consolas';ctx.textAlign='center';ctx.fillText('TNT',x+o.w/2,y+32);ctx.fillStyle='#e2a08a';ctx.fillRect(x+5,y+3,5,5);ctx.fillRect(x+o.w-10,y+3,5,5);
+ }else if(o.type==='debris'){
+  ctx.fillStyle='#77746a';ctx.fillRect(x,y,o.w,o.h);ctx.fillStyle='#9a9384';ctx.fillRect(x+8,y+5,o.w-16,5);ctx.fillStyle='#4c5353';ctx.beginPath();ctx.moveTo(x+8,y+o.h);ctx.lineTo(x+25,y+4);ctx.lineTo(x+39,y+o.h);ctx.fill();
+ }else if(o.type==='barbed'){
+  ctx.fillStyle='#4d5350';ctx.fillRect(x+5,y+18,o.w-10,5);ctx.fillRect(x+8,y+4,5,o.h-4);ctx.fillRect(x+o.w-13,y+4,5,o.h-4);ctx.strokeStyle='#a3aaa2';ctx.lineWidth=2;ctx.beginPath();for(let px=x+4;px<x+o.w-4;px+=13){ctx.moveTo(px,y+7);ctx.lineTo(px+13,y+o.h-6);ctx.moveTo(px,y+o.h-6);ctx.lineTo(px+13,y+7);}ctx.stroke();ctx.fillStyle='#737a73';ctx.fillRect(x+3,GROUND-4,o.w-6,4);
+ }else if(o.type==='mine'){
+  ctx.fillStyle='#35413c';ctx.beginPath();ctx.ellipse(x+o.w/2,GROUND-10,o.w*.48,11,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#69796b';ctx.fillRect(x+7,GROUND-21,o.w-14,10);ctx.fillStyle=o.triggered?'#ff6f4c':Math.sin(o.phase*5)>0?'#f3bd64':'#4f5d4f';ctx.fillRect(x+o.w/2-4,GROUND-23,8,4);ctx.strokeStyle='#242c2a';ctx.strokeRect(x+7,GROUND-21,o.w-14,10);
+ }else if(o.type==='electric'){
+  ctx.fillStyle='#303a40';ctx.fillRect(x,y,8,o.h);ctx.fillRect(x+o.w-8,y,8,o.h);ctx.fillStyle='#59666b';ctx.fillRect(x+8,y+5,o.w-16,7);ctx.fillRect(x+8,GROUND-12,o.w-16,7);ctx.strokeStyle=o.active?'#71d8ed':'#617077';ctx.lineWidth=3;ctx.beginPath();for(let yy=y+12;yy<GROUND-9;yy+=18){ctx.moveTo(x+9,yy);ctx.lineTo(x+o.w/2+(Math.sin(o.phase*8+yy)*9),yy+8);ctx.lineTo(x+o.w-9,yy+14);}ctx.stroke();if(o.active){ctx.fillStyle='#d8fbff';ctx.fillRect(x+o.w/2-2,y+o.h*.45,4,4);}
+ }else if(o.type==='concrete'){
+  ctx.fillStyle='#535c5c';ctx.fillRect(x,y,o.w,o.h);ctx.fillStyle='#7e8884';ctx.fillRect(x+5,y+6,o.w-10,8);ctx.fillStyle='#394445';ctx.fillRect(x+8,y+24,12,o.h-28);ctx.fillRect(x+o.w-21,y+24,12,o.h-28);ctx.strokeStyle='#a2a9a0';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+8,y+40);ctx.lineTo(x+o.w-8,y+54);ctx.moveTo(x+10,y+70);ctx.lineTo(x+o.w-17,y+86);ctx.stroke();
+ }else if(o.type==='flame'){
+  ctx.fillStyle='#343c3e';ctx.fillRect(x+5,GROUND-16,o.w-10,14);ctx.fillStyle='#777c75';ctx.fillRect(x+11,GROUND-25,o.w-22,9);ctx.fillStyle='#282f31';ctx.fillRect(x+o.w/2-7,GROUND-32,14,8);
+  if(o.active){ctx.fillStyle='#bf542b';ctx.beginPath();ctx.moveTo(x+10,GROUND-27);ctx.quadraticCurveTo(x+2,GROUND-72,x+o.w*.38,GROUND-93);ctx.quadraticCurveTo(x+o.w*.46,GROUND-60,x+o.w*.52,GROUND-104);ctx.quadraticCurveTo(x+o.w*.82,GROUND-67,x+o.w-8,GROUND-27);ctx.closePath();ctx.fill();ctx.fillStyle='#f7b653';ctx.beginPath();ctx.moveTo(x+20,GROUND-25);ctx.quadraticCurveTo(x+20,GROUND-62,x+o.w*.53,GROUND-75);ctx.quadraticCurveTo(x+o.w*.78,GROUND-45,x+o.w-17,GROUND-25);ctx.closePath();ctx.fill();}
+ }else if(o.type==='sandbag'){
+  // Low military sandbag barricade: staggered olive canvas sacks with seams and dirt.
+  for(let row=0;row<2;row++)for(let j=0;j<5;j++){
+   const sx=x+4+j*21+(row%2)*9,sy=GROUND-20-row*17;
+   ctx.fillStyle=row===0?'#77745a':'#625f4b';ctx.beginPath();ctx.roundRect(sx,sy,25,17,7);ctx.fill();
+   ctx.strokeStyle='#aaa184';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(sx+5,sy+5);ctx.quadraticCurveTo(sx+12,sy+1,sx+20,sy+5);ctx.stroke();
+   ctx.fillStyle='#494b3d';ctx.fillRect(sx+3,sy+13,19,2);
+  }
+ }else if(o.type==='pillar'){ctx.fillStyle='#343e42';ctx.fillRect(x+8,y,o.w-16,o.h);ctx.fillStyle='#7b8580';ctx.fillRect(x,y+5,o.w,12);ctx.fillRect(x+4,GROUND-10,o.w-8,10);ctx.fillStyle='#20292d';ctx.fillRect(x+17,y+25,14,o.h-40);ctx.strokeStyle='#9da69e';ctx.lineWidth=2;ctx.strokeRect(x+8,y,o.w-16,o.h);
+   }else if(o.type==='gothic_column'){
+  // Freestanding carved limestone pier with a fluted shaft and a weathered capital.
+  ctx.fillStyle='#343b3c';ctx.fillRect(x+10,y+24,o.w-20,o.h-30);
+  ctx.fillStyle='#68716d';ctx.fillRect(x+4,y+15,o.w-8,15);ctx.fillRect(x,y+4,o.w,15);ctx.fillRect(x+6,GROUND-19,o.w-12,19);
+  ctx.fillStyle='#8f9487';for(let k=0;k<3;k++)ctx.fillRect(x+17+k*10,y+28,3,o.h-58);
+  ctx.fillStyle='#292f31';ctx.fillRect(x+22,y+43,4,o.h-73);ctx.fillRect(x+33,y+43,4,o.h-73);
+  ctx.strokeStyle='#a7a58f';ctx.lineWidth=1.5;ctx.strokeRect(x+5,y+5,o.w-10,8);
+  ctx.fillStyle='#d0b46d';ctx.beginPath();ctx.arc(x+o.w/2,y+31,3,0,Math.PI*2);ctx.fill();
+ }else if(o.type==='reliquary_arch'){
+  // Ornamental but solid stone portal with an iron grille in the central opening.
+  ctx.fillStyle='#343c3f';ctx.fillRect(x+5,y+56,22,o.h-56);ctx.fillRect(x+o.w-27,y+56,22,o.h-56);
+  ctx.fillStyle='#69746f';ctx.fillRect(x,y+45,33,15);ctx.fillRect(x+o.w-33,y+45,33,15);
+  ctx.beginPath();ctx.moveTo(x+16,y+58);ctx.lineTo(x+16,y+45);ctx.quadraticCurveTo(x+o.w/2,y-18,x+o.w-16,y+45);ctx.lineTo(x+o.w-16,y+58);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#131c20';ctx.beginPath();ctx.moveTo(x+34,y+GROUND-y);ctx.lineTo(x+34,y+57);ctx.quadraticCurveTo(x+o.w/2,y+6,x+o.w-34,y+57);ctx.lineTo(x+o.w-34,GROUND-y);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='#b1a184';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x+o.w/2,y+25);ctx.lineTo(x+o.w/2,GROUND);ctx.stroke();
+  ctx.strokeStyle='#8d958b';ctx.lineWidth=2;for(let gx=x+45;gx<x+o.w-36;gx+=13){ctx.beginPath();ctx.moveTo(gx,y+75);ctx.lineTo(gx,GROUND-3);ctx.stroke();}
+  ctx.strokeStyle='#b58c4c';ctx.beginPath();ctx.moveTo(x+38,y+116);ctx.lineTo(x+o.w-38,y+116);ctx.stroke();
+  ctx.fillStyle='#c0a56b';ctx.fillRect(x+o.w/2-4,y+46,8,17);
+}else if(o.type==='searchlight'){ctx.fillStyle='#28353a';ctx.fillRect(x+24,y+24,10,o.h-24);ctx.fillStyle='#68767a';ctx.fillRect(x+14,y+55,30,8);ctx.strokeStyle='#8d9998';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(x+29,y+58);ctx.lineTo(x+8,GROUND-4);ctx.moveTo(x+29,y+58);ctx.lineTo(x+49,GROUND-4);ctx.stroke();ctx.fillStyle='#1b2429';ctx.beginPath();ctx.roundRect(x+4,y+3,50,31,6);ctx.fill();ctx.fillStyle='#98a9a5';ctx.fillRect(x+11,y+10,36,5);ctx.fillStyle='#d6d5b0';ctx.beginPath();ctx.ellipse(x+29,y+22,15,9,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#f2d98b';ctx.globalAlpha=.22+.1*Math.sin(o.phase*2);ctx.beginPath();ctx.moveTo(x+17,y+31);ctx.lineTo(x-90,GROUND);ctx.lineTo(x+140,GROUND);ctx.closePath();ctx.fill();ctx.globalAlpha=1;
+  }else if(o.type==='stone_sentinel'){
+   // Castle gargoyle: crouched stone beast with horns, snarling face and clawed forelimbs (not a bat).
+   ctx.fillStyle='#303a3b';ctx.beginPath();ctx.ellipse(x+o.w*.52,GROUND-24,39,19,0,0,Math.PI*2);ctx.fill();
+   ctx.fillStyle='#56615d';ctx.beginPath();ctx.moveTo(x+22,GROUND-30);ctx.lineTo(x+26,GROUND-61);ctx.lineTo(x+42,GROUND-78);ctx.lineTo(x+62,GROUND-68);ctx.lineTo(x+77,GROUND-43);ctx.lineTo(x+67,GROUND-25);ctx.closePath();ctx.fill();
+   ctx.fillStyle='#737c72';ctx.beginPath();ctx.moveTo(x+43,GROUND-66);ctx.lineTo(x+52,GROUND-91);ctx.lineTo(x+57,GROUND-69);ctx.lineTo(x+71,GROUND-86);ctx.lineTo(x+69,GROUND-57);ctx.closePath();ctx.fill();
+   ctx.fillStyle='#242d30';ctx.beginPath();ctx.moveTo(x+52,GROUND-55);ctx.lineTo(x+78,GROUND-49);ctx.lineTo(x+70,GROUND-34);ctx.lineTo(x+48,GROUND-36);ctx.closePath();ctx.fill();
+   ctx.fillStyle='#e5b66c';ctx.fillRect(x+57,GROUND-51,5,4);ctx.fillRect(x+69,GROUND-50,4,4);
+   ctx.strokeStyle='#8b9588';ctx.lineWidth=5;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x+35,GROUND-36);ctx.lineTo(x+20,GROUND-14);ctx.lineTo(x+10,GROUND-12);ctx.moveTo(x+69,GROUND-36);ctx.lineTo(x+83,GROUND-15);ctx.lineTo(x+94,GROUND-13);ctx.stroke();
+   ctx.fillStyle='#9aa295';for(const cx of [x+9,x+20,x+84,x+95]){ctx.beginPath();ctx.moveTo(cx-3,GROUND-12);ctx.lineTo(cx+1,GROUND-22);ctx.lineTo(cx+4,GROUND-11);ctx.closePath();ctx.fill();}
+   ctx.fillStyle='#414c4b';ctx.fillRect(x+5,GROUND-7,o.w-10,7);
+  }else if(o.type==='signal_mast'){ctx.strokeStyle='#59686b';ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(x+o.w/2,y+12);ctx.lineTo(x+5,GROUND-4);ctx.moveTo(x+o.w/2,y+12);ctx.lineTo(x+o.w-5,GROUND-4);ctx.stroke();ctx.strokeStyle='#a1aaa2';ctx.lineWidth=2.5;ctx.beginPath();for(let yy=y+28;yy<GROUND-4;yy+=24){ctx.moveTo(x+8,yy);ctx.lineTo(x+o.w-8,yy+22);ctx.moveTo(x+o.w-8,yy);ctx.lineTo(x+8,yy+22);}ctx.moveTo(x+o.w/2,y+4);ctx.lineTo(x+o.w/2,y-18);ctx.stroke();ctx.fillStyle='#344349';ctx.fillRect(x+6,y+25,o.w-12,8);ctx.fillStyle=Math.sin(o.phase*5)>0?'#f17b66':'#8d383b';ctx.beginPath();ctx.arc(x+o.w/2,y+2,5,0,Math.PI*2);ctx.fill();ctx.fillStyle='#77847e';ctx.fillRect(x-4,GROUND-7,o.w+8,7);
+  }else if(o.type==='halftrack'){
+   // Wrecked open-top German half-track: front wheels, rear continuous tracks and angular troop hull.
+   ctx.fillStyle='#202827';ctx.beginPath();ctx.roundRect(x+42,GROUND-26,86,22,9);ctx.fill();
+   ctx.strokeStyle='#788078';ctx.lineWidth=4;ctx.beginPath();ctx.roundRect(x+43,GROUND-29,84,25,9);ctx.stroke();
+   for(let wx=x+52;wx<x+122;wx+=14){ctx.fillStyle='#414b48';ctx.beginPath();ctx.arc(wx,GROUND-16,6,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#92998d';ctx.lineWidth=1.5;ctx.stroke();}
+   ctx.fillStyle='#4e5c4c';ctx.beginPath();ctx.moveTo(x+12,GROUND-30);ctx.lineTo(x+20,GROUND-55);ctx.lineTo(x+42,GROUND-65);ctx.lineTo(x+118,GROUND-61);ctx.lineTo(x+137,GROUND-36);ctx.lineTo(x+131,GROUND-27);ctx.closePath();ctx.fill();
+   ctx.fillStyle='#788477';ctx.beginPath();ctx.moveTo(x+20,GROUND-53);ctx.lineTo(x+43,GROUND-62);ctx.lineTo(x+114,GROUND-58);ctx.lineTo(x+128,GROUND-38);ctx.lineTo(x+32,GROUND-40);ctx.closePath();ctx.fill();
+   ctx.fillStyle='#222d2c';ctx.fillRect(x+48,GROUND-56,51,15);ctx.fillStyle='#303b36';ctx.fillRect(x+54,GROUND-53,38,9);
+   ctx.fillStyle='#20282a';ctx.beginPath();ctx.arc(x+26,GROUND-24,11,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#90978a';ctx.lineWidth=3;ctx.stroke();
+   ctx.fillStyle='#9b8b68';ctx.fillRect(x+8,GROUND-38,14,4);ctx.fillRect(x+113,GROUND-46,13,4);
+   ctx.strokeStyle='#b9a17a';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+72,GROUND-58);ctx.lineTo(x+83,GROUND-74);ctx.lineTo(x+91,GROUND-60);ctx.stroke();
+   ctx.fillStyle='#a7a293';ctx.globalAlpha=.3+.16*Math.sin(o.phase*3);ctx.beginPath();ctx.arc(x+91,GROUND-77,9,0,Math.PI*2);ctx.arc(x+103,GROUND-85,12,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;
+    }else if(o.type==='bypass_route'){const py=o.platformY,pulse=.5+.5*Math.sin(o.phase*2);
+   // A continuous elevated steel service gantry with visible access ramps at both ends.
+   ctx.fillStyle='#1a2429';ctx.fillRect(x+4,py+14,o.w-8,GROUND-py-12);ctx.fillStyle='#354247';ctx.fillRect(x+2,py+5,o.w-4,12);ctx.fillStyle='#77827d';ctx.fillRect(x,py,o.w,7);ctx.fillStyle='#a28b59';ctx.fillRect(x+5,py+7,o.w-10,2);ctx.fillStyle='#202b30';ctx.fillRect(x+8,py+9,o.w-16,7);ctx.strokeStyle='#aeb6a6';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+4,py-1);ctx.lineTo(x+4,py-15);ctx.moveTo(x+o.w-4,py-1);ctx.lineTo(x+o.w-4,py-15);ctx.stroke();
+   for(let sx=x+18;sx<x+o.w-12;sx+=42){ctx.fillStyle='#4b5858';ctx.fillRect(sx,py+18,7,GROUND-py-18);ctx.fillStyle='#929b8e';ctx.fillRect(sx-3,py+18,13,3);}
+   // Stair-step approaches make the safe path legible before the obstacle reaches the player.
+   for(let side=0;side<2;side++){const bx=side?x+o.w-90:x;for(let i=0;i<6;i++){const sy=side?py+i*24:GROUND-(i+1)*24;const sx=side?bx+i*15:bx+i*15;ctx.fillStyle=i%2?'#3b484a':'#596663';ctx.fillRect(sx,sy,18,7);ctx.fillStyle='#9b9b88';ctx.fillRect(sx,sy,18,2);}}
+   ctx.fillStyle=`rgba(113,229,236,${.5+.25*pulse})`;for(let sx=x+35;sx<x+o.w-25;sx+=90){ctx.fillRect(sx,py+3,24,2);}
+  }else if(o.type==='bonus_platform'){const py=o.platformY,pulse=.5+.5*Math.sin(o.phase*2.2); 
+   // Floating Wehrmacht-era service gantry: riveted steel, field-paint and Veil power cell.
+   ctx.fillStyle='#11191e';ctx.fillRect(x-3,py+17,o.w+6,10);ctx.fillStyle='#303b40';ctx.fillRect(x,py+2,o.w,17);ctx.fillStyle='#66716e';ctx.fillRect(x+3,py,o.w-6,5);ctx.fillStyle='#46534f';ctx.fillRect(x+5,py+6,o.w-10,7);ctx.fillStyle='#222d31';ctx.fillRect(x+7,py+14,o.w-14,7);
+   ctx.fillStyle='#a48b56';ctx.fillRect(x+7,py+3,o.w-14,2);ctx.fillStyle='#1d2528';ctx.fillRect(x+12,py+8,34,7);ctx.fillRect(x+o.w-46,py+8,34,7);
+   ctx.fillStyle='#c2a15f';for(let bx=x+9;bx<x+o.w-8;bx+=18){ctx.beginPath();ctx.arc(bx,py+5,1.4,0,Math.PI*2);ctx.fill();}
+   ctx.fillStyle='#202b30';ctx.fillRect(x+o.w*.5-14,py-3,28,13);ctx.fillStyle=`rgba(111,216,218,${.55+.28*pulse})`;ctx.fillRect(x+o.w*.5-8,py-1,16,8);ctx.fillStyle='#d4e6dc';ctx.fillRect(x+o.w*.5-3,py+1,6,4);
+   ctx.strokeStyle='#b9a16b';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+o.w*.5-12,py+8);ctx.lineTo(x+o.w*.5-21,py+18);ctx.moveTo(x+o.w*.5+12,py+8);ctx.lineTo(x+o.w*.5+21,py+18);ctx.stroke();
+   ctx.fillStyle='#d0b06e';for(const sx of [x+4,x+o.w-8]){ctx.fillRect(sx,py+18,4,8);ctx.fillStyle='#303b40';ctx.fillRect(sx-3,py+24,10,3);}
+   ctx.globalAlpha=.16+.12*pulse;ctx.fillStyle='#8ffaff';ctx.fillRect(x+o.w*.5-18,py-7,36,4);ctx.globalAlpha=1;
+
+  }else if(o.type==='caltrops'){ctx.fillStyle='#59615e';for(let cx=x+3;cx<x+o.w;cx+=17){ctx.beginPath();ctx.moveTo(cx,GROUND);ctx.lineTo(cx+8,GROUND-20);ctx.lineTo(cx+15,GROUND);ctx.closePath();ctx.fill();}ctx.fillStyle='#9ca39a';ctx.fillRect(x,GROUND-3,o.w,3);
+  }else if(o.type==='overhang'){
+  ctx.fillStyle='#3a4142';ctx.fillRect(x,GROUND-150,o.w,13);ctx.fillStyle='#6d7772';ctx.fillRect(x+5,GROUND-155,o.w-10,6);ctx.fillStyle='#9b9f93';for(let sx=x+9;sx<x+o.w-8;sx+=16){ctx.beginPath();ctx.moveTo(sx,GROUND-137);ctx.lineTo(sx+7,GROUND-112);ctx.lineTo(sx+14,GROUND-137);ctx.closePath();ctx.fill();}ctx.fillStyle='#252c2c';ctx.fillRect(x+2,GROUND-165,8,18);ctx.fillRect(x+o.w-10,GROUND-165,8,18);
+ }
+ ctx.restore();
+}
+
+function drawEnemyHazards(){
+ for(const h of hazards){ctx.save();ctx.globalAlpha=Math.min(.68,h.life<.5?h.life*1.3:.68);ctx.fillStyle='#9fce63';ctx.beginPath();ctx.ellipse(h.x+h.w/2,h.y,h.w/2,h.h/2,0,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#dcf0a1';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(h.x+7,h.y);ctx.lineTo(h.x+h.w-8,h.y-1);ctx.stroke();ctx.restore();}
+}
+
+function drawPickup(p){
+ const y=p.y+Math.sin(p.bob)*4;ctx.save();
+ const color=p.kind==='health'?'#64c79e':p.kind==='armor'?'#80a9b8':p.kind==='weapon'?'#d3a74f':(p.kind==='gold'||p.kind==='gold_idol'||p.kind==='gold_watch')?'#f1c75d':p.kind==='grenade'?'#8d9b65':'#629bd0';ctx.fillStyle=color;ctx.fillRect(p.x,y,p.w,p.h);ctx.fillStyle='#14232a';
+ if(p.kind==='gold_idol'){ctx.fillStyle='#f6d06b';ctx.beginPath();ctx.moveTo(p.x+15,y+2);ctx.lineTo(p.x+23,y+11);ctx.lineTo(p.x+20,y+24);ctx.lineTo(p.x+10,y+24);ctx.lineTo(p.x+7,y+11);ctx.closePath();ctx.fill();ctx.fillStyle='#9a6927';ctx.fillRect(p.x+11,y+9,8,4);ctx.fillStyle='#fff0a5';ctx.fillRect(p.x+13,y+4,4,5);ctx.fillStyle='#8a6127';ctx.fillRect(p.x+6,y+25,19,3);ctx.strokeStyle='#ffe59a';ctx.lineWidth=1.5;ctx.strokeRect(p.x+7,y+2,16,24);}else if(p.kind==='gold_watch'){ctx.fillStyle='#e9bd54';ctx.beginPath();ctx.arc(p.x+15,y+16,11,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#fff0a4';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='#775124';ctx.beginPath();ctx.arc(p.x+15,y+16,7,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#f8e3a0';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(p.x+15,y+16);ctx.lineTo(p.x+15,y+10);ctx.moveTo(p.x+15,y+16);ctx.lineTo(p.x+20,y+18);ctx.stroke();ctx.strokeStyle='#e6c46c';ctx.beginPath();ctx.moveTo(p.x+15,y+4);ctx.lineTo(p.x+15,y-2);ctx.quadraticCurveTo(p.x+25,y-4,p.x+25,y+4);ctx.stroke();}else if(p.kind==='grenade'){ctx.fillStyle='#526448';ctx.beginPath();ctx.arc(p.x+14,y+15,10,0,Math.PI*2);ctx.fill();ctx.fillStyle='#d5c28d';ctx.fillRect(p.x+11,y+3,7,5);ctx.fillRect(p.x+12,y+8,5,3);}else if(p.kind==='health'){ctx.fillStyle='#e5e6d8';ctx.fillRect(p.x+5,y+5,20,20);ctx.fillStyle='#b33f38';ctx.fillRect(p.x+12,y+7,6,16);ctx.fillRect(p.x+7,y+12,16,6);}else if(p.kind==='armor'){ctx.fillStyle='#243c49';ctx.beginPath();ctx.moveTo(p.x+6,y+5);ctx.lineTo(p.x+24,y+5);ctx.lineTo(p.x+22,y+22);ctx.lineTo(p.x+15,y+27);ctx.lineTo(p.x+8,y+22);ctx.closePath();ctx.fill();ctx.strokeStyle='#b9d4dc';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='#b9d4dc';ctx.fillRect(p.x+13,y+8,4,13);}else if(p.kind==='weapon'){if(p.weapon===6){ctx.fillStyle='#26373e';ctx.fillRect(p.x+5,y+7,20,19);ctx.fillStyle='#a66c3c';for(let q=0;q<3;q++)ctx.strokeRect(p.x+8+q*5,y+5,3,22);ctx.fillStyle='#83eaff';ctx.fillRect(p.x+12,y+11,7,9);ctx.fillStyle='#efffff';ctx.fillRect(p.x+14,y+12,3,5);}else{ctx.fillRect(p.x+5,y+13,20,5);ctx.fillRect(p.x+17,y+8,4,5);}}else if(p.kind==='gold'){ctx.fillStyle='#8b6426';ctx.fillRect(p.x+9,y+1,12,9);ctx.fillStyle='#b02f2b';ctx.fillRect(p.x+9,y+1,5,9);ctx.fillStyle='#f5d477';ctx.beginPath();ctx.arc(p.x+14,y+17,11,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#fff0a5';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='#986a25';ctx.beginPath();ctx.moveTo(p.x+14,y+9);ctx.lineTo(p.x+17,y+15);ctx.lineTo(p.x+23,y+16);ctx.lineTo(p.x+18,y+20);ctx.lineTo(p.x+19,y+26);ctx.lineTo(p.x+14,y+23);ctx.lineTo(p.x+9,y+26);ctx.lineTo(p.x+10,y+20);ctx.lineTo(p.x+5,y+16);ctx.lineTo(p.x+11,y+15);ctx.closePath();ctx.fill();}else{ctx.fillRect(p.x+7,y+8,16,14);ctx.fillRect(p.x+12,y+4,7,5);}ctx.restore();
+}
+  return Object.freeze({     drawCover( ...args ) { sync(); return drawCover(...args); },
+    drawObstacle( ...args ) { sync(); return drawObstacle(...args); },
+    drawEnemyHazards( ...args ) { sync(); return drawEnemyHazards(...args); },
+    drawPickup( ...args ) { sync(); return drawPickup(...args); } });
+}

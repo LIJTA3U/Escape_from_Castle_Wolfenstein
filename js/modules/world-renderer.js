@@ -1,0 +1,41 @@
+/** Coordinates independent Canvas renderers in the established draw order. */
+export function createWorldRenderer({ ctx, game, world, buildings, player, weapons, enemies, environment, effects, width = 1280, height = 720, ground = 590, rand = (a,b)=>a+Math.random()*(b-a) }) {
+  const W = width, H = height, GROUND = ground;
+  const render = () => {
+    const { enemies: currentEnemies, obstacles, covers, pickups, bullets, enemyBullets, particles, muzzleFlashes, buildings: currentBuildings, player: currentPlayer, shake, flash, state } = game;
+    ctx.save();
+    if (shake > 0) ctx.translate(rand(-shake, shake), rand(-shake, shake));
+    world.drawBackground();
+    effects.drawAtmosphereFx();
+    effects.drawSignalEffects();
+    for (const building of currentBuildings) buildings.drawBuilding(building);
+    // Height-aware contact shadows preserve the existing depth cues for actors and scenery.
+    for (const obstacle of obstacles) if (obstacle.x > -100 && obstacle.x < W + 100) world.drawDynamicShadow(obstacle.x, GROUND, obstacle.w, obstacle.h * .12, .2);
+    for (const cover of covers) if (cover.x > -100 && cover.x < W + 100) world.drawDynamicShadow(cover.x, GROUND, cover.w, cover.h * .15, .22);
+    for (const enemy of currentEnemies) if (enemy.x > -120 && enemy.x < W + 120) world.drawDynamicShadow(enemy.x, enemy.type === 10 ? enemy.y + 38 : (enemy.floorY ?? GROUND), enemy.w, Math.max(0, (enemy.floorY ?? GROUND) - enemy.y), enemy.type === 7 ? .42 : enemy.type === 10 ? .10 : .30);
+    const playerFloor = currentPlayer.floorIndex === 1 ? GROUND - 145 : GROUND;
+    world.drawDynamicShadow(currentPlayer.x, playerFloor, currentPlayer.w, Math.max(0, playerFloor - currentPlayer.y), .38);
+    for (const obstacle of obstacles) if (obstacle.x > -120 && obstacle.x < W + 120) environment.drawObstacle(obstacle);
+    for (const cover of covers) if (cover.x > -120 && cover.x < W + 120) environment.drawCover(cover);
+    for (const pickup of pickups) if (pickup.x > -40 && pickup.x < W + 40) environment.drawPickup(pickup);
+    for (const enemy of currentEnemies) if (enemy.x > -120 && enemy.x < W + 120) enemies.drawSoldier(enemy);
+    environment.drawEnemyHazards();
+    effects.drawEnergyEffects();
+    for (const projectile of bullets) weapons.drawProjectile(projectile);
+    for (const projectile of enemyBullets) weapons.drawEnemyProjectile(projectile);
+    for (const particle of particles) {
+      ctx.globalAlpha = Math.max(0, particle.life / particle.max);
+      ctx.fillStyle = particle.color;
+      if (particle.shape === 'circle') { ctx.beginPath(); ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2); ctx.fill(); }
+      else ctx.fillRect(particle.x, particle.y, particle.size, particle.size);
+    }
+    ctx.globalAlpha = 1;
+    effects.drawVisualFx();
+    for (const flashItem of muzzleFlashes) weapons.drawMuzzleFlash(flashItem);
+    player.drawPlayer();
+    if (flash > 0) { ctx.fillStyle = `rgba(210,45,36,${flash * 1.3})`; ctx.fillRect(0, 0, W, H); }
+    ctx.restore();
+    if (state === 'paused') { ctx.fillStyle = '#080f16aa'; ctx.fillRect(0, 0, W, H); ctx.fillStyle = '#f2e7cf'; ctx.textAlign = 'center'; ctx.font = 'bold 42px Consolas'; ctx.fillText('ПАУЗА', W / 2, H / 2); }
+  };
+  return Object.freeze({ render });
+}
