@@ -1,10 +1,7 @@
 /**
- * Transitional simulation coordinator.
- *
- * Stage 3.1.1 deliberately wraps the existing world-update transaction rather
- * than splitting interdependent gameplay phases prematurely. The coordinator
- * owns the active-state gate and delta-time contract. Later stages can replace
- * the single update callback with ordered systems without changing game-loop.
+ * Simulation boundary between the fixed-step game loop and the world pipeline.
+ * It owns the active-state gate and delta-time contract; ordered gameplay phases
+ * are composed by WorldUpdateSystem so the browser loop stays domain-agnostic.
  */
 export function createSimulation({
   update,

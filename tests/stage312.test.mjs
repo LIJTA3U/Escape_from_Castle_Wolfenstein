@@ -8,6 +8,8 @@ import {
 import { applyAmmoPickup, collectWeaponPickup } from '../js/modules/weapon-inventory.js';
 import { weapons as weaponDefinitions } from '../js/modules/game-config.js';
 import { createEnemyUpdateSystem } from '../js/modules/enemy-update-system.js';
+import { createEnemyAISystem } from '../js/modules/enemy-ai.js';
+import { createEnemyAttackRuntime } from '../js/modules/enemy-attack-runtime.js';
 import { enemyTypes } from '../js/modules/game-config.js';
 import { specialHeadHitbox, classifyEnemyHit } from '../js/modules/combat-hitboxes.js';
 import { createEnemyRenderer } from '../js/modules/enemy-renderer.js';
@@ -45,6 +47,33 @@ test('player update system advances recovery, reload, action cooldowns and fire 
   assert.ok(Math.abs(player.invuln - .1) < 1e-12);
   assert.equal(game.flash, 0);
   assert.equal(game.shake, 0);
+});
+
+test('player motion is owned by PlayerUpdateSystem and writes the next world-phase inputs', () => {
+  const keys = { forward: true, backward: false, crouch: false, shift: true, jump: true, climb: false };
+  const player = { x: 100, y: 590, w: 42, sprintEnergy: 1, exhausted: 0, sprintCooldown: 0,
+    onGround: true, vy: 0, crouch: false, facing: 1, walk: 0, climbTargetY: null,
+    stairBuildingId: null, climbLatch: false };
+  const game = { player, keys, gameClock: 0, runCharge: 0, worldSpeed: 0, worldOffset: 0, distance: 0, score: 0 };
+  const tones = [];
+  const system = createPlayerUpdateSystem({ game, keys, ground: 590, tone: (...args) => tones.push(args) });
+  const frame = { dt: .1 };
+
+  system.updateMotion(frame);
+
+  assert.equal(game.gameClock, .1);
+  assert.ok(Math.abs(player.sprintEnergy - (1 - .1 / 3)) < 1e-12);
+  assert.equal(game.worldSpeed, 28.8);
+  assert.equal(game.runCharge, .1);
+  assert.equal(frame.previousPlayerY, 590);
+  assert.ok(Math.abs(frame.scroll - 172.8) < 1e-10);
+  assert.ok(Math.abs(game.worldOffset - 12.96) < 1e-10);
+  assert.ok(Math.abs(game.distance - 12.96) < 1e-10);
+  assert.ok(Math.abs(game.score - 19.008) < 1e-10);
+  assert.ok(Math.abs(player.y - 521.6) < 1e-10);
+  assert.equal(player.onGround, false);
+  assert.equal(keys.jump, false);
+  assert.equal(tones.length, 1, 'jump feedback is preserved');
 });
 
 test('pickup system preserves every existing reward type and removes collected items once', () => {
@@ -139,12 +168,19 @@ test('dog update recalculates sprite and headbox direction from its live positio
       player, enemies: [dog], buildings: [], covers: [], obstacles: [],
       enemyBullets: [], visualFx: [], meleeCooldown: 0, damageCooldown: 0, notice: ''
     };
+    const getPlayerBox = () => ({ x: player.x, y: player.y - 58, w: player.w, h: 58 });
+    const hiddenBy = () => false;
+    const attackDependencies = {
+      hurt: () => {}, addParticles: () => {}, tone: () => {}, sweepTone: () => {},
+      sfxTesla: () => {}, launchEnemyAttack: () => {}, segmentBlockedByWorld: () => false,
+      playerBox: getPlayerBox
+    };
+    const aiSystem = createEnemyAISystem({ enemyTypes, ground: 590, hiddenBy });
+    const attackRuntime = createEnemyAttackRuntime(attackDependencies);
     const system = createEnemyUpdateSystem({
-      game, enemyTypes, ground: 590, width: 1280,
-      playerBox: () => ({ x: player.x, y: player.y - 58, w: player.w, h: 58 }),
-      hiddenBy: () => false, hurt: () => {}, addParticles: () => {},
-      tone: () => {}, sweepTone: () => {}, sfxGeist: () => {}, sfxTesla: () => {},
-      launchEnemyAttack: () => {}, segmentBlockedByWorld: () => false,
+      game, enemyTypes, aiSystem, attackRuntime, ground: 590,
+      playerBox: getPlayerBox, hiddenBy, hurt: attackDependencies.hurt,
+      addParticles: attackDependencies.addParticles, sfxGeist: () => {}, tone: attackDependencies.tone,
       resolveActorCoverCollision: () => false, rectHit: overlaps
     });
     const playerBox = { x: player.x, y: player.y - 58, w: player.w, h: 58 };

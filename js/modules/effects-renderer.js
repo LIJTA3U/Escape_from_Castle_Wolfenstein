@@ -35,7 +35,9 @@ export function createEffectsRenderer({ ctx: canvasContext, game, width = 1280, 
   let mouseAim;
   let mouseAimActive;
   let backgroundCanvas = null;
+  let frameActive = false;
   const sync = () => {
+    if (frameActive) return;
     player = game.player;
     enemies = game.enemies;
     covers = game.covers;
@@ -110,7 +112,7 @@ function drawVisualFx(){
   ctx.restore();
  }
 }
-  return Object.freeze({     drawAtmosphereFx( ...args ) { sync(); return drawAtmosphereFx(...args); },
+  return Object.freeze({ beginFrame() { frameActive = false; sync(); frameActive = true; }, endFrame() { frameActive = false; },      drawAtmosphereFx( ...args ) { sync(); return drawAtmosphereFx(...args); },
     drawEnergyEffects( ...args ) { sync(); return drawEnergyEffects(...args); },
     drawSignalEffects( ...args ) { sync(); return drawSignalEffects(...args); },
     drawVisualFx( ...args ) { sync(); return drawVisualFx(...args); } });

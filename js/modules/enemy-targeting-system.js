@@ -7,9 +7,14 @@ export function getEnemyTargeting(enemy, playerBox, player, ground = 590, hidden
   const dx = (enemy.x + enemy.w * 0.5) - playerCenterX;
   const enemyFloor = enemy.floorY ?? ground;
   const enemyUpper = enemyFloor < ground - 10;
-  const sameLevel = enemy.type === 10 ? true : (enemyUpper
-    ? player.floorIndex === 1
-    : player.floorIndex === 0 && Math.abs(enemyFloor - player.y) < 66);
+  const traversing = player.climbTargetY != null || !!player.stairBuildingId;
+  // During a ladder/stair transition the discrete floor index is not enough:
+  // keep the actor targetable from either adjacent floor while their body is
+  // physically within reach of that storey.
+  const sameLevel = enemy.type === 10 ? true : traversing
+    ? Math.abs(enemyFloor - player.y) < 100
+    : (enemyUpper ? player.floorIndex === 1
+      : player.floorIndex === 0 && Math.abs(enemyFloor - player.y) < 66);
   const visible = sameLevel && !hidden && Math.abs(dx) < range && Math.abs(dx) > 40;
   return Object.freeze({ playerCenterX, dx, enemyFloor, enemyUpper, sameLevel, hidden: !!hidden, visible });
 }

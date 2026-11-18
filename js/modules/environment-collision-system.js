@@ -1,0 +1,51 @@
+/** Player-versus-hazard world collision phase. Runs after environment motion and enemy AI. */
+export function createEnvironmentCollisionSystem({ game, ground = 590, rectHit, hurt, detonateBarrel,
+  addParticles, tone } = {}) {
+  if (!game || typeof rectHit !== 'function' || typeof hurt !== 'function' ||
+      typeof detonateBarrel !== 'function' || typeof addParticles !== 'function' || typeof tone !== 'function') {
+    throw new TypeError('Environment collision system requires game state and collision side effects');
+  }
+
+  function update({ playerBox } = {}) {
+    if (!playerBox || !Number.isFinite(playerBox.x) || !Number.isFinite(playerBox.y)) {
+      throw new TypeError('Environment collision update requires the current player box');
+    }
+    const player = game.player;
+    const obstacles = game.obstacles;
+    for (const obstacle of obstacles) {
+      if (player.floorIndex === 1 || obstacle.type === 'bonus_platform' || obstacle.type === 'bypass_route' || obstacle.type === 'vertical_platform') continue;
+      const box = obstacle.type === 'overhang'
+        ? { x: obstacle.x, y: ground - 148, w: obstacle.w, h: 54 }
+        : { x: obstacle.x, y: ground - obstacle.h, w: obstacle.w, h: obstacle.h };
+      if (!rectHit(playerBox, box)) continue;
+      if (obstacle.type === 'barrel') {
+        detonateBarrel(obstacle);
+        continue;
+      }
+      if ((obstacle.type === 'electric' || obstacle.type === 'flame') && !obstacle.active) continue;
+      if (obstacle.type === 'overhang' && player.crouch) continue;
+      if (obstacle.type === 'mine') {
+        if (!obstacle.triggered) {
+          obstacle.triggered = true;
+          obstacle.dead = true;
+          addParticles(obstacle.x + obstacle.w / 2, ground - 9, '#ff995d', 18);
+          if (Math.abs((obstacle.x + obstacle.w / 2) - (player.x + player.w / 2)) < 92) hurt();
+          game.shake = Math.max(game.shake, 4);
+          tone(72, .2, 'sawtooth', .06);
+        }
+      } else if (game.damageCooldown <= 0) {
+        hurt();
+        obstacle.x += obstacle.type === 'flame' ? 40 : 95;
+      }
+    }
+
+    let write = 0;
+    for (let read = 0; read < obstacles.length; read += 1) {
+      const obstacle = obstacles[read];
+      if (!obstacle.dead) obstacles[write++] = obstacle;
+    }
+    obstacles.length = write;
+  }
+
+  return Object.freeze({ update });
+}

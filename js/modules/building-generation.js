@@ -1,4 +1,4 @@
-import { BUILDING_FLOOR_SPACING, getBuildingTopY, UPPER_STOREY_CLEARANCE } from './building-geometry.js';
+import { BUILDING_FLOOR_SPACING, BUILDING_DOOR_HEIGHT, BUILDING_DOOR_WIDTH, getBuildingTopY, UPPER_STOREY_CLEARANCE } from './building-geometry.js';
 /**
  * Deterministic building blueprints.
  * This module owns architectural geometry and safe local placement points only.
@@ -109,7 +109,8 @@ export function createBuildingBlueprint(id, x, buildingType, ground, random = Ma
     : type === 4
       ? { offset: 365, start: 286, end: 430 }
       : { offset: 164, start: 92, end: 236 };
-  const ladderOffset = type === 3 ? width - 78 : type === 4 ? width - 92 : width - 82;
+  // Keep the service ladder in its own wall bay, clear of the outer exit door.
+  const ladderOffset = type === 3 ? width - 158 : type === 4 ? width - 172 : width - 158;
   const lowerDividers = type === 3 ? [260, 525] : type === 4 ? [320, 685] : [286, 566];
   const upperDividers = type === 3 ? [390] : type === 4 ? [472] : [type === 1 ? 470 : 410];
 
@@ -126,7 +127,7 @@ export function createBuildingBlueprint(id, x, buildingType, ground, random = Ma
   const roofGargoyles = !singleStorey && Number(random()) < roofGargoyleChance
     ? [{ x: 34, w: 54, h: 48 }, { x: width - 88, w: 54, h: 48 }] : [];
 
-  return {
+  const blueprint = {
     id,
     x,
     w: width,
@@ -144,7 +145,7 @@ export function createBuildingBlueprint(id, x, buildingType, ground, random = Ma
     remaining: 0,
     rewarded: false,
     rooms: buildRooms(type, width),
-    doors: buildDoors(type, width),
+    doors: buildDoors(type, width).map(door => ({ ...door, width: BUILDING_DOOR_WIDTH, height: BUILDING_DOOR_HEIGHT })),
     // Gothic chapels always carry roof gargoyles; other multi-storey buildings use a 49% roll (+40% relative to the 35% baseline).
     roofGargoyleChance,
     roofGargoyles,
@@ -162,6 +163,12 @@ export function createBuildingBlueprint(id, x, buildingType, ground, random = Ma
       upperStoreyClearance: singleStorey ? null : UPPER_STOREY_CLEARANCE
     }
   };
+
+  const validation = validateBuildingBlueprint(blueprint);
+  if (!validation.valid) {
+    throw new RangeError(`Invalid building blueprint ${String(id)}: ${validation.errors.join('; ')}`);
+  }
+  return blueprint;
 }
 
 export function chooseBuildingType(random = Math.random) {
@@ -171,5 +178,61 @@ export function chooseBuildingType(random = Math.random) {
 
 /** Useful for offline validation and safe placement assertions. */
 export function isLocalPointInsideRoom(blueprint, x, floor, margin = 0) {
-  return blueprint.rooms.some(room => room.floor === floor && x >= room.x0 + margin && x <= room.x1 - margin);
+  return Array.isArray(blueprint?.rooms) && blueprint.rooms.some(room => room.floor === floor && x >= room.x0 + margin && x <= room.x1 - margin);
+}
+
+/** Validate the shared geometry contract before a generated building enters the world. */
+export function validateBuildingBlueprint(blueprint) {
+  const errors = [];
+  if (!blueprint || typeof blueprint !== 'object') {
+    return Object.freeze({ valid: false, errors: Object.freeze(['blueprint must be an object']) });
+  }
+  const finite = value => Number.isFinite(value);
+  const near = (a, b) => finite(a) && Math.abs(a - b) < 1e-7;
+  const { w, x, top, floorYs, geometry } = blueprint;
+
+  if (!finite(x) || !finite(w) || w <= 0 || !finite(top)) errors.push('building bounds must be finite and positive');
+  if (!Array.isArray(floorYs) || floorYs.length !== (blueprint.singleStorey ? 1 : 2) || floorYs.some(value => !finite(value))) {
+    errors.push('floor list does not match the storey count');
+  }
+  if (!geometry || !finite(geometry.outerWall) || geometry.outerWall <= 0 ||
+      !finite(geometry.upperFloorThickness) || geometry.upperFloorThickness <= 0) {
+    errors.push('wall and floor slab geometry must be positive');
+  }
+
+  if (!blueprint.singleStorey && Array.isArray(floorYs) && floorYs.length === 2) {
+    if (!near(floorYs[1], floorYs[0] - BUILDING_FLOOR_SPACING)) errors.push('upper floor does not use shared floor spacing');
+    if (!near(top, getBuildingTopY(floorYs[0], 1))) errors.push('roof height does not preserve upper-floor clearance');
+    if (!near(geometry?.floorHeight, BUILDING_FLOOR_SPACING)) errors.push('geometry floor height is inconsistent');
+    if (!near(geometry?.upperStoreyClearance, UPPER_STOREY_CLEARANCE)) errors.push('upper-storey clearance is inconsistent');
+    for (const key of ['stairStart', 'stairEnd', 'stairOffset', 'ladderOffset']) {
+      if (!finite(blueprint[key]) || blueprint[key] < 0 || blueprint[key] > w) errors.push(`${key} is outside the building`);
+    }
+    if (!(blueprint.stairStart < blueprint.stairEnd)) errors.push('stair span is inverted');
+  } else if (blueprint.singleStorey && (geometry?.floorHeight !== null || geometry?.upperStoreyClearance !== null)) {
+    errors.push('single-storey building must not expose upper-floor geometry');
+  }
+
+  const floorCount = Array.isArray(floorYs) ? floorYs.length : 0;
+  const validFloor = floor => Number.isInteger(floor) && floor >= 0 && floor < floorCount;
+  for (const room of blueprint.rooms || []) {
+    if (!validFloor(room.floor) || !finite(room.x0) || !finite(room.x1) || room.x0 < 0 || room.x1 > w || room.x1 <= room.x0) {
+      errors.push(`room ${room.name ?? '?'} has invalid bounds or floor`);
+    }
+  }
+  for (const door of blueprint.doors || []) {
+    if (!validFloor(door.floor) || !finite(door.x) || door.x < 0 || door.x > w) errors.push('door has invalid position or floor');
+  }
+  for (const chest of blueprint.chestSlots || []) {
+    if (!validFloor(chest.floor) || !isLocalPointInsideRoom(blueprint, chest.x, chest.floor, 0)) {
+      errors.push('chest anchor is outside a room or on a missing floor');
+    }
+  }
+  for (const gargoyle of blueprint.roofGargoyles || []) {
+    if (![gargoyle.x, gargoyle.w, gargoyle.h].every(finite) || gargoyle.x < 0 || gargoyle.w <= 0 || gargoyle.x + gargoyle.w > w || gargoyle.h <= 0) {
+      errors.push('roof decoration is outside the building');
+    }
+  }
+
+  return Object.freeze({ valid: errors.length === 0, errors: Object.freeze(errors) });
 }

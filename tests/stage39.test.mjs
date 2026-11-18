@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createEnemyProjectileSystem } from '../js/modules/enemy-projectile-system.js';
+import { collectBlastTargets } from '../js/modules/explosion-system.js';
 
 function fixture(overrides = {}) {
   const game = {
@@ -18,6 +19,15 @@ function fixture(overrides = {}) {
     segmentBlockedByClosedDoor: () => false,
     hurt: () => { hits.hurt++; }, damageEnemy: (...args) => hits.damage.push(args),
     addParticles: () => { hits.particles++; }, tone: () => { hits.tones++; },
+    applyBlast: (center, options) => {
+      const targets = collectBlastTargets(game.enemies, center, options);
+      for (const hit of targets) {
+        const amount = options.damageForTarget ? options.damageForTarget(hit) : hit.damage;
+        if (amount > 0) hits.damage.push([hit.enemy, amount, options.damageType || 'explosion']);
+        options.onTarget?.({ enemy: hit.enemy, x: hit.x, y: hit.y }, amount);
+      }
+      return targets;
+    },
     visualRandom: () => 1, ...overrides
   });
   return { game, hits, system };
@@ -69,4 +79,9 @@ test('expired hazards are removed and active hazards apply periodic damage', () 
   assert.equal(hits.hurt, 1);
   assert.equal(game.hazards.length, 1);
   assert.ok(game.hazards[0].tick > 0);
+});
+
+
+test('enemy projectile system requires the shared explosion resolver instead of a duplicate damage fallback', () => {
+  assert.throws(() => fixture({ applyBlast: undefined }), /collision\/damage callbacks/);
 });

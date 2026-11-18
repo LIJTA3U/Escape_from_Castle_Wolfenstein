@@ -39,7 +39,9 @@ export function createEnemyRenderer({ ctx: canvasContext, game, enemyTypes, widt
   let mouseAim;
   let mouseAimActive;
   let backgroundCanvas = null;
+  let frameActive = false;
   const sync = () => {
+    if (frameActive) return;
     player = game.player;
     enemies = game.enemies;
     covers = game.covers;
@@ -259,20 +261,56 @@ function drawLooper(e){
 }
 
 function drawWarDog(e){
- const x=e.x,y=e.y,phase=e.runPhase||0;ctx.save();
+ const x=e.x,y=e.y,phase=e.runPhase||0,state=e.dogState||'approach';ctx.save();
  const facing=(e.facing??-1)<0?-1:1;
+ const sitting=state==='sit',lying=state==='lie',resting=sitting||lying;
+ const poseY=y+(lying?5:sitting?2:0);
  ctx.translate(x+35,0);ctx.scale(facing,1);ctx.translate(-(x+35),0);
  if(e.hit>0)ctx.globalAlpha=.6;
- const stride=Math.sin(phase)*7,lift=Math.max(0,Math.cos(phase))*4;
- ctx.fillStyle='#a16d42';ctx.beginPath();ctx.ellipse(x+34,y-30,28,13,-.08,0,Math.PI*2);ctx.fill();
- ctx.fillStyle='#252729';ctx.beginPath();ctx.moveTo(x+10,y-39);ctx.lineTo(x+27,y-47);ctx.lineTo(x+52,y-43);ctx.lineTo(x+61,y-30);ctx.lineTo(x+47,y-22);ctx.lineTo(x+18,y-24);ctx.closePath();ctx.fill();
- ctx.fillStyle='#c08a55';ctx.fillRect(x+47,y-38,18,17);ctx.fillStyle='#3a3029';ctx.fillRect(x+56,y-42,17,12);if(e.dogState==='leap'||e.dogState==='latched'){ctx.fillStyle='#1a1716';ctx.fillRect(x+65,y-29-(e.biteAnim>0?3:0),15,8);ctx.fillStyle='#e4d7bd';for(let k=0;k<3;k++)ctx.fillRect(x+67+k*3,y-28,2,4);}
- ctx.fillStyle='#171c1e';ctx.beginPath();ctx.moveTo(x+53,y-42);ctx.lineTo(x+55,y-62);ctx.lineTo(x+65,y-45);ctx.closePath();ctx.fill();ctx.beginPath();ctx.moveTo(x+65,y-43);ctx.lineTo(x+76,y-58);ctx.lineTo(x+75,y-39);ctx.closePath();ctx.fill();
- ctx.fillStyle='#d0a06a';ctx.fillRect(x+66,y-31,12,6);ctx.fillStyle='#f2d9b2';ctx.fillRect(x+68,y-29-(e.biteAnim>0?2:0),7,2);ctx.fillStyle='#111719';ctx.fillRect(x+76,y-31,5,5);ctx.fillStyle='#e5c66d';ctx.fillRect(x+67,y-42,4,4);
- ctx.fillStyle='#343b3b';ctx.fillRect(x+19,y-46,29,8);ctx.fillRect(x+25,y-40,8,17);ctx.fillStyle='#87918b';ctx.fillRect(x+27,y-45,5,4);ctx.fillRect(x+39,y-43,7,4);
- ctx.strokeStyle='#252a2b';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(x+18,y-42);ctx.lineTo(x+45,y-22);ctx.moveTo(x+43,y-43);ctx.lineTo(x+25,y-22);ctx.stroke();
- for(const l of [{px:13,ph:stride},{px:28,ph:-stride},{px:48,ph:-stride},{px:60,ph:stride}]){ctx.strokeStyle='#6c4b32';ctx.lineWidth=8;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x+l.px,y-24);ctx.lineTo(x+l.px+l.ph*.55,y-11-lift);ctx.lineTo(x+l.px+l.ph*.8,y-4-lift);ctx.stroke();ctx.fillStyle='#242729';ctx.fillRect(x+l.px+l.ph*.8-5,y-5-lift,12,5);}
- ctx.strokeStyle='#27282a';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(x+12,y-34);ctx.quadraticCurveTo(x-3,y-43,x-7,y-31);ctx.stroke();ctx.restore();
+ const stride=resting?0:Math.sin(phase)*7,lift=resting?0:Math.max(0,Math.cos(phase))*4;
+ // The torso lowers naturally as the guard dog sits and settles onto its belly.
+ ctx.fillStyle='#a16d42';ctx.beginPath();ctx.ellipse(x+34,poseY-(lying?25:28),28,lying?12:13,-.08,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#252729';ctx.beginPath();ctx.moveTo(x+10,poseY-37);ctx.lineTo(x+27,poseY-45);ctx.lineTo(x+52,poseY-41);ctx.lineTo(x+61,poseY-28);ctx.lineTo(x+47,poseY-20);ctx.lineTo(x+18,poseY-22);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#c08a55';ctx.fillRect(x+47,poseY-36,18,17);ctx.fillStyle='#3a3029';ctx.fillRect(x+56,poseY-40,17,12);
+ if(state==='leap'||state==='latched'){
+  ctx.fillStyle='#1a1716';ctx.fillRect(x+65,poseY-27-(e.biteAnim>0?3:0),15,8);
+  ctx.fillStyle='#e4d7bd';for(let k=0;k<3;k++)ctx.fillRect(x+67+k*3,poseY-26,2,4);
+ }
+ ctx.fillStyle='#171c1e';ctx.beginPath();ctx.moveTo(x+53,poseY-40);ctx.lineTo(x+55,poseY-60);ctx.lineTo(x+65,poseY-43);ctx.closePath();ctx.fill();
+ ctx.beginPath();ctx.moveTo(x+65,poseY-41);ctx.lineTo(x+76,poseY-56);ctx.lineTo(x+75,poseY-37);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#d0a06a';ctx.fillRect(x+66,poseY-29,12,6);ctx.fillStyle='#f2d9b2';ctx.fillRect(x+68,poseY-27-(e.biteAnim>0?2:0),7,2);
+ ctx.fillStyle='#111719';ctx.fillRect(x+76,poseY-29,5,5);ctx.fillStyle='#e5c66d';ctx.fillRect(x+67,poseY-40,4,4);
+ ctx.fillStyle='#343b3b';ctx.fillRect(x+19,poseY-44,29,8);ctx.fillRect(x+25,poseY-38,8,17);
+ ctx.fillStyle='#87918b';ctx.fillRect(x+27,poseY-43,5,4);ctx.fillRect(x+39,poseY-41,7,4);
+ ctx.strokeStyle='#252a2b';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(x+18,poseY-40);ctx.lineTo(x+45,poseY-20);ctx.moveTo(x+43,poseY-41);ctx.lineTo(x+25,poseY-20);ctx.stroke();
+ if(lying){
+  // Front legs extend forward while the hind legs remain folded under the body.
+  ctx.strokeStyle='#6c4b32';ctx.lineWidth=8;ctx.lineCap='round';ctx.beginPath();
+  ctx.moveTo(x+48,poseY-19);ctx.lineTo(x+62,poseY-11);ctx.lineTo(x+75,poseY-10);
+  ctx.moveTo(x+55,poseY-18);ctx.lineTo(x+67,poseY-7);ctx.lineTo(x+78,poseY-7);
+  ctx.moveTo(x+18,poseY-19);ctx.lineTo(x+11,poseY-9);ctx.lineTo(x+28,poseY-7);
+  ctx.moveTo(x+27,poseY-18);ctx.lineTo(x+22,poseY-8);ctx.lineTo(x+36,poseY-7);ctx.stroke();
+  ctx.fillStyle='#242729';ctx.fillRect(x+72,poseY-12,12,5);ctx.fillRect(x+75,poseY-9,10,4);
+ }else if(sitting){
+  // Seated pose: hindquarters tucked, forelegs planted vertically.
+  ctx.strokeStyle='#6c4b32';ctx.lineWidth=8;ctx.lineCap='round';ctx.beginPath();
+  ctx.moveTo(x+17,poseY-22);ctx.lineTo(x+10,poseY-10);ctx.lineTo(x+28,poseY-5);
+  ctx.moveTo(x+27,poseY-20);ctx.lineTo(x+34,poseY-9);ctx.lineTo(x+45,poseY-5);
+  ctx.moveTo(x+49,poseY-21);ctx.lineTo(x+49,poseY-9);ctx.lineTo(x+49,poseY-3);
+  ctx.moveTo(x+61,poseY-21);ctx.lineTo(x+61,poseY-9);ctx.lineTo(x+61,poseY-3);ctx.stroke();
+  ctx.fillStyle='#242729';ctx.fillRect(x+43,poseY-5,12,5);ctx.fillRect(x+55,poseY-5,12,5);
+ }else{
+  for(const l of [{px:13,ph:stride},{px:28,ph:-stride},{px:48,ph:-stride},{px:60,ph:stride}]){
+   ctx.strokeStyle='#6c4b32';ctx.lineWidth=8;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x+l.px,poseY-22);
+   ctx.lineTo(x+l.px+l.ph*.55,poseY-9-lift);ctx.lineTo(x+l.px+l.ph*.8,poseY-2-lift);ctx.stroke();
+   ctx.fillStyle='#242729';ctx.fillRect(x+l.px+l.ph*.8-5,poseY-3-lift,12,5);
+  }
+ }
+ ctx.strokeStyle='#27282a';ctx.lineWidth=5;ctx.beginPath();
+ ctx.moveTo(x+12,poseY-32);ctx.quadraticCurveTo(x-3,poseY-(sitting?32:lying?25:41),x-7,poseY-(lying?23:31));ctx.stroke();
+ // Small tail wag while resting prevents the idle pose from looking frozen.
+ if(resting){ctx.strokeStyle='#a16d42';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x+4,poseY-30);ctx.quadraticCurveTo(x-3,poseY-35+Math.sin(phase*2)*2,x-8,poseY-28);ctx.stroke();}
+ ctx.restore();
 }
 
 function drawGeist(e){
@@ -420,7 +458,7 @@ function drawGeist(e){
 
  ctx.restore();
 }
-  return Object.freeze({     drawAttackIndicator( ...args ) { sync(); return drawAttackIndicator(...args); },
+  return Object.freeze({ beginFrame() { frameActive = false; sync(); frameActive = true; }, endFrame() { frameActive = false; },      drawAttackIndicator( ...args ) { sync(); return drawAttackIndicator(...args); },
     drawStunBadge( ...args ) { sync(); return drawStunBadge(...args); },
     drawMutant( ...args ) { sync(); return drawMutant(...args); },
     drawMachine( ...args ) { sync(); return drawMachine(...args); },

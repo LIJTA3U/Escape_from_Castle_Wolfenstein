@@ -35,7 +35,9 @@ export function createWeaponRenderer({ ctx: canvasContext, game, width = 1280, h
   let mouseAim;
   let mouseAimActive;
   let backgroundCanvas = null;
+  let frameActive = false;
   const sync = () => {
+    if (frameActive) return;
     player = game.player;
     enemies = game.enemies;
     covers = game.covers;
@@ -210,7 +212,7 @@ function drawEnemyProjectile(b){
  else{ctx.fillStyle='#ffca73';ctx.fillRect(-5,-2,10,5);ctx.fillStyle='#fff1bb';ctx.fillRect(-2,-2,4,2);}
  ctx.restore();
 }
-  return Object.freeze({     drawHeldWeapon( ...args ) { sync(); return drawHeldWeapon(...args); },
+  return Object.freeze({ beginFrame() { frameActive = false; sync(); frameActive = true; }, endFrame() { frameActive = false; },      drawHeldWeapon( ...args ) { sync(); return drawHeldWeapon(...args); },
     drawMuzzleFlash( ...args ) { sync(); return drawMuzzleFlash(...args); },
     drawProjectile( ...args ) { sync(); return drawProjectile(...args); },
     drawEnemyProjectile( ...args ) { sync(); return drawEnemyProjectile(...args); } });

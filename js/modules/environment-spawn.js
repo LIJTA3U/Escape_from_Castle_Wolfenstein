@@ -35,7 +35,8 @@ export function createEnvironmentSpawnSystem({
     let type = forcedType;
     if (!type) {
       const roll = random();
-      if (d > 430 && roll < 0.095) type = 'bonus_platform';
+      if (d > 520 && roll < 0.055) type = 'vertical_platform';
+      else if (d > 430 && roll < 0.15) type = 'bonus_platform';
       else {
         const pool = d < 250
           ? ['barrel', 'debris', 'barbed', 'mine', 'concrete', 'flame', 'overhang', 'sandbag']
@@ -45,13 +46,19 @@ export function createEnvironmentSpawnSystem({
       }
     }
     const [w, h] = getObstacleDimensions(type), spawnAt = width + offset;
-    const platformY = type === 'bonus_platform' ? ground - 148 : null;
     if (!spawnAreaClear(spawnAt, w, (type === 'searchlight' || type === 'signal_mast') ? 28 : 8)) return false;
     const phase = rand(0, Math.PI * 2);
+    const platformY = type === 'bonus_platform' ? ground - 148
+      : type === 'vertical_platform' ? ground - 30 - (0.5 + 0.5 * Math.sin(phase)) * 116 : null;
     const verticalCover = createVerticalCover(type, spawnAt, [w, h], phase);
     if (verticalCover) { game.covers.push(verticalCover); return true; }
-    const placedObstacle = { x: spawnAt, y: ground, w, h, type, platformY, phase,
-      active: true, triggered: false, hp: type === 'searchlight' ? 2 : undefined, dead: false };
+    const placedObstacle = { id: type === 'vertical_platform' ? `lift-${Math.floor(d)}-${game.obstacles.length}` : undefined,
+      x: spawnAt, y: ground, w, h, type, platformY,
+      platformBaseY: type === 'vertical_platform' ? ground - 30 : null,
+      platformTravel: type === 'vertical_platform' ? 116 : 0,
+      platformSpeed: type === 'vertical_platform' ? 0.82 : 0,
+      phase, active: true, triggered: false,
+      hp: type === 'searchlight' ? 2 : undefined, dead: false };
     game.obstacles.push(placedObstacle);
     if (type === 'searchlight' || type === 'signal_mast') {
       const clearL = spawnAt - 245, clearR = spawnAt + w + 245;
@@ -68,13 +75,16 @@ export function createEnvironmentSpawnSystem({
   function spawnEncounter() {
     const difficulty = Math.min(1, game.distance / 2200);
     const pattern = Math.floor(random() * (game.distance < 450 ? 4 : 7));
-    if (pattern === 0) { spawnEnemy(); if (random() < 0.45 + difficulty * 0.15) spawnObstacle(rand(260, 370)); }
-    else if (pattern === 1) { const type = chooseEnemyType(); spawnEnemy(80, type); spawnEnemy(310, random() < 0.22 ? 7 : chooseEnemyType()); }
-    else if (pattern === 2) { spawnObstacle(55); spawnObstacle(235, random() < 0.5 ? 'barbed' : 'debris'); if (random() < 0.35) spawnEnemy(430); }
-    else if (pattern === 3) { spawnEnemy(90, 7); spawnObstacle(330, 'mine'); }
-    else if (pattern === 4) { spawnEnemy(80, random() < 0.55 ? 8 : chooseEnemyType()); spawnObstacle(300, random() < 0.5 ? 'electric' : 'barbed'); }
-    else if (pattern === 5) { spawnEnemy(70, 3); spawnEnemy(300, random() < 0.5 ? 5 : 4); spawnObstacle(520, 'mine'); }
-    else { spawnEnemy(75, 9); spawnEnemy(325, random() < 0.5 ? 8 : 1); spawnObstacle(540, 'flame'); }
+    // Keep the established encounter compositions and timing, but vary each
+    // actor/set-piece anchor within its safe lane so openings do not repeat at
+    // identical coordinates even when the same encounter family is selected.
+    if (pattern === 0) { spawnEnemy(rand(48, 122)); if (random() < 0.45 + difficulty * 0.15) spawnObstacle(rand(260, 370)); }
+    else if (pattern === 1) { const type = chooseEnemyType(); spawnEnemy(rand(48, 112), type); spawnEnemy(rand(270, 392), random() < 0.22 ? 7 : chooseEnemyType()); }
+    else if (pattern === 2) { spawnObstacle(rand(35, 82)); spawnObstacle(rand(205, 270), random() < 0.5 ? 'barbed' : 'debris'); if (random() < 0.35) spawnEnemy(rand(390, 475)); }
+    else if (pattern === 3) { spawnEnemy(rand(55, 132), 7); spawnObstacle(rand(285, 370), 'mine'); }
+    else if (pattern === 4) { spawnEnemy(rand(48, 118), random() < 0.55 ? 8 : chooseEnemyType()); spawnObstacle(rand(265, 355), random() < 0.5 ? 'electric' : 'barbed'); }
+    else if (pattern === 5) { spawnEnemy(rand(48, 118), 3); spawnEnemy(rand(275, 395), random() < 0.5 ? 5 : 4); spawnObstacle(rand(480, 565), 'mine'); }
+    else { spawnEnemy(rand(48, 118), 9); spawnEnemy(rand(275, 395), random() < 0.5 ? 8 : 1); spawnObstacle(rand(500, 585), 'flame'); }
   }
 
   function spawnPickup(forcedKind = null) {

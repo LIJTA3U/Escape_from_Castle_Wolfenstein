@@ -6,11 +6,11 @@ export function createEnemyProjectileSystem({
   game, ground = 590, width = 1600, height = 900,
   getPlayerBox, getPlayerFloor, rectHit, advanceProjectile,
   segmentBlockedByWorld, segmentBlockedByCover, segmentBlockedByClosedDoor,
-  hurt, damageEnemy, addParticles, tone, applyBlast, visualRandom = Math.random
+  hurt, addParticles, tone, applyBlast, visualRandom = Math.random, onExplosion = () => {}
 }) {
   const required = { getPlayerBox, getPlayerFloor, rectHit, advanceProjectile,
     segmentBlockedByWorld, segmentBlockedByCover, segmentBlockedByClosedDoor,
-    hurt, damageEnemy, addParticles, tone };
+    hurt, addParticles, tone, applyBlast };
   if (!game || Object.entries(required).some(([key, value]) => typeof value !== 'function')) {
     throw new TypeError('Enemy projectile system requires game state and collision/damage callbacks');
   }
@@ -18,6 +18,8 @@ export function createEnemyProjectileSystem({
   function update(dt, playerBox = getPlayerBox()) {
     const player = game.player;
     const covers = game.covers;
+    const traversing = player.climbTargetY != null || !!player.stairBuildingId;
+    const floorTolerance = traversing ? 100 : 55;
     for (const b of game.enemyBullets) {
       if (b.type === 'teslaPulse') {
         b.age += dt; b.life -= dt;
@@ -26,7 +28,7 @@ export function createEnemyProjectileSystem({
         const targetY = player.y - (player.crouch ? 34 : 54);
         const radius = 170 * Math.min(1, b.age / b.maxLife);
         const gap = Math.abs(targetX - b.x);
-        const sameFloor = Math.abs(getPlayerFloor() - (b.floorY ?? ground)) < 55;
+        const sameFloor = Math.abs(getPlayerFloor() - (b.floorY ?? ground)) < floorTolerance;
         const blocked = segmentBlockedByWorld(b.x, b.y, targetX, targetY, b.floorY ?? ground) ||
           segmentBlockedByCover(b.x, b.y, targetX, targetY, covers,
             { groundY: ground, floorY: b.floorY ?? ground, halfWidth: 8, halfHeight: 8 });
@@ -50,6 +52,7 @@ export function createEnemyProjectileSystem({
         if (b.fuse <= 0 || b.life <= 0) {
           b.dead = true;
           const blastRadius = 142;
+          onExplosion({ x: b.x, y: b.y, floorY: impactFloor, radius: 900, kind: 'grenade-explosion' });
           addParticles(b.x, b.y, '#f08b42', 28); addParticles(b.x, b.y, '#c6b69a', 18);
           game.visualFx.push({ kind: 'blast', x: b.x, y: b.y, life: .52, max: .52, radius: blastRadius });
           game.shake = Math.max(game.shake, 6); game.flash = Math.max(game.flash, .07);
@@ -63,20 +66,7 @@ export function createEnemyProjectileSystem({
               enemy.hit = .16;
             }
           };
-          if (typeof applyBlast === 'function') {
-            applyBlast({ x: b.x, y: b.y }, blastOptions);
-          } else {
-            for (const e of game.enemies) {
-              if (e.dead || Math.abs((e.floorY ?? ground) - impactFloor) > 68) continue;
-              const ex = e.x + e.w * .5, ey = e.y - e.h * .48;
-              const d = Math.hypot(ex - b.x, ey - b.y);
-              if (d <= blastRadius) {
-                damageEnemy(e, Math.max(1, Math.ceil(4 * (1 - d / blastRadius)) + 2), 'explosion');
-                e.stun = Math.max(e.stun, 1.25); e.hit = .16;
-                addParticles(ex, ey, '#e3b16d', 8);
-              }
-            }
-          }
+          applyBlast({ x: b.x, y: b.y }, blastOptions);
         }
         continue;
       }
@@ -91,7 +81,7 @@ export function createEnemyProjectileSystem({
         b.dead = true; addParticles(b.x, impactFloor - 10, '#f08b42', 16);
         game.visualFx.push({ kind: 'blast', x: b.x, y: impactFloor - 10, life: .42, max: .42, radius: 90 });
         game.shake = Math.max(game.shake, 3);
-        if (Math.abs((player.x + player.w / 2) - b.x) < 82 && Math.abs(player.y - impactFloor) < 70) hurt();
+        if (Math.abs((player.x + player.w / 2) - b.x) < 82 && Math.abs(player.y - impactFloor) < (traversing ? 100 : 70)) hurt();
         continue;
       }
       if (b.type === 'acid' && b.y >= impactFloor - 20) {
@@ -108,7 +98,7 @@ export function createEnemyProjectileSystem({
       if (segmentBlockedByClosedDoor(b.x - b.vx * f, b.y - b.vy * f, b.x, b.y, impactFloor)) {
         b.dead = true; addParticles(b.x, b.y, '#b7a98b', 4); continue;
       }
-      if (player.invuln <= 0 && Math.abs(getPlayerFloor() - impactFloor) < 58 && rectHit(box, playerBox)) {
+      if (player.invuln <= 0 && Math.abs(getPlayerFloor() - impactFloor) < floorTolerance && rectHit(box, playerBox)) {
         b.dead = true; hurt();
         if (b.type === 'acid') game.hazards.push({ type: 'acid', x: b.x - 20, y: impactFloor - 8,
           w: 44, h: 9, life: 1.7, tick: 0, floorY: impactFloor });
@@ -117,15 +107,25 @@ export function createEnemyProjectileSystem({
 
     for (const h of game.hazards) {
       h.life -= dt; h.tick -= dt;
-      if (Math.abs((h.floorY ?? ground) - player.y) < 60 && h.tick <= 0 &&
+      if (Math.abs((h.floorY ?? ground) - player.y) < (traversing ? 100 : 60) && h.tick <= 0 &&
           rectHit(playerBox, { x: h.x, y: h.y - h.h / 2, w: h.w, h: h.h }) && game.damageCooldown <= 0) {
         hurt(); h.tick = .65;
       }
     }
-    game.hazards = game.hazards.filter(h => h.life > 0);
-    game.enemyBullets = game.enemyBullets.filter(b => !b.dead && b.life > 0 &&
-      b.x > -80 && b.x < width + 100 && b.y > -100 && b.y < height + 100);
+    compactInPlace(game.hazards, hazard => hazard.life > 0);
+    compactInPlace(game.enemyBullets, bullet => !bullet.dead && bullet.life > 0 &&
+      bullet.x > -80 && bullet.x < width + 100 && bullet.y > -100 && bullet.y < height + 100);
   }
 
   return Object.freeze({ update });
+}
+
+function compactInPlace(items, keep) {
+  let write = 0;
+  for (let read = 0; read < items.length; read += 1) {
+    const item = items[read];
+    if (!keep(item)) continue;
+    items[write++] = item;
+  }
+  items.length = write;
 }

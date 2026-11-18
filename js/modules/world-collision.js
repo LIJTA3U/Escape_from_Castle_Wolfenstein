@@ -1,4 +1,4 @@
-import { BUILDING_FLOOR_SPACING } from './building-geometry.js';
+import { BUILDING_FLOOR_SPACING, BUILDING_DOOR_HEIGHT, BUILDING_DOOR_WIDTH } from './building-geometry.js';
 /** World-space line/point collision policy for cover, doors, architecture and obstacles. */
 export function createWorldCollisionSystem({ game, ground = 590, pointBlockedByCover } = {}) {
   if (!game || typeof pointBlockedByCover !== 'function') {
@@ -11,8 +11,9 @@ export function createWorldCollisionSystem({ game, ground = 590, pointBlockedByC
         if (door.open) continue;
         const doorFloor = door.floor === 0 ? ground : ground - BUILDING_FLOOR_SPACING;
         if (Math.abs(doorFloor - floorY) > 54) continue;
-        const dx = building.x + door.x - 21;
-        if (x >= dx && x <= dx + 42 && y >= doorFloor - 78 && y <= doorFloor + 4) return true;
+        const doorWidth = door.width ?? BUILDING_DOOR_WIDTH, doorHeight = door.height ?? BUILDING_DOOR_HEIGHT;
+        const dx = building.x + door.x - doorWidth * 0.5;
+        if (x >= dx && x <= dx + doorWidth && y >= doorFloor - doorHeight && y <= doorFloor + 4) return true;
       }
     }
     return false;
@@ -40,9 +41,9 @@ export function createWorldCollisionSystem({ game, ground = 590, pointBlockedByC
         const atRightWall = x >= building.x + building.w - wall && x <= building.x + building.w;
         if (atLeftWall || atRightWall) {
           const inOpenOuterDoor = (building.doors || []).some(door => door.outer && door.open
-            && y >= (door.floor === 1 ? (building.floorYs[1] ?? ground) : ground) - 82
+            && y >= (door.floor === 1 ? (building.floorYs[1] ?? ground) : ground) - (door.height ?? BUILDING_DOOR_HEIGHT)
             && y <= (door.floor === 1 ? (building.floorYs[1] ?? ground) : ground) + 5
-            && Math.abs(x - (building.x + door.x)) <= 66);
+            && Math.abs(x - (building.x + door.x)) <= (door.width ?? BUILDING_DOOR_WIDTH) + 18);
           if (!inOpenOuterDoor) return true;
         }
       }
@@ -74,7 +75,7 @@ export function createWorldCollisionSystem({ game, ground = 590, pointBlockedByC
           && right >= c.x && left <= c.x + c.w && bottom >= ground - c.h && top <= ground) || null };
       }
       const obstacle = game.obstacles.find(o => {
-        if (o === excludeObstacle || ignored.has(o) || o.dead || ['bypass_route', 'bonus_platform'].includes(o.type)) return false;
+        if (o === excludeObstacle || ignored.has(o) || o.dead || ['bypass_route', 'bonus_platform', 'vertical_platform'].includes(o.type)) return false;
         const bounds = o.type === 'overhang' ? { x: o.x, y: ground - 148, w: o.w, h: 54 }
           : { x: o.x, y: ground - o.h, w: o.w, h: o.h };
         return right >= bounds.x && left <= bounds.x + bounds.w && bottom >= bounds.y && top <= bounds.y + bounds.h;

@@ -78,6 +78,7 @@ export function advanceLadderTraversal(player, dt = 0, speed = 260, groundY = 59
   if (!Number.isFinite(target)) {
     player.climbTargetY = null;
     player.climbBuildingId = null;
+    player.climbStartY = null;
     player.onGround = true;
     player.vy = 0;
     return { active: false, completed: true, recovered: true };
@@ -85,16 +86,24 @@ export function advanceLadderTraversal(player, dt = 0, speed = 260, groundY = 59
   const current = Number.isFinite(player.y) ? player.y : groundY;
   const step = Math.max(0, Number(dt) || 0) * Math.max(1, Number(speed) || 260);
   const difference = target - current;
+  const start = Number.isFinite(player.climbStartY) ? player.climbStartY : current;
+  if (!Number.isFinite(player.climbStartY)) player.climbStartY = start;
   if (Math.abs(difference) <= step || step === 0 && Math.abs(difference) < 0.001) {
     player.y = target;
     player.floorIndex = target < groundY - 10 ? 1 : 0;
     player.climbTargetY = null;
     player.climbBuildingId = null;
+    player.climbStartY = null;
     player.onGround = true;
     player.vy = 0;
     return { active: false, completed: true, floorIndex: player.floorIndex };
   }
   player.y = current + Math.sign(difference) * step;
+  const total = target - start;
+  const progress = Math.abs(total) < 0.001 ? 1 : Math.abs(player.y - start) / Math.abs(total);
+  const startFloor = start < groundY - 10 ? 1 : 0;
+  const targetFloor = target < groundY - 10 ? 1 : 0;
+  player.floorIndex = progress < .5 ? startFloor : targetFloor;
   player.onGround = false;
   player.vy = 0;
   return { active: true, completed: false, floorIndex: player.floorIndex };

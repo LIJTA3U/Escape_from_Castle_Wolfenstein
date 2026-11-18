@@ -1,4 +1,26 @@
 import { drawRoofGargoyle } from './building-roof-renderer.js';
+import { BUILDING_DOOR_HEIGHT, BUILDING_DOOR_WIDTH } from './building-geometry.js';
+
+/** Safe window positions for multi-room facades, expressed in building-local X. */
+export function getInteriorWindowAnchors(building) {
+ const anchors=[];
+ for(const floor of [1,0]){
+  for(const room of (building?.rooms||[]).filter(item=>item.floor===floor)){
+   const roomWidth=room.x1-room.x0;
+   const fractions=roomWidth>230?[.32,.68]:[.5];
+   for(const fraction of fractions){
+    const center=room.x0+roomWidth*fraction;
+    const nearDoor=(building.doors||[]).some(door=>door.floor===floor&&
+      Math.abs(door.x-center)<(door.width??BUILDING_DOOR_WIDTH)*.5+47);
+    const nearLadder=Math.abs((building.ladderOffset??-1000)-center)<45;
+    if(nearDoor||nearLadder||center-29<room.x0+5||center+29>room.x1-5)continue;
+    anchors.push({floor,center,room:room.name});
+   }
+  }
+ }
+ return anchors;
+}
+
 /** Canvas-only renderer. It reads the live game view and owns no gameplay state. */
 export function createBuildingRenderer({ ctx: canvasContext, game, width = 1280, height = 720, ground = 590, playerX = 210, documentRef = globalThis.document, rand = (a,b)=>a+Math.random()*(b-a), getAimAngle = ()=>0, getSearchlightPose = null, isHidden = ()=>false, drawUberMutantSprite = null }) {
   let ctx = canvasContext;
@@ -36,7 +58,9 @@ export function createBuildingRenderer({ ctx: canvasContext, game, width = 1280,
   let mouseAim;
   let mouseAimActive;
   let backgroundCanvas = null;
+  let frameActive = false;
   const sync = () => {
+    if (frameActive) return;
     player = game.player;
     enemies = game.enemies;
     covers = game.covers;
@@ -70,12 +94,41 @@ export function createBuildingRenderer({ ctx: canvasContext, game, width = 1280,
     mouseAimActive = game.mouseAimActive;
   };
 
-function drawBarracksDoor(dx,floorY,tag='ROOM',open=false){
- const doorH=102,top=floorY-doorH,w=48;ctx.save();
- ctx.fillStyle='#0c1419';ctx.fillRect(dx,top,w,doorH);ctx.fillStyle='#68736f';ctx.fillRect(dx-4,top-3,w+8,5);ctx.fillRect(dx-4,top,4,doorH);ctx.fillRect(dx+w,top,4,doorH);
- if(open){ctx.fillStyle='#111b1d';ctx.fillRect(dx+5,top+4,39,94);ctx.save();ctx.translate(dx+7,top+5);ctx.transform(.28,.06,.03,1,0,0);ctx.fillStyle='#34433f';ctx.fillRect(0,0,38,94);ctx.strokeStyle='#8b987f';ctx.lineWidth=2;ctx.strokeRect(0,0,38,94);ctx.restore();}
- else{ctx.fillStyle='#34433f';ctx.beginPath();ctx.moveTo(dx+5,top+4);ctx.lineTo(dx+35,top+10);ctx.lineTo(dx+32,floorY-4);ctx.lineTo(dx+5,floorY-4);ctx.closePath();ctx.fill();ctx.strokeStyle='#8b987f';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(dx+8,top+8);ctx.lineTo(dx+29,floorY-9);ctx.moveTo(dx+29,top+10);ctx.lineTo(dx+8,floorY-10);ctx.stroke();}
- ctx.fillStyle='#9ba49a';ctx.fillRect(dx+7,top+16,3,11);ctx.fillRect(dx+7,top+49,3,11);ctx.fillStyle='#d1b36e';ctx.beginPath();ctx.arc(dx+27,top+42,2.4,0,Math.PI*2);ctx.fill();ctx.fillStyle='#8d9a93';ctx.font='bold 6px Consolas';ctx.textAlign='center';ctx.fillText(tag,dx+w/2,top-4);ctx.restore();
+function drawBarracksDoor(dx,floorY,tag='ROOM',open=false,geometry={}){
+ const doorH=geometry.height??BUILDING_DOOR_HEIGHT,w=geometry.width??BUILDING_DOOR_WIDTH,top=floorY-doorH,innerW=w-10,innerH=doorH-8;ctx.save();
+ // Deep stone reveal and lintel make the taller opening read as part of the wall.
+ ctx.fillStyle='#0b1217';ctx.fillRect(dx-3,top-4,w+6,doorH+4);
+ ctx.fillStyle='#68736f';ctx.fillRect(dx-5,top-5,w+10,7);ctx.fillRect(dx-5,top,5,doorH);ctx.fillRect(dx+w,top,5,doorH);
+ ctx.fillStyle='#27343a';ctx.fillRect(dx+4,top+4,innerW,innerH);
+ if(open){
+  ctx.fillStyle='#080f13';ctx.fillRect(dx+5,top+5,innerW,innerH);
+  ctx.save();ctx.translate(dx+6,top+5);ctx.transform(.28,.035,.025,1,0,0);ctx.fillStyle='#34433f';ctx.fillRect(0,0,innerW,innerH);ctx.strokeStyle='#8b987f';ctx.lineWidth=2;ctx.strokeRect(0,0,innerW,innerH);
+  ctx.fillStyle='#59645c';for(let py=18;py<innerH-8;py+=30)ctx.fillRect(5,py,innerW-10,3);ctx.restore();
+ }else{
+  ctx.fillStyle='#34433f';ctx.beginPath();ctx.moveTo(dx+5,top+5);ctx.lineTo(dx+w-7,top+12);ctx.lineTo(dx+w-10,floorY-4);ctx.lineTo(dx+5,floorY-4);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='#8b987f';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(dx+8,top+10);ctx.lineTo(dx+w-14,floorY-10);ctx.moveTo(dx+w-14,top+12);ctx.lineTo(dx+8,floorY-12);ctx.stroke();
+  ctx.strokeStyle='#53615a';ctx.lineWidth=1;for(let py=top+25;py<floorY-12;py+=29){ctx.beginPath();ctx.moveTo(dx+8,py);ctx.lineTo(dx+w-12,py+4);ctx.stroke();}
+ }
+ ctx.fillStyle='#9ba49a';ctx.fillRect(dx+7,top+22,3,13);ctx.fillRect(dx+7,top+doorH*.53,3,13);ctx.fillStyle='#d1b36e';ctx.beginPath();ctx.arc(dx+w-15,top+doorH*.5,2.8,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#8d9a93';ctx.font='bold 6px Consolas';ctx.textAlign='center';ctx.fillText(tag,dx+w/2,top-7);ctx.restore();
+}
+
+function drawInteriorWindow(x,y,w=54,h=68,variant=0){
+ ctx.save();
+ const archTop=y+15,colors=variant%3===0?['#314d5c','#6e4543','#b18a54','#263e51']:variant%3===1?['#344e58','#8b6044','#6d8790','#243d49']:['#4b5360','#7c4d48','#bd9b64','#344d5b'];
+ // Recessed arched opening, glass, lead cames and carved stone surround.
+ ctx.fillStyle='#0b1218';ctx.beginPath();ctx.moveTo(x,y+h);ctx.lineTo(x,archTop);ctx.quadraticCurveTo(x+w*.5,y-7,x+w,archTop);ctx.lineTo(x+w,y+h);ctx.closePath();ctx.fill();
+ ctx.save();ctx.beginPath();ctx.moveTo(x+5,y+h-5);ctx.lineTo(x+5,archTop+3);ctx.quadraticCurveTo(x+w*.5,y+2,x+w-5,archTop+3);ctx.lineTo(x+w-5,y+h-5);ctx.closePath();ctx.clip();
+ const glass=ctx.createLinearGradient(x,y,x+w,y+h);glass.addColorStop(0,'#263f50');glass.addColorStop(.48,'#526b72');glass.addColorStop(1,'#172b3a');ctx.fillStyle=glass;ctx.fillRect(x+4,y+3,w-8,h-6);
+ ctx.globalAlpha=.42;ctx.fillStyle='#d9b16b';ctx.fillRect(x+7,y+20,w-14,h-25);ctx.globalAlpha=1;
+ for(let pane=0;pane<3;pane++){ctx.fillStyle=colors[pane];ctx.globalAlpha=.62;ctx.fillRect(x+7+pane*(w-14)/3,y+18,(w-14)/3-2,h-24);ctx.globalAlpha=1;}
+ ctx.strokeStyle='#b8a982';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+w*.5,y+9);ctx.lineTo(x+w*.5,y+h-4);ctx.moveTo(x+5,y+35);ctx.lineTo(x+w-5,y+35);ctx.stroke();
+ ctx.strokeStyle='#d5d9d0';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(x+12,y+18);ctx.lineTo(x+22,y+28);ctx.lineTo(x+18,y+43);ctx.moveTo(x+w-14,y+15);ctx.lineTo(x+w-22,y+29);ctx.stroke();ctx.restore();
+ ctx.strokeStyle='#7b8580';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(x-2,y+h);ctx.lineTo(x-2,archTop);ctx.quadraticCurveTo(x+w*.5,y-10,x+w+2,archTop);ctx.lineTo(x+w+2,y+h);ctx.stroke();
+ ctx.strokeStyle='#c0b79d';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x+4,y+h-2);ctx.lineTo(x+4,archTop+2);ctx.quadraticCurveTo(x+w*.5,y+1,x+w-4,archTop+2);ctx.lineTo(x+w-4,y+h-2);ctx.stroke();
+ ctx.fillStyle='#777d76';ctx.fillRect(x-5,y+h-3,w+10,6);ctx.fillStyle='#a8a38e';ctx.fillRect(x-7,y+h+2,w+14,3);
+ const glow=ctx.createRadialGradient(x+w*.5,y+h*.55,2,x+w*.5,y+h*.55,w*.9);glow.addColorStop(0,'rgba(238,174,91,.16)');glow.addColorStop(1,'rgba(238,174,91,0)');ctx.fillStyle=glow;ctx.fillRect(x-w*.5,y-h*.1,w*2,h*1.6);
+ ctx.restore();
 }
 
 function drawTreasureChests(b){
@@ -140,8 +193,14 @@ function drawBuilding(b){
   ctx.fillStyle='#11191c';ctx.fillRect(x+32,top+54,w-64,GROUND-top-65);
   for(let q=0;q<3;q++){const bx=x+58+q*185;ctx.fillStyle='#6a5946';ctx.fillRect(bx,GROUND-94,106,8);ctx.fillRect(bx+8,GROUND-86,7,25);ctx.fillRect(bx+91,GROUND-86,7,25);ctx.fillStyle='#8e9a91';ctx.fillRect(bx+8,GROUND-113,90,18);ctx.fillStyle='#b7b09a';ctx.fillRect(bx+12,GROUND-110,82,7);}
   ctx.fillStyle='#3f4a47';ctx.fillRect(x+18,top+72,40,94);ctx.fillStyle='#8b9589';ctx.strokeStyle='#a0a698';ctx.strokeRect(x+18,top+72,40,94);ctx.fillStyle='#9d7849';ctx.fillRect(x+27,top+85,22,8);ctx.fillRect(x+27,top+104,22,8);ctx.fillRect(x+27,top+123,22,8);
-  for(const d of b.doors)drawBarracksDoor(x+d.x-21,GROUND,d.outer?'ENTRY':'ROOM',d.open);
   ctx.fillStyle='#d0ad69';ctx.font='bold 9px Consolas';ctx.textAlign='center';ctx.fillText(b.archetypeName?.toUpperCase()||'FIELD POST',x+w*.5,top+15);
+  // Place glazing first; the doorway pass below owns the clear opening and lintel.
+  for (const [wx, variant] of [[x+92,1],[x+w-150,2]]) {
+   if (!(b.doors || []).some(door => door.floor === 0 && Math.abs(door.x - (wx - x + 24)) < 72)) {
+    drawInteriorWindow(wx,top+70,48,58,variant);
+   }
+  }
+  for(const d of b.doors)drawBarracksDoor(x+d.x-(d.width??BUILDING_DOOR_WIDTH)*.5,GROUND,d.outer?'ENTRY':'ROOM',d.open,d);
   drawBuildingDecor(b);drawTreasureChests(b);
   ctx.restore();return;
  }
@@ -172,23 +231,41 @@ function drawBuilding(b){
  ctx.fillStyle='#424e52';for(let px=x+60;px<x+w-40;px+=92){ctx.fillRect(px,top+28,9,upper-top-28);ctx.fillRect(px,upper+18,9,GROUND-upper-18);}
  // Stairs rise from the ground floor to the upper gallery; the ladder is a second route.
  ctx.fillStyle='#737b76';const stairSteps=Math.max(1,Math.ceil((GROUND-upper)/16)),stairRise=(GROUND-upper)/stairSteps,stairRun=144/stairSteps;for(let i=0;i<stairSteps;i++){const sx=x+92+i*stairRun,sy=GROUND-10-(i+1)*stairRise;ctx.fillRect(sx,sy,stairRun+4,8);ctx.fillStyle=i%2?'#505c60':'#838a80';ctx.fillRect(sx,sy+7,stairRun+4,3);}
- ctx.strokeStyle='#a4aaa0';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(ladderX-10,GROUND-4);ctx.lineTo(ladderX-10,upper-4);ctx.moveTo(ladderX+10,GROUND-4);ctx.lineTo(ladderX+10,upper-4);ctx.stroke();ctx.lineWidth=2;for(let yy=upper+8;yy<GROUND-4;yy+=16){ctx.beginPath();ctx.moveTo(ladderX-10,yy);ctx.lineTo(ladderX+10,yy);ctx.stroke();}
  // Room partitions: visible masonry separators, one exterior entry and separate doors inside each floor.
- const lowerDividers=(b.lowerDividers||[]).map(local=>x+local);for(const dx of lowerDividers){ctx.fillStyle='#465257';ctx.fillRect(dx-5,upper+17,10,GROUND-upper-96);ctx.fillStyle='#87918a';ctx.fillRect(dx-7,upper+17,14,4);ctx.fillStyle='#333e42';ctx.fillRect(dx-7,GROUND-7,14,7);}
- for(const upperDivider of (b.upperDividers||[]).map(local=>x+local)){ctx.fillStyle='#465257';ctx.fillRect(upperDivider-5,top+18,10,Math.max(18,upper-top-94));ctx.fillStyle='#87918a';ctx.fillRect(upperDivider-7,top+18,14,4);}
- for(const d of b.doors){const fy=d.floor===0?GROUND:upper;drawBarracksDoor(x+d.x-21,fy,d.outer?(d.x<100?'ENTRY':'EXIT'):'ROOM',d.open);}
+ for(const local of (b.lowerDividers||[])){const dx=x+local;ctx.fillStyle='#465257';ctx.fillRect(dx-5,upper+17,10,GROUND-upper-96);ctx.fillStyle='#87918a';ctx.fillRect(dx-7,upper+17,14,4);ctx.fillStyle='#333e42';ctx.fillRect(dx-7,GROUND-7,14,7);}
+ for(const local of (b.upperDividers||[])){const dividerX=x+local;ctx.fillStyle='#465257';ctx.fillRect(dividerX-5,top+18,10,Math.max(18,upper-top-94));ctx.fillStyle='#87918a';ctx.fillRect(dividerX-7,top+18,14,4);}
  ctx.fillStyle='#b1b8a8';ctx.font='bold 8px Consolas';ctx.textAlign='center';for(const room of b.rooms){const base=room.floor===0?GROUND:upper;ctx.globalAlpha=.52;ctx.fillText('ROOM '+room.name,x+(room.x0+room.x1)*.5,base-91);ctx.globalAlpha=1;}
  // Interior furniture and amber lamps.
   for(const fy of [upper+20,GROUND-92]){ctx.fillStyle=b.buildingType===1?'#53636a':'#66533d';ctx.fillRect(x+72,fy+27,62,8);ctx.fillRect(x+78,fy+35,6,16);ctx.fillRect(x+122,fy+35,6,16);ctx.fillStyle='#a27b4d';ctx.fillRect(x+83,fy+7,31,19);ctx.fillStyle='#d3a35f';ctx.globalAlpha=.45;ctx.fillRect(x+94,fy+11,8,11);ctx.globalAlpha=1;}
- // Broken window frames and amber lamps suggest loot and danger deeper inside.
- for(const fy of [top+60,upper+35]){for(let wx=x+42;wx<x+w-65;wx+=105){ctx.fillStyle='#10181d';ctx.fillRect(wx,fy,42,49);ctx.strokeStyle='#69777a';ctx.lineWidth=4;ctx.strokeRect(wx,fy,42,49);ctx.fillStyle='#9d7348';ctx.fillRect(wx+18,fy+18,6,15);}}
+ // Arched glazing is anchored inside each room bay. Door, stair and ladder
+ // exclusion zones prevent panes from occupying openings or overlapping ironwork.
+ let windowIndex=0;
+ for(const anchor of getInteriorWindowAnchors(b)){
+  const fy=anchor.floor===1?top+57:upper+27;
+  const wx=x+anchor.center-29;
+  drawInteriorWindow(wx,fy,58,72,windowIndex++ + b.buildingType*2);
+  if(windowIndex%3===0){ctx.fillStyle='#555d5a';ctx.fillRect(wx-7,fy+70,72,4);ctx.fillStyle='#9b7549';ctx.fillRect(wx+25,fy+19,4,31);}
+ }
+ // Door geometry is the foreground architectural layer: windows cannot show
+ // through it, and the opening remains visually distinct while closed or open.
+ for (const door of (b.doors || [])) {
+  const fy = door.floor === 0 ? GROUND : upper;
+  drawBarracksDoor(x + door.x - (door.width ?? BUILDING_DOOR_WIDTH) * .5, fy,
+    door.outer ? (door.x < 100 ? 'ENTRY' : 'EXIT') : 'ROOM', door.open, door);
+ }
+ // The ladder is a separate service route, in a bay deliberately clear of exits.
+ ctx.strokeStyle='#a4aaa0';ctx.lineWidth=5;ctx.beginPath();
+ ctx.moveTo(ladderX-10,GROUND-4);ctx.lineTo(ladderX-10,upper-4);
+ ctx.moveTo(ladderX+10,GROUND-4);ctx.lineTo(ladderX+10,upper-4);ctx.stroke();
+ ctx.lineWidth=2;for(let yy=upper+8;yy<GROUND-4;yy+=16){ctx.beginPath();ctx.moveTo(ladderX-10,yy);ctx.lineTo(ladderX+10,yy);ctx.stroke();}
+ ctx.fillStyle='#737b76';ctx.fillRect(ladderX-16,upper-8,32,4);ctx.fillRect(ladderX-16,GROUND-5,32,4);
  ctx.fillStyle='#262f34';ctx.fillRect(x+2,GROUND-3,w-4,7);ctx.fillStyle='#777f7a';ctx.fillRect(x+4,GROUND-7,w-8,4);
  // A small placard marks the combat room.
  ctx.fillStyle='#b48c4b';ctx.fillRect(x+245,top+31,Math.min(168,w-270),18);ctx.fillStyle='#20282a';ctx.font='bold 9px Consolas';ctx.textAlign='center';ctx.fillText((b.archetypeName||'FORTIFIED BLOCK').toUpperCase(),x+245+Math.min(168,w-270)/2,top+44);
  drawBuildingDecor(b);drawTreasureChests(b);
  ctx.restore();
 }
-  return Object.freeze({     drawBarracksDoor( ...args ) { sync(); return drawBarracksDoor(...args); },
+  return Object.freeze({ beginFrame() { frameActive = false; sync(); frameActive = true; }, endFrame() { frameActive = false; },      drawBarracksDoor( ...args ) { sync(); return drawBarracksDoor(...args); },
     drawTreasureChests( ...args ) { sync(); return drawTreasureChests(...args); },
     drawBuildingDecor( ...args ) { sync(); return drawBuildingDecor(...args); },
     drawBuilding( ...args ) { sync(); return drawBuilding(...args); } });

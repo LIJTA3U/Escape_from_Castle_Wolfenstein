@@ -13,7 +13,8 @@ import { applyDamage, claimDeath } from '../js/modules/damage-system.js';
 import { getPlayerMuzzlePose, createPlayerProjectiles } from '../js/modules/player-combat.js';
 import { buildHudSnapshot } from '../js/modules/hud-system.js';
 import { bindTouchInput } from '../js/modules/touch-input.js';
-import { evaluateEnemyAwareness, advanceEnemyInvestigation } from '../js/modules/enemy-ai.js';
+import { evaluateEnemyAwareness } from '../js/modules/enemy-perception.js';
+import { advanceEnemyInvestigation } from '../js/modules/enemy-navigation.js';
 
 test('PANZERFAUST, RAIL CANNON and TESLA GUN have stable independent slots', () => {
   assert.equal(weapons.length, 7);
@@ -342,6 +343,9 @@ test('touch input keeps independent actions held until their own pointer is rele
     moveStick.emit('pointercancel', pointer(3, moveStick));
     assert.equal(keys.forward, false);
     controller();
+    for (const element of [actionPad, touchActions, moveStick, globalThis.window]) {
+      assert.ok([...element.listeners.values()].every(list => list.length === 0), 'touch cleanup removes every registered pointer/blur listener');
+    }
   } finally {
     if (previousWindow === undefined) delete globalThis.window;
     else globalThis.window = previousWindow;

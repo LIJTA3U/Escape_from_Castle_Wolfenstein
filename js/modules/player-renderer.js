@@ -37,7 +37,9 @@ export function createPlayerRenderer({ ctx: canvasContext, game, width = 1280, h
   let mouseAimActive;
   let backgroundCanvas = null;
   const drawHeldWeapon = (...args) => weaponRenderer.drawHeldWeapon(...args);
+  let frameActive = false;
   const sync = () => {
+    if (frameActive) return;
     player = game.player;
     enemies = game.enemies;
     covers = game.covers;
@@ -109,7 +111,7 @@ function drawPlayer(){
  if(meleeActive)drawPunchArm(x,y,Math.min(1,1-player.meleeAnim/.34));
  ctx.restore();
 }
-  return Object.freeze({     drawPunchArm( ...args ) { sync(); return drawPunchArm(...args); },
+  return Object.freeze({ beginFrame() { frameActive = false; sync(); frameActive = true; }, endFrame() { frameActive = false; },      drawPunchArm( ...args ) { sync(); return drawPunchArm(...args); },
     drawBJHair( ...args ) { sync(); return drawBJHair(...args); },
     drawPlayer( ...args ) { sync(); return drawPlayer(...args); } });
 }

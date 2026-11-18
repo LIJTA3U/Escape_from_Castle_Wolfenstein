@@ -30,9 +30,16 @@ export function createWorldSpawnSystem({ getState, random, rand, spawnEncounter,
     },
     updateObstacleAnimation(dt, obstacles) {
       for (const obstacle of obstacles) {
-        obstacle.phase += dt * 2.6;
-        if (obstacle.type === 'electric') obstacle.active = Math.sin(obstacle.phase) > -.18;
-        else if (obstacle.type === 'flame') obstacle.active = Math.sin(obstacle.phase * 1.25) > .12;
+        if (obstacle.type === 'vertical_platform') {
+          obstacle.previousPlatformY = obstacle.platformY;
+          obstacle.phase += dt * (obstacle.platformSpeed || .82);
+          obstacle.platformY = obstacle.platformBaseY -
+            (0.5 + 0.5 * Math.sin(obstacle.phase)) * (obstacle.platformTravel || 116);
+        } else {
+          obstacle.phase += dt * 2.6;
+          if (obstacle.type === 'electric') obstacle.active = Math.sin(obstacle.phase) > -.18;
+          else if (obstacle.type === 'flame') obstacle.active = Math.sin(obstacle.phase * 1.25) > .12;
+        }
       }
     }
   };

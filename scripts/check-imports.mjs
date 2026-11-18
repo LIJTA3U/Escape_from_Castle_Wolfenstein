@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const jsRoot = path.join(root, 'js');
@@ -58,5 +58,17 @@ for (const cycle of cycles) {
   console.error(`IMPORT CYCLE: ${cycle.join(' -> ')}`);
   failures++;
 }
+if (!failures) {
+  const runtimeModules = files.filter(file => path.relative(jsRoot, file).startsWith(`modules${path.sep}`));
+  for (const file of runtimeModules) {
+    try {
+      await import(pathToFileURL(file).href);
+    } catch (error) {
+      console.error(`MODULE LOAD ERROR: ${path.relative(root, file)}\n${error.stack || error}`);
+      failures++;
+    }
+  }
+}
+
 if (failures) process.exitCode = 1;
-else console.log(`Import check passed: ${files.length} JavaScript files, all relative imports resolved, no cycles.`);
+else console.log(`Import check passed: ${files.length} JavaScript files, ${files.filter(file => path.relative(jsRoot, file).startsWith(`modules${path.sep}`)).length} runtime modules loaded, relative imports resolved, no cycles.`);

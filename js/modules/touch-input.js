@@ -21,9 +21,17 @@ export function bindTouchInput({
   getAimTarget = () => ({ x: 0, y: 0 }),
   setMouseAim = () => {},
   setMouseAimActive = () => {},
-  handlers = {}
+  handlers = {},
+  windowRef = globalThis.window
 } = {}) {
   if (!keys) throw new TypeError('bindTouchInput requires the shared keys state');
+
+  const listeners = [];
+  const listen = (target, type, callback, options) => {
+    if (!target?.addEventListener) return;
+    target.addEventListener(type, callback, options);
+    listeners.push([target, type, callback, options]);
+  };
 
   const heldSources = new Map();
   const pointerActions = new Map();
@@ -72,17 +80,18 @@ export function bindTouchInput({
     if (moveKnob) moveKnob.style.transform = '';
   };
   if (moveStick) {
-    moveStick.addEventListener('pointerdown', event => {
+    const startMove = event => {
       event.preventDefault();
       if (movePointer !== null) return;
       movePointer = event.pointerId;
       capture(moveStick, event.pointerId);
       move(event);
-    });
-    moveStick.addEventListener('pointermove', move);
-    moveStick.addEventListener('pointerup', stopMove);
-    moveStick.addEventListener('pointercancel', stopMove);
-    moveStick.addEventListener('lostpointercapture', stopMove);
+    };
+    listen(moveStick, 'pointerdown', startMove);
+    listen(moveStick, 'pointermove', move);
+    listen(moveStick, 'pointerup', stopMove);
+    listen(moveStick, 'pointercancel', stopMove);
+    listen(moveStick, 'lostpointercapture', stopMove);
   }
 
   const aim = event => {
@@ -104,17 +113,18 @@ export function bindTouchInput({
     setMouseAimActive(false);
   };
   if (aimStick) {
-    aimStick.addEventListener('pointerdown', event => {
+    const startAim = event => {
       event.preventDefault();
       if (aimPointer !== null) return;
       aimPointer = event.pointerId;
       capture(aimStick, event.pointerId);
       aim(event);
-    });
-    aimStick.addEventListener('pointermove', aim);
-    aimStick.addEventListener('pointerup', stopAim);
-    aimStick.addEventListener('pointercancel', stopAim);
-    aimStick.addEventListener('lostpointercapture', stopAim);
+    };
+    listen(aimStick, 'pointerdown', startAim);
+    listen(aimStick, 'pointermove', aim);
+    listen(aimStick, 'pointerup', stopAim);
+    listen(aimStick, 'pointercancel', stopAim);
+    listen(aimStick, 'lostpointercapture', stopAim);
   }
 
   const endActionPointer = event => {
@@ -126,7 +136,7 @@ export function bindTouchInput({
     button?.classList?.remove('active');
   };
   if (actionPad) {
-    actionPad.addEventListener('pointerdown', event => {
+    const startActionPointer = event => {
       const button = event.target?.closest?.('button[data-action]');
       if (!button) return;
       event.preventDefault();
@@ -148,13 +158,15 @@ export function bindTouchInput({
         case 'pause': dispatch('pause'); break;
         default: break;
       }
-    });
-    actionPad.addEventListener('pointerup', endActionPointer);
-    actionPad.addEventListener('pointercancel', endActionPointer);
-    actionPad.addEventListener('lostpointercapture', endActionPointer);
-    actionPad.addEventListener('pointerleave', event => {
+    };
+    const leaveActionPad = event => {
       if (event.buttons === 0) endActionPointer(event);
-    });
+    };
+    listen(actionPad, 'pointerdown', startActionPointer);
+    listen(actionPad, 'pointerup', endActionPointer);
+    listen(actionPad, 'pointercancel', endActionPointer);
+    listen(actionPad, 'lostpointercapture', endActionPointer);
+    listen(actionPad, 'pointerleave', leaveActionPad);
   }
 
   const endTouchPointer = event => {
@@ -164,7 +176,7 @@ export function bindTouchInput({
     clearSource(`touch:${event.pointerId}`);
   };
   if (touchActions) {
-    touchActions.addEventListener('pointerdown', event => {
+    const startTouchPointer = event => {
       const button = event.target?.closest?.('[data-touch]');
       if (!button) return;
       event.preventDefault();
@@ -174,10 +186,11 @@ export function bindTouchInput({
       if (ACTION_KEYS[action]) hold(ACTION_KEYS[action], `touch:${event.pointerId}`, true);
       if (action === 'fire') dispatch('fire');
       if (action === 'melee') dispatch('melee');
-    });
-    touchActions.addEventListener('pointerup', endTouchPointer);
-    touchActions.addEventListener('pointercancel', endTouchPointer);
-    touchActions.addEventListener('lostpointercapture', endTouchPointer);
+    };
+    listen(touchActions, 'pointerdown', startTouchPointer);
+    listen(touchActions, 'pointerup', endTouchPointer);
+    listen(touchActions, 'pointercancel', endTouchPointer);
+    listen(touchActions, 'lostpointercapture', endTouchPointer);
   }
 
   const releaseAll = () => {
@@ -193,10 +206,14 @@ export function bindTouchInput({
     setMouseAimActive(false);
     actionPad?.querySelectorAll?.('button.active').forEach(button => button.classList.remove('active'));
   };
-  window.addEventListener('blur', releaseAll);
+  listen(windowRef, 'blur', releaseAll);
 
   return () => {
     releaseAll();
-    window.removeEventListener('blur', releaseAll);
+    for (let index = listeners.length - 1; index >= 0; index -= 1) {
+      const [target, type, callback, options] = listeners[index];
+      target.removeEventListener?.(type, callback, options);
+    }
+    listeners.length = 0;
   };
 }

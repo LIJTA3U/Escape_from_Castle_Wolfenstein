@@ -1,4 +1,6 @@
-/** Shared vertical geometry for multi-storey buildings. */
+/** Shared vertical geometry for multi-storey buildings and doors. */
+export const BUILDING_DOOR_HEIGHT = 102 * 1.5;
+export const BUILDING_DOOR_WIDTH = 48;
 export const BUILDING_FLOOR_SPACING = 145 * 1.15 * 1.15;
 // Keep a full, traversable room above the upper slab instead of moving only the slab.
 export const UPPER_STOREY_CLEARANCE = 160;

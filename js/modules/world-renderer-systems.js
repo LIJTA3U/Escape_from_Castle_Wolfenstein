@@ -35,7 +35,9 @@ export function createWorldRendererSystems({ ctx: canvasContext, game, width = 1
   let mouseAim;
   let mouseAimActive;
   let backgroundCanvas = null;
+  let frameActive = false;
   const sync = () => {
+    if (frameActive) return;
     player = game.player;
     enemies = game.enemies;
     covers = game.covers;
@@ -77,28 +79,100 @@ function drawMountain(points,fill,parallax){
 
 function drawCastle(x,baseY,scale=1){
  ctx.save();ctx.translate(x,baseY);ctx.scale(scale,scale);
- // Keep, outer curtain wall and towers, with a snow line on the roofs.
- ctx.fillStyle='#202b34';ctx.fillRect(120,-190,500,190);
- ctx.fillStyle='#35424a';ctx.fillRect(205,-300,175,300);ctx.fillRect(440,-265,145,265);
- ctx.fillStyle='#46545b';ctx.fillRect(70,-225,110,225);ctx.fillRect(565,-215,100,215);
- // Central keep crenellations and roofline.
- ctx.fillStyle='#202a32';ctx.beginPath();ctx.moveTo(190,-300);ctx.lineTo(240,-350);ctx.lineTo(345,-350);ctx.lineTo(392,-300);ctx.closePath();ctx.fill();
- ctx.fillStyle='#617078';ctx.fillRect(225,-315,135,8);ctx.fillRect(448,-278,126,7);ctx.fillRect(79,-237,94,7);ctx.fillRect(573,-228,84,7);
- ctx.fillStyle='#27333b';for(let bx=205;bx<380;bx+=26)ctx.fillRect(bx,-322,13,20);for(let bx=440;bx<580;bx+=24)ctx.fillRect(bx,-286,12,18);
- // Tall corner towers with pointed gothic caps.
- const towers=[[75,-225,100],[570,-215,94],[265,-350,104],[455,-278,78]];
- for(const [tx,ty,tw] of towers){ctx.fillStyle='#26323a';ctx.fillRect(tx,ty,tw,Math.abs(ty));ctx.fillStyle='#5d6b70';ctx.fillRect(tx+8,ty+8,tw-16,7);ctx.fillStyle='#202c35';ctx.beginPath();ctx.moveTo(tx-8,ty+3);ctx.lineTo(tx+tw/2,ty-58);ctx.lineTo(tx+tw+8,ty+3);ctx.closePath();ctx.fill();ctx.fillStyle='#819097';ctx.beginPath();ctx.moveTo(tx+tw/2,ty-58);ctx.lineTo(tx+tw/2+4,ty-12);ctx.lineTo(tx+tw/2,ty-3);ctx.closePath();ctx.fill();}
- // Arched windows glow from within.
- for(let wx=100;wx<650;wx+=55){for(let wy=-195;wy<-24;wy+=54){if(Math.sin(wx*wy)>.2){ctx.fillStyle='#171f27';ctx.fillRect(wx,wy,13,27);ctx.fillStyle='#d4a05b';ctx.globalAlpha=.46+.1*Math.sin(gameClock*2+wx);ctx.fillRect(wx+3,wy+7,7,15);ctx.globalAlpha=1;}}}
- // Portcullis arch and gate.
- ctx.fillStyle='#121c24';ctx.beginPath();ctx.moveTo(300,0);ctx.lineTo(300,-70);ctx.quadraticCurveTo(300,-122,350,-122);ctx.quadraticCurveTo(400,-122,400,-70);ctx.lineTo(400,0);ctx.closePath();ctx.fill();
- ctx.strokeStyle='#637179';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(315,-5);ctx.lineTo(315,-72);ctx.quadraticCurveTo(315,-104,350,-104);ctx.quadraticCurveTo(385,-104,385,-72);ctx.lineTo(385,-5);ctx.stroke();
- ctx.strokeStyle='#45535a';ctx.lineWidth=3;for(let gx=321;gx<385;gx+=12){ctx.beginPath();ctx.moveTo(gx,-4);ctx.lineTo(gx,-85);ctx.stroke();}
- // Snow and battle damage details.
- ctx.fillStyle='#8b9aa0';ctx.globalAlpha=.5;ctx.fillRect(205,-301,175,4);ctx.fillRect(440,-266,145,4);ctx.fillRect(70,-226,110,4);ctx.fillRect(565,-216,100,4);ctx.globalAlpha=1;
- ctx.fillStyle='#111a22';ctx.fillRect(0,-4,690,6);
- // A pair of torch fires on the wall.
- for(const tx of [192,533]){const glow=ctx.createRadialGradient(tx,-44,2,tx,-44,35);glow.addColorStop(0,'#f6c16c99');glow.addColorStop(1,'#e88d3100');ctx.fillStyle=glow;ctx.fillRect(tx-36,-80,72,70);ctx.fillStyle='#e69c4e';ctx.fillRect(tx-3,-51,6,13);}
+ const stone='#343b40',lit='#687176',shadow='#1b252d',roof='#252d39',roofEdge='#70777a',warm='#d49a55';
+ // Distant lower curtain wall and the fortified approach bridge.
+ ctx.fillStyle='#18232c';ctx.beginPath();ctx.moveTo(12,-4);ctx.lineTo(58,-82);ctx.lineTo(135,-111);ctx.lineTo(205,-82);ctx.lineTo(260,-118);ctx.lineTo(340,-88);ctx.lineTo(430,-116);ctx.lineTo(520,-82);ctx.lineTo(620,-108);ctx.lineTo(760,-58);ctx.lineTo(812,-4);ctx.closePath();ctx.fill();
+ const wallGrad=ctx.createLinearGradient(0,-180,0,0);wallGrad.addColorStop(0,'#566168');wallGrad.addColorStop(.48,'#35414a');wallGrad.addColorStop(1,'#202b33');
+ ctx.fillStyle=wallGrad;ctx.fillRect(66,-166,694,166);
+ ctx.fillStyle='#768087';ctx.fillRect(65,-169,696,8);ctx.fillStyle='#1c2730';ctx.fillRect(65,-158,696,8);
+ // Deep-set wall panels, masonry joints and impact scars.
+ for(let row=0;row<5;row++){
+  const yy=-145+row*29,offset=row%2?34:0;
+  for(let bx=76-offset;bx<752;bx+=68){
+   ctx.strokeStyle=row%2?'#59646a':'#4c585f';ctx.lineWidth=1;ctx.strokeRect(bx,yy,61,24);
+   ctx.fillStyle='rgba(9,16,22,.18)';ctx.fillRect(bx+3,yy+3,55,2);
+  }
+ }
+ // Keep block: tall central residence with steep gables and a stepped roof silhouette.
+ ctx.fillStyle=shadow;ctx.fillRect(284,-386,260,386);
+ ctx.fillStyle=stone;ctx.fillRect(298,-374,232,374);
+ ctx.fillStyle='#59646b';ctx.fillRect(300,-374,228,7);ctx.fillStyle='#202b34';ctx.fillRect(306,-361,216,13);
+ ctx.fillStyle='#283440';ctx.beginPath();ctx.moveTo(266,-368);ctx.lineTo(338,-454);ctx.lineTo(472,-454);ctx.lineTo(560,-368);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#48535c';ctx.beginPath();ctx.moveTo(282,-370);ctx.lineTo(344,-443);ctx.lineTo(468,-443);ctx.lineTo(544,-370);ctx.closePath();ctx.fill();
+ ctx.strokeStyle=roofEdge;ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(282,-370);ctx.lineTo(344,-443);ctx.lineTo(468,-443);ctx.lineTo(544,-370);ctx.stroke();
+ // Snow ridges and broken slate courses on the main roof.
+ ctx.strokeStyle='#a8b2b2';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(344,-442);ctx.lineTo(357,-427);ctx.lineTo(458,-427);ctx.lineTo(470,-442);ctx.stroke();
+ for(let row=0;row<5;row++){const yy=-421+row*13;ctx.strokeStyle='rgba(17,26,34,.55)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(330+row*7,yy);ctx.lineTo(486-row*7,yy);ctx.stroke();}
+ // Rear chapel spire rises above the keep.
+ ctx.fillStyle='#26313b';ctx.beginPath();ctx.moveTo(382,-447);ctx.lineTo(405,-568);ctx.lineTo(430,-447);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#56636b';ctx.beginPath();ctx.moveTo(390,-452);ctx.lineTo(405,-558);ctx.lineTo(422,-452);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#9aa5a4';ctx.fillRect(402,-569,6,18);ctx.fillStyle='#b5a16e';ctx.fillRect(400,-575,10,5);
+ // Side wings with stepped gables, roof dormers and chimney stacks.
+ for(const wing of [{x:102,w:190,y:-242},{x:542,w:190,y:-260}]){
+  ctx.fillStyle='#202b33';ctx.fillRect(wing.x,wing.y,wing.w,-wing.y);
+  ctx.fillStyle='#414d55';ctx.fillRect(wing.x+8,wing.y+8,wing.w-16,-wing.y-8);
+  ctx.fillStyle=roof;ctx.beginPath();ctx.moveTo(wing.x-18,wing.y+12);ctx.lineTo(wing.x+42,wing.y-72);ctx.lineTo(wing.x+wing.w*.52,wing.y-108);ctx.lineTo(wing.x+wing.w-38,wing.y-72);ctx.lineTo(wing.x+wing.w+16,wing.y+12);ctx.closePath();ctx.fill();
+  ctx.strokeStyle=roofEdge;ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(wing.x-12,wing.y+10);ctx.lineTo(wing.x+wing.w*.52,wing.y-102);ctx.lineTo(wing.x+wing.w+10,wing.y+10);ctx.stroke();
+  for(let wx=wing.x+30;wx<wing.x+wing.w-22;wx+=46){ctx.fillStyle='#121c25';ctx.fillRect(wx,wing.y+45,17,34);ctx.fillStyle=warm;ctx.globalAlpha=.5;ctx.fillRect(wx+5,wing.y+54,7,17);ctx.globalAlpha=1;}
+ }
+ // Four defensive towers: polygonal stone shafts, machicolations, conical slate roofs.
+ const towers=[{x:52,y:-226,w:104,h:226},{x:206,y:-295,w:84,h:295},{x:535,y:-304,w:92,h:304},{x:704,y:-204,w:96,h:204}];
+ for(let ti=0;ti<towers.length;ti++){
+  const t=towers[ti];
+  ctx.fillStyle='#1a252e';ctx.fillRect(t.x-7,t.y+5,t.w+14,-t.y);
+  ctx.fillStyle=ti%2?'#4b565e':'#3d4951';ctx.fillRect(t.x,t.y,t.w,-t.y);
+  ctx.fillStyle='#6e797e';ctx.fillRect(t.x-5,t.y-4,t.w+10,9);ctx.fillStyle='#202b34';ctx.fillRect(t.x-8,t.y+8,t.w+16,8);
+  ctx.fillStyle=roof;ctx.beginPath();ctx.moveTo(t.x-14,t.y+2);ctx.lineTo(t.x+t.w*.5,t.y-92-(ti%2)*12);ctx.lineTo(t.x+t.w+14,t.y+2);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='#849093';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(t.x-9,t.y+1);ctx.lineTo(t.x+t.w*.5,t.y-86-(ti%2)*12);ctx.lineTo(t.x+t.w+9,t.y+1);ctx.stroke();
+  ctx.fillStyle='#a8b1ae';ctx.fillRect(t.x+t.w*.5-2,t.y-99-(ti%2)*12,4,11);
+  for(let yy=t.y+36;yy<-18;yy+=49){ctx.fillStyle='#121c25';ctx.beginPath();ctx.moveTo(t.x+t.w*.5-8,yy+17);ctx.lineTo(t.x+t.w*.5-8,yy+6);ctx.quadraticCurveTo(t.x+t.w*.5,yy-7,t.x+t.w*.5+8,yy+6);ctx.lineTo(t.x+t.w*.5+8,yy+17);ctx.closePath();ctx.fill();ctx.fillStyle=warm;ctx.globalAlpha=.6;ctx.fillRect(t.x+t.w*.5-3,yy+5,6,10);ctx.globalAlpha=1;}
+  // Corbels beneath the parapet.
+  ctx.fillStyle='#7a8587';for(let bx=t.x+8;bx<t.x+t.w-4;bx+=18)ctx.fillRect(bx,t.y+12,7,8);
+ }
+ // Battlements and narrow watch slits along the wall walk.
+ ctx.fillStyle='#566168';ctx.fillRect(66,-178,694,13);ctx.fillStyle='#28343d';
+ for(let bx=74;bx<754;bx+=28){ctx.fillRect(bx,-190,15,20);}
+ for(let bx=94;bx<744;bx+=58){ctx.fillStyle='#111b24';ctx.fillRect(bx,-133,9,32);ctx.fillStyle='#566168';ctx.fillRect(bx-3,-136,15,5);}
+ // Gatehouse with pointed arch, recessed portcullis, chains and flanking buttresses.
+ ctx.fillStyle='#141f28';ctx.fillRect(354,-166,130,166);
+ ctx.fillStyle='#59646a';ctx.beginPath();ctx.moveTo(340,0);ctx.lineTo(340,-92);ctx.quadraticCurveTo(340,-176,419,-176);ctx.quadraticCurveTo(498,-176,498,-92);ctx.lineTo(498,0);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#0a131b';ctx.beginPath();ctx.moveTo(365,0);ctx.lineTo(365,-86);ctx.quadraticCurveTo(365,-151,419,-151);ctx.quadraticCurveTo(473,-151,473,-86);ctx.lineTo(473,0);ctx.closePath();ctx.fill();
+ ctx.strokeStyle='#87918d';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(354,-3);ctx.lineTo(354,-88);ctx.quadraticCurveTo(354,-166,419,-166);ctx.quadraticCurveTo(484,-166,484,-88);ctx.lineTo(484,-3);ctx.stroke();
+ ctx.strokeStyle='#78858a';ctx.lineWidth=3;for(let gx=374;gx<474;gx+=13){ctx.beginPath();ctx.moveTo(gx,-2);ctx.lineTo(gx,-115);ctx.stroke();}
+ ctx.strokeStyle='#9b9e91';ctx.lineWidth=2;for(const cx of [378,460]){ctx.beginPath();ctx.moveTo(cx,-166);ctx.lineTo(cx,-181);ctx.stroke();ctx.fillStyle='#a8a18d';ctx.beginPath();ctx.arc(cx,-184,4,0,Math.PI*2);ctx.fill();}
+ // Narrow gothic windows are clipped to the keep facade. Their bounds never
+ // extend beyond masonry into rooflines, banners, towers or the sky.
+ ctx.save();ctx.beginPath();ctx.rect(298,-374,232,374);ctx.clip();
+ for(let wx=316;wx<=504;wx+=43){for(let wy=-344;wy<-190;wy+=48){
+  ctx.fillStyle='#111b24';ctx.beginPath();ctx.moveTo(wx,wy+26);ctx.lineTo(wx,wy+9);ctx.quadraticCurveTo(wx+10,wy-7,wx+20,wy+9);ctx.lineTo(wx+20,wy+26);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#d7a15b';ctx.globalAlpha=.56+.12*Math.sin(gameClock*1.7+wx+wy);ctx.fillRect(wx+7,wy+9,6,15);ctx.globalAlpha=1;
+  ctx.strokeStyle='#849092';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(wx+10,wy+2);ctx.lineTo(wx+10,wy+26);ctx.stroke();
+ }}
+ ctx.restore();
+ // Additional arrow slits and stone ribs reinforce the layered Alpine keep facade.
+ ctx.strokeStyle='#778187';ctx.lineWidth=3;for(const bx of [308,520]){ctx.beginPath();ctx.moveTo(bx,-356);ctx.lineTo(bx,-8);ctx.stroke();}
+ ctx.fillStyle='#202b33';for(const bx of [326,492])for(const by of [-164,-112,-60]){ctx.fillRect(bx,by,8,25);ctx.fillStyle='#667177';ctx.fillRect(bx-2,by-3,12,4);ctx.fillStyle='#202b33';}
+ // Imperial German national tricolour (1871–1918): black, white and red bands.
+ // Kept as a plain historical state flag without modern extremist insignia.
+ for(const bx of [174,640]){
+  ctx.strokeStyle='#aab0a7';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(bx,-252);ctx.lineTo(bx,-328);ctx.stroke();
+  ctx.save();ctx.beginPath();ctx.moveTo(bx+2,-326);ctx.lineTo(bx+50,-320);ctx.lineTo(bx+43,-281);ctx.lineTo(bx+2,-286);ctx.closePath();ctx.clip();
+  ctx.fillStyle='#171a1d';ctx.fillRect(bx+1,-330,52,16);
+  ctx.fillStyle='#e4e0d5';ctx.fillRect(bx+1,-314,52,16);
+  ctx.fillStyle='#9f3034';ctx.fillRect(bx+1,-298,52,20);
+  ctx.globalAlpha=.18;ctx.fillStyle='#ffffff';ctx.beginPath();ctx.moveTo(bx+13,-328);ctx.lineTo(bx+23,-328);ctx.lineTo(bx+18,-280);ctx.lineTo(bx+8,-280);ctx.closePath();ctx.fill();ctx.globalAlpha=1;
+  ctx.strokeStyle='#c4ad7d';ctx.lineWidth=1.5;ctx.strokeRect(bx+2,-326,47,43);ctx.restore();
+ }
+ // Snow on windward roof edges, rubble and damaged masonry.
+ ctx.fillStyle='#b9c2bf';ctx.globalAlpha=.72;ctx.fillRect(297,-376,232,4);ctx.fillRect(102,-244,188,4);ctx.fillRect(542,-262,188,4);ctx.globalAlpha=1;
+ ctx.strokeStyle='#171f25';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(128,-88);ctx.lineTo(144,-74);ctx.lineTo(137,-57);ctx.lineTo(153,-42);ctx.moveTo(581,-192);ctx.lineTo(568,-174);ctx.lineTo(579,-158);ctx.stroke();
+ for(const [rx,ry] of [[242,-32],[260,-22],[528,-28],[545,-18],[74,-12],[782,-10]]){ctx.fillStyle='#697278';ctx.beginPath();ctx.moveTo(rx,ry);ctx.lineTo(rx+11,ry-8);ctx.lineTo(rx+23,ry-2);ctx.lineTo(rx+17,ry+6);ctx.closePath();ctx.fill();}
+ // Rocky Alpine foundation and stepped forecourt anchor the castle to the ridge.
+ ctx.fillStyle='#202b32';ctx.beginPath();ctx.moveTo(0,-4);ctx.lineTo(42,-31);ctx.lineTo(96,-19);ctx.lineTo(154,-43);ctx.lineTo(218,-18);ctx.lineTo(280,-34);ctx.lineTo(344,-15);ctx.lineTo(418,-27);ctx.lineTo(486,-11);ctx.lineTo(552,-35);ctx.lineTo(624,-18);ctx.lineTo(692,-29);ctx.lineTo(760,-12);ctx.lineTo(820,-4);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#59646a';for(const [rx,ry,rw,rh] of [[25,-25,62,8],[142,-31,49,7],[258,-23,68,8],[488,-25,58,7],[642,-25,74,8]]){ctx.fillRect(rx,ry,rw,rh);ctx.fillStyle='#89918e';ctx.fillRect(rx+4,ry,rw-12,2);ctx.fillStyle='#59646a';}
+ // Torch sconces illuminate the gateway and lower curtain wall.
+ for(const tx of [312,526,112,710]){const glow=ctx.createRadialGradient(tx,-52,2,tx,-52,42);glow.addColorStop(0,'rgba(246,181,93,.42)');glow.addColorStop(1,'rgba(232,141,49,0)');ctx.fillStyle=glow;ctx.fillRect(tx-44,-98,88,92);ctx.fillStyle='#d88e45';ctx.fillRect(tx-3,-62,6,16);ctx.fillStyle='#ffd18a';ctx.fillRect(tx-1,-67,3,8);}
+ ctx.fillStyle='#111a22';ctx.fillRect(0,-4,820,7);
  ctx.restore();
 }
 
@@ -178,7 +252,7 @@ function drawDynamicShadow(x,baseY,w,altitude=0,opacity=.34){
  g.addColorStop(0,'rgba(8,13,15,.42)');g.addColorStop(.45,'rgba(8,13,15,.22)');g.addColorStop(1,'rgba(8,13,15,0)');
  ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(x+w*.5+shift,baseY+6,rx,ry,0,0,Math.PI*2);ctx.fill();ctx.restore();
 }
-  return Object.freeze({     drawMountain( ...args ) { sync(); return drawMountain(...args); },
+  return Object.freeze({ beginFrame() { frameActive = false; sync(); frameActive = true; }, endFrame() { frameActive = false; },      drawMountain( ...args ) { sync(); return drawMountain(...args); },
     drawCastle( ...args ) { sync(); return drawCastle(...args); },
     drawBackgroundStatic( ...args ) { sync(); return drawBackgroundStatic(...args); },
     buildBackgroundCache( ...args ) { sync(); return buildBackgroundCache(...args); },

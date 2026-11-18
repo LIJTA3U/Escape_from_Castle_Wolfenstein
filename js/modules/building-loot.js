@@ -2,7 +2,7 @@ import { BUILDING_FLOOR_SPACING } from './building-geometry.js';
 /** Chest loot and door interaction rules; no DOM access is performed here. */
 export function createBuildingLootSystem({
   game, ground = 590, random = Math.random,
-  sfxDoor = () => {}, addParticles = () => {}, visualFx = game?.visualFx
+  sfxDoor = () => {}, addParticles = () => {}, visualFx = game?.visualFx, onNoise = () => {}
 } = {}) {
   if (!game) throw new TypeError('building loot system requires game state');
   const effects = visualFx || game.visualFx;
@@ -16,6 +16,7 @@ export function createBuildingLootSystem({
     game.pickups.push({ x: building.x + chest.x - 14, y: floorY - 48, w: 28, h: 28,
       kind, value: kind === 'gold' ? 180 : undefined, bob: 0, buildingId: building.id });
     sfxDoor();
+    onNoise({ x: building.x + chest.x, y: floorY - 20, floorY, radius: 280, kind: 'metallic', life: 1.4 });
     addParticles(building.x + chest.x, floorY - 20, '#e3bf78', 12);
     effects.push({ kind: 'chestSpark', x: building.x + chest.x, y: floorY - 22, life: 0.5, max: 0.5 });
     game.notice = 'СУНДУК ОТКРЫТ · ДОБЫЧА ВЫПАЛА';
@@ -53,6 +54,8 @@ export function createBuildingLootSystem({
     if (!best) { game.notice = 'НЕТ ДВЕРИ РЯДОМ'; return false; }
     best.door.open = !best.door.open;
     sfxDoor();
+    const doorFloorY = floor ? ground - BUILDING_FLOOR_SPACING : ground;
+    onNoise({ x: best.dx, y: doorFloorY - 42, floorY: doorFloorY, radius: 360, kind: 'door', life: 1.8 });
     addParticles(best.dx + 18, floor ? ground - 175 : ground - 30, '#c5b18b', 8);
     effects.push({ kind: 'doorDust', x: best.dx + 20, y: floor ? ground - 180 : ground - 65, life: 0.3, max: 0.3 });
     game.notice = best.door.open ? 'ДВЕРЬ ОТКРЫТА' : 'ДВЕРЬ ЗАКРЫТА';

@@ -6,6 +6,7 @@ import { createInputCommandBus } from '../js/modules/input-command-bus.js';
 import { bindKeyboardInput } from '../js/modules/keyboard-input.js';
 import { bindMouseInput } from '../js/modules/mouse-input.js';
 import { createEnemyDeathSystem } from '../js/modules/enemy-death.js';
+import { createEnemyRewardSystem } from '../js/modules/enemy-rewards.js';
 import { createEnemySpawnSystem } from '../js/modules/enemy-spawn.js';
 import { createBuildingPopulationSystem } from '../js/modules/building-population.js';
 import { createBuildingLootSystem } from '../js/modules/building-loot.js';
@@ -110,8 +111,9 @@ test('death transaction awards building clearance and Ubermutant rewards only on
     { id: 7, x: 100, w: 400, remaining: 1, rewarded: false, floorYs: [590, 445] }
   ], flash: 0, notice: '' };
   let rewardSounds = 0;
-  const deaths = createEnemyDeathSystem({ game, enemyTypes, rand: () => 5,
+  const rewards = createEnemyRewardSystem({ game, enemyTypes, rand: () => 5,
     addParticles: () => {}, playGoldSound: () => rewardSounds++, playUberDeathSound: () => {} });
+  const deaths = createEnemyDeathSystem({ awardDeathRewards: rewards.awardDeathRewards });
   const guard = { type: 0, x: 120, y: 590, w: 56, h: 86, hp: 1, buildingId: 7 };
   assert.equal(deaths.damageEnemy(guard, 2).lethal, true);
   assert.equal(deaths.killEnemy(guard), false);
@@ -144,8 +146,9 @@ test('Geist selection retains its original roll and one spawn event transactiona
   assert.equal(spawn.spawnEnemy(80, 10), null, 'repeated pair calls cannot exceed the two-live-Geist cap');
   assert.equal(game.enemies.filter(enemy => enemy.type === 10 && !enemy.dead).length, 2);
 
-  const deaths = createEnemyDeathSystem({ game, enemyTypes, rand: () => 0, random: () => 0.9,
+  const rewards = createEnemyRewardSystem({ game, enemyTypes, rand: () => 0, random: () => 0.9,
     addParticles: () => {}, playGoldSound: () => {}, playUberDeathSound: () => {} });
+  const deaths = createEnemyDeathSystem({ awardDeathRewards: rewards.awardDeathRewards });
   deaths.damageEnemy(pairA, 99, 'bullet');
   assert.equal(pairA.dead, true);
   assert.equal(pairB.dead, false, 'one member can die without removing its twin');

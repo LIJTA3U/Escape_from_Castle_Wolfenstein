@@ -35,7 +35,9 @@ export function createEnvironmentRenderer({ ctx: canvasContext, game, width = 12
   let mouseAim;
   let mouseAimActive;
   let backgroundCanvas = null;
+  let frameActive = false;
   const sync = () => {
+    if (frameActive) return;
     player = game.player;
     enemies = game.enemies;
     covers = game.covers;
@@ -174,6 +176,17 @@ function drawObstacle(o){
    // Stair-step approaches make the safe path legible before the obstacle reaches the player.
    for(let side=0;side<2;side++){const bx=side?x+o.w-90:x;for(let i=0;i<6;i++){const sy=side?py+i*24:GROUND-(i+1)*24;const sx=side?bx+i*15:bx+i*15;ctx.fillStyle=i%2?'#3b484a':'#596663';ctx.fillRect(sx,sy,18,7);ctx.fillStyle='#9b9b88';ctx.fillRect(sx,sy,18,2);}}
    ctx.fillStyle=`rgba(113,229,236,${.5+.25*pulse})`;for(let sx=x+35;sx<x+o.w-25;sx+=90){ctx.fillRect(sx,py+3,24,2);}
+  }else if(o.type==='vertical_platform'){const py=o.platformY,pulse=.5+.5*Math.sin(o.phase*4);
+   // Wolfenstein-style vertical service lift: riveted steel deck, chain guides,
+   // concrete shaft rails and an amber warning beacon.
+   ctx.fillStyle='#202a2d';ctx.fillRect(x+12,py+8,o.w-24,GROUND-py-8);
+   ctx.fillStyle='#4b5552';ctx.fillRect(x+5,py+9,8,GROUND-py-12);ctx.fillRect(x+o.w-13,py+9,8,GROUND-py-12);
+   ctx.fillStyle='#7b8175';ctx.fillRect(x,py+2,7,GROUND-py-5);ctx.fillRect(x+o.w-7,py+2,7,GROUND-py-5);
+   ctx.strokeStyle='#a5a493';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+8,py+4);ctx.lineTo(x+8,GROUND-3);ctx.moveTo(x+o.w-8,py+4);ctx.lineTo(x+o.w-8,GROUND-3);ctx.stroke();
+   ctx.fillStyle='#11191d';ctx.fillRect(x-3,py+5,o.w+6,8);ctx.fillStyle='#4f5b58';ctx.fillRect(x,py,o.w,7);ctx.fillStyle='#8b9588';ctx.fillRect(x+3,py,o.w-6,3);
+   ctx.fillStyle='#2b383b';ctx.fillRect(x+12,py+8,o.w-24,8);ctx.strokeStyle='#c2a26c';ctx.lineWidth=1.5;for(let bx=x+15;bx<x+o.w-10;bx+=18){ctx.beginPath();ctx.moveTo(bx,py+2);ctx.lineTo(bx+4,py+6);ctx.stroke();}
+   ctx.fillStyle='#3b4745';ctx.fillRect(x+o.w*.5-18,py-9,36,10);ctx.fillStyle=`rgba(230,164,76,${.55+.3*pulse})`;ctx.fillRect(x+o.w*.5-5,py-7,10,5);
+   ctx.fillStyle='#c6a15f';ctx.fillRect(x+5,GROUND-12,10,5);ctx.fillRect(x+o.w-15,GROUND-12,10,5);
   }else if(o.type==='bonus_platform'){const py=o.platformY,pulse=.5+.5*Math.sin(o.phase*2.2); 
    // Floating Wehrmacht-era service gantry: riveted steel, field-paint and Veil power cell.
    ctx.fillStyle='#11191e';ctx.fillRect(x-3,py+17,o.w+6,10);ctx.fillStyle='#303b40';ctx.fillRect(x,py+2,o.w,17);ctx.fillStyle='#66716e';ctx.fillRect(x+3,py,o.w-6,5);ctx.fillStyle='#46534f';ctx.fillRect(x+5,py+6,o.w-10,7);ctx.fillStyle='#222d31';ctx.fillRect(x+7,py+14,o.w-14,7);
@@ -200,7 +213,7 @@ function drawPickup(p){
  const color=p.kind==='health'?'#64c79e':p.kind==='armor'?'#80a9b8':p.kind==='weapon'?'#d3a74f':(p.kind==='gold'||p.kind==='gold_idol'||p.kind==='gold_watch')?'#f1c75d':p.kind==='grenade'?'#8d9b65':'#629bd0';ctx.fillStyle=color;ctx.fillRect(p.x,y,p.w,p.h);ctx.fillStyle='#14232a';
  if(p.kind==='gold_idol'){ctx.fillStyle='#f6d06b';ctx.beginPath();ctx.moveTo(p.x+15,y+2);ctx.lineTo(p.x+23,y+11);ctx.lineTo(p.x+20,y+24);ctx.lineTo(p.x+10,y+24);ctx.lineTo(p.x+7,y+11);ctx.closePath();ctx.fill();ctx.fillStyle='#9a6927';ctx.fillRect(p.x+11,y+9,8,4);ctx.fillStyle='#fff0a5';ctx.fillRect(p.x+13,y+4,4,5);ctx.fillStyle='#8a6127';ctx.fillRect(p.x+6,y+25,19,3);ctx.strokeStyle='#ffe59a';ctx.lineWidth=1.5;ctx.strokeRect(p.x+7,y+2,16,24);}else if(p.kind==='gold_watch'){ctx.fillStyle='#e9bd54';ctx.beginPath();ctx.arc(p.x+15,y+16,11,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#fff0a4';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='#775124';ctx.beginPath();ctx.arc(p.x+15,y+16,7,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#f8e3a0';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(p.x+15,y+16);ctx.lineTo(p.x+15,y+10);ctx.moveTo(p.x+15,y+16);ctx.lineTo(p.x+20,y+18);ctx.stroke();ctx.strokeStyle='#e6c46c';ctx.beginPath();ctx.moveTo(p.x+15,y+4);ctx.lineTo(p.x+15,y-2);ctx.quadraticCurveTo(p.x+25,y-4,p.x+25,y+4);ctx.stroke();}else if(p.kind==='grenade'){ctx.fillStyle='#526448';ctx.beginPath();ctx.arc(p.x+14,y+15,10,0,Math.PI*2);ctx.fill();ctx.fillStyle='#d5c28d';ctx.fillRect(p.x+11,y+3,7,5);ctx.fillRect(p.x+12,y+8,5,3);}else if(p.kind==='health'){ctx.fillStyle='#e5e6d8';ctx.fillRect(p.x+5,y+5,20,20);ctx.fillStyle='#b33f38';ctx.fillRect(p.x+12,y+7,6,16);ctx.fillRect(p.x+7,y+12,16,6);}else if(p.kind==='armor'){ctx.fillStyle='#243c49';ctx.beginPath();ctx.moveTo(p.x+6,y+5);ctx.lineTo(p.x+24,y+5);ctx.lineTo(p.x+22,y+22);ctx.lineTo(p.x+15,y+27);ctx.lineTo(p.x+8,y+22);ctx.closePath();ctx.fill();ctx.strokeStyle='#b9d4dc';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='#b9d4dc';ctx.fillRect(p.x+13,y+8,4,13);}else if(p.kind==='weapon'){if(p.weapon===6){ctx.fillStyle='#26373e';ctx.fillRect(p.x+5,y+7,20,19);ctx.fillStyle='#a66c3c';for(let q=0;q<3;q++)ctx.strokeRect(p.x+8+q*5,y+5,3,22);ctx.fillStyle='#83eaff';ctx.fillRect(p.x+12,y+11,7,9);ctx.fillStyle='#efffff';ctx.fillRect(p.x+14,y+12,3,5);}else{ctx.fillRect(p.x+5,y+13,20,5);ctx.fillRect(p.x+17,y+8,4,5);}}else if(p.kind==='gold'){ctx.fillStyle='#8b6426';ctx.fillRect(p.x+9,y+1,12,9);ctx.fillStyle='#b02f2b';ctx.fillRect(p.x+9,y+1,5,9);ctx.fillStyle='#f5d477';ctx.beginPath();ctx.arc(p.x+14,y+17,11,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#fff0a5';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='#986a25';ctx.beginPath();ctx.moveTo(p.x+14,y+9);ctx.lineTo(p.x+17,y+15);ctx.lineTo(p.x+23,y+16);ctx.lineTo(p.x+18,y+20);ctx.lineTo(p.x+19,y+26);ctx.lineTo(p.x+14,y+23);ctx.lineTo(p.x+9,y+26);ctx.lineTo(p.x+10,y+20);ctx.lineTo(p.x+5,y+16);ctx.lineTo(p.x+11,y+15);ctx.closePath();ctx.fill();}else{ctx.fillRect(p.x+7,y+8,16,14);ctx.fillRect(p.x+12,y+4,7,5);}ctx.restore();
 }
-  return Object.freeze({     drawCover( ...args ) { sync(); return drawCover(...args); },
+  return Object.freeze({ beginFrame() { frameActive = false; sync(); frameActive = true; }, endFrame() { frameActive = false; },      drawCover( ...args ) { sync(); return drawCover(...args); },
     drawObstacle( ...args ) { sync(); return drawObstacle(...args); },
     drawEnemyHazards( ...args ) { sync(); return drawEnemyHazards(...args); },
     drawPickup( ...args ) { sync(); return drawPickup(...args); } });

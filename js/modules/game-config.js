@@ -55,7 +55,7 @@ export const enemyTypes=[
  {name:'Мутант-охотник',kind:'mutant',hp:4,color:'#9a755b',armor:'#343c35',range:620,fire:1.0},
  {name:'Боевой автоматон',kind:'robot',hp:7,color:'#8b989d',armor:'#46525a',range:760,fire:1.35},
  {name:'Тяжёлый робот',kind:'robot',hp:11,color:'#b0a18a',armor:'#5d5d5b',range:820,fire:1.8},
- {name:'Боевая овчарка',kind:'dog',hp:2,color:'#b28a5e',armor:'#3d3630',range:0,fire:99},
+ {name:'Боевая овчарка',kind:'dog',hp:2,color:'#b28a5e',armor:'#3d3630',range:430,fire:99},
  {name:'Элитный боец СС',kind:'ss',hp:5,color:'#272b2d',armor:'#161c20',range:760,fire:.9},
  {name:'Лопер',kind:'looper',hp:6,color:'#829b78',armor:'#39463f',range:390,fire:2.6},
 {name:'Geist',kind:'geist',hp:2,color:'#9dd8d1',armor:'#5a8d91',range:780,fire:2.4},

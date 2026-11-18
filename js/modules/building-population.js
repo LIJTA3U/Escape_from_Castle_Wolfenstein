@@ -8,11 +8,13 @@ export function createBuildingPopulationSystem({
     throw new TypeError('building population system requires state, blueprint and enemy-spawn dependencies');
   }
 
-  function spawnBuilding() {
+  function spawnBuilding(forcedType = null, xOffset = 220) {
+    if (!Number.isFinite(xOffset)) throw new TypeError('building spawn offset must be finite');
+    const buildingType = forcedType == null ? chooseBuildingType(random) : Number(forcedType);
+    if (!Number.isInteger(buildingType) || buildingType < 0 || buildingType > 4) throw new RangeError('unknown building archetype: ' + forcedType);
     const id = game.buildingSerial++;
-    const buildingType = chooseBuildingType(random);
     const single = buildingType === 2;
-    const x = width + 220;
+    const x = width + xOffset;
     const building = createBuildingBlueprint(id, x, buildingType, ground, random);
     const w = building.w;
     const floorYs = building.floorYs;
