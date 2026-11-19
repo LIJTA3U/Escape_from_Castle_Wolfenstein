@@ -228,6 +228,7 @@ function tryDescend(){
  player.stairTravel=createStairTravel(player,b,GROUND,1.05);
  player.stairProgress=0;
  player.floorIndex=1;player.onGround=true;player.vy=0;player.climbTargetY=null;
+ worldSpeed=0;
  notice='СПУСК ПО СТУПЕНЯМ';noticeTimer=3.5;
 }
 function updateStairTraversal(dt=0){

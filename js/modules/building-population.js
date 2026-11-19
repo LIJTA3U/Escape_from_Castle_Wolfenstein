@@ -50,9 +50,19 @@ export function createBuildingPopulationSystem({
         type: humanTypes[Math.floor(random() * humanTypes.length)], ...slot
       }));
       garrison.push({ type: 3, dx: w - 145, floor: 1 });
+      let stairNudge = 0;
       for (const guard of garrison) {
+        let spawnX = x + guard.dx;
+        // Never spawn enemies on the stair entrance/exit — nudge them past it
+        if (guard.dx >= building.stairStart && guard.dx <= building.stairEnd) {
+          stairNudge += 50;
+          spawnX = x + building.stairEnd + stairNudge;
+          if (spawnX > x + building.w - 40) {
+            spawnX = x + building.stairStart - 40 - stairNudge;
+          }
+        }
         const enemy = spawnEnemy(0, guard.type, {
-          x: x + guard.dx, floorY: floorYs[guard.floor], buildingId: id, ignoreCap: true
+          x: spawnX, floorY: floorYs[guard.floor], buildingId: id, ignoreCap: true
         });
         if (enemy) { enemy.garrison = true; spawned++; }
       }
