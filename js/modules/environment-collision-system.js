@@ -13,7 +13,7 @@ export function createEnvironmentCollisionSystem({ game, ground = 590, rectHit, 
     const player = game.player;
     const obstacles = game.obstacles;
     for (const obstacle of obstacles) {
-      if (player.floorIndex === 1 || obstacle.type === 'bonus_platform' || obstacle.type === 'bypass_route' || obstacle.type === 'vertical_platform') continue;
+      if (player.floorIndex === 1 || obstacle.type === 'bonus_platform' || obstacle.type === 'bypass_route' || obstacle.type === 'vertical_platform' || obstacle.type === 'fortress_lift' || obstacle.type === 'clockwork_lift') continue;
       const box = obstacle.type === 'overhang'
         ? { x: obstacle.x, y: ground - 148, w: obstacle.w, h: 54 }
         : { x: obstacle.x, y: ground - obstacle.h, w: obstacle.w, h: obstacle.h };

@@ -31,7 +31,7 @@ export function createPlayerProjectiles({
   const wide = weaponIndex === 4 ? 58 : weaponIndex === 5 ? 30 : weaponIndex === 2 ? 9 : weaponIndex === 1 ? 10 : weaponIndex === 3 ? 15 : 8;
   const thick = weaponIndex === 4 ? 15 : weaponIndex === 5 ? 2 : weaponIndex === 2 ? 7 : 4;
   const traversing = player.climbTargetY != null || !!player.stairBuildingId;
-  const floorY = traversing ? player.y : player.floorIndex === 1 ? groundY - BUILDING_FLOOR_SPACING : groundY;
+  const floorY = traversing ? player.y : groundY - Math.max(0, Number(player.floorIndex) || 0) * BUILDING_FLOOR_SPACING;
   const pose = getPlayerMuzzlePose(player, angle, weaponIndex);
   const projectiles = [];
 

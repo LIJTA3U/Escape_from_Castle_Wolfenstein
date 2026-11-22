@@ -11,10 +11,10 @@ export function createBuildingLootSystem({
     if (!building || !chest || chest.opened) return false;
     chest.opened = true;
     const roll = random();
-    const kind = roll < 0.32 ? 'ammo' : roll < 0.53 ? 'health' : roll < 0.72 ? 'armor' : roll < 0.88 ? 'grenade' : 'gold';
-    const floorY = chest.floor === 1 ? building.floorYs[1] : ground;
+    const kind = roll < 0.30 ? 'ammo' : roll < 0.50 ? 'health' : roll < 0.68 ? 'armor' : roll < 0.82 ? 'grenade' : roll < .94 ? 'gold' : roll < .98 ? 'gold_crown' : 'gold_black_sun';
+    const floorY = building.floorYs?.[chest.floor] ?? ground;
     game.pickups.push({ x: building.x + chest.x - 14, y: floorY - 48, w: 28, h: 28,
-      kind, value: kind === 'gold' ? 180 : undefined, bob: 0, buildingId: building.id });
+      kind, value: kind === 'gold_black_sun' ? 1320 : kind === 'gold_crown' ? 980 : kind === 'gold' ? 180 : undefined, bob: 0, buildingId: building.id });
     sfxDoor();
     onNoise({ x: building.x + chest.x, y: floorY - 20, floorY, radius: 280, kind: 'metallic', life: 1.4 });
     addParticles(building.x + chest.x, floorY - 20, '#e3bf78', 12);
@@ -31,7 +31,7 @@ export function createBuildingLootSystem({
     for (const building of game.buildings) for (const chest of (building.chests || [])) {
       if (chest.opened || chest.floor !== floor) continue;
       const chestX = building.x + chest.x;
-      const floorY = chest.floor === 1 ? building.floorYs[1] : ground;
+      const floorY = building.floorYs?.[chest.floor] ?? ground;
       const distance = Math.abs(chestX - playerX);
       if (distance < chestDistance && Math.abs(game.player.y - floorY) < 48) {
         nearbyChest = { building, chest, x: chestX, y: floorY };
@@ -46,7 +46,7 @@ export function createBuildingLootSystem({
       if (door.floor !== floor) continue;
       const dx = building.x + door.x;
       const distance = Math.abs(dx + 20 - playerX);
-      if (distance < bestDistance && Math.abs(game.player.y - (floor ? ground - BUILDING_FLOOR_SPACING : ground)) < 45) {
+      if (distance < bestDistance && Math.abs(game.player.y - (building.floorYs?.[floor] ?? ground - BUILDING_FLOOR_SPACING * floor)) < 45) {
         best = { building, door, dx };
         bestDistance = distance;
       }
@@ -54,10 +54,10 @@ export function createBuildingLootSystem({
     if (!best) { game.notice = 'НЕТ ДВЕРИ РЯДОМ'; return false; }
     best.door.open = !best.door.open;
     sfxDoor();
-    const doorFloorY = floor ? ground - BUILDING_FLOOR_SPACING : ground;
+    const doorFloorY = best.building.floorYs?.[floor] ?? ground - BUILDING_FLOOR_SPACING * floor;
     onNoise({ x: best.dx, y: doorFloorY - 42, floorY: doorFloorY, radius: 360, kind: 'door', life: 1.8 });
     addParticles(best.dx + 18, floor ? ground - 175 : ground - 30, '#c5b18b', 8);
-    effects.push({ kind: 'doorDust', x: best.dx + 20, y: floor ? ground - 180 : ground - 65, life: 0.3, max: 0.3 });
+    effects.push({ kind: 'doorDust', x: best.dx + 20, y: doorFloorY - 65, life: 0.3, max: 0.3 });
     game.notice = best.door.open ? 'ДВЕРЬ ОТКРЫТА' : 'ДВЕРЬ ЗАКРЫТА';
     return true;
   }

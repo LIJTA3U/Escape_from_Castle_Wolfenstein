@@ -76,10 +76,14 @@ export function createEnemyRenderer({ ctx: canvasContext, game, enemyTypes, widt
   };
 
 function drawAttackIndicator(e){
- if(e.dead||e.stun>0||(!e.attackPending&&e.aim<=.04&&!e.charging&&!(e.type===7&&['windup','leap','latched'].includes(e.dogState))))return;
- const total=e.type===7?.34:e.type===11?3.5:e.type===10?1.9:e.type===8?1.45:(e.type===6||e.type===3)?1.7:e.type===9?.62:e.type===7?1.4:e.type===1?1:3.0;
- const progress=e.type===7?Math.max(0,Math.min(1,e.dogState==='windup'?1-e.dogWindup/.34:e.dogState==='leap'?1:e.dogState==='latched'?1:0)):e.type===4&&e.meleeWindup>0?Math.max(0,Math.min(1,1-e.meleeWindup/.34)):e.charging?Math.max(0,Math.min(1,1-e.chargeTimer/.62)):(e.attackPending?1:Math.max(0,Math.min(1,e.aim/total)));
- const x=e.x+e.w*.5-24,y=e.y-e.h-(e.type===11?72:19);ctx.save();ctx.fillStyle='#171d20';ctx.fillRect(x,y,48,7);ctx.fillStyle=(e.attackPending||e.charging)?'#ff795f':'#f2ce78';ctx.fillRect(x+1,y+1,46*progress,5);ctx.strokeStyle='#e9d6a4';ctx.lineWidth=1;ctx.strokeRect(x,y,48,7);ctx.restore();
+ const ssGrenadeTell=e.type===8&&(e.ssCoverGrenadeTimer||0)>0;
+ if(e.dead||e.stun>0||(!ssGrenadeTell&&!e.attackPending&&e.aim<=.04&&!e.charging&&!(e.type===7&&['windup','leap','latched'].includes(e.dogState))&&!(e.type===13&&(e.sniffWindup||0)>0)))return;
+ const total=ssGrenadeTell?8:e.type===7?.34:e.type===11?3.5:e.type===12?1.05:e.type===10?1.9:e.type===8?1.45:e.type===13?(e.sniffVariant==='lungeClaw'?.32:.24):(e.type===6||e.type===3)?1.7:e.type===9?.62:e.type===1?1:3.0;
+ const progress=ssGrenadeTell?Math.max(0,Math.min(1,1-e.ssCoverGrenadeTimer/8)):e.type===13?Math.max(0,Math.min(1,1-(e.sniffWindup||0)/(e.sniffVariant==='lungeClaw'?.32:.24))):e.type===7?Math.max(0,Math.min(1,e.dogState==='windup'?1-e.dogWindup/.34:e.dogState==='leap'?1:e.dogState==='latched'?1:0)):e.type===4&&e.meleeWindup>0?Math.max(0,Math.min(1,1-e.meleeWindup/.34)):e.charging?Math.max(0,Math.min(1,1-e.chargeTimer/.62)):(e.attackPending?1:Math.max(0,Math.min(1,e.aim/total)));
+ const x=e.x+e.w*.5-24,y=e.y-e.h-(e.type===11?72:e.type===13?27:19);
+ ctx.save();ctx.fillStyle='#171d20';ctx.fillRect(x,y,48,7);ctx.fillStyle=ssGrenadeTell?'#e9a34a':(e.attackPending||e.charging||e.type===13)?'#ff795f':'#f2ce78';ctx.fillRect(x+1,y+1,46*progress,5);ctx.strokeStyle='#e9d6a4';ctx.lineWidth=1;ctx.strokeRect(x,y,48,7);
+ if(ssGrenadeTell){ctx.fillStyle='#ffd17c';ctx.font='bold 8px Consolas';ctx.textAlign='center';ctx.fillText(`Pz.GRANATE ${e.ssCoverGrenadeTimer.toFixed(1)}s`,x+24,y-4);}
+ ctx.restore();
 }
 
 function drawStunBadge(e){
@@ -121,7 +125,12 @@ function drawMutant(e){
   if(e.aim>.05){ctx.fillStyle='#f7c16a';ctx.globalAlpha=.55+.45*Math.sin(gameClock*28);ctx.beginPath();ctx.arc(x-40,y-49,4,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;}
  }else{
   // Mutant hunter: enormous pale, scarred bio-engineered brute with a hunched back and oversized arms.
-  const lunge=e.meleeWindup>0?Math.sin((.34-e.meleeWindup)/.34*Math.PI)*8:0;
+  const variant=e.meleeVariant||e.meleePose||'leftSwipe';
+  const duration=variant==='powerPunch'?.46:variant==='doubleClaw'?.39:.30;
+  const progress=e.meleeWindup>0?Math.max(0,Math.min(1,1-e.meleeWindup/duration)):e.meleeRecover>0?1:0;
+  const swing=Math.sin(progress*Math.PI);
+  const leftReach=variant==='leftSwipe'?swing*25:variant==='doubleClaw'?swing*17:variant==='powerPunch'?0: -swing*7;
+  const rightReach=variant==='rightSwipe'?swing*25:variant==='doubleClaw'?swing*17:variant==='powerPunch'?swing*22:0;
   ctx.fillStyle='#252a27';ctx.beginPath();ctx.ellipse(x+39,y-10,36,12,0,0,Math.PI*2);ctx.fill();
   // Thick legs and torn dark shorts.
   ctx.fillStyle='#b7aaa0';ctx.beginPath();ctx.moveTo(x+18,y-38);ctx.lineTo(x+31,y-40);ctx.lineTo(x+32,y-7);ctx.lineTo(x+20,y-3);ctx.lineTo(x+12,y-10);ctx.closePath();ctx.fill();ctx.beginPath();ctx.moveTo(x+42,y-39);ctx.lineTo(x+59,y-39);ctx.lineTo(x+66,y-10);ctx.lineTo(x+55,y-3);ctx.lineTo(x+43,y-9);ctx.closePath();ctx.fill();
@@ -132,9 +141,9 @@ function drawMutant(e){
   ctx.fillStyle='#8d766c';ctx.beginPath();ctx.moveTo(x+17,y-91);ctx.quadraticCurveTo(x+5,y-82,x+17,y-66);ctx.lineTo(x+24,y-58);ctx.lineTo(x+28,y-82);ctx.closePath();ctx.fill();
   ctx.fillStyle='#dbc8b8';ctx.beginPath();ctx.ellipse(x+65,y-75,16,26,.22,0,Math.PI*2);ctx.fill();
   // Massive hanging forearms, with clenched hands and long fingers.
-  ctx.strokeStyle='#b9a79b';ctx.lineWidth=15;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x+12,y-83);ctx.lineTo(x+2-lunge,y-57);ctx.lineTo(x+7-lunge,y-31);ctx.moveTo(x+68,y-84);ctx.lineTo(x+79+lunge,y-57);ctx.lineTo(x+73+lunge,y-29);ctx.stroke();
-  ctx.fillStyle='#9c897e';ctx.beginPath();ctx.ellipse(x+6-lunge,y-27,10,12,-.2,0,Math.PI*2);ctx.ellipse(x+74+lunge,y-25,11,13,.2,0,Math.PI*2);ctx.fill();
-  ctx.strokeStyle='#d2bdae';ctx.lineWidth=3;ctx.beginPath();for(let i=0;i<3;i++){ctx.moveTo(x+1-lunge+i*5,y-23);ctx.lineTo(x-3-lunge+i*5,y-12);ctx.moveTo(x+70+lunge+i*4,y-22);ctx.lineTo(x+76+lunge+i*4,y-11);}ctx.stroke();
+  ctx.strokeStyle='#b9a79b';ctx.lineWidth=15;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x+12,y-83);ctx.lineTo(x+2-leftReach,y-57);ctx.lineTo(x+7-leftReach,y-31);ctx.moveTo(x+68,y-84);ctx.lineTo(x+79+rightReach,y-57);ctx.lineTo(x+73+rightReach,y-29);ctx.stroke();
+  ctx.fillStyle='#9c897e';ctx.beginPath();ctx.ellipse(x+6-leftReach,y-27,10,12,-.2,0,Math.PI*2);ctx.ellipse(x+74+rightReach,y-25,11,13,.2,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='#d2bdae';ctx.lineWidth=3;ctx.beginPath();for(let i=0;i<3;i++){ctx.moveTo(x+1-leftReach+i*5,y-23);ctx.lineTo(x-3-leftReach+i*5,y-12);ctx.moveTo(x+70+rightReach+i*4,y-22);ctx.lineTo(x+76+rightReach+i*4,y-11);}ctx.stroke();
   // Bare, deformed head: bald scalp, sunken eyes, torn mouth and bloodied brow.
   ctx.fillStyle='#bfa99d';ctx.beginPath();ctx.moveTo(x+22,y-105);ctx.quadraticCurveTo(x+17,y-125,x+35,y-132);ctx.quadraticCurveTo(x+55,y-132,x+57,y-112);ctx.lineTo(x+51,y-96);ctx.lineTo(x+29,y-94);ctx.closePath();ctx.fill();
   ctx.fillStyle='#8e3e36';ctx.beginPath();ctx.moveTo(x+22,y-116);ctx.lineTo(x+31,y-124);ctx.lineTo(x+37,y-115);ctx.lineTo(x+47,y-126);ctx.lineTo(x+56,y-116);ctx.lineTo(x+49,y-109);ctx.lineTo(x+30,y-108);ctx.closePath();ctx.fill();
@@ -142,42 +151,306 @@ function drawMutant(e){
   ctx.fillStyle='#4a2928';ctx.beginPath();ctx.moveTo(x+32,y-101);ctx.lineTo(x+50,y-102);ctx.lineTo(x+46,y-95);ctx.lineTo(x+35,y-95);ctx.closePath();ctx.fill();ctx.fillStyle='#d7c9b8';for(let i=0;i<4;i++)ctx.fillRect(x+34+i*3,y-101,2,3);
   // Raised scars and veins across the exposed torso.
   ctx.strokeStyle='#8d4f48';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+18,y-82);ctx.lineTo(x+29,y-73);ctx.lineTo(x+23,y-61);ctx.moveTo(x+52,y-88);ctx.lineTo(x+43,y-77);ctx.lineTo(x+56,y-65);ctx.stroke();
-  if(e.meleeWindup>0){ctx.strokeStyle='#e9b47d';ctx.lineWidth=3;ctx.beginPath();ctx.arc(x+39,y-57,53,-.9,.9);ctx.stroke();}
+  if(e.meleeWindup>0){ctx.strokeStyle=variant==='powerPunch'?'#f0d18a':'#e9b47d';ctx.lineWidth=variant==='doubleClaw'?4:3;ctx.setLineDash(variant==='powerPunch'?[7,4]:[]);ctx.beginPath();const a=variant==='leftSwipe'?Math.PI*.94:variant==='rightSwipe'?-.15:variant==='doubleClaw'?Math.PI*.12:-Math.PI*.72;ctx.arc(x+39,y-57,variant==='powerPunch'?61:53,a,a+(variant==='doubleClaw'?Math.PI*.9:Math.PI*.65));ctx.stroke();ctx.setLineDash([]);}
 
  }
  ctx.restore();
 }
 
 function drawMachine(e){
- const x=e.x,y=e.y,heavy=e.type===6,p=e.attackPhase||0;ctx.save();
- const servo=Math.sin(p*5)*2;
- ctx.fillStyle='#202a30';ctx.fillRect(x+8,y-42,heavy?60:49,38);ctx.fillStyle=heavy?'#a9a38f':'#839196';ctx.fillRect(x+11,y-82,heavy?58:45,43);ctx.fillStyle='#4b5a60';ctx.fillRect(x+4,y-74,14,29);ctx.fillRect(x+54,y-74,17,30);
- ctx.fillStyle='#1c252a';ctx.fillRect(x+17,y-91,heavy?49:34,19);ctx.fillStyle='#c56e51';ctx.fillRect(x+24,y-86,heavy?32:20,6);
- // Pistons and exposed cable bundles.
- ctx.strokeStyle='#a5b0ad';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(x+17,y-44);ctx.lineTo(x+13,y-18+servo);ctx.moveTo(x+58,y-44);ctx.lineTo(x+64,y-17-servo);ctx.stroke();
- ctx.strokeStyle='#6d8390';ctx.lineWidth=2;for(let i=0;i<3;i++){ctx.beginPath();ctx.moveTo(x+22+i*5,y-79);ctx.lineTo(x+17+i*4,y-48);ctx.stroke();}
- ctx.fillStyle='#56646a';ctx.fillRect(x+4,y-15,24,13);ctx.fillRect(x+49,y-15,25,13);ctx.fillStyle='#151d21';ctx.fillRect(x,y-5,31,5);ctx.fillRect(x+48,y-5,31,5);
+ // Stationary Wolfenstein-style gun emplacement. Local geometry points right;
+ // the whole upper assembly mirrors so the barrel tracks either side.
+ const x=e.x,y=e.y,w=e.w||100,heavy=e.type===6,center=x+w*.5;
+ const facing=(e.turretFacing??-1)<0?-1:1;
+ const recoil=Math.max(0,e.turretRecoil||0),flash=Math.max(0,e.turretShotFlash||0);
+ const charge=Math.max(0,e.turretCharge||0),phase=e.attackPhase||0;
+ const bob=Math.sin(gameClock*3.2+phase)*.8;
+ const corePulse=.72+.28*Math.sin(gameClock*(heavy?8:11)+phase);
+ const baseW=heavy?104:88,baseH=heavy?22:19;
+ ctx.save();
+ // Ground shadow and broad bolted mounting plate.
+ ctx.fillStyle='rgba(0,0,0,.34)';ctx.beginPath();ctx.ellipse(center,y-2,baseW*.54,8,0,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#171f23';ctx.beginPath();ctx.roundRect(center-baseW*.5,y-baseH,baseW,baseH,4);ctx.fill();
+ ctx.fillStyle='#687579';ctx.fillRect(center-baseW*.46,y-baseH+2,baseW*.92,4);
+ ctx.fillStyle='#303c41';for(let i=0;i<5;i++){const bx=center-baseW*.4+i*baseW*.2;ctx.beginPath();ctx.arc(bx,y-8,2.4,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#b4b5a4';ctx.lineWidth=1;ctx.stroke();}
+ // Different mounting architecture: the light unit sits on a narrow open traverse,
+ // while the heavy unit is bolted to a broad, armoured recoil pedestal.
  if(heavy){
-  // Heavy automaton shoulder cannon and segmented armored plates.
-  ctx.fillStyle='#6f7c81';ctx.fillRect(x-5,y-93,25,23);ctx.fillRect(x+56,y-94,25,27);ctx.fillStyle='#20292f';ctx.fillRect(x+61,y-101,21,9);ctx.fillStyle='#e9a45f';ctx.fillRect(x+73,y-100,6,5);
-  ctx.fillStyle='#d0c7ac';ctx.fillRect(x+23,y-39,32,8);ctx.fillStyle='#303b42';ctx.fillRect(x+29,y-31,19,6);
+   ctx.fillStyle='#252d30';ctx.fillRect(center-38,y-51,76,27);ctx.fillStyle='#8c897c';ctx.fillRect(center-42,y-54,84,7);
+   ctx.fillStyle='#485154';ctx.beginPath();ctx.moveTo(center-34,y-52);ctx.lineTo(center-25,y-76);ctx.lineTo(center+25,y-76);ctx.lineTo(center+34,y-52);ctx.closePath();ctx.fill();
+   ctx.fillStyle='#b0a78d';ctx.fillRect(center-23,y-72,46,5);ctx.fillStyle='#151d21';ctx.fillRect(center-12,y-83,24,12);
+   ctx.strokeStyle='#b9a77e';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(center-31,y-47);ctx.lineTo(center-42,y-25);ctx.moveTo(center+31,y-47);ctx.lineTo(center+42,y-25);ctx.stroke();
+   ctx.fillStyle='#343e42';ctx.fillRect(center-49,y-33,18,11);ctx.fillRect(center+31,y-33,18,11);
  }else{
-  ctx.fillStyle='#303d44';ctx.fillRect(x-3,y-68,18,18);ctx.fillStyle='#8ed6d9';ctx.fillRect(x+1,y-65,6,8);
-  ctx.fillStyle='#77888d';ctx.fillRect(x+29,y-38,10,18);ctx.fillStyle='#20292d';ctx.fillRect(x+26,y-21,18,8);
+   ctx.strokeStyle='#84928d';ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(center,y-31);ctx.lineTo(center-24,y-13);ctx.moveTo(center,y-31);ctx.lineTo(center+24,y-13);ctx.moveTo(center,y-31);ctx.lineTo(center,y-10);ctx.stroke();
+   ctx.fillStyle='#4c5b5c';ctx.beginPath();ctx.ellipse(center,y-30,25,7,0,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#b1b9a7';ctx.lineWidth=2;ctx.stroke();
+   ctx.fillStyle='#273438';ctx.fillRect(center-8,y-49,16,20);ctx.fillStyle='#121d20';ctx.fillRect(center-5,y-57,10,13);
+   ctx.fillStyle='#9da99a';ctx.fillRect(center-29,y-17,12,4);ctx.fillRect(center+17,y-17,12,4);
  }
+ // Recoil telescopes are oversized and exposed only on the heavy cannon.
+ if(heavy){ctx.strokeStyle='#a2aba0';ctx.lineWidth=7;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(center-31,y-55);ctx.lineTo(center-42,y-25);ctx.moveTo(center+31,y-55);ctx.lineTo(center+42,y-25);ctx.stroke();ctx.strokeStyle='#273338';ctx.lineWidth=2;ctx.stroke();}
+ // Armoured weapon housing and optical core, aimed as one articulated assembly.
+ const pivotY=y-(heavy?58:51);
+ ctx.save();ctx.translate(center,pivotY);ctx.scale(facing,1);ctx.rotate((facing>0?1:-1)*(e.turretAimAngle||0));
+ ctx.translate(0,bob+recoil*(heavy?11:8));
+ // Rear counterweight and angular gun casing.
+ ctx.fillStyle='#111a1e';ctx.beginPath();ctx.moveTo(-34,-17);ctx.lineTo(-20,-29);ctx.lineTo(19,-29);ctx.lineTo(38,-16);ctx.lineTo(33,13);ctx.lineTo(-27,15);ctx.closePath();ctx.fill();
+ ctx.fillStyle=heavy?'#8a8678':'#718084';ctx.beginPath();ctx.moveTo(-29,-15);ctx.lineTo(-17,-25);ctx.lineTo(17,-25);ctx.lineTo(31,-13);ctx.lineTo(27,8);ctx.lineTo(-23,10);ctx.closePath();ctx.fill();
+ ctx.fillStyle=heavy?'#4b5556':'#3e5055';ctx.fillRect(-23,-11,48,16);
+ // The heavy turret wears a broad sloped casemate with bolted cheek plates;
+ // the light unit is an open skeletal cage around its exposed drive and feed drum.
+ if(heavy){
+   ctx.fillStyle='#66706c';ctx.beginPath();ctx.moveTo(-38,-22);ctx.lineTo(-27,-38);ctx.lineTo(23,-38);ctx.lineTo(43,-20);ctx.lineTo(39,17);ctx.lineTo(-33,17);ctx.closePath();ctx.fill();
+   ctx.fillStyle='#a59d88';ctx.beginPath();ctx.moveTo(-30,-23);ctx.lineTo(-21,-33);ctx.lineTo(22,-33);ctx.lineTo(35,-18);ctx.lineTo(31,8);ctx.lineTo(-28,8);ctx.closePath();ctx.fill();
+   ctx.fillStyle='#394549';ctx.fillRect(-28,-9,56,19);ctx.fillStyle='#a8a18d';ctx.fillRect(-39,-25,12,29);ctx.fillRect(28,-25,12,29);
+   ctx.strokeStyle='#252e32';ctx.lineWidth=3;for(let i=0;i<5;i++){ctx.beginPath();ctx.moveTo(-19+i*9,-29);ctx.lineTo(-22+i*9,-12);ctx.stroke();}
+   ctx.fillStyle='#2d3b3e';ctx.fillRect(-18,-45,36,8);ctx.fillStyle='#9a9c8b';ctx.fillRect(-14,-43,28,3);
+   ctx.strokeStyle='#c5b798';ctx.lineWidth=1.4;ctx.strokeRect(-34,-25,70,42);
+   for(const [rx,ry] of [[-31,-20],[-18,-29],[20,-29],[35,-18],[-25,10],[25,10]]){ctx.fillStyle='#d1c4a2';ctx.beginPath();ctx.arc(rx,ry,2.3,0,Math.PI*2);ctx.fill();}
+ }else{
+   ctx.fillStyle='#273438';ctx.beginPath();ctx.moveTo(-24,-13);ctx.lineTo(-16,-25);ctx.lineTo(15,-25);ctx.lineTo(27,-12);ctx.lineTo(22,9);ctx.lineTo(-22,10);ctx.closePath();ctx.fill();
+   ctx.strokeStyle='#a6b5ad';ctx.lineWidth=4;ctx.strokeRect(-24,-25,49,35);ctx.strokeStyle='#4d6265';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-19,-23);ctx.lineTo(-31,-35);ctx.moveTo(18,-23);ctx.lineTo(30,-35);ctx.moveTo(-20,8);ctx.lineTo(-31,19);ctx.moveTo(18,8);ctx.lineTo(29,19);ctx.stroke();
+   ctx.fillStyle='#59696a';ctx.beginPath();ctx.arc(-22,12,11,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#aeb9a7';ctx.lineWidth=2;ctx.stroke();
+   ctx.strokeStyle='#9aa69a';ctx.lineWidth=2;for(let i=0;i<4;i++){ctx.beginPath();ctx.moveTo(-13+i*8,-24);ctx.lineTo(-12+i*8,-9);ctx.stroke();}
+ }
+ // Glowing optic and concentric armoured bezel.
+ ctx.fillStyle='#10191d';ctx.beginPath();ctx.arc(0,-8,heavy?12:10,0,Math.PI*2);ctx.fill();
+ ctx.strokeStyle=heavy?'#c0ac83':'#a6b5ad';ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,-8,heavy?13:11,0,Math.PI*2);ctx.stroke();
+ ctx.fillStyle=heavy?'#5ce6ff':'#ff754d';ctx.shadowColor=heavy?'#51dfff':'#ff6043';ctx.shadowBlur=12+charge*13+flash*22;ctx.beginPath();ctx.arc(0,-8,(heavy?6:5)*corePulse+charge*2+flash*2,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
+ ctx.strokeStyle='#8b9893';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-7,-8);ctx.lineTo(7,-8);ctx.moveTo(0,-15);ctx.lineTo(0,-1);ctx.stroke();
+ // Heavy: one oversized insulated cannon tube. Light: three exposed rotary barrels.
+ ctx.fillStyle='#1a2428';ctx.beginPath();ctx.moveTo(18,-17);ctx.lineTo(41,-14);ctx.lineTo(43,2);ctx.lineTo(18,5);ctx.closePath();ctx.fill();
+ if(heavy){
+   ctx.fillStyle='#b5b2a4';ctx.fillRect(32,-14,48,14);ctx.fillStyle='#202a2e';ctx.fillRect(39,-11,42,8);
+   ctx.fillStyle='#c6bda4';ctx.fillRect(78,-16,12,18);ctx.fillStyle='#0c1418';ctx.fillRect(88,-13,7,12);
+   ctx.strokeStyle='#d0c2a0';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(42,-17);ctx.lineTo(87,-17);ctx.stroke();
+ }else{
+   for(let i=0;i<3;i++){const yy=-18+i*9;ctx.fillStyle='#9aa8a2';ctx.fillRect(32,yy,35,5);ctx.fillStyle='#263236';ctx.fillRect(37,yy+1,34,3);ctx.fillStyle='#d2c8a6';ctx.beginPath();ctx.arc(69,yy+2.5,3,0,Math.PI*2);ctx.fill();ctx.fillStyle='#0c1418';ctx.beginPath();ctx.arc(70,yy+2.5,1.7,0,Math.PI*2);ctx.fill();}
+   ctx.fillStyle='#303c40';ctx.beginPath();ctx.arc(15,3,11,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#b1b9a7';ctx.lineWidth=2;ctx.stroke();
+ }
+ if(heavy){
+   // Upper capacitor coils and exposed insulated cables.
+   ctx.fillStyle='#323f43';ctx.fillRect(-23,-37,39,9);ctx.fillStyle='#9a9d8e';ctx.fillRect(-19,-35,31,3);
+   ctx.strokeStyle='#61d8e9';ctx.lineWidth=2;for(let i=0;i<4;i++){ctx.beginPath();ctx.moveTo(-16+i*8,-37);ctx.lineTo(-14+i*8,-43);ctx.stroke();}
+   ctx.strokeStyle='#b9a77e';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-23,10);ctx.quadraticCurveTo(-38,19,-31,28);ctx.stroke();
+ }else{
+   // Vent slits and a small feed drum on the light rapid-fire variant.
+   ctx.fillStyle='#202b30';ctx.fillRect(-31,2,18,12);ctx.fillStyle='#8d9b96';for(let i=0;i<3;i++)ctx.fillRect(-28+i*5,4,2,8);
+   ctx.fillStyle='#313e42';ctx.beginPath();ctx.arc(18,15,8,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#9fa99b';ctx.lineWidth=2;ctx.stroke();
+ }
+ // Charging arcs on the heavy turret are part of its wind-up animation.
+ if(heavy&&charge>.02){ctx.globalAlpha=.45+.35*Math.sin(gameClock*24);ctx.strokeStyle='#8beeff';ctx.lineWidth=2;for(let i=0;i<4;i++){const a=gameClock*7+i*Math.PI/2;ctx.beginPath();ctx.arc(0,-8,19+i*3,a,a+.62);ctx.stroke();}ctx.globalAlpha=1;}
+ // Muzzle flash lives on the gun axis and reacts to recoil.
+ if(flash>.01){ctx.globalAlpha=Math.min(1,flash*7);ctx.fillStyle=heavy?'#b5f7ff':'#ffe0a0';ctx.shadowColor=heavy?'#49dfff':'#ff9b57';ctx.shadowBlur=24;ctx.beginPath();ctx.moveTo(heavy?82:75,-7);ctx.lineTo(heavy?103:93,-15);ctx.lineTo(heavy?96:87,-7);ctx.lineTo(heavy?103:93,1);ctx.closePath();ctx.fill();ctx.shadowBlur=0;ctx.globalAlpha=1;}
+ ctx.restore();
+ // Protective side plates and rear service panel.
+ ctx.fillStyle='#3b484b';ctx.beginPath();ctx.moveTo(center-34,y-55);ctx.lineTo(center-27,y-69);ctx.lineTo(center-15,y-62);ctx.lineTo(center-19,y-39);ctx.closePath();ctx.fill();
+ ctx.beginPath();ctx.moveTo(center+34,y-55);ctx.lineTo(center+27,y-69);ctx.lineTo(center+15,y-62);ctx.lineTo(center+19,y-39);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#9a9b8a';ctx.fillRect(center-25,y-52,7,3);ctx.fillRect(center+18,y-52,7,3);
  ctx.restore();
 }
 
 function drawUberMutant(e){drawUberMutantSprite(ctx,e,gameClock);}
 
+function drawShieldSoldier(e){
+ const x=e.x,y=e.y,w=e.w||82,center=x+w*.5,dir=Math.sign(e.lookDir||-1)||-1;
+ const phase=e.runPhase||0,gait=Math.sin(phase*3.2)*(e.walkBlend??.5),bob=Math.sin(phase*1.8)*1.2;
+ const step=gait*5,shieldKick=(e.shieldFlash||0)>0?Math.sin((e.shieldFlash||0)*58)*2:0;
+ const facingScale=Math.max(-1,Math.min(1,e.shieldFacingVisual??dir));
+ const recoil=Math.sin(gameClock*38)*3*(e.shieldShotPhase||0);
+ const visualFacing=Math.abs(facingScale)<.06?(dir<0?-.06:.06):facingScale;
+ const scale=e.shieldVisualScale??.8;
+ ctx.save();ctx.translate(center,y);ctx.scale(scale,scale);ctx.translate(-center,-y);
+ ctx.save();
+ ctx.translate(center,0);ctx.scale(visualFacing,1);ctx.translate(-center,0);
+ ctx.translate(0,bob);
+ // Heavy boots and articulated greaves.
+ ctx.fillStyle='#202725';ctx.beginPath();ctx.moveTo(x+14,y-53);ctx.lineTo(x+39,y-53);ctx.lineTo(x+37+step,y-11);ctx.lineTo(x+17+step,y-8);ctx.closePath();ctx.fill();
+ ctx.beginPath();ctx.moveTo(x+41,y-53);ctx.lineTo(x+66,y-54);ctx.lineTo(x+68-step,y-10);ctx.lineTo(x+48-step,y-8);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#111716';ctx.fillRect(x+12+step,y-12,27,9);ctx.fillRect(x+44-step,y-11,27,9);
+ ctx.fillStyle='#59635c';ctx.fillRect(x+19+step*.5,y-34,15,7);ctx.fillRect(x+49-step*.5,y-35,14,7);
+ ctx.strokeStyle='#8b9488';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x+20+step*.5,y-33);ctx.lineTo(x+32+step*.5,y-33);ctx.moveTo(x+50-step*.5,y-34);ctx.lineTo(x+61-step*.5,y-34);ctx.stroke();
+ // Thick field-grey coat, reinforced chest, padded shoulders and webbing.
+ ctx.fillStyle='#3d4943';ctx.beginPath();ctx.moveTo(x+18,y-105);ctx.lineTo(x+8,y-90);ctx.lineTo(x+13,y-44);ctx.lineTo(x+68,y-44);ctx.lineTo(x+75,y-90);ctx.lineTo(x+58,y-106);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#68756a';ctx.beginPath();ctx.moveTo(x+23,y-99);ctx.lineTo(x+37,y-108);ctx.lineTo(x+57,y-99);ctx.lineTo(x+62,y-49);ctx.lineTo(x+20,y-49);ctx.closePath();ctx.fill();
+ // Continuous armored pelvis overlaps both thigh tops, preventing a detached-leg silhouette.
+ ctx.fillStyle='#303b36';ctx.beginPath();ctx.moveTo(x+15,y-61);ctx.lineTo(x+68,y-61);ctx.lineTo(x+72,y-44);ctx.lineTo(x+64,y-34);ctx.lineTo(x+21,y-35);ctx.lineTo(x+12,y-44);ctx.closePath();ctx.fill();ctx.fillStyle='#9b9a82';ctx.fillRect(x+27,y-54,31,5);ctx.fillStyle='#252f2d';ctx.fillRect(x+39,y-57,8,15);
+ // Paired thigh plates bridge the trousers into the armored waist.
+ ctx.fillStyle='#46524a';ctx.beginPath();ctx.moveTo(x+18,y-48);ctx.lineTo(x+37,y-47);ctx.lineTo(x+36+step*.4,y-35);ctx.lineTo(x+20+step*.4,y-34);ctx.closePath();ctx.fill();ctx.beginPath();ctx.moveTo(x+44,y-48);ctx.lineTo(x+63,y-49);ctx.lineTo(x+62-step*.4,y-35);ctx.lineTo(x+46-step*.4,y-34);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#39453e';ctx.fillRect(x+26,y-95,31,31);ctx.strokeStyle='#a1a38b';ctx.lineWidth=1.5;ctx.strokeRect(x+26,y-95,31,31);
+ for(let q=0;q<4;q++){ctx.fillStyle=q%2?'#899182':'#4e5a50';ctx.fillRect(x+29+q*7,y-90,5,22);}
+ ctx.fillStyle='#222b28';ctx.fillRect(x+31,y-75,21,9);ctx.fillStyle='#b0a17b';ctx.fillRect(x+38,y-76,7,10);
+ // Padded shoulder armour, straps and metal buckles.
+ ctx.fillStyle='#505d54';ctx.beginPath();ctx.ellipse(x+15,y-92,12,15,-.25,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.ellipse(x+68,y-92,12,15,.25,0,Math.PI*2);ctx.fill();
+ ctx.strokeStyle='#a6a78e';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+19,y-101);ctx.lineTo(x+49,y-67);ctx.moveTo(x+58,y-102);ctx.lineTo(x+32,y-67);ctx.stroke();
+ ctx.fillStyle='#b8a77c';ctx.fillRect(x+37,y-86,8,8);ctx.fillStyle='#242d2a';ctx.fillRect(x+39,y-84,4,4);
+ // Neck, sealed respirator mask and low-profile steel helmet.
+ ctx.fillStyle='#8b795f';ctx.fillRect(x+34,y-119,16,16);
+ ctx.fillStyle='#4a5148';ctx.beginPath();ctx.moveTo(x+23,y-131);ctx.quadraticCurveTo(x+24,y-148,x+41,y-148);ctx.quadraticCurveTo(x+59,y-147,x+61,y-131);ctx.lineTo(x+57,y-111);ctx.quadraticCurveTo(x+42,y-103,x+27,y-113);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#9b9b84';ctx.fillRect(x+29,y-133,8,5);ctx.fillRect(x+45,y-133,8,5);ctx.fillStyle='#171f1e';ctx.fillRect(x+31,y-132,4,3);ctx.fillRect(x+47,y-132,4,3);
+ ctx.fillStyle='#333d39';ctx.beginPath();ctx.moveTo(x+24,y-133);ctx.quadraticCurveTo(x+22,y-153,x+41,y-158);ctx.quadraticCurveTo(x+63,y-155,x+65,y-134);ctx.quadraticCurveTo(x+44,y-129,x+24,y-133);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#718078';ctx.beginPath();ctx.moveTo(x+28,y-138);ctx.quadraticCurveTo(x+30,y-151,x+43,y-153);ctx.quadraticCurveTo(x+57,y-151,x+61,y-138);ctx.quadraticCurveTo(x+43,y-135,x+28,y-138);ctx.closePath();ctx.fill();
+ ctx.strokeStyle='#a8aa96';ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(x+28,y-138);ctx.quadraticCurveTo(x+43,y-143,x+61,y-138);ctx.stroke();
+ // Breathing mask, round filter canisters and corrugated hose.
+ ctx.fillStyle='#202a29';ctx.beginPath();ctx.roundRect(x+30,y-122,25,18,5);ctx.fill();ctx.fillStyle='#79847b';ctx.fillRect(x+33,y-119,18,4);
+ ctx.fillStyle='#a4aaa0';ctx.beginPath();ctx.arc(x+35,y-112,4,0,Math.PI*2);ctx.arc(x+51,y-112,4,0,Math.PI*2);ctx.fill();ctx.fillStyle='#293331';ctx.beginPath();ctx.arc(x+35,y-112,2,0,Math.PI*2);ctx.arc(x+51,y-112,2,0,Math.PI*2);ctx.fill();
+ ctx.strokeStyle='#69736c';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x+29,y-116);ctx.quadraticCurveTo(x+17,y-108,x+24,y-91);ctx.stroke();
+ // The shotgun is braced behind the shield; its barrel peeks beyond the shield rim.
+ ctx.strokeStyle='#414b45';ctx.lineWidth=12;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x+22,y-85);ctx.lineTo(x+39,y-72);ctx.moveTo(x+54,y-88);ctx.lineTo(x+70,y-74);ctx.stroke();
+ ctx.fillStyle='#2a2821';ctx.fillRect(x+15,y-81,22,8);ctx.fillStyle='#755b3d';ctx.fillRect(x+28,y-86,21,9);ctx.fillStyle='#1b2222';ctx.fillRect(x+43,y-89,38,8);ctx.fillStyle='#737d75';ctx.fillRect(x+51,y-91,23,2);ctx.fillStyle='#111817';ctx.fillRect(x+77,y-88,25,4);ctx.fillRect(x+99-recoil,y-90,7,8);ctx.fillStyle='#a1a89b';ctx.fillRect(x+94-recoil,y-91,6,2);
+ ctx.fillStyle='#242c29';ctx.fillRect(x+48,y-80,9,13);ctx.strokeStyle='#9da294';ctx.lineWidth=1;ctx.strokeRect(x+48,y-80,9,13);
+ ctx.strokeStyle='#8b9388';ctx.lineWidth=4;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x+35,y-70);ctx.lineTo(x+47,y-79);ctx.moveTo(x+60,y-70);ctx.lineTo(x+67,y-79);ctx.stroke();
+ // The slab shield is the dominant silhouette. It has a raised rim, layered plates,
+ // a reinforced spine, rivets and visible wear rather than a flat rectangle.
+ ctx.save();ctx.translate(x+59,y-66);ctx.rotate(shieldKick*.012);
+ ctx.fillStyle='#17211f';ctx.beginPath();ctx.moveTo(-9,-48);ctx.lineTo(2,-57);ctx.lineTo(35,-52);ctx.lineTo(43,-40);ctx.lineTo(40,39);ctx.lineTo(29,52);ctx.lineTo(-4,47);ctx.lineTo(-12,34);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#647168';ctx.beginPath();ctx.moveTo(-6,-47);ctx.lineTo(3,-52);ctx.lineTo(31,-48);ctx.lineTo(37,-38);ctx.lineTo(34,35);ctx.lineTo(27,45);ctx.lineTo(0,41);ctx.lineTo(-7,31);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#3b4943';ctx.beginPath();ctx.moveTo(-1,-42);ctx.lineTo(5,-46);ctx.lineTo(27,-42);ctx.lineTo(31,-34);ctx.lineTo(28,31);ctx.lineTo(23,38);ctx.lineTo(3,35);ctx.lineTo(-2,27);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#7f8a7d';ctx.fillRect(4,-42,3,72);ctx.fillStyle='#2a3531';ctx.fillRect(19,-41,3,70);
+ ctx.strokeStyle='#a6ad9d';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-5,-40);ctx.lineTo(31,-35);ctx.moveTo(-6,29);ctx.lineTo(28,34);ctx.stroke();
+ ctx.fillStyle='#b2b6a3';for(const ry of [-36,-7,22,37]){ctx.beginPath();ctx.arc(0,ry,2.2,0,Math.PI*2);ctx.arc(29,ry-1,2,0,Math.PI*2);ctx.fill();}
+ ctx.strokeStyle='#c2b99a';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(7,-25);ctx.lineTo(17,-18);ctx.lineTo(11,-5);ctx.moveTo(23,5);ctx.lineTo(13,17);ctx.moveTo(4,26);ctx.lineTo(11,30);ctx.stroke();
+ if((e.shieldFlash||0)>0){ctx.globalAlpha=Math.min(.85,(e.shieldFlash||0)*3.2);ctx.fillStyle='#fff3bd';ctx.shadowColor='#ffd579';ctx.shadowBlur=22;ctx.beginPath();ctx.ellipse(15,-4,21,37,0,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;}
+ ctx.restore();
+ // Small heel/ankle plates and a grounded shadow anchor.
+ ctx.fillStyle='#131a19';ctx.fillRect(x+13+step,y-7,17,4);
+ ctx.fillRect(x+48-step,y-7,18,4);
+ ctx.restore();
+ ctx.restore();
+}
+
+function drawWehrmachtWeapon(type,x,y){
+ // The weapon profile mirrors the soldier's programmed attack: bolt-action
+ // rifle for infantry, MP40 burst SMG for assault troops, scoped G43 for scouts.
+ ctx.save();
+ if(type===0){
+  // Kar98k-style bolt-action rifle: long walnut stock, receiver and barrel.
+  ctx.fillStyle='#493626';ctx.beginPath();ctx.moveTo(x+7,y-72);ctx.lineTo(x+17,y-79);ctx.lineTo(x+55,y-78);ctx.lineTo(x+67,y-75);ctx.lineTo(x+65,y-68);ctx.lineTo(x+35,y-67);ctx.lineTo(x+23,y-63);ctx.lineTo(x+13,y-65);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#79583b';ctx.fillRect(x+17,y-77,27,7);ctx.fillStyle='#262d30';ctx.fillRect(x+41,y-80,26,8);ctx.fillStyle='#151c20';ctx.fillRect(x+63,y-78,30,3);ctx.fillRect(x+91,y-79,7,5);
+  ctx.fillStyle='#a4a79a';ctx.fillRect(x+45,y-83,3,4);ctx.fillRect(x+88,y-83,3,4);ctx.fillStyle='#252a2b';ctx.fillRect(x+51,y-84,7,2);
+  // Bolt handle and trigger guard distinguish the rifle's receiver.
+  ctx.strokeStyle='#c0b394';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+48,y-76);ctx.lineTo(x+48,y-68);ctx.lineTo(x+54,y-66);ctx.moveTo(x+45,y-68);ctx.quadraticCurveTo(x+54,y-62,x+60,y-69);ctx.stroke();
+  ctx.fillStyle='#61442e';ctx.fillRect(x+25,y-74,14,4);ctx.strokeStyle='#8e704d';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(x+18,y-73);ctx.lineTo(x+39,y-73);ctx.stroke();
+  ctx.strokeStyle='#242a29';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+22,y-62);ctx.lineTo(x+34,y-72);ctx.moveTo(x+49,y-63);ctx.lineTo(x+47,y-70);ctx.stroke();
+ }else if(type===1){
+  // MP40-style compact submachine gun: folding stock, vented barrel and box magazine.
+  ctx.fillStyle='#1c2528';ctx.beginPath();ctx.moveTo(x+9,y-75);ctx.lineTo(x+19,y-81);ctx.lineTo(x+53,y-79);ctx.lineTo(x+62,y-73);ctx.lineTo(x+57,y-68);ctx.lineTo(x+24,y-68);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#3c4748';ctx.fillRect(x+25,y-81,27,12);ctx.fillStyle='#8c9690';ctx.fillRect(x+30,y-83,16,2);ctx.fillStyle='#141c20';ctx.fillRect(x+49,y-78,34,4);ctx.fillRect(x+82,y-80,9,7);
+  ctx.fillStyle='#263238';ctx.fillRect(x+36,y-68,8,17);ctx.fillStyle='#7a8179';ctx.fillRect(x+37,y-66,6,2);ctx.fillRect(x+37,y-55,6,2);
+  ctx.fillStyle='#222b2d';ctx.fillRect(x+15,y-75,10,5);ctx.strokeStyle='#959d91';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x+12,y-72);ctx.lineTo(x+4,y-67);ctx.lineTo(x+12,y-64);ctx.moveTo(x+70,y-83);ctx.lineTo(x+70,y-76);ctx.stroke();
+  ctx.fillStyle='#aeb2a3';ctx.fillRect(x+85,y-82,3,4);ctx.strokeStyle='#272f30';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+31,y-52);ctx.lineTo(x+38,y-65);ctx.moveTo(x+47,y-63);ctx.lineTo(x+51,y-56);ctx.stroke();
+ }else{
+  // G43-style designated marksman rifle: long barrel, magnified optic and cheek rest.
+  ctx.fillStyle='#4b3828';ctx.beginPath();ctx.moveTo(x+6,y-73);ctx.lineTo(x+19,y-80);ctx.lineTo(x+54,y-79);ctx.lineTo(x+68,y-75);ctx.lineTo(x+65,y-67);ctx.lineTo(x+27,y-66);ctx.lineTo(x+17,y-63);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#232b2e';ctx.fillRect(x+40,y-82,24,10);ctx.fillStyle='#64716f';ctx.fillRect(x+45,y-84,17,2);ctx.fillStyle='#141c20';ctx.fillRect(x+62,y-79,33,3);ctx.fillRect(x+93,y-81,8,6);
+  // Scope body, front bell, rear ocular and reflective lens.
+  ctx.fillStyle='#141b1f';ctx.fillRect(x+40,y-91,27,7);ctx.fillRect(x+37,y-93,6,11);ctx.fillRect(x+64,y-94,7,12);ctx.fillStyle='#586b70';ctx.fillRect(x+44,y-89,20,3);ctx.fillStyle='#9de1e5';ctx.fillRect(x+65,y-91,3,5);ctx.fillStyle='#b6bca5';ctx.fillRect(x+50,y-95,7,3);
+  ctx.fillStyle='#2e3737';ctx.fillRect(x+48,y-68,7,9);ctx.fillStyle='#68736c';ctx.fillRect(x+49,y-66,5,2);ctx.strokeStyle='#a8b29c';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x+20,y-61);ctx.lineTo(x+33,y-71);ctx.moveTo(x+51,y-63);ctx.lineTo(x+53,y-70);ctx.moveTo(x+38,y-83);ctx.lineTo(x+69,y-83);ctx.stroke();
+  // Folded bi-pod and sling make the long precision profile clear.
+  ctx.strokeStyle='#363e3f';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+76,y-76);ctx.lineTo(x+78,y-63);ctx.lineTo(x+73,y-60);ctx.moveTo(x+82,y-76);ctx.lineTo(x+85,y-63);ctx.stroke();
+ }
+ // Hands remain visibly wrapped around the pistol grip and fore-end.
+ ctx.strokeStyle='#d0aa8d';ctx.lineWidth=5;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x+22,y-62);ctx.lineTo(x+32,y-73);ctx.moveTo(x+48,y-65);ctx.lineTo(x+48,y-72);ctx.stroke();
+ ctx.strokeStyle='#242a2a';ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(x+25,y-59);ctx.quadraticCurveTo(x+42,y-90,x+67,y-83);ctx.stroke();
+ ctx.restore();
+}
+
+
+function drawSniffer(e){
+ const x=e.x,y=e.y,w=e.w||122,phase=e.sniffPhase||0,state=e.snifferState||'sniff';
+ const facing=(e.sniffFacing??-1)<0?-1:1,run=state==='charge',wind=state==='windup',recover=state==='recover';
+ const attack=e.sniffVariant;
+ const bob=Math.sin(phase*(run?2.1:1.15))*(run?4.2:1.25);
+ const stride=Math.sin(phase*(run?2.8:1.35));
+ const windProgress=wind?Math.max(0,Math.min(1,1-(e.sniffWindup||0)/(attack==='lungeClaw'?.32:.24))):0;
+ const rake=wind&&attack==='rake'?windProgress:0;
+ const lunge=wind&&attack==='lungeClaw'?windProgress:0;
+ const leadHandX=x+12+(run?stride*5:0)+(lunge?25:0)-(rake?8:0);
+ const rearHandX=x+106-(run?stride*5:0)+(rake?18:0);
+ const shoulderLift=run?Math.abs(stride)*3:recover?-2:0;
+ ctx.save();
+ ctx.translate(x+w*.5,0);ctx.scale(facing,1);ctx.translate(-(x+w*.5),0);ctx.translate(0,bob);
+ if(e.hit>0)ctx.globalAlpha=.66;
+ // Knees and long, folded legs: the creature travels almost on all fours.
+ ctx.fillStyle='#22282a';ctx.beginPath();ctx.moveTo(x+42,y-52);ctx.lineTo(x+59,y-48);ctx.lineTo(x+77+stride*4,y-25);ctx.lineTo(x+103+stride*5,y-10);ctx.lineTo(x+89+stride*4,y-3);ctx.lineTo(x+68,y-12);ctx.lineTo(x+54,y-31);ctx.closePath();ctx.fill();
+ ctx.beginPath();ctx.moveTo(x+28,y-49);ctx.lineTo(x+48,y-47);ctx.lineTo(x+52-stride*4,y-26);ctx.lineTo(x+73-stride*5,y-10);ctx.lineTo(x+60-stride*5,y-3);ctx.lineTo(x+39,y-12);ctx.lineTo(x+27,y-30);ctx.closePath();ctx.fill();
+ const flesh=ctx.createLinearGradient(x+28,y-62,x+105,y-5);flesh.addColorStop(0,'#c0c5bd');flesh.addColorStop(.28,'#858d8b');flesh.addColorStop(.62,'#586163');flesh.addColorStop(1,'#333b3e');
+ ctx.fillStyle=flesh;ctx.beginPath();ctx.ellipse(x+88+stride*4,y-13,22,8,-.12,0,Math.PI*2);ctx.ellipse(x+61-stride*5,y-12,20,8,.08,0,Math.PI*2);ctx.fill();
+ // Wide, claw-footed toes and dark nails, matching the oversized hands.
+ for(const [fx,fy,sgn] of [[x+91+stride*4,y-11,1],[x+64-stride*5,y-10,-1]]){
+  ctx.strokeStyle='#9fa8a2';ctx.lineWidth=5;ctx.lineCap='round';ctx.beginPath();
+  for(let t=0;t<4;t++){const tx=fx+(t-1.5)*5;ctx.moveTo(fx,fy);ctx.lineTo(tx+sgn*4,fy+4+(t%2));}
+  ctx.stroke();ctx.strokeStyle='#24292a';ctx.lineWidth=2.2;ctx.beginPath();
+  for(let t=0;t<4;t++){const tx=fx+(t-1.5)*5;ctx.moveTo(tx+sgn*3,fy+3);ctx.lineTo(tx+sgn*9,fy+7);}
+  ctx.stroke();
+ }
+ // Hunched, heavily muscled torso with a raised scapula and deep rib shadows.
+ ctx.fillStyle='#3b4344';ctx.beginPath();ctx.moveTo(x+30,y-83);ctx.quadraticCurveTo(x+28,y-114,x+55,y-124-shoulderLift);ctx.quadraticCurveTo(x+90,y-132-shoulderLift,x+105,y-103);ctx.lineTo(x+97,y-65);ctx.quadraticCurveTo(x+75,y-44,x+43,y-52);ctx.closePath();ctx.fill();
+ const torso=ctx.createLinearGradient(x+28,y-118,x+96,y-54);torso.addColorStop(0,'#c1c7c0');torso.addColorStop(.25,'#949c99');torso.addColorStop(.62,'#626d70');torso.addColorStop(1,'#343d40');ctx.fillStyle=torso;
+ ctx.beginPath();ctx.moveTo(x+33,y-91);ctx.quadraticCurveTo(x+39,y-121,x+65,y-124-shoulderLift);ctx.quadraticCurveTo(x+91,y-122,x+100,y-98);ctx.lineTo(x+92,y-63);ctx.quadraticCurveTo(x+72,y-51,x+47,y-61);ctx.closePath();ctx.fill();
+ // Massive shoulder muscles and sinews.
+ ctx.fillStyle='#aab2ad';ctx.beginPath();ctx.ellipse(x+37,y-99-shoulderLift,20,17,-.48,0,Math.PI*2);ctx.ellipse(x+91,y-98-shoulderLift,18,17,.48,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#596265';ctx.beginPath();ctx.ellipse(x+39,y-94-shoulderLift,13,12,-.45,0,Math.PI*2);ctx.ellipse(x+89,y-93-shoulderLift,12,12,.42,0,Math.PI*2);ctx.fill();
+ ctx.strokeStyle='#d0d4ca';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+32,y-104);ctx.quadraticCurveTo(x+45,y-111,x+49,y-94);ctx.moveTo(x+82,y-109);ctx.quadraticCurveTo(x+94,y-108,x+98,y-91);ctx.stroke();
+ // Exposed ribs and long tendon lines on the grey, taut skin.
+ ctx.strokeStyle='#434c4e';ctx.lineWidth=2.6;ctx.beginPath();
+ for(let q=0;q<5;q++){ctx.moveTo(x+47+q*7,y-82);ctx.quadraticCurveTo(x+42+q*7,y-72,x+51+q*7,y-62);}
+ ctx.stroke();ctx.strokeStyle='#c3c9c1';ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(x+53,y-111);ctx.lineTo(x+56,y-75);ctx.moveTo(x+67,y-116);ctx.lineTo(x+72,y-70);ctx.stroke();
+ // Black restraint harness and metal spinal cage run across the chest/back.
+ ctx.fillStyle='#161d20';ctx.beginPath();ctx.moveTo(x+31,y-111);ctx.lineTo(x+47,y-118);ctx.lineTo(x+100,y-76);ctx.lineTo(x+91,y-65);ctx.closePath();ctx.fill();
+ ctx.beginPath();ctx.moveTo(x+99,y-110);ctx.lineTo(x+87,y-119);ctx.lineTo(x+34,y-72);ctx.lineTo(x+40,y-62);ctx.closePath();ctx.fill();
+ ctx.strokeStyle='#9e987f';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x+35,y-110);ctx.lineTo(x+91,y-70);ctx.moveTo(x+96,y-110);ctx.lineTo(x+42,y-66);ctx.stroke();
+ ctx.fillStyle='#b3b6ab';ctx.fillRect(x+59,y-95,12,11);ctx.fillStyle='#343d40';ctx.fillRect(x+62,y-92,6,5);
+ ctx.strokeStyle='#242d30';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(x+48,y-121);ctx.lineTo(x+53,y-139);ctx.moveTo(x+82,y-121);ctx.lineTo(x+80,y-139);ctx.stroke();
+ for(const [bx,by] of [[x+36,y-108],[x+92,y-108],[x+48,y-70],[x+86,y-71]]){ctx.fillStyle='#b8b6a6';ctx.beginPath();ctx.arc(bx,by,2.5,0,Math.PI*2);ctx.fill();}
+ // Thick, elongated arms reach down to the floor; the leading limb changes pose during the attack tell.
+ ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='#6c7777';ctx.lineWidth=19;ctx.beginPath();
+ ctx.moveTo(x+37,y-100-shoulderLift);ctx.lineTo(x+23+(leadHandX-(x+12))*.25,y-70);ctx.lineTo(leadHandX+7,y-35+ (lunge?-5:0));
+ ctx.moveTo(x+91,y-99-shoulderLift);ctx.lineTo(x+102+(rearHandX-(x+106))*.3,y-66);ctx.lineTo(rearHandX,y-34+(rake?-7:0));ctx.stroke();
+ ctx.strokeStyle='#b8c0b8';ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(x+34,y-96-shoulderLift);ctx.lineTo(x+24+(leadHandX-(x+12))*.25,y-70);ctx.lineTo(leadHandX+7,y-35+(lunge?-5:0));ctx.moveTo(x+90,y-96-shoulderLift);ctx.lineTo(x+101+(rearHandX-(x+106))*.3,y-66);ctx.lineTo(rearHandX,y-34+(rake?-7:0));ctx.stroke();
+ // Giant palms, knuckles and long, dark hooked claws.
+ for(const [hx,hy,side] of [[leadHandX,y-31+(lunge?-5:0),-1],[rearHandX,y-30+(rake?-7:0),1]]){
+  ctx.fillStyle='#939e9c';ctx.beginPath();ctx.ellipse(hx,hy,14,11,-.18*side,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#687477';for(let k=0;k<4;k++){ctx.beginPath();ctx.arc(hx-9+k*6,hy-4+(k%2),3.7,0,Math.PI*2);ctx.fill();}
+  ctx.strokeStyle='#20292b';ctx.lineWidth=3;ctx.lineCap='round';ctx.beginPath();
+  for(let k=0;k<4;k++){const root=hx-10+k*6;ctx.moveTo(root,hy+1);ctx.quadraticCurveTo(root+side*2,hy+9,root+side*5,hy+18+(k%2)*3);}
+  ctx.stroke();ctx.strokeStyle='#c7cec7';ctx.lineWidth=1;ctx.beginPath();for(let k=0;k<4;k++){const root=hx-10+k*6;ctx.moveTo(root,hy+1);ctx.lineTo(root+side*4,hy+15);}ctx.stroke();
+ }
+ // Neck joins the torso directly to the mask. The lower face is exposed beneath the helmet.
+ ctx.fillStyle='#707b7d';ctx.beginPath();ctx.moveTo(x+54,y-127);ctx.lineTo(x+57,y-143);ctx.lineTo(x+83,y-143);ctx.lineTo(x+89,y-122);ctx.lineTo(x+81,y-108);ctx.lineTo(x+59,y-110);ctx.closePath();ctx.fill();
+ const helmet=ctx.createLinearGradient(x+46,y-174,x+88,y-123);helmet.addColorStop(0,'#d5dad2');helmet.addColorStop(.22,'#849194');helmet.addColorStop(.48,'#273238');helmet.addColorStop(.7,'#667175');helmet.addColorStop(1,'#121a1e');
+ // Perforated metal cage helmet, with riveted crown and a heavy lower face guard.
+ ctx.fillStyle='#11191d';ctx.beginPath();ctx.moveTo(x+43,y-139);ctx.lineTo(x+44,y-160);ctx.quadraticCurveTo(x+47,y-177,x+66,y-179);ctx.quadraticCurveTo(x+89,y-177,x+94,y-159);ctx.lineTo(x+91,y-132);ctx.lineTo(x+81,y-124);ctx.lineTo(x+52,y-127);ctx.closePath();ctx.fill();
+ ctx.fillStyle=helmet;ctx.beginPath();ctx.moveTo(x+47,y-141);ctx.lineTo(x+48,y-158);ctx.quadraticCurveTo(x+51,y-173,x+67,y-175);ctx.quadraticCurveTo(x+86,y-173,x+90,y-158);ctx.lineTo(x+87,y-137);ctx.lineTo(x+79,y-130);ctx.lineTo(x+54,y-131);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#1b2428';ctx.beginPath();ctx.moveTo(x+49,y-147);ctx.lineTo(x+88,y-147);ctx.lineTo(x+85,y-137);ctx.lineTo(x+53,y-137);ctx.closePath();ctx.fill();
+ ctx.strokeStyle='#c0c7c0';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(x+48,y-158);ctx.quadraticCurveTo(x+68,y-180,x+89,y-157);ctx.moveTo(x+51,y-143);ctx.lineTo(x+85,y-140);ctx.stroke();
+ // Rows of circular perforations on the steel face plate.
+ ctx.fillStyle='#0a1013';for(let row=0;row<3;row++)for(let col=0;col<5;col++){const hx=x+55+col*6.3+(row%2)*1.5,hy=y-160+row*7.3;ctx.beginPath();ctx.arc(hx,hy,1.65,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#aeb8b5';ctx.lineWidth=.6;ctx.stroke();}
+ ctx.fillStyle='#aab4b0';for(const [hx,hy] of [[x+49,y-159],[x+89,y-158],[x+52,y-139],[x+85,y-137]]){ctx.beginPath();ctx.arc(hx,hy,2.1,0,Math.PI*2);ctx.fill();}
+ // Dark eye slots are recessed under the brow; the mouth is a wide open red-black snarl.
+ ctx.fillStyle='#090e10';ctx.beginPath();ctx.ellipse(x+59,y-135,7,3,-.12,0,Math.PI*2);ctx.ellipse(x+78,y-134,7,3,.12,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#242c2e';ctx.beginPath();ctx.moveTo(x+57,y-129);ctx.quadraticCurveTo(x+69,y-140,x+84,y-129);ctx.lineTo(x+81,y-108);ctx.quadraticCurveTo(x+70,y-102,x+59,y-111);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#07090a';ctx.beginPath();ctx.ellipse(x+70,y-119,12,11,-.06,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#682c31';ctx.beginPath();ctx.ellipse(x+70,y-118,9.5,7.4,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#b94f50';ctx.fillRect(x+62,y-124,15,3);ctx.fillRect(x+64,y-112,12,2);
+ ctx.fillStyle='#e1d6c2';ctx.beginPath();for(let tooth=0;tooth<5;tooth++){const tx=x+62+tooth*3.5;ctx.moveTo(tx,y-125);ctx.lineTo(tx+1.7,y-119);ctx.lineTo(tx+3.2,y-125);}ctx.fill();
+ ctx.beginPath();for(let tooth=0;tooth<4;tooth++){const tx=x+64+tooth*3.5;ctx.moveTo(tx,y-111);ctx.lineTo(tx+1.7,y-117);ctx.lineTo(tx+3.2,y-111);}ctx.fill();
+ ctx.strokeStyle='#171e21';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x+55,y-127);ctx.lineTo(x+59,y-111);ctx.moveTo(x+83,y-127);ctx.lineTo(x+82,y-111);ctx.stroke();
+ // The dynamite carrier is a strapped-on pack, never a floating accessory.
+ if(e.dynamiteVariant){ctx.fillStyle='#20272a';ctx.fillRect(x+20,y-110,16,34);ctx.strokeStyle='#a69570';ctx.lineWidth=2;ctx.strokeRect(x+20,y-110,16,34);ctx.fillStyle='#8e3c31';for(let q=0;q<3;q++)ctx.fillRect(x+22+q*4.3,y-106,3,26);ctx.strokeStyle='#d7c28a';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(x+26,y-108);ctx.lineTo(x+18,y-120);ctx.stroke();if(e.dynamiteFusing){ctx.fillStyle='#ffd16b';ctx.shadowColor='#ff8138';ctx.shadowBlur=12;ctx.beginPath();ctx.arc(x+18,y-121,3+Math.sin(gameClock*36),0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;}}
+ if(run){ctx.save();ctx.globalAlpha=.25;ctx.strokeStyle='#aab7ad';ctx.lineWidth=2;ctx.beginPath();for(let q=0;q<3;q++){ctx.moveTo(x+43,y-105+q*8);ctx.lineTo(x+24-stride*7,y-80+q*9);ctx.lineTo(x+5-stride*10,y-65+q*10);}ctx.stroke();ctx.restore();}
+ if(wind){ctx.strokeStyle='#e1d7c1';ctx.lineWidth=2;ctx.globalAlpha=.65;ctx.beginPath();ctx.arc(x+61,y-54,54,-1.22,.55);ctx.stroke();ctx.globalAlpha=1;}
+ ctx.restore();
+}
 function drawSoldier(e){
+ if(e.type===13){drawSniffer(e);drawAttackIndicator(e);drawStunBadge(e);return;}
+ if(e.type===12){drawShieldSoldier(e);drawAttackIndicator(e);drawStunBadge(e);return;}
  if(e.type===11){drawUberMutant(e);drawAttackIndicator(e);drawStunBadge(e);return;}
  if(e.type===10){drawGeist(e);drawAttackIndicator(e);drawStunBadge(e);return;}
  if(e.type===7){drawWarDog(e);drawAttackIndicator(e);drawStunBadge(e);return;}
  if(e.type===9){drawLooper(e);drawAttackIndicator(e);drawStunBadge(e);return;}
  const t=enemyTypes[e.type],x=e.x,y=e.y;
  if(t.kind==='mutant'){drawMutant(e);drawAttackIndicator(e);drawStunBadge(e);return;}
- if(t.kind==='robot'){drawMachine(e);drawAttackIndicator(e);drawStunBadge(e);return;}
+ if(t.kind==='turret'){drawMachine(e);drawAttackIndicator(e);drawStunBadge(e);return;}
  const ss=t.kind==='ss',scout=e.type===2,assault=e.type===1;
  const gait=(e.walkBlend??1),sway=Math.sin((e.runPhase||0)*1.7)*1.8*gait,step=Math.sin((e.runPhase||0)*3.2)*6*gait;
  const skin=ss?'#c9a18b':'#d0aa8d',coat=ss?'#171c20':scout?'#77745c':assault?'#485849':'#56645e',dark=ss?'#0c1115':'#303a37',pants=ss?'#252a2d':'#4a5149';
@@ -219,15 +492,15 @@ function drawSoldier(e){
  ctx.strokeStyle=coat;ctx.lineWidth=11;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x+17,y-94);ctx.lineTo(x+5,y-73);ctx.lineTo(x+18,y-62);ctx.moveTo(x+55,y-94);ctx.lineTo(x+68,y-76);ctx.lineTo(x+48,y-66);ctx.stroke();
  ctx.fillStyle=ss?'#171c20':'#4a554e';ctx.fillRect(x+2,y-78,9,6);ctx.fillRect(x+63,y-81,9,6);
  ctx.fillStyle=skin;ctx.beginPath();ctx.arc(x+18,y-61,5,0,Math.PI*2);ctx.arc(x+48,y-65,5,0,Math.PI*2);ctx.fill();
- ctx.fillStyle='#20282b';ctx.fillRect(x+14,y-67,43,6);ctx.fillStyle='#68716d';ctx.fillRect(x+18,y-70,34,3);ctx.fillStyle='#161b1d';ctx.fillRect(x+21,y-73,28,3);ctx.fillStyle='#8a918a';ctx.fillRect(x+30,y-68,4,3);
- // A clearly readable rifle/submachine gun held in both hands, with stock, receiver, barrel and sights.
- ctx.fillStyle='#171c1e';ctx.beginPath();ctx.moveTo(x+7,y-75);ctx.lineTo(x+19,y-80);ctx.lineTo(x+56,y-80);ctx.lineTo(x+76,y-77);ctx.lineTo(x+77,y-72);ctx.lineTo(x+55,y-70);ctx.lineTo(x+24,y-70);ctx.lineTo(x+15,y-66);ctx.closePath();ctx.fill();
- ctx.fillStyle='#5a4938';ctx.fillRect(x+17,y-78,12,7);ctx.fillStyle='#303b3e';ctx.fillRect(x+29,y-82,24,11);ctx.fillStyle='#89918b';ctx.fillRect(x+33,y-84,9,2);ctx.fillStyle='#111719';ctx.fillRect(x+53,y-78,25,3);ctx.fillRect(x+75,y-79,8,4);ctx.fillRect(x+38,y-70,5,7);
- ctx.strokeStyle=skin;ctx.lineWidth=5;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x+22,y-62);ctx.lineTo(x+32,y-72);ctx.moveTo(x+48,y-65);ctx.lineTo(x+47,y-73);ctx.stroke();
- ctx.strokeStyle='#242a2a';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+25,y-59);ctx.lineTo(x+42,y-90);ctx.stroke();
- if(!ss&&scout){ctx.fillStyle='#b5a77b';ctx.fillRect(x+4,y-97,8,7);ctx.fillStyle='#4b564e';ctx.fillRect(x+6,y-96,4,5);}
- if(assault){ctx.fillStyle='#b2aa91';ctx.fillRect(x+17,y-70,8,4);ctx.fillRect(x+49,y-70,8,4);}
+ if(!ss){
+  drawWehrmachtWeapon(e.type,x,y);
+ }else{
+  // SS knife fighters retain their legacy compact sidearm silhouette; their
+  // signature animated knife is drawn immediately below.
+  ctx.fillStyle='#171c1e';ctx.fillRect(x+9,y-75,49,6);ctx.fillStyle='#303b3e';ctx.fillRect(x+28,y-81,25,9);ctx.fillStyle='#111719';ctx.fillRect(x+52,y-77,25,3);ctx.fillRect(x+76,y-79,7,4);
+ }
  if(ss){const swing=e.knifeSwing||0;ctx.save();ctx.translate(x+57,y-58);ctx.rotate(-.45-swing*1.65);ctx.fillStyle='#30251f';ctx.fillRect(-2,-2,7,13);ctx.fillStyle='#c5cbc5';ctx.beginPath();ctx.moveTo(0,-2);ctx.lineTo(4,-27);ctx.lineTo(8,-2);ctx.closePath();ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=1;ctx.stroke();ctx.restore();}
+ if(e.type===8&&e.ssSignalPulse>0){ctx.save();ctx.globalAlpha=Math.min(1,e.ssSignalPulse*2);ctx.fillStyle='#e6c47a';ctx.font='bold 10px Consolas';ctx.textAlign='center';ctx.fillText(e.ssRole==='flanker'?'↗':'⌁',x+36,y-171);ctx.restore();}
  ctx.restore();drawAttackIndicator(e);drawStunBadge(e);
 }
 

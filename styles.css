@@ -110,3 +110,12 @@ canvas{display:block;width:100%;height:100%;image-rendering:auto;outline:none;to
 #touchActions{display:flex;flex-wrap:wrap;gap:6px}
 #touchActions button{min-width:56px;min-height:42px}
 @media (pointer:fine){#touchActions{display:none}}
+
+/* Stage 4.9 briefing cards: compact intel blocks, responsive with the controls grid. */
+.menuFeatures{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:15px}
+.menuFeature{min-width:0;min-height:74px;padding:9px 10px;background:linear-gradient(145deg,#1b2a31aa,#0b151cdd);border:1px solid #8b9d9833;border-top:2px solid #b18d55;color:#b9c8c7;display:flex;flex-direction:column;gap:4px}
+.menuFeature b{font-size:7px;letter-spacing:1.2px;color:#c5a66e}
+.menuFeature strong{font-size:10px;letter-spacing:.8px;color:#e5e3d7}
+.menuFeature span{font-size:8px;line-height:1.35;color:#8ea0a1}
+.startPanel .note code{color:#d8bd82;background:#0a141a;padding:2px 4px;border:1px solid #7f8a8233}
+@media(max-width:700px){.menuFeatures{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:10px}.menuFeature{min-height:62px;padding:7px}.menuFeature b{font-size:6px}.menuFeature strong{font-size:9px}.menuFeature span{font-size:7px}}

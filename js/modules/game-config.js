@@ -53,11 +53,13 @@ export const enemyTypes=[
  {name:'Полевой разведчик',kind:'soldier',hp:2,color:'#77745a',armor:'#4c5144',range:600,fire:1.25},
  {name:'Мутант-гренадёр',kind:'mutant',hp:5,color:'#8c5146',armor:'#394039',range:570,fire:1.25},
  {name:'Мутант-охотник',kind:'mutant',hp:4,color:'#9a755b',armor:'#343c35',range:620,fire:1.0},
- {name:'Боевой автоматон',kind:'robot',hp:7,color:'#8b989d',armor:'#46525a',range:760,fire:1.35},
- {name:'Тяжёлый робот',kind:'robot',hp:11,color:'#b0a18a',armor:'#5d5d5b',range:820,fire:1.8},
+ {name:'Лёгкая автоматическая турель',kind:'turret',hp:7,color:'#8b989d',armor:'#46525a',range:760,fire:1.35},
+ {name:'Тяжёлая импульсная турель',kind:'turret',hp:11,color:'#b0a18a',armor:'#5d5d5b',range:820,fire:1.8},
  {name:'Боевая овчарка',kind:'dog',hp:2,color:'#b28a5e',armor:'#3d3630',range:430,fire:99},
  {name:'Элитный боец СС',kind:'ss',hp:5,color:'#272b2d',armor:'#161c20',range:760,fire:.9},
  {name:'Лопер',kind:'looper',hp:6,color:'#829b78',armor:'#39463f',range:390,fire:2.6},
 {name:'Geist',kind:'geist',hp:2,color:'#9dd8d1',armor:'#5a8d91',range:780,fire:2.4},
- {name:'Ubermutant',kind:'uber',hp:34,color:'#9b7045',armor:'#493522',range:760,fire:3.5}
+ {name:'Ubermutant',kind:'uber',hp:34,color:'#9b7045',armor:'#493522',range:760,fire:3.5},
+ {name:'Щитоносец вермахта',kind:'shield',hp:7,color:'#657064',armor:'#343e3b',range:570,fire:1.65},
+ {name:'Нюхач (Блутшляйхер)',kind:'sniffer',hp:3,color:'#9aa58a',armor:'#485247',range:500,fire:99}
 ];

@@ -44,6 +44,7 @@ import { createEnemyAttackProjectiles } from './modules/enemy-attack-system.js';
 import { createBuildingBlueprint, chooseBuildingType } from './modules/building-generation.js';
 import { createExplosionSystem } from './modules/explosion-system.js';
 import { applyPlayerDamage } from './modules/player-damage-system.js';
+import { isShieldFrontSource } from './modules/shield-soldier.js';
 import { getPeekState, getPlayerCombatBox, isCoveredFromEnemy, resolveActorCoverCollision, findPlayerCover, pointBlockedByCover, segmentBlockedByCover } from './modules/cover-system.js';
 import { getObstacleDimensions, createVerticalCover } from './modules/world-generation.js';
 import { createPlayerState } from './modules/player-state.js';
@@ -140,7 +141,7 @@ const gameState = createGameState({
   notice: { get: () => notice, set: value => { notice = value; noticeTimer = value ? 3.5 : 0; } },
 });
 
-function reset(){dogPerceptionSystem?.clear?.();resetRandomStreams(runSeedManager.beginRun());player=createPlayerState({x:PLAYER_X,y:GROUND});distance=0;score=0;worldSpeed=0;worldOffset=0;runCharge=0;spawnTimer=1.2;coverTimer=2.5;healthNext=520;nextBuildingDistance=520;buildingSerial=1;flash=0;shake=0;enemies=[];covers=[];obstacles=[];pickups=[];bullets=[];enemyBullets=[];hazards=[];particles=[];muzzleFlashes=[];visualFx=[];drops=[];buildings=[];unlocked=[true,false,false,false,false,false,false];weaponIndex=0;mouseAim=null;mouseAimActive=false;Object.keys(keys).forEach(key=>delete keys[key]);inputCommands?.releaseAll?.();weapons.forEach((weapon,index)=>resetWeaponRuntime(weapon,GAME_WEAPONS[index],{reloads:initialWeaponReloads(index)}));attackCooldown=meleeCooldown=damageCooldown=0;gameClock=0;hudTimer=0;notice='';noticeTimer=0;updateHud()}
+function reset(){worldSpawnSystem?.resetSpawning?.();dogPerceptionSystem?.clear?.();resetRandomStreams(runSeedManager.beginRun());player=createPlayerState({x:PLAYER_X,y:GROUND});distance=0;score=0;worldSpeed=0;worldOffset=0;runCharge=0;spawnTimer=1.2;coverTimer=2.5;healthNext=520;nextBuildingDistance=520;buildingSerial=1;flash=0;shake=0;enemies=[];covers=[];obstacles=[];pickups=[];bullets=[];enemyBullets=[];hazards=[];particles=[];muzzleFlashes=[];visualFx=[];drops=[];buildings=[];unlocked=[true,false,false,false,false,false,false];weaponIndex=0;mouseAim=null;mouseAimActive=false;Object.keys(keys).forEach(key=>delete keys[key]);inputCommands?.releaseAll?.();weapons.forEach((weapon,index)=>resetWeaponRuntime(weapon,GAME_WEAPONS[index],{reloads:initialWeaponReloads(index)}));attackCooldown=meleeCooldown=damageCooldown=0;gameClock=0;hudTimer=0;notice='';noticeTimer=0;updateHud()}
 const audioSystem=createAudioSystem(()=>soundOn);
 function ensureAudio(){audio=audioSystem.ensure()}
 function tone(freq=220,duration=.08,type='square',vol=.035){audioSystem.tone(freq,duration,type==='metal'?'square':type,vol)}
@@ -169,7 +170,8 @@ const enemySpawnSystem = createEnemySpawnSystem({game:gameState, enemyTypes, wid
 const chooseEnemyType = enemySpawnSystem.chooseEnemyType;
 const spawnEnemy = enemySpawnSystem.spawnEnemy;
 const enemyRewardSystem = createEnemyRewardSystem({game:gameState, enemyTypes, rand, random, addParticles,
- playGoldSound:sfxGold, playUberDeathSound:()=>sweepTone(240,42,.65,'sawtooth',.07)});
+ playGoldSound:sfxGold, playUberDeathSound:()=>sweepTone(240,42,.65,'sawtooth',.07),
+ onDynamiteDeath:enemy=>{const cx=enemy.x+enemy.w*.5,fy=enemy.floorY??GROUND;visualFx.push({kind:'snifferExplosion',x:cx,y:fy-42,life:.62,max:.62});addParticles(cx,fy-38,'#ffb45f',24);addParticles(cx,fy-38,'#8c9b72',13);sweepTone(180,38,.34,'sawtooth',.065);if(Math.abs(player.y-fy)<68&&Math.abs((player.x+player.w*.5)-cx)<112&&damageCooldown<=0)hurt();if(explosionSystem)explosionSystem.applyBlast({x:cx,y:fy-40},{radius:128,floorY:fy,maxFloorDelta:58,maxDamage:3,minDamage:1,particleColor:'#b4a078',particleCount:5});gameState.shake=Math.max(gameState.shake,3.5);}});
 const enemyDeathSystem = createEnemyDeathSystem({awardDeathRewards:enemyRewardSystem.awardDeathRewards});
 const killEnemy = enemyDeathSystem.killEnemy;
 const damageEnemy = enemyDeathSystem.damageEnemy;
@@ -180,66 +182,77 @@ const buildingLoot = createBuildingLootSystem({game:gameState,ground:GROUND,rand
 const interactDoor = buildingLoot.interactDoor;
 // Browser-console developer API. Stable names and numeric IDs are documented in README.md.
 window.WolfGame=window.WolfGame||{};
-const DEBUG_ENEMY_NAMES={wehrmacht:0,infantry:0,assault:1,scout:2,grenadier:3,hunter:4,robot:5,heavyrobot:6,dog:7,ss:8,looper:9,geist:10,uber:11,ubermutant:11};
+const DEBUG_ENEMY_NAMES={wehrmacht:0,infantry:0,assault:1,scout:2,grenadier:3,hunter:4,turret:5,lightturret:5,heavyturret:6,robot:5,heavyrobot:6,dog:7,ss:8,looper:9,geist:10,uber:11,ubermutant:11,shield:12,shieldbearer:12,shieldedwehrmacht:12,schwerer:12,sniffer:13,sniff:13,blutschleicher:13,gemein:13,nuchach:13,'нюхач':13};
 const DEBUG_WEAPON_NAMES={pistol:0,luger:0,mp40:1,machinegun:1,shotgun:2,rifle:3,panzerfaust:4,rail:5,railcannon:5,tesla:6};
-const DEBUG_BUILDING_NAMES={barracks:0,factory:1,industrial:1,industrial_block:1,checkpoint:2,fieldpost:2,field_post:2,chapel:3,gothic:3,gothic_chapel:3,crypt:4,command:4,command_crypt:4};
+const DEBUG_BUILDING_NAMES={barracks:0,factory:1,industrial:1,industrial_block:1,checkpoint:2,fieldpost:2,field_post:2,chapel:3,gothic:3,gothic_chapel:3,crypt:4,command:4,command_crypt:4,radio_bunker:5,radiobunker:5,black_sun_keep:6,gothic_keep:6,castlevania_keep:6,castlevania:6};
 window.WolfGame.spawnEnemy=function(kind='wehrmacht',xOffset=90,options={}){
  options=options||{};const key=String(kind).toLowerCase().replace(/[ _-]/g,'');const type=typeof kind==='number'?kind:(DEBUG_ENEMY_NAMES[key]??-1);
  if(!Number.isInteger(type)||type<0||type>=enemyTypes.length)throw new Error('Unknown enemy type: '+kind);
  if(typeof xOffset==='object'&&xOffset!==null){options=xOffset;xOffset=Number.isFinite(options.xOffset)?options.xOffset:90;}
  if(!Number.isFinite(xOffset))throw new TypeError('enemy spawn offset must be finite');
- const e=spawnEnemy(xOffset,type,options);if(e&&options.alerted!==false){e.alerted=true;e.facingPlayer=true;if(type===7){e.dogAlerted=true;e.dogState='approach';e.dogLastSeenX=player.x+player.w*.5;e.dogSearchTimer=5.5;}}
+ const e=spawnEnemy(xOffset,type,options);if(e&&options.alerted!==false){e.alerted=true;e.facingPlayer=true;if(type===12)e.lookDir=-1;if(type===7){e.dogAlerted=true;e.dogState='approach';e.dogLastSeenX=player.x+player.w*.5;e.dogSearchTimer=5.5;}}
  return e;
 };
 window.WolfGame.spawnWeapon=function(kind='shotgun',xOffset=95){if(!Number.isFinite(xOffset))throw new TypeError('weapon spawn offset must be finite');const key=String(kind).toLowerCase().replace(/[ _-]/g,'');const index=typeof kind==='number'?kind:(DEBUG_WEAPON_NAMES[key]??weapons.findIndex(w=>w.name.toLowerCase().replace(/[ _-]/g,'').includes(key)));if(!Number.isInteger(index)||index<0||index>=weapons.length)throw new Error('Unknown weapon: '+kind);const item={x:W+xOffset,y:GROUND-75,w:30,h:30,kind:'weapon',weapon:index,bob:0};pickups.push(item);return item;};
-window.WolfGame.spawnPickup=function(kind='health',xOffset=90,options={}){options=options||{};if(!Number.isFinite(xOffset))throw new TypeError('pickup spawn offset must be finite');const allowed=new Set(['health','ammo','armor','grenade','gold','gold_idol','gold_watch']);if(!allowed.has(String(kind)))throw new Error('Unknown pickup: '+kind);const floor=options.floor===1?getBuildingFloorY(GROUND,1):GROUND;const item={x:W+xOffset,y:floor-(Number.isFinite(options.height)?options.height:64),w:30,h:30,kind,value:options.value,bob:0};pickups.push(item);return item;};
-window.WolfGame.spawnBuilding=function(kind=null,xOffset=220){const key=String(kind??'').toLowerCase().replace(/[ -]/g,'_');const type=kind==null?null:(typeof kind==='number'?kind:(DEBUG_BUILDING_NAMES[key]??-1));if(type!==null&&(!Number.isInteger(type)||type<0||type>4))throw new Error('Unknown building type: '+kind);return buildingPopulation.spawnBuilding(type,xOffset);};
+window.WolfGame.spawnPickup=function(kind='health',xOffset=90,options={}){options=options||{};if(!Number.isFinite(xOffset))throw new TypeError('pickup spawn offset must be finite');const allowed=new Set(['health','ammo','armor','grenade','gold','gold_idol','gold_watch','gold_reliquary','gold_crown','gold_black_sun']);if(!allowed.has(String(kind)))throw new Error('Unknown pickup: '+kind);const floor=getBuildingFloorY(GROUND,Math.max(0,Math.min(2,Math.floor(Number(options.floor)||0))));const item={x:W+xOffset,y:floor-(Number.isFinite(options.height)?options.height:64),w:30,h:30,kind,value:options.value,bob:0};pickups.push(item);return item;};
+window.WolfGame.spawnObstacle=function(kind='clockwork_lift',xOffset=90){const allowed=['clockwork_lift','fortress_lift','vertical_platform','bonus_platform','sandbag','shell_crater'];if(!allowed.includes(String(kind)))throw new Error('Unknown obstacle type: '+kind);if(!Number.isFinite(xOffset))throw new TypeError('obstacle offset must be finite');const ok=spawnObstacle(xOffset,String(kind));if(!ok)throw new Error('Obstacle placement is blocked');return gameState.obstacles.at(-1)||null;};
+window.WolfGame.spawnBuilding=function(kind=null,xOffset=220){const key=String(kind??'').toLowerCase().replace(/[ -]/g,'_');const type=kind==null?null:(typeof kind==='number'?kind:(DEBUG_BUILDING_NAMES[key]??-1));if(type!==null&&(!Number.isInteger(type)||type<0||type>6))throw new Error('Unknown building type: '+kind);return buildingPopulation.spawnBuilding(type,xOffset);};
 window.WolfGame.setSeed=function(seed){activeSeed=runSeedManager.pin(seed);resetRandomStreams(activeSeed);startGame();return activeSeed;};
 window.WolfGame.getSeed=()=>activeSeed;
 window.WolfGame.getRandomState=()=>gameplayRandomSystem.getState();
-window.WolfGame.list=function(){return {enemies:enemyTypes.map((e,i)=>({id:i,name:e.name||e.kind})),weapons:weapons.map((w,i)=>({id:i,name:w.name})),buildings:['barracks','factory','checkpoint','gothic_chapel','command_crypt'],pickups:['health','ammo','armor','grenade','gold','gold_idol','gold_watch']};};
-window.WolfGame.help=()=>({spawnEnemy:"WolfGame.spawnEnemy('dog', 90) or WolfGame.spawnEnemy(7, 90, {alerted:false})",spawnWeapon:"WolfGame.spawnWeapon('tesla', 95)",spawnPickup:"WolfGame.spawnPickup('health', 90)",spawnBuilding:"WolfGame.spawnBuilding('gothic_chapel', 220)",seed:"WolfGame.setSeed(12345); WolfGame.getSeed()",list:"WolfGame.list()"});
+window.WolfGame.list=function(){return {enemies:enemyTypes.map((e,i)=>({id:i,name:e.name||e.kind})),weapons:weapons.map((w,i)=>({id:i,name:w.name})),buildings:['barracks','factory','checkpoint','gothic_chapel','command_crypt','radio_bunker','black_sun_keep'],pickups:['health','ammo','armor','grenade','gold','gold_idol','gold_watch','gold_reliquary','gold_crown','gold_black_sun']};};
+window.WolfGame.help=()=>({spawnEnemy:"WolfGame.spawnEnemy('sniffer'|'нюхач'|'blutschleicher'|'gemein', 90) | WolfGame.spawnEnemy('lightturret'|'heavyturret', 90) | WolfGame.spawnEnemy('hunter'|'shield'|'ss', 90)",spawnWeapon:"WolfGame.spawnWeapon('tesla', 95)",spawnPickup:"WolfGame.spawnPickup('gold_black_sun', 90, {floor:2, value:1320}) | WolfGame.spawnPickup('gold_crown', 90, {floor:2, value:980})",spawnBuilding:"WolfGame.spawnBuilding('black_sun_keep'|'castlevania_keep', 220) | WolfGame.spawnBuilding('radio_bunker'|'gothic_chapel'|'command_crypt', 220)",spawnObstacle:"WolfGame.spawnObstacle('clockwork_lift', 90) | WolfGame.spawnObstacle('fortress_lift'|'vertical_platform'|'bonus_platform', 90)",floors:"WolfGame.spawnPickup('health', 90, {floor:0|1|2})",seed:"WolfGame.setSeed(12345); WolfGame.getSeed()",list:"WolfGame.list()"});
 
 function tryClimb(){
  if(player.climbTargetY!==null||player.stairBuildingId)return;
  const px=player.x+player.w*.5;
  const b=buildings.find(v=>{if(v.singleStorey)return false;const local=px-v.x;return v.x<px+110&&v.x+v.w>px-110&&((local>=v.stairStart-62&&local<=v.stairEnd+62)||Math.abs(local-v.ladderOffset)<38)});
  if(!b){notice='ПОДОЙДИ К ЛЕСТНИЦЕ ИЛИ СТУПЕНЯМ';noticeTimer=3.5;return;}
+ const lastFloor=(b.floorYs?.length||2)-1;
+ const currentFloor=Math.max(0,Math.min(lastFloor,Number.isInteger(player.floorIndex)?player.floorIndex:0));
+ const direction=currentFloor>=lastFloor?-1:1;
  const local=px-b.x;
  if(local>=b.stairStart-62&&local<=b.stairEnd+62){
-   const center=Math.max(b.stairStart+4,Math.min(b.stairEnd-4,local));
-   player.x=center-player.w*.5;
+   const link=(b.stairLinks||[]).find(item=>(direction>0?item.fromFloor===currentFloor&&item.toFloor===currentFloor+1:item.fromFloor===currentFloor-1&&item.toFloor===currentFloor));
+   const stairLocal=link?(direction>0?link.fromX:link.toX):direction>0?b.stairEnd:b.stairStart;
+   player.x=Math.max(16,Math.min(W-player.w-16,b.x+stairLocal-player.w*.5));
    player.stairBuildingId=b.id;
-   player.stairTravel=createStairTravel(player,b,GROUND,1.05);
-   player.stairProgress=0;
-   player.onGround=true;player.vy=0;worldSpeed=0;
-   notice=player.floorIndex===1?'СПУСК ПО СТУПЕНЯМ':'ПОДЪЁМ ПО СТУПЕНЯМ';noticeTimer=3.5;return;
-  }
- const onUpper=player.floorIndex===1||player.y<GROUND-60||Math.abs(player.y-b.floorYs[1])<48;const target=onUpper?GROUND:b.floorYs[1];player.x=b.x+b.ladderOffset-player.w*.5;player.climbTargetY=target;player.climbStartY=player.y;player.onGround=false;player.vy=0;player.climbBuildingId=b.id;notice=onUpper?'СПУСК ПО СЛУЖЕБНОЙ ЛЕСТНИЦЕ':'ПОДЪЁМ ПО СЛУЖЕБНОЙ ЛЕСТНИЦЕ';noticeTimer=3.5;
+   player.stairTravel=createStairTravel(player,b,GROUND,1.05,W,16,direction);
+   if(!player.stairTravel){player.stairBuildingId=null;return;}
+   player.stairProgress=0;player.onGround=true;player.vy=0;worldSpeed=0;
+   notice=direction>0?'ПОДЪЁМ ПО СТУПЕНЯМ':'СПУСК ПО СТУПЕНЯМ';noticeTimer=3.5;return;
+ }
+ const targetFloor=Math.max(0,Math.min(lastFloor,currentFloor+direction));
+ const target=b.floorYs[targetFloor];
+ player.x=Math.max(16,Math.min(W-player.w-16,b.x+b.ladderOffset-player.w*.5));
+ player.climbTargetY=target;player.climbStartY=player.y;player.onGround=false;player.vy=0;player.climbBuildingId=b.id;
+ notice=direction>0?'ПОДЪЁМ ПО СЛУЖЕБНОЙ ЛЕСТНИЦЕ':'СПУСК ПО СЛУЖЕБНОЙ ЛЕСТНИЦЕ';noticeTimer=3.5;
 }
 function tryDescend(){
  if(player.stairBuildingId){notice='ВЫ УЖЕ НА ЛЕСТНИЦЕ';noticeTimer=3.5;return;}
  if(player.climbTargetY!==null){notice='ЗАВЕРШИТЕ ТЕКУЩИЙ ПЕРЕХОД';noticeTimer=3.5;return;}
- const b=buildings.find(b=>!b.singleStorey&&player.floorIndex===1&&Math.abs(player.y-b.floorYs[1])<45);
+ const b=buildings.find(b=>!b.singleStorey&&player.floorIndex>0&&Math.abs(player.y-(b.floorYs?.[player.floorIndex]??GROUND))<45);
  if(!b){notice='НЕТ ДОСТУПНОЙ ЛЕСТНИЦЫ';noticeTimer=3.5;return;}
- // Start at the upper end and let the same explicit traversal state drive Z and W transitions.
- player.x=b.x+b.stairEnd-player.w*.5;
+ const currentFloor=Math.max(0,Math.min((b.floorYs?.length||2)-1,player.floorIndex));
+ const targetFloor=currentFloor-1;
+ const link=(b.stairLinks||[]).find(item=>item.fromFloor===targetFloor&&item.toFloor===currentFloor);
+ const stairLocal=link?link.toX:b.stairEnd;
+ player.x=Math.max(16,Math.min(W-player.w-16,b.x+stairLocal-player.w*.5));
  player.stairBuildingId=b.id;
- player.stairTravel=createStairTravel(player,b,GROUND,1.05);
- player.stairProgress=0;
- player.floorIndex=1;player.onGround=true;player.vy=0;player.climbTargetY=null;
- worldSpeed=0;
+ player.stairTravel=createStairTravel(player,b,GROUND,1.05,W,16,-1);
+ player.stairProgress=0;player.onGround=true;player.vy=0;player.climbTargetY=null;worldSpeed=0;
  notice='СПУСК ПО СТУПЕНЯМ';noticeTimer=3.5;
 }
+
 function updateStairTraversal(dt=0){
  if(!player.stairBuildingId)return;
  const b=buildings.find(v=>v.id===player.stairBuildingId);
- const result=advancePlayerStairTraversal(player,b,dt,GROUND);
+ const result=advancePlayerStairTraversal(player,b,dt,GROUND,W);
  if(result.completed)notice=player.floorIndex?'ВЫ ПОДНЯЛИСЬ НА ВТОРОЙ ЭТАЖ':'СПУСК ЗАВЕРШЁН';noticeTimer=3.5;
 }
 
 const buildingUpdateSystem = createBuildingUpdateSystem({
- game: gameState, ground: GROUND, playerBox, getBuildingFloorY, updateStairTraversal, addParticles
+ game: gameState, ground: GROUND, width: W, playerBox, getBuildingFloorY, updateStairTraversal, addParticles
 });
 
 const environmentSpawnSystem = createEnvironmentSpawnSystem({ game: gameState, width: W, ground: GROUND, random, rand,
@@ -256,7 +269,7 @@ const applyBlast = explosionSystem.applyBlast;
 const enemyProjectileSystem = createEnemyProjectileSystem({
  game: gameState, ground: GROUND, width: W, height: H, getPlayerBox: playerBox,
  getPlayerFloor: () => player.climbTargetY !== null || player.stairBuildingId ? player.y
-   : player.floorIndex === 1 ? getBuildingFloorY(GROUND, 1) : GROUND,
+   : getBuildingFloorY(GROUND, player.floorIndex || 0),
  rectHit, advanceProjectile: advanceEnemyProjectile, segmentBlockedByWorld, segmentBlockedByCover,
  segmentBlockedByClosedDoor, hurt, addParticles, tone, applyBlast, visualRandom: visualRand,
  onExplosion:event=>dogPerceptionSystem?.emitNoise(event)
@@ -295,8 +308,15 @@ const playerProjectileSystem = createPlayerProjectileSystem({
  resolveWorldImpact: resolvePlayerProjectileImpact, getRailEnemyHits, classifyEnemyHit,
  damageEnemy, detonatePanzerRocket, canRailPenetrateWorldImpact,
  registerRailObstaclePenetration, filterRailHitsBeforeImpact, registerRailEnemyHit,
- railDamage: RAIL_CANNON_DAMAGE, addParticles, visualRandom: visualRand,
- onHeadshot: () => sfxHeadshot()
+ railDamage: RAIL_CANNON_DAMAGE, addParticles, visualRandom: visualRand, random,
+ onHeadshot: () => sfxHeadshot(),
+ onShieldRicochet: ({ x, y, returnedToPlayer, angle }) => {
+  visualFx.push({ kind: 'shieldImpact', x, y, angle, returnedToPlayer, life: .34, max: .34 });
+  sweepTone(returnedToPlayer ? 620 : 470, returnedToPlayer ? 150 : 210, .14, 'triangle', .042);
+  tone(returnedToPlayer ? 820 : 540, .045, 'square', .024);
+  notice = returnedToPlayer ? 'ЩИТ ОТРАЗИЛ СНАРЯД · РИКОШЕТ В ВАС' : 'ЩИТ ОТРАЗИЛ СНАРЯД';
+  noticeTimer = 2.2;
+ }
 });
 const effectsUpdateSystem = createEffectsUpdateSystem({ game: gameState });
 const resolveEnemyHidden = (enemy, pb) => isPlayerHiddenFromEnemy({
@@ -323,7 +343,7 @@ const playerUpdateSystem = createPlayerUpdateSystem({
   keys,
   ground: GROUND,
   tryClimb,
-  advanceLadderTraversal,
+  advanceLadderTraversal: (actor, dt, speed, ground) => { const home=buildings.find(item=>item.id===actor.climbBuildingId); return advanceLadderTraversal(actor, dt, speed, ground, W, 16, home?.floorYs); },
   tone,
   onReloadComplete: () => tone(470,.1,'triangle',.035)
 });
@@ -390,13 +410,22 @@ const worldUpdateSystem = createWorldUpdateSystem({systems:{
 function updateWorld(dt){worldUpdateSystem.update(dt)}
 
 function launchEnemyAttack(e){
- const targetBox=playerBox();const attack=createEnemyAttackProjectiles(e,targetBox.x+targetBox.w*.5,GROUND,rand);
+ const targetBox=playerBox();const attack=createEnemyAttackProjectiles(e,targetBox.x+targetBox.w*.5,GROUND,rand,targetBox.y+targetBox.h*.5);
  const dir=attack.dir;e.lookDir=dir;enemyBullets.push(...attack.projectiles);
+ if(e.type===12){const mx=dir<0?e.x-12:e.x+e.w+12,my=e.y-54;e.shieldShotPhase=1;visualFx.push({kind:'shieldMuzzle',x:mx,y:my,angle:dir<0?Math.PI:0,life:.14,max:.14},{kind:'casing',x:mx-dir*7,y:my+3,vx:-dir*1.8,vy:-2.8,spin:11,rot:0,life:.7,max:.7});addParticles(mx,my,'#ffd49a',7);sweepTone(260,92,.12,'sawtooth',.028);tone(72,.09,'square',.032);}
  if(e.type===11){e.uberBurstCount=(e.uberBurstCount||0)+1;if(e.uberBurstCount>=2)e.uberApproach=true;sweepTone(145,62,.25,'sawtooth',.055);sweepTone(680,190,.16,'square',.018,.04);addParticles(dir<0?e.x-4:e.x+e.w+4,e.y-98,'#ffd66c',12);
  }else if(e.type===3){const mx=dir<0?e.x-40:e.x+e.w+20;addParticles(mx,e.y-50,'#e4b36c',7);sfxLauncher();
  }else if(e.type===4)tone(205,.1,'sawtooth',.025);
- else if(e.type===5)tone(165,.12,'square',.03);
- else if(e.type===6){addParticles(e.x-8,e.y-62,'#75d9ff',10);tone(85,.22,'sawtooth',.045);
+ else if(e.type===5){
+  e.turretRecoil=.18;e.turretShotFlash=.16;
+  const muzzle=attack.projectiles[1]||attack.projectiles[0];
+  visualFx.push({kind:'turretMuzzle',x:muzzle.x,y:muzzle.y,angle:Math.atan2(muzzle.vy,muzzle.vx),heavy:false,life:.16,max:.16});
+  addParticles(muzzle.x,muzzle.y,'#ffc078',9);sweepTone(210,105,.11,'square',.035);tone(92,.055,'triangle',.025);
+ }else if(e.type===6){
+  e.turretRecoil=.28;e.turretShotFlash=.22;e.turretCharge=0;
+  const muzzle=attack.projectiles[0];
+  visualFx.push({kind:'turretMuzzle',x:muzzle.x,y:muzzle.y,angle:Math.atan2(muzzle.vy,muzzle.vx),heavy:true,life:.22,max:.22},{kind:'turretShockwave',x:muzzle.x,y:muzzle.y,life:.28,max:.28});
+  addParticles(muzzle.x,muzzle.y,'#8defff',17);sweepTone(680,90,.22,'sawtooth',.055);tone(58,.16,'triangle',.035);
  }else if(e.type===10){e.diving=true;e.diveTime=0;e.diveHit=false;e.aim=0;e.diveCooldown=2.7;sfxGeist();addParticles(e.x+28,e.y-42,'#91f4ee',9);
  }else if(e.type===8)tone(130,.08,'square',.028);
  else if(e.type===1)tone(155,.09,'square',.026);
@@ -444,11 +473,11 @@ function getAimAngle(){
 }
 function makeTeslaArc(x1,y1,x2,y2){const points=[{x:x1,y:y1}],segments=7;for(let i=1;i<segments;i++){const t=i/segments;points.push({x:x1+(x2-x1)*t+visualRand(-13,13),y:y1+(y2-y1)*t+visualRand(-17,17)});}points.push({x:x2,y:y2});visualFx.push({kind:'teslaArc',points,life:.17,max:.17});}
 function fireTesla(originX,originY,angle){
- const floor=player.floorIndex===1?getBuildingFloorY(GROUND,1):GROUND;
+ const floor=getBuildingFloorY(GROUND,player.floorIndex||0);
  const candidates=enemies.filter(e=>!e.dead&&Math.abs((e.floorY??GROUND)-floor)<65).map(e=>{const tx=e.x+e.w*.5,ty=e.y-e.h*.53,dx=tx-originX,dy=ty-originY,dist=Math.hypot(dx,dy),a=Math.atan2(dy,dx),diff=Math.atan2(Math.sin(a-angle),Math.cos(a-angle)),projection=dx*Math.cos(angle)+dy*Math.sin(angle),perp=Math.abs(dx*Math.sin(angle)-dy*Math.cos(angle));return{e,tx,ty,dist,projection,perp,diff};}).filter(v=>v.dist<370&&v.projection>10&&Math.abs(v.diff)<.62&&v.perp<72&&!segmentBlockedByWorld(originX,originY,v.tx,v.ty,floor)).sort((a,b)=>a.projection-b.projection);
  const chain=[];if(candidates.length)chain.push(candidates[0]);while(chain.length<3&&chain.length<candidates.length){const lastTarget=chain[chain.length-1];const next=candidates.find(v=>!chain.some(c=>c.e===v.e)&&Math.hypot(v.tx-lastTarget.tx,v.ty-lastTarget.ty)<156&&!segmentBlockedByWorld(lastTarget.tx,lastTarget.ty,v.tx,v.ty,floor));if(!next)break;chain.push(next);}
  let from={x:originX,y:originY};if(!chain.length){const end={x:originX+Math.cos(angle)*230,y:originY+Math.sin(angle)*230};makeTeslaArc(from.x,from.y,end.x,end.y);addParticles(originX,originY,'#8deeff',5);}
- chain.forEach((t,i)=>{makeTeslaArc(from.x,from.y,t.tx,t.ty);const e=t.e;damageEnemy(e,i===0?weapons[6].damage:1.1,'tesla');e.hit=.14;e.stun=Math.max(e.stun,e.type===7?1.35: .85-i*.08);addParticles(t.tx,t.ty,'#8deeff',7);from={x:t.tx,y:t.ty};});
+ chain.forEach((t,i)=>{makeTeslaArc(from.x,from.y,t.tx,t.ty);const e=t.e;if(e.type===12&&isShieldFrontSource(e,from.x)){e.shieldFlash=.28;addParticles(t.tx,t.ty,'#fff0ad',9);addParticles(t.tx,t.ty,'#9ba9a5',5);visualFx.push({kind:'shieldImpact',x:t.tx,y:t.ty-28,returnedToPlayer:false,life:.28,max:.28});tone(510,.075,'square',.035);notice='ЭЛЕКТРИЧЕСТВО ОТСКОЧИЛО ОТ ЩИТА';noticeTimer=2;}else{damageEnemy(e,i===0?weapons[6].damage:1.1,'tesla');e.hit=.14;e.stun=Math.max(e.stun,e.type===7?1.35: .85-i*.08);addParticles(t.tx,t.ty,'#8deeff',7);}from={x:t.tx,y:t.ty};});
  if(chain.length){addParticles(originX,originY,'#a4f7ff',7);sfxTesla();}else tone(310,.045,'sine',.012);
 }
 function shoot(){
@@ -458,7 +487,7 @@ function shoot(){
   else if(weaponIndex===5)sfxRailCannon();
   else sfxShot(weaponIndex);
  // Nearby Wehrmacht and SS react to gunfire even when the muzzle flash is above their floor.
- for(const foe of enemies){if(foe.dead||![0,1,2,8].includes(foe.type))continue;const floorMatch=(foe.floorY??GROUND)<GROUND-10?player.floorIndex===1:player.floorIndex===0;const d=Math.hypot((foe.x+foe.w*.5)-(player.x+player.w*.5),(foe.floorY??GROUND)-(player.y));if(floorMatch&&d<520){foe.alerted=true;foe.facingPlayer=true;foe.aim=Math.max(foe.aim||0,.35);foe.investigateX=playerBox().x+playerBox().w*.5;foe.investigateTimer=2.8;}}
+ for(const foe of enemies){if(foe.dead||![0,1,2,8,12].includes(foe.type))continue;const floorMatch=(foe.floorY??GROUND)<GROUND-10?player.floorIndex===1:player.floorIndex===0;const d=Math.hypot((foe.x+foe.w*.5)-(player.x+player.w*.5),(foe.floorY??GROUND)-(player.y));if(floorMatch&&d<520){foe.alerted=true;foe.facingPlayer=true;foe.aim=Math.max(foe.aim||0,.35);foe.investigateX=playerBox().x+playerBox().w*.5;foe.investigateTimer=2.8;}}
  if(weaponIndex!==5)tone(weaponIndex===2?145:weaponIndex===4?65:weaponIndex===1?190:250,.055,'square',.018);
  const angle=getAimAngle(),muzzlePose=getPlayerMuzzlePose(player,angle,weaponIndex),{pivotX,pivotY,originX,originY}=muzzlePose;muzzleFlashes.push({x:originX,y:originY,angle,weapon:weaponIndex,life:.13,max:.13});if(weaponIndex!==4&&weaponIndex!==5&&weaponIndex!==6&&visualFx.length<90)visualFx.push({kind:'casing',x:pivotX-player.facing*3,y:pivotY+2,vx:-player.facing*visualRand(1.1,2.5),vy:-visualRand(2.5,4.1),spin:visualRand(8,15),rot:visualRand(0,6),life:.82,max:.82});
  if(weaponIndex===6){fireTesla(originX,originY,angle);}else{
@@ -471,8 +500,8 @@ function melee(){
  if(state!=='playing'||meleeCooldown>0)return;
  meleeCooldown=.58;player.meleeAnim=.34;player.meleeCooldownAnim=.34;tone(125,.08,'square',.035);
  const reach=player.facing===1?player.x+player.w:player.x-105;
- const playerFloor=player.floorIndex===1?getBuildingFloorY(GROUND,1):GROUND;const light=obstacles.find(o=>o.type==='searchlight'&&!o.dead&&Math.abs((o.x+o.w*.5)-(player.x+player.w*.5))<112&&Math.abs((GROUND-o.h)-playerFloor)<220);if(light){light.dead=true;score+=35;notice='ПРОЖЕКТОР РАЗБИТ УДАРОМ';noticeTimer=3.5;addParticles(light.x+light.w*.5,GROUND-light.h+24,'#ffcf78',22);visualFx.push({kind:'blast',x:light.x+light.w*.5,y:GROUND-light.h+24,life:.42,max:.42,radius:54});tone(82,.18,'sawtooth',.05);sweepTone(260,65,.2,'triangle',.025);return;}let target=enemies.find(e=>!e.dead&&Math.abs((e.floorY??GROUND)-playerFloor)<55&&(player.facing===1?e.x>player.x+12&&e.x<reach+75:e.x<player.x-8&&e.x+e.w>reach-20));
- if(target){if(target.type===11){const side=Math.sign((player.x+player.w*.5)-(target.x+target.w*.5))||1,back=side!==Math.sign(target.lookDir||1);damageEnemy(target,back?2:1,'melee');target.hit=.22;target.stun=back?0:.18;notice=back?'УДАР В СПИНУ UBERMUTANT · ДВОЙНОЙ УРОН':'УДАР ПО UBERMUTANT';noticeTimer=3.5;addParticles(target.x+target.w*.5,target.y-82,back?'#ffd27a':'#b8a58a',back?12:7);if(back)visualFx.push({kind:'uberBackstab',x:target.x+target.w*.5,y:target.y-90,life:.3,max:.3});return;}if(target.type===7){const latched=target.dogState==='latched';damageEnemy(target,latched?2:1,'melee');target.stun=latched?.95:.55;target.dogState='recover';target.dogRecover=.9;target.dogLatch=0;target.dogWindup=0;target.x+=player.facing*82;target.y=target.floorY??GROUND;target.hit=.3;score+=5;notice=latched?'ОВЧАРКА ОТБРОШЕНА · ДВОЙНОЙ УРОН':'ОВЧАРКА ОТБРОШЕНА УДАРОМ';noticeTimer=3.5;addParticles(target.x+30,target.y-30,'#c5a77b',14);tone(92,.12,'sawtooth',.045);return;}if(target.type<3){killEnemy(target,'melee');}else{target.stun=1.25;target.aim=0;target.attackPending=false;target.charging=false;target.diving=false;notice=target.type===7?'ОВЧАРКА ОГЛУШЕНА · 1,25 СЕК':'ВРАГ ОГЛУШЁН · 1,25 СЕК';noticeTimer=3.5;addParticles(target.x+20,target.y-45,'#d1bd77',8)}}
+ const playerFloor=getBuildingFloorY(GROUND,player.floorIndex||0);const light=obstacles.find(o=>o.type==='searchlight'&&!o.dead&&Math.abs((o.x+o.w*.5)-(player.x+player.w*.5))<112&&Math.abs((GROUND-o.h)-playerFloor)<220);if(light){light.dead=true;score+=35;notice='ПРОЖЕКТОР РАЗБИТ УДАРОМ';noticeTimer=3.5;addParticles(light.x+light.w*.5,GROUND-light.h+24,'#ffcf78',22);visualFx.push({kind:'blast',x:light.x+light.w*.5,y:GROUND-light.h+24,life:.42,max:.42,radius:54});tone(82,.18,'sawtooth',.05);sweepTone(260,65,.2,'triangle',.025);return;}let target=enemies.find(e=>!e.dead&&Math.abs((e.floorY??GROUND)-playerFloor)<55&&(player.facing===1?e.x>player.x+12&&e.x<reach+75:e.x<player.x-8&&e.x+e.w>reach-20));
+ if(target){if(target.type===12){const sourceX=player.x+player.w*.5;const front=isShieldFrontSource(target,sourceX);if(front){target.shieldFlash=.28;const facing=Math.sign(target.lookDir||-1);const impactX=target.x+target.w*.5+facing*34,impactY=target.y-54;visualFx.push({kind:'shieldImpact',x:impactX,y:impactY,angle:facing>0?0:Math.PI,returnedToPlayer:false,life:.3,max:.3});addParticles(impactX,impactY,'#fff0ad',9);addParticles(impactX,impactY,'#9ba9a5',5);tone(510,.075,'square',.04);notice='УДАР ОТСКОЧИЛ ОТ ЩИТА · ОБОЙДИТЕ СЗАДИ';}else{damageEnemy(target,2,'melee');target.hit=.22;target.stun=.28;addParticles(target.x+target.w*.5,target.y-55,'#d6d8c7',10);notice='ЩИТОНОСЕЦ ПОЛУЧИЛ УДАР СО СПИНЫ';tone(92,.09,'sawtooth',.035);}noticeTimer=3.5;return;}if(target.type===11){const side=Math.sign((player.x+player.w*.5)-(target.x+target.w*.5))||1,back=side!==Math.sign(target.lookDir||1);damageEnemy(target,back?2:1,'melee');target.hit=.22;target.stun=back?0:.18;notice=back?'УДАР В СПИНУ UBERMUTANT · ДВОЙНОЙ УРОН':'УДАР ПО UBERMUTANT';noticeTimer=3.5;addParticles(target.x+target.w*.5,target.y-82,back?'#ffd27a':'#b8a58a',back?12:7);if(back)visualFx.push({kind:'uberBackstab',x:target.x+target.w*.5,y:target.y-90,life:.3,max:.3});return;}if(target.type===7){const latched=target.dogState==='latched';damageEnemy(target,latched?2:1,'melee');target.stun=latched?.95:.55;target.dogState='recover';target.dogRecover=.9;target.dogLatch=0;target.dogWindup=0;target.x+=player.facing*82;target.y=target.floorY??GROUND;target.hit=.3;score+=5;notice=latched?'ОВЧАРКА ОТБРОШЕНА · ДВОЙНОЙ УРОН':'ОВЧАРКА ОТБРОШЕНА УДАРОМ';noticeTimer=3.5;addParticles(target.x+30,target.y-30,'#c5a77b',14);tone(92,.12,'sawtooth',.045);return;}if(target.type<3){killEnemy(target,'melee');}else{target.stun=1.25;target.aim=0;target.attackPending=false;target.charging=false;target.diving=false;notice=target.type===7?'ОВЧАРКА ОГЛУШЕНА · 1,25 СЕК':'ВРАГ ОГЛУШЁН · 1,25 СЕК';noticeTimer=3.5;addParticles(target.x+20,target.y-45,'#d1bd77',8)}}
 }
 
 function reload(){if(state!=='playing'||player.reloadTimer>0)return;const w=weapons[weaponIndex];if(w.ammo>=w.mag||w.reloads<=0||(weaponIndex===4||weaponIndex===5)){notice='НЕТ ПАТРОНОВ — НАЖМИ X, ЧТОБЫ ВЫБРОСИТЬ ОРУЖИЕ';noticeTimer=3.5;return}w.reloads--;player.reloadAnim=.82;player.reloadTarget=weaponIndex;player.reloadTimer=.82;tone(340,.14,'triangle',.04);notice='ПЕРЕЗАРЯДКА…';noticeTimer=3.5;}
@@ -480,20 +509,25 @@ function throwWeapon(){
  const w=weapons[weaponIndex];
  if(state!=='playing'||weaponIndex===5||!dropEmptyWeapon({weapon:w,weaponIndex,unlocked,player,allowDrop:weaponIndex!==5}))return;
  player.throwAnim=.32;const dir=player.facing||1;
- bullets.push({x:player.x+32,y:player.y-48,vx:dir*18,vy:-1.4,angle:dir===1?0:Math.PI,w:35,h:12,damage:.5,color:'#b6bfc0',life:.7,type:0,floorY:player.floorIndex===1?getBuildingFloorY(GROUND,1):GROUND,thrown:true});
+ bullets.push({x:player.x+32,y:player.y-48,vx:dir*18,vy:-1.4,angle:dir===1?0:Math.PI,w:35,h:12,damage:.5,color:'#b6bfc0',life:.7,type:0,floorY:getBuildingFloorY(GROUND,player.floorIndex||0),thrown:true});
  notice='ОРУЖИЕ БРОШЕНО';noticeTimer=3.5;tone(180,.12,'triangle',.05);
 }
-function throwGrenade(){if(state!=='playing'||player.grenades<=0)return;player.grenades--;const dir=player.facing||1,handX=dir>0?player.x+player.w+5:player.x-5,handY=player.y-(player.crouch?31:52);enemyBullets.push({type:'playergrenade',x:handX,y:handY,vx:dir*9.2,vy:-10.4,gravity:.34,r:8,life:2.15,fuse:1.72,bounces:0,floorY:player.floorIndex===1?getBuildingFloorY(GROUND,1):GROUND});notice='ГРАНАТА БРОШЕНА · ВЗРЫВ ЧЕРЕЗ 1,7 С';noticeTimer=3.5;dogPerceptionSystem?.emitNoise({x:handX,y:handY,floorY:player.floorIndex===1?getBuildingFloorY(GROUND,1):GROUND,radius:390,kind:'grenade',life:1.8});tone(160,.1,'triangle',.05);tone(95,.14,'sine',.025);}
+function throwGrenade(){if(state!=='playing'||player.grenades<=0)return;player.grenades--;const dir=player.facing||1,handX=dir>0?player.x+player.w+5:player.x-5,handY=player.y-(player.crouch?31:52);enemyBullets.push({type:'playergrenade',x:handX,y:handY,vx:dir*9.2,vy:-10.4,gravity:.34,r:8,life:2.15,fuse:1.72,bounces:0,floorY:getBuildingFloorY(GROUND,player.floorIndex||0)});notice='ГРАНАТА БРОШЕНА · ВЗРЫВ ЧЕРЕЗ 1,7 С';noticeTimer=3.5;dogPerceptionSystem?.emitNoise({x:handX,y:handY,floorY:getBuildingFloorY(GROUND,player.floorIndex||0),radius:390,kind:'grenade',life:1.8});tone(160,.1,'triangle',.05);tone(95,.14,'sine',.025);}
+function selectWeapon(index){
+ if(state!=='playing'||!Number.isInteger(index)||index<0||index>=weapons.length)return;
+ if(!unlocked[index]){notice='ЭТО ОРУЖИЕ ЕЩЁ НЕ НАЙДЕНО';noticeTimer=2.4;return;}
+ weaponIndex=index;player.weaponThrown=false;notice=weapons[weaponIndex].name;noticeTimer=3.5;
+}
 function cycle(d){
  const next=findNextUnlockedWeapon(weaponIndex,d,unlocked);
  if(next<0){player.weaponThrown=true;notice='НЕТ ДОСТУПНОГО ОРУЖИЯ';noticeTimer=3.5;return;}
- weaponIndex=next;player.weaponThrown=false;notice=weapons[weaponIndex].name;noticeTimer=3.5;
+ selectWeapon(next);
 }
 function updateHud(){
  const snapshot=buildHudSnapshot({distance,score,player,weapon:weapons[weaponIndex],weaponIndex,grenadeLimit:2,worldSpeed,keys,hidden:isHidden(),notice});
  renderHudSnapshot(snapshot,document);
 }
-function isHidden(){const pb=playerBox(),px=pb.x+pb.w/2,py=player.y-54,pf=player.floorIndex===1?getBuildingFloorY(GROUND,1):GROUND;const cover=findPlayerCover(player,covers);const coverHidden=!!cover&&!player.peekState?.active&&(!!cover.high||(player.crouch&&(cover.bush||cover.h>=42)));return coverHidden||pointBlockedByClosedDoor(px,py,pf)}
+function isHidden(){const pb=playerBox(),px=pb.x+pb.w/2,py=player.y-54,pf=getBuildingFloorY(GROUND,player.floorIndex||0);const cover=findPlayerCover(player,covers);const coverHidden=!!cover&&!player.peekState?.active&&(!!cover.high||(player.crouch&&(cover.bush||cover.h>=42)));return coverHidden||pointBlockedByClosedDoor(px,py,pf)}
 const rendererOptions = { ctx, game: gameState, enemyTypes, width: W, height: H, ground: GROUND, playerX: PLAYER_X, rand:visualRand, getAimAngle, getSearchlightPose, isHidden, drawUberMutantSprite };
 const worldRendererSystems = createWorldRendererSystems(rendererOptions);
 const enemyRenderer = createEnemyRenderer(rendererOptions);
@@ -505,14 +539,37 @@ const effectsRenderer = createEffectsRenderer(rendererOptions);
 const worldRenderer = createWorldRenderer({ ctx, game: gameState, world: worldRendererSystems, buildings: buildingRenderer, player: playerRenderer, weapons: weaponRenderer, enemies: enemyRenderer, environment: environmentRenderer, effects: effectsRenderer, width: W, height: H, ground: GROUND, rand:visualRand });
 function draw(){ worldRenderer.render(); }
 
-function showOverlay(kind){const el=$('overlay'),panel=$('menuPanel');el.classList.remove('hidden');panel.className='panel '+kind+'Panel';if(kind==='start'){panel.innerHTML=`<div class="menuTopline"><span>CLASSIFIED FIELD DOSSIER</span><span class="menuSerial">1944&nbsp; // &nbsp;EUROPEAN THEATRE</span></div><div class="menuHeading"><div class="menuEmblem" aria-hidden="true"><span>W</span></div><div class="menuTitleGroup"><div class="kicker">OPERATION WOLFENSTEIN&nbsp; · &nbsp;TOP SECRET</div><h1 class="logo">Escape from <span>castle</span><em>Wolfenstein</em></h1></div></div><div class="subtitle">Б.Дж. Бласковиц прорывается через сектор руин и укреплений. Поднимайся в разрушенные двухэтажные здания: внутри разные гарнизоны: казармы и промышленные корпуса с несколькими комнатами, а также одноэтажные посты максимум с тремя защитниками и как минимум одним мутантом разных типов, боеприпасы и ровно одна золотая реликвия. Tesla Gun может случайно появиться в одном из зданий. Остерегайся биомеханических Лоперов, пикирующих Geist и редкого элитного босса Ubermutant.</div><div class="menuMeta"><span>INFILTRATION</span><i></i><span>COMBAT</span><i></i><span>SURVIVAL</span></div><div class="rule"></div><div class="sectionCaption">FIELD MANUAL <span> / </span> CONTROLS</div><div class="controls"><div><span class="key">← / D</span> бежать вперёд</div><div><span class="key">→ / A</span> идти назад</div><div><span class="key">SPACE</span> прыжок</div><div><span class="key">S / ↓</span> присесть / ползти</div><div><span class="key">W</span> войти на лестницу / подняться</div><div><span class="key">Z</span> спуск по лестнице с верхнего этажа</div><div><span class="key">J / K / ЛКМ</span> огонь; мышь задаёт направление</div><div><span class="key">F / V</span> удар / оттолкнуть собаку · <span class="key">X</span> выбросить пустое оружие</div><div><span class="key">I / O / U / M</span> вверх / вниз / диагональный огонь</div><div><span class="key">СОБАКА</span> перепрыгни её SPACE или оттолкни F / V при захвате</div><div><span class="key">R</span> перезарядка · <span class="key">Q</span> смена оружия · <span class="key">E</span> дверь / сундук · <span class="key">C</span> выглянуть из укрытия</div><div><span class="key">ESC</span> пауза · <span class="key">T</span> рестарт</div></div><div class="actions"><button id="startBtn">НАЧАТЬ ПРОРЫВ</button><button class="secondary" id="soundBtn">ЗВУК: ${soundOn?'ВКЛ':'ВЫКЛ'}</button></div><div class="note">Бронежилет имеет отдельную шкалу и поглощает урон до здоровья. Лопер прыгает и выпускает круговой разряд с тесла-диска по земле. Geist пикирует и оставляет электрический след. Новые объекты: прожекторная вышка, каменная горгулья, радиомачта, разбитый полугусеничный броневик и парящие бонус-платформы. Прожектор и радиомачта всегда имеют автоматический обходной верхний трап; лестницы проходятся шаг за шагом. Tesla Gun цепляет электрической дугой до трёх целей и оглушает их. На смартфоне игра автоматически поворачивает сцену в альбомную ориентацию; полноэкранный режим не запрашивается.</div>`;bindMenu()}
+function showOverlay(kind){const el=$('overlay'),panel=$('menuPanel');el.classList.remove('hidden');panel.className='panel '+kind+'Panel';if(kind==='start'){panel.innerHTML=`
+  <div class="menuTopline"><span>CLASSIFIED FIELD DOSSIER</span><span class="menuSerial">1944&nbsp; // &nbsp;EUROPEAN THEATRE&nbsp; // &nbsp;FIELD BUILD 4.11</span></div>
+  <div class="menuHeading"><div class="menuEmblem" aria-hidden="true"><span>W</span></div><div class="menuTitleGroup"><div class="kicker">OPERATION WOLFENSTEIN&nbsp; · &nbsp;TOP SECRET</div><h1 class="logo">Escape from <span>Castle</span><em>Wolfenstein</em></h1></div></div>
+  <div class="subtitle">Б.Дж. Бласковиц пробивается через укрепления, готические здания и лаборатории Чёрного Солнца. Исследуй этажи, собирай оружие и реликвии, используй лестницы и укрытия. Следи за индикаторами атак: противники предупреждают о сильных ударах, а бойцы СС могут координироваться и атаковать укрытия.</div>
+  <div class="menuMeta"><span>ИССЛЕДОВАНИЕ</span><i></i><span>БОЙ</span><i></i><span>ВЫЖИВАНИЕ</span><i></i><span>BUILD 4.11</span></div>
+  <div class="menuFeatures" aria-label="Ключевые возможности">
+   <div class="menuFeature"><b>НОВЫЙ ПРОТИВНИК</b><strong>НЮХАЧ</strong><span>Низкая стойка, когти и предупреждение перед атакой</span></div>
+   <div class="menuFeature"><b>ЭЛИТНЫЙ ОТРЯД</b><strong>БОЙЦЫ СС</strong><span>Подавление огнём, фланговый манёвр и граната против укрытий</span></div>
+   <div class="menuFeature"><b>ГОТИЧЕСКАЯ ЛОКАЦИЯ</b><strong>ЧЁРНАЯ ЦИТАДЕЛЬ</strong><span>Три этажа и семь защитников</span></div>
+   <div class="menuFeature"><b>СНАРЯЖЕНИЕ</b><strong>ЗОЛОТЫЕ РЕЛИКВИИ</strong><span>Корона и печать Чёрного Солнца</span></div>
+  </div>
+  <div class="rule"></div><div class="sectionCaption">ПОЛЕВОЕ РУКОВОДСТВО <span> / </span> УПРАВЛЕНИЕ</div>
+  <div class="controls">
+   <div><span class="key">→ / D</span> вперёд</div><div><span class="key">← / A</span> назад</div>
+   <div><span class="key">SPACE</span> прыжок</div><div><span class="key">SHIFT</span> спринт</div>
+   <div><span class="key">S / ↓</span> присесть</div><div><span class="key">W / Z</span> подъём / спуск по лестнице</div>
+   <div><span class="key">J / K / ЛКМ</span> стрельба</div><div><span class="key">F / V</span> ближний бой / оттолкнуть собаку</div>
+   <div><span class="key">1–7 / NUMPAD</span> выбрать оружие</div><div><span class="key">Q</span> следующее оружие</div>
+   <div><span class="key">E</span> дверь / сундук</div><div><span class="key">C</span> выглянуть из укрытия</div>
+   <div><span class="key">R</span> перезарядка</div><div><span class="key">G</span> граната</div>
+   <div><span class="key">ESC</span> пауза</div><div><span class="key">T</span> рестарт</div>
+  </div>
+  <div class="actions"><button id="startBtn">НАЧАТЬ ПРОРЫВ</button><button class="secondary" id="soundBtn">ЗВУК: ${soundOn?'ВКЛ':'ВЫКЛ'}</button></div>
+  <div class="note">Тактика СС: заметив игрока в укрытии, командир начинает 8-секундную подготовку противотанковой гранаты; напарник пытается обойти укрытие, пока остальные ведут прикрывающий огонь. Консоль разработчика: <code>WolfGame.help()</code> — справка, <code>WolfGame.list()</code> — список команд и объектов.</div>`;bindMenu()}
  if(kind==='gameover'){panel.innerHTML=`<div class="kicker">SIGNAL LOST / RUN TERMINATED</div><h1 class="logo">MISSION <span>FAILED</span></h1><div class="subtitle">Бласковиц пал в секторе. Но маршрут бесконечен — попробуй ещё раз.</div><div class="rule"></div><div class="controls"><div><b>ДИСТАНЦИЯ</b> ${Math.floor(distance)} м</div><div><b>СЧЁТ</b> ${Math.floor(score)}</div></div><div class="actions"><button id="startBtn">ПОВТОРИТЬ ЗАБЕГ</button><button class="secondary" id="menuBtn">В МЕНЮ</button></div>`;$('startBtn').onclick=startGame;$('menuBtn').onclick=()=>{gameLifecycle.toMenu();showOverlay('start')}}
- if(kind==='paused'){panel.innerHTML=`<div class="menuTopline"><span>FIELD DOSSIER / PAUSED</span><span class="menuSerial">OPERATION WOLFENSTEIN</span></div><div class="kicker">COMBAT STATUS · ${Math.floor(distance)} M · SCORE ${Math.floor(score)}</div><h1 class="logo">ПАУ<span>ЗА</span></h1><div class="subtitle">Прорыв приостановлен. Проверь управление и выбери дальнейшее действие.</div><div class="rule"></div><div class="sectionCaption">УПРАВЛЕНИЕ <span> / </span> ОСНОВНЫЕ ДЕЙСТВИЯ</div><div class="controls"><div><span class="key">← / D</span> движение вперёд</div><div><span class="key">→ / A</span> движение назад</div><div><span class="key">SPACE</span> прыжок / перепрыгнуть собаку</div><div><span class="key">SHIFT</span> спринт</div><div><span class="key">S / ↓</span> присесть · <span class="key">C</span> выглянуть из укрытия</div><div><span class="key">J / K / ЛКМ</span> стрелять</div><div><span class="key">F / V</span> удар ближнего боя</div><div><span class="key">G</span> бросить гранату</div><div><span class="key">R</span> перезарядка</div><div><span class="key">Q</span> сменить оружие</div><div><span class="key">E</span> открыть / закрыть дверь</div><div><span class="key">X</span> выбросить пустое оружие</div></div><div class="sectionCaption" style="margin-top:18px">ЗДАНИЯ <span> / </span> ЛЕСТНИЦЫ</div><div class="controls"><div><span class="key">W</span> начать подъём по лестнице</div><div><span class="key">Z</span> быстрый спуск с верхнего этажа</div><div><span class="key">КНОПКА</span> «ЛЕСТНИЦА» — начать переход</div><div><span class="key">КНОПКА</span> «СПУСК ВНИЗ» — спуститься (вертикальный переход)</div></div><div class="sectionCaption" style="margin-top:18px">СОСТОЯНИЕ СНАРЯЖЕНИЯ</div><div class="controls"><div><b>Здоровье:</b> ${player.hp}/${player.maxHp}</div><div><b>Броня:</b> ${Math.round(player.armor)}</div><div><b>Гранаты:</b> ${player.grenades}/2</div><div><b>Оружие:</b> ${weapons[weaponIndex].name}</div></div><div class="actions"><button id="resumeBtn">ПРОДОЛЖИТЬ</button><button class="secondary" id="restartBtn">НАЧАТЬ ЗАНОВО</button><button class="secondary" id="menuBtn">ГЛАВНОЕ МЕНЮ</button><button class="secondary" id="pauseSoundBtn">ЗВУК: ${soundOn?'ВКЛ':'ВЫКЛ'}</button></div><div class="note">Совет: хедшоты наносят двойной урон. Прожекторы могут выдать твоё местоположение врагам. Ubermutant опасен на дистанции и в ближнем бою.</div>`;$('resumeBtn').onclick=()=>{gameLifecycle.resume();el.classList.add('hidden')};$('restartBtn').onclick=startGame;$('menuBtn').onclick=()=>{gameLifecycle.toMenu();showOverlay('start')};$('pauseSoundBtn').onclick=()=>{soundOn=!soundOn;$('pauseSoundBtn').textContent='ЗВУК: '+(soundOn?'ВКЛ':'ВЫКЛ')}}}
+ if(kind==='paused'){panel.innerHTML=`<div class="menuTopline"><span>FIELD DOSSIER / PAUSED</span><span class="menuSerial">OPERATION WOLFENSTEIN</span></div><div class="kicker">COMBAT STATUS · ${Math.floor(distance)} M · SCORE ${Math.floor(score)}</div><h1 class="logo">ПАУ<span>ЗА</span></h1><div class="subtitle">Прорыв приостановлен. Проверь управление и выбери дальнейшее действие.</div><div class="rule"></div><div class="sectionCaption">УПРАВЛЕНИЕ <span> / </span> ОСНОВНЫЕ ДЕЙСТВИЯ</div><div class="controls"><div><span class="key">→ / D</span> движение вперёд</div><div><span class="key">← / A</span> движение назад</div><div><span class="key">SPACE</span> прыжок / перепрыгнуть собаку</div><div><span class="key">SHIFT</span> спринт</div><div><span class="key">S / ↓</span> присесть · <span class="key">C</span> выглянуть из укрытия</div><div><span class="key">J / K / ЛКМ</span> стрелять</div><div><span class="key">F / V</span> удар ближнего боя</div><div><span class="key">G</span> бросить гранату</div><div><span class="key">R</span> перезарядка</div><div><span class="key">Q</span> сменить оружие · <span class="key">1–7 / NUMPAD 1–7</span> выбрать слот</div><div><span class="key">E</span> открыть / закрыть дверь</div><div><span class="key">X</span> выбросить пустое оружие</div></div><div class="sectionCaption" style="margin-top:18px">ЗДАНИЯ <span> / </span> ЛЕСТНИЦЫ</div><div class="controls"><div><span class="key">W</span> начать подъём по лестнице</div><div><span class="key">Z</span> быстрый спуск с верхнего этажа</div><div><span class="key">КНОПКА</span> «ЛЕСТНИЦА» — начать переход</div><div><span class="key">КНОПКА</span> «СПУСК ВНИЗ» — спуститься (вертикальный переход)</div></div><div class="sectionCaption" style="margin-top:18px">СОСТОЯНИЕ СНАРЯЖЕНИЯ</div><div class="controls"><div><b>Здоровье:</b> ${player.hp}/${player.maxHp}</div><div><b>Броня:</b> ${Math.round(player.armor)}</div><div><b>Гранаты:</b> ${player.grenades}/2</div><div><b>Оружие:</b> ${weapons[weaponIndex].name}</div></div><div class="actions"><button id="resumeBtn">ПРОДОЛЖИТЬ</button><button class="secondary" id="restartBtn">НАЧАТЬ ЗАНОВО</button><button class="secondary" id="menuBtn">ГЛАВНОЕ МЕНЮ</button><button class="secondary" id="pauseSoundBtn">ЗВУК: ${soundOn?'ВКЛ':'ВЫКЛ'}</button></div><div class="note">Совет: хедшоты наносят двойной урон. Прожекторы могут выдать твоё местоположение врагам. Ubermutant опасен на дистанции и в ближнем бою.</div>`;$('resumeBtn').onclick=()=>{gameLifecycle.resume();el.classList.add('hidden')};$('restartBtn').onclick=startGame;$('menuBtn').onclick=()=>{gameLifecycle.toMenu();showOverlay('start')};$('pauseSoundBtn').onclick=()=>{soundOn=!soundOn;$('pauseSoundBtn').textContent='ЗВУК: '+(soundOn?'ВКЛ':'ВЫКЛ')}}}
 function bindMenu(){$('startBtn').onclick=startGame;$('soundBtn').onclick=()=>{soundOn=!soundOn;$('soundBtn').textContent='ЗВУК: '+(soundOn?'ВКЛ':'ВЫКЛ')}}
 function startGame(){if(window.matchMedia&&window.matchMedia('(pointer:coarse)').matches&&screen.orientation&&screen.orientation.lock){screen.orientation.lock('landscape').catch(()=>{});}gameLifecycle.startNewGame();$('overlay').classList.add('hidden');ensureAudio();draw()}
 function togglePause(){if(state==='playing'){keys.fire=false;if(gameLifecycle.pause())showOverlay('paused')}else if(state==='paused'){gameLifecycle.resume();$('overlay').classList.add('hidden')}}
 const inputCommands = createInputCommandBus({keys,handlers:{
- fire:shoot,melee,throwWeapon,pause:togglePause,restart:startGame,switchWeapon:cycle,
+ fire:shoot,melee,throwWeapon,pause:togglePause,restart:startGame,switchWeapon:cycle,selectWeapon,
  interact:interactDoor,reload,grenade:throwGrenade,descend:tryDescend,climb:tryClimb
 }});
 const lifecycleCleanups = [];

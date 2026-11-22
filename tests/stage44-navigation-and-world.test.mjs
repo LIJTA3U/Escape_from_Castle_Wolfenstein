@@ -131,7 +131,7 @@ test('environment generator can spawn a vertical service lift with a valid initi
 });
 
 test('window anchors stay inside room bays and clear of doors and the service ladder', () => {
-  for (let type = 0; type <= 4; type += 1) {
+  for (let type = 0; type <= 5; type += 1) {
     const building = createBuildingBlueprint(type + 1, 0, type, GROUND, () => 0.99);
     for (const anchor of getInteriorWindowAnchors(building)) {
       const room = building.rooms.find(item => item.name === anchor.room && item.floor === anchor.floor);

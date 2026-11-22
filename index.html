@@ -7,13 +7,13 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="description" content="Escape from Castle Wolfenstein v12 — Stage 4.4 building navigation, vertical lift and castle refinements">
-<title>Escape from Castle Wolfenstein — v12 Stage 4.4</title>
+<meta name="description" content="Escape from Castle Wolfenstein — browser action game">
+<title>Escape from Castle Wolfenstein</title>
 <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
 <div id="shell">
-<canvas id="game" width="1280" height="720" aria-label="Escape from castle Wolfenstein — health and separate armor"></canvas>
+<canvas id="game" width="1280" height="720" aria-label="Escape from Castle Wolfenstein"></canvas>
 <div id="topbar">
  <div class="statgroup">
   <div class="stat"><small>DISTANCE</small><b id="distance">0000 m</b></div>
@@ -26,25 +26,35 @@
   <div class="pill" id="mode">STANDING BY</div>
  </div>
 </div>
-<div id="bottomHint">E ДВЕРЬ / СУНДУК · C ВЫГЛЯНУТЬ · ← ВПЕРЁД · → НАЗАД · ↑ / SPACE ПРЫЖОК · SHIFT СПРИНТ · G ГРАНАТА · X БРОСИТЬ ПУСТОЕ ОРУЖИЕ · R ПЕРЕЗАРЯДКА · ESC ПАУЗА</div>
+<div id="bottomHint">E ДВЕРЬ / СУНДУК · C ВЫГЛЯНУТЬ · → ВПЕРЁД · ← НАЗАД · ↑ / SPACE ПРЫЖОК · SHIFT СПРИНТ · G ГРАНАТА · X БРОСИТЬ ПУСТОЕ ОРУЖИЕ · R ПЕРЕЗАРЯДКА · ESC ПАУЗА</div>
 <div id="touchStick" aria-label="Движение: левый джойстик"><div id="touchKnob"></div></div><div id="touchAim" aria-label="Прицел: правый джойстик"><div id="touchAimKnob"></div></div><div id="touchActions"><button data-touch="jump">ПРЫЖОК</button><button data-touch="fire">ОГОНЬ</button><button data-touch="melee">УДАР</button><button data-touch="peek">ВЫГЛЯНУТЬ</button></div><div id="actionPad" aria-label="Игровые действия"><button data-action="forward">ВПЕРЁД</button><button data-action="backward">НАЗАД</button><button data-action="jump">ПРЫЖОК</button><button data-action="crouch">ПРИСЕСТЬ</button><button data-action="peek">ВЫГЛЯНУТЬ</button><button data-action="fire">ОГОНЬ</button><button data-action="aimUp">↑ ПРИЦЕЛ</button><button data-action="aimDown">↓ ПРИЦЕЛ</button><button data-action="climb">ЛЕСТНИЦА</button><button data-action="descend">СПУСК ВНИЗ</button><button data-action="interact">E ДВЕРЬ</button><button data-action="melee">УДАР</button><button data-action="throw">БРОСИТЬ (X)</button><button data-action="reload">ПЕРЕЗАРЯДКА</button><button data-action="grenade">ГРАНАТА</button><button data-action="pause">ПАУЗА</button></div>
 <div id="status"></div>
 <div id="overlay">
  <div class="panel startPanel" id="menuPanel">
-  <div class="menuTopline"><span>CLASSIFIED FIELD DOSSIER</span><span class="menuSerial">1944&nbsp; // &nbsp;EUROPEAN THEATRE</span></div>
-  <div class="menuHeading"><div class="menuEmblem" aria-hidden="true"><span>W</span></div><div class="menuTitleGroup"><div class="kicker">OPERATION WOLFENSTEIN&nbsp; · &nbsp;TOP SECRET</div><h1 class="logo">Escape from <span>castle</span><em>Wolfenstein</em></h1></div></div>
-  <div class="subtitle">Б.Дж. Бласковиц прорывается через сектор руин и укреплений. Поднимайся в разрушенные двухэтажные здания: внутри разные гарнизоны: казармы и промышленные корпуса с несколькими комнатами, а также одноэтажные посты максимум с тремя защитниками и как минимум одним мутантом разных типов, боеприпасы и ровно одна золотая реликвия. Tesla Gun может случайно появиться в одном из зданий. Броня подбирается отдельно от здоровья. Остерегайся биомеханических Лоперов, пикирующих Geist и редкого элитного босса Ubermutant.</div>
-  <div class="menuMeta"><span>INFILTRATION</span><i></i><span>COMBAT</span><i></i><span>SURVIVAL</span></div>
+  <div class="menuTopline"><span>CLASSIFIED FIELD DOSSIER</span><span class="menuSerial">1944&nbsp; // &nbsp;EUROPEAN THEATRE&nbsp; // &nbsp;FIELD BUILD 4.11</span></div>
+  <div class="menuHeading"><div class="menuEmblem" aria-hidden="true"><span>W</span></div><div class="menuTitleGroup"><div class="kicker">OPERATION WOLFENSTEIN&nbsp; · &nbsp;TOP SECRET</div><h1 class="logo">Escape from <span>Castle</span><em>Wolfenstein</em></h1></div></div>
+  <div class="subtitle">Б.Дж. Бласковиц пробивается через военные укрепления, готические здания и лаборатории Чёрного Солнца. Исследуй этажи, собирай оружие и реликвии, обходи укрытия и сражайся с мутантами и элитными отрядами СС. Следи за предупреждениями атак и не задерживайся за укрытием, когда командир СС готовит противотанковую гранату.</div>
+  <div class="menuMeta"><span>INFILTRATION</span><i></i><span>COMBAT</span><i></i><span>SURVIVAL</span><i></i><span>BUILD 4.11</span></div>
+  <div class="menuFeatures" aria-label="Ключевые возможности">
+   <div class="menuFeature"><b>НОВЫЙ ПРОТИВНИК</b><strong>НЮХАЧ</strong><span>Ползёт на четырёх конечностях · предупреждает перед ударом</span></div>
+   <div class="menuFeature"><b>ЭЛИТНЫЙ ОТРЯД</b><strong>БОЙЦЫ СС</strong><span>Координация, обход с фланга и гранаты против укрытий</span></div>
+   <div class="menuFeature"><b>ГОТИЧЕСКАЯ ЛОКАЦИЯ</b><strong>ЧЁРНАЯ ЦИТАДЕЛЬ</strong><span>Три этажа · семь защитников · отдельные гарнизоны</span></div>
+   <div class="menuFeature"><b>СНАРЯЖЕНИЕ</b><strong>ЗОЛОТЫЕ РЕЛИКВИИ</strong><span>Корона и печать Чёрного Солнца</span></div>
+  </div>
   <div class="rule"></div>
   <div class="sectionCaption">FIELD MANUAL <span> / </span> CONTROLS</div>
   <div class="controls">
-   <div><span class="key">← / D</span> бежать вперёд</div><div><span class="key">→ / A</span> идти назад</div>
-   <div><span class="key">SPACE</span> прыгнуть</div><div><span class="key">S / ↓</span> присесть / ползти</div><div><span class="key">↑ / SPACE</span> прыгнуть</div>
-   <div><span class="key">J / K / ЛКМ</span> огонь; мышь задаёт направление</div><div><span class="key">F / V</span> удар / оттолкнуть собаку · <span class="key">X</span> выбросить пустое оружие</div><div><span class="key">I / O / U / M</span> вверх / вниз / диагональный огонь</div><div><span class="key">СОБАКА</span> перепрыгни её SPACE или оттолкни F / V при захвате</div>
-   <div><span class="key">R</span> перезарядка · <span class="key">Q</span> смена оружия · <span class="key">E</span> открыть / закрыть дверь</div><div><span class="key">ESC</span> пауза · <span class="key">T</span> рестарт</div>
+   <div><span class="key">→ / D</span> вперёд</div><div><span class="key">← / A</span> назад</div>
+   <div><span class="key">SPACE</span> прыжок</div><div><span class="key">SHIFT</span> спринт</div>
+   <div><span class="key">S / ↓</span> присесть</div><div><span class="key">W / Z</span> подъём / спуск по лестнице</div>
+   <div><span class="key">J / K / ЛКМ</span> стрельба</div><div><span class="key">F / V</span> ближний бой / оттолкнуть собаку</div>
+   <div><span class="key">1–7 / NUMPAD</span> выбрать оружие</div><div><span class="key">Q</span> следующее оружие</div>
+   <div><span class="key">E</span> дверь / сундук</div><div><span class="key">C</span> выглянуть из укрытия</div>
+   <div><span class="key">R</span> перезарядка</div><div><span class="key">G</span> граната</div>
+   <div><span class="key">ESC</span> пауза</div><div><span class="key">T</span> рестарт</div>
   </div>
   <div class="actions"><button id="startBtn">НАЧАТЬ ПРОРЫВ</button><button class="secondary" id="soundBtn">ЗВУК: ВКЛ</button></div>
-  <div class="note">Бронежилет имеет отдельную шкалу и поглощает урон до здоровья. Лопер прыгает и выпускает круговой разряд с тесла-диска по земле. Geist пикирует и оставляет электрический след. Новые объекты: прожекторная вышка, каменная горгулья, радиомачта, разбитый полугусеничный броневик, взрывающиеся красные бочки и парящие бонус-платформы. Прожектор и радиомачта всегда имеют автоматический обходной верхний трап; лестницы проходятся шаг за шагом. Tesla Gun цепляет электрической дугой до трёх целей и оглушает их. На смартфоне игра автоматически поворачивает сцену в альбомную ориентацию; полноэкранный режим не запрашивается.</div>
+  <div class="note">Совет: при появлении индикатора атаки уклоняйся до удара. Если боец СС заметит тебя в укрытии, через 8 секунд он бросит противотанковую гранату. Командир подавляет огнём, напарник пытается обойти с фланга. Консоль разработчика: <code>WolfGame.help()</code> — справка, <code>WolfGame.list()</code> — объекты и типы для спавна.</div>
  </div>
 </div>
 </div>

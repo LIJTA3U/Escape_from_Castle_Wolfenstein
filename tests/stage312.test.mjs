@@ -112,7 +112,8 @@ test('pickup system preserves every existing reward type and removes collected i
   assert.equal(player.hp, 2);
   assert.equal(player.armor, 55);
   assert.equal(player.grenades, 1);
-  assert.equal(weapons[0].ammo, 6);
+  assert.equal(weapons[0].ammo, 0, 'ammo pickups do not refill the loaded magazine');
+  assert.equal(weapons[0].reloads, 5, 'ammo pickups add one spare magazine');
   assert.equal(unlocked[2], true);
   assert.equal(weapons[2].ammo, weapons[2].mag);
   assert.equal(game.weaponIndex, 2);
@@ -122,6 +123,20 @@ test('pickup system preserves every existing reward type and removes collected i
   assert.equal(particles, 3);
   assert.ok(tones >= 5);
 });
+
+
+test('ammo pickups add reserve magazines without touching loaded rounds and preserve special charges', () => {
+  const rifle = { kind: 'bullet', mag: 12, ammo: 3, reloads: 2 };
+  const reserveResult = applyAmmoPickup(rifle);
+  assert.deepEqual(reserveResult, { added: 1, ammo: 3, reloads: 3, reserve: true });
+  assert.equal(rifle.ammo, 3);
+
+  const rocket = { kind: 'rocket', mag: 2, ammo: 0, reloads: 0 };
+  const rocketResult = applyAmmoPickup(rocket);
+  assert.deepEqual(rocketResult, { added: 1, ammo: 1, reloads: 0, reserve: false });
+  assert.equal(rocket.ammo, 1, 'single-shot launcher pickups restore rocket charges directly');
+});
+
 
 test('projectile motion primitives share consistent frame scaling, gravity and lifetime handling', () => {
   const playerShot = { x: 1, y: 2, vx: 3, vy: -2, life: 1 };

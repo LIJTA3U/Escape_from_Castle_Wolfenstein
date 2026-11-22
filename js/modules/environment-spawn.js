@@ -35,12 +35,14 @@ export function createEnvironmentSpawnSystem({
     let type = forcedType;
     if (!type) {
       const roll = random();
-      if (d > 520 && roll < 0.055) type = 'vertical_platform';
+      if (d > 1180 && roll < 0.028) type = 'clockwork_lift';
+      else if (d > 820 && roll < 0.035) type = 'fortress_lift';
+      else if (d > 520 && roll < 0.055) type = 'vertical_platform';
       else if (d > 430 && roll < 0.15) type = 'bonus_platform';
       else {
         const pool = d < 250
-          ? ['barrel', 'debris', 'barbed', 'mine', 'concrete', 'flame', 'overhang', 'sandbag']
-          : ['barrel', 'debris', 'barbed', 'mine', 'electric', 'concrete', 'flame', 'overhang', 'pillar',
+          ? ['barrel', 'debris', 'shell_crater', 'barbed', 'mine', 'concrete', 'flame', 'overhang', 'sandbag']
+          : ['barrel', 'debris', 'shell_crater', 'barbed', 'mine', 'electric', 'concrete', 'flame', 'overhang', 'pillar',
             'caltrops', 'searchlight', 'signal_mast', 'halftrack', 'sandbag', 'gothic_column', 'reliquary_arch'];
         type = pool[Math.floor(random() * pool.length)];
       }
@@ -48,15 +50,18 @@ export function createEnvironmentSpawnSystem({
     const [w, h] = getObstacleDimensions(type), spawnAt = width + offset;
     if (!spawnAreaClear(spawnAt, w, (type === 'searchlight' || type === 'signal_mast') ? 28 : 8)) return false;
     const phase = rand(0, Math.PI * 2);
+    const isLift = ['vertical_platform', 'fortress_lift', 'clockwork_lift'].includes(type);
+    const platformBaseY = type === 'clockwork_lift' ? ground - 62 : type === 'fortress_lift' ? ground - 48 : ground - 30;
+    const platformTravel = type === 'clockwork_lift' ? 206 : type === 'fortress_lift' ? 174 : 116;
     const platformY = type === 'bonus_platform' ? ground - 148
-      : type === 'vertical_platform' ? ground - 30 - (0.5 + 0.5 * Math.sin(phase)) * 116 : null;
+      : isLift ? platformBaseY - (0.5 + 0.5 * Math.sin(phase)) * platformTravel : null;
     const verticalCover = createVerticalCover(type, spawnAt, [w, h], phase);
     if (verticalCover) { game.covers.push(verticalCover); return true; }
-    const placedObstacle = { id: type === 'vertical_platform' ? `lift-${Math.floor(d)}-${game.obstacles.length}` : undefined,
+    const placedObstacle = { id: isLift ? `lift-${Math.floor(d)}-${game.obstacles.length}` : undefined,
       x: spawnAt, y: ground, w, h, type, platformY,
-      platformBaseY: type === 'vertical_platform' ? ground - 30 : null,
-      platformTravel: type === 'vertical_platform' ? 116 : 0,
-      platformSpeed: type === 'vertical_platform' ? 0.82 : 0,
+      platformBaseY: isLift ? platformBaseY : null,
+      platformTravel: isLift ? platformTravel : 0,
+      platformSpeed: isLift ? (type === 'clockwork_lift' ? 0.68 : type === 'fortress_lift' ? 0.56 : 0.82) : 0,
       phase, active: true, triggered: false,
       hp: type === 'searchlight' ? 2 : undefined, dead: false };
     game.obstacles.push(placedObstacle);
@@ -78,19 +83,22 @@ export function createEnvironmentSpawnSystem({
     // Keep the established encounter compositions and timing, but vary each
     // actor/set-piece anchor within its safe lane so openings do not repeat at
     // identical coordinates even when the same encounter family is selected.
-    if (pattern === 0) { spawnEnemy(rand(48, 122)); if (random() < 0.45 + difficulty * 0.15) spawnObstacle(rand(260, 370)); }
-    else if (pattern === 1) { const type = chooseEnemyType(); spawnEnemy(rand(48, 112), type); spawnEnemy(rand(270, 392), random() < 0.22 ? 7 : chooseEnemyType()); }
-    else if (pattern === 2) { spawnObstacle(rand(35, 82)); spawnObstacle(rand(205, 270), random() < 0.5 ? 'barbed' : 'debris'); if (random() < 0.35) spawnEnemy(rand(390, 475)); }
-    else if (pattern === 3) { spawnEnemy(rand(55, 132), 7); spawnObstacle(rand(285, 370), 'mine'); }
-    else if (pattern === 4) { spawnEnemy(rand(48, 118), random() < 0.55 ? 8 : chooseEnemyType()); spawnObstacle(rand(265, 355), random() < 0.5 ? 'electric' : 'barbed'); }
-    else if (pattern === 5) { spawnEnemy(rand(48, 118), 3); spawnEnemy(rand(275, 395), random() < 0.5 ? 5 : 4); spawnObstacle(rand(480, 565), 'mine'); }
-    else { spawnEnemy(rand(48, 118), 9); spawnEnemy(rand(275, 395), random() < 0.5 ? 8 : 1); spawnObstacle(rand(500, 585), 'flame'); }
+    let placed = false;
+    const mark = result => { if (result !== false) placed = true; };
+    if (pattern === 0) { mark(spawnEnemy(rand(48, 122))); if (random() < 0.45 + difficulty * 0.15) mark(spawnObstacle(rand(260, 370))); }
+    else if (pattern === 1) { const type = chooseEnemyType(); mark(spawnEnemy(rand(48, 112), type)); mark(spawnEnemy(rand(270, 392), random() < 0.22 ? 7 : chooseEnemyType())); }
+    else if (pattern === 2) { mark(spawnObstacle(rand(35, 82))); mark(spawnObstacle(rand(205, 270), random() < 0.5 ? 'barbed' : 'debris')); if (random() < 0.35) mark(spawnEnemy(rand(390, 475))); }
+    else if (pattern === 3) { mark(spawnEnemy(rand(55, 132), 7)); mark(spawnObstacle(rand(285, 370), 'mine')); }
+    else if (pattern === 4) { mark(spawnEnemy(rand(48, 118), random() < 0.55 ? 8 : chooseEnemyType())); mark(spawnObstacle(rand(265, 355), random() < 0.5 ? 'electric' : 'barbed')); }
+    else if (pattern === 5) { mark(spawnEnemy(rand(48, 118), 3)); mark(spawnEnemy(rand(275, 395), random() < 0.5 ? 5 : 4)); mark(spawnObstacle(rand(480, 565), 'mine')); }
+    else { mark(spawnEnemy(rand(48, 118), 9)); mark(spawnEnemy(rand(275, 395), random() < 0.5 ? 8 : 1)); mark(spawnObstacle(rand(500, 585), 'flame')); }
+    return placed;
   }
 
   function spawnPickup(forcedKind = null) {
     const roll = random(), unlockedCount = game.unlocked.filter(Boolean).length;
     const kind = forcedKind || (roll < 0.14 ? 'health' : roll < 0.48 ? 'ammo' : roll < 0.61 ? 'armor'
-      : roll < (0.81 + Math.max(0, 4 - unlockedCount) * 0.035) ? 'weapon' : 'grenade');
+      : roll < (0.86 + Math.max(0, 4 - unlockedCount) * 0.035) ? 'weapon' : 'grenade');
     const x = width + 80;
     if (game.pickups.some(p => Math.abs((p.x + p.w * 0.5) - (x + 15)) < 105)
       || game.obstacles.some(o => o.type !== 'bypass_route' && x < o.x + o.w + 35 && x + 30 > o.x - 35)) return false;

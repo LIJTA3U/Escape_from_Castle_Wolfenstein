@@ -1,5 +1,5 @@
 /** Room-aware patrol, investigation, doors and inter-floor enemy navigation. */
-const INVESTIGATORS = new Set([0, 1, 2, 8]);
+const INVESTIGATORS = new Set([0, 1, 2, 8, 12]);
 const DOG_ATTACK_STATES = new Set(['windup', 'leap', 'latched', 'recover']);
 
 export function advanceEnemyInvestigation(enemy, { dt, sameLevel, visible, playerX }) {
@@ -31,7 +31,7 @@ export function advanceEnemyNavigation(enemy, {
   if (INVESTIGATORS.has(enemy.type) && enemy.alerted && enemy.stun <= 0 && sameLevel &&
       Math.abs(playerX - (enemy.x + enemy.w * 0.5)) > 72) {
     const dx = (enemy.x + enemy.w * 0.5) - playerX;
-    const pace = enemy.type === 8 ? 84 : enemy.type === 1 ? 78 : 70;
+    const pace = enemy.type === 12 ? 48 : enemy.type === 8 ? 84 : enemy.type === 1 ? 78 : 70;
     enemy.x -= Math.sign(dx) * pace * dt;
     enemy.runPhase = (enemy.runPhase || 0) + dt * (enemy.type === 8 ? 10 : 8.5);
     enemy.walkBlend = Math.min(1, (enemy.walkBlend || 0) + dt * 5);
@@ -88,16 +88,19 @@ export function createBuildingNavigationGraph(building) {
   }
 
   if (!building.singleStorey && building.floorYs?.length > 1) {
-    const lowerRooms = nodes.filter(node => node.floor === 0);
-    const upperRooms = nodes.filter(node => node.floor === 1);
-    const lowerIndex = nearestRoomIndex(lowerRooms.map(node => node.room), building.stairEnd ?? building.stairOffset ?? building.w * .5);
-    const upperIndex = nearestRoomIndex(upperRooms.map(node => node.room), building.stairStart ?? building.stairOffset ?? building.w * .5);
-    const lower = lowerRooms[lowerIndex], upper = upperRooms[upperIndex];
-    connect(lower, upper, {
-      kind: 'stairs', fromX: building.stairEnd ?? building.stairOffset ?? building.w * .5,
-      toX: building.stairStart ?? building.stairOffset ?? building.w * .5,
-      fromFloor: 0, toFloor: 1
-    });
+    const links = building.stairLinks?.length ? building.stairLinks : [{
+      fromFloor: 0, toFloor: 1,
+      fromX: building.stairEnd ?? building.stairOffset ?? building.w * .5,
+      toX: building.stairStart ?? building.stairOffset ?? building.w * .5
+    }];
+    for (const link of links) {
+      const fromRooms = nodes.filter(node => node.floor === link.fromFloor);
+      const toRooms = nodes.filter(node => node.floor === link.toFloor);
+      const from = fromRooms[nearestRoomIndex(fromRooms.map(node => node.room), link.fromX)];
+      const to = toRooms[nearestRoomIndex(toRooms.map(node => node.room), link.toX)];
+      connect(from, to, { kind: 'stairs', fromX: link.fromX, toX: link.toX,
+        fromFloor: link.fromFloor, toFloor: link.toFloor });
+    }
   }
   return { nodes, edges };
 }
@@ -138,11 +141,13 @@ function updateStairTransition(enemy, building, dt, ground) {
   enemy.floorY = transition.fromY + (transition.toY - transition.fromY) * eased;
   enemy.y = enemy.floorY;
   enemy.navFloor = progress < .5 ? transition.fromFloor : transition.toFloor;
+  enemy.floorIndex = enemy.navFloor;
   if (progress >= 1) {
     enemy.x = building.x + transition.toX - enemy.w * .5;
     enemy.floorY = transition.toY;
     enemy.y = transition.toY;
     enemy.navFloor = transition.toFloor;
+    enemy.floorIndex = transition.toFloor;
     enemy.buildingNavTransition = null;
     enemy.stairDescend = 0;
   }
@@ -158,6 +163,8 @@ export function advanceEnemyBuildingNavigation(enemy, {
   targetX: overrideTargetX = null, targetFloorY: overrideTargetY = null
 } = {}) {
   if (!enemy?.buildingId || !player || !Array.isArray(buildings) || !Number.isFinite(dt) || dt < 0) return false;
+  // Mounted gun emplacements keep their assigned firing position inside a building.
+  if (enemy.type === 5 || enemy.type === 6) return false;
   const building = buildings.find(item => item.id === enemy.buildingId);
   if (!building) { enemy.buildingId = null; enemy.buildingNavTransition = null; return false; }
   if (updateStairTransition(enemy, building, dt, ground)) return true;
@@ -169,8 +176,10 @@ export function advanceEnemyBuildingNavigation(enemy, {
   const actorCenter = enemy.x + enemy.w * .5;
   const targetX = Number.isFinite(overrideTargetX) ? overrideTargetX : player.x + player.w * .5;
   const targetY = Number.isFinite(overrideTargetY) ? overrideTargetY : player.y;
-  const actorFloor = enemy.floorY < ground - 10 ? 1 : 0;
-  const targetFloor = targetY < ground - 10 ? 1 : (player.floorIndex === 1 ? 1 : 0);
+  const floorYs = building.floorYs || [ground, ground - 145];
+  const nearestFloor = y => floorYs.reduce((best, value, index) => Math.abs(value - y) < Math.abs(floorYs[best] - y) ? index : best, 0);
+  const actorFloor = Number.isInteger(enemy.floorIndex) ? Math.max(0, Math.min(floorYs.length - 1, enemy.floorIndex)) : nearestFloor(enemy.floorY ?? ground);
+  const targetFloor = Number.isInteger(player.floorIndex) ? Math.max(0, Math.min(floorYs.length - 1, player.floorIndex)) : nearestFloor(targetY);
   const actorRooms = building.rooms.filter(room => room.floor === actorFloor);
   const targetRooms = building.rooms.filter(room => room.floor === targetFloor);
   if (!actorRooms.length || !targetRooms.length) return false;
@@ -238,8 +247,8 @@ export function advanceEnemyBuildingNavigation(enemy, {
   if (edge.kind === 'stairs') {
     const fromX = edge.reverse ? edge.toX : edge.fromX;
     const toX = edge.reverse ? edge.fromX : edge.toX;
-    const fromFloor = edge.reverse ? 1 : 0;
-    const toFloor = edge.reverse ? 0 : 1;
+    const fromFloor = edge.reverse ? edge.toFloor : edge.fromFloor;
+    const toFloor = edge.reverse ? edge.fromFloor : edge.toFloor;
     const startX = building.x + fromX;
     if (Math.abs((enemy.x + enemy.w * .5) - startX) > 22) {
       moveToward(startX);

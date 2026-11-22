@@ -1,12 +1,25 @@
 /** Small inventory rules shared by pickups, weapon drops and weapon cycling. */
 export function applyAmmoPickup(weapon, fraction = 0.45) {
   if (!weapon || !Number.isFinite(weapon.mag) || weapon.mag <= 0) {
-    return { added: 0, ammo: weapon?.ammo ?? 0 };
+    return { added: 0, ammo: weapon?.ammo ?? 0, reloads: weapon?.reloads ?? 0, reserve: false };
   }
+
+  // Standard firearms and the Tesla Gun keep spare magazines in `reloads`.
+  // Ammo pickups must not top up the magazine that is currently loaded.
+  // Panzerfaust and Rail Cannon use single-shot charges and have no reload
+  // action, so their pickups continue to restore charge directly.
+  const usesReserveMagazines = Number.isFinite(weapon.reloads)
+    && weapon.kind !== 'rocket' && weapon.kind !== 'rail';
+  if (usesReserveMagazines) {
+    const previous = Math.max(0, Math.floor(Number(weapon.reloads) || 0));
+    weapon.reloads = previous + 1;
+    return { added: 1, ammo: Math.max(0, Number(weapon.ammo) || 0), reloads: weapon.reloads, reserve: true };
+  }
+
   const previous = Math.max(0, Number(weapon.ammo) || 0);
   const amount = Math.max(1, Math.ceil(weapon.mag * fraction));
   weapon.ammo = Math.min(weapon.mag, previous + amount);
-  return { added: weapon.ammo - previous, ammo: weapon.ammo };
+  return { added: weapon.ammo - previous, ammo: weapon.ammo, reloads: weapon.reloads ?? 0, reserve: false };
 }
 
 /** Drop an empty selected weapon. Rail Cannon remains intentionally non-droppable. */

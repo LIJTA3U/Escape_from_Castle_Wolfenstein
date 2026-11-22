@@ -1,32 +1,42 @@
 /** Pure player traversal helpers. No DOM, canvas, or game-global dependencies. */
-export function createStairTravel(player, building, groundY, duration = 1.05) {
+export function createStairTravel(player, building, groundY, duration = 1.05, screenWidth = 1280, margin = 16, direction = 0) {
   if (!player || !building || !Number.isFinite(groundY)) return null;
-  const upperY = Number(building.floorYs?.[1]);
-  if (!Number.isFinite(upperY)) return null;
-  const currentY = Number.isFinite(player.y) ? player.y : (player.floorIndex === 1 ? upperY : groundY);
-  const fromUpper = player.floorIndex === 1 || currentY < groundY - 55;
-  const from = Math.max(0, Math.min(groundY, currentY));
-  const to = fromUpper ? groundY : upperY;
-  const fromX = Number.isFinite(player.x) ? player.x : building.x;
-  const stairEdge = fromUpper ? building.stairStart : building.stairEnd;
-  const toX = Number.isFinite(building.x) && Number.isFinite(stairEdge)
-    ? building.x + stairEdge - (Number(player.w) || 0) * 0.5
-    : fromX;
+  const floorYs = Array.isArray(building.floorYs) && building.floorYs.length
+    ? building.floorYs : [groundY, groundY - 145];
+  const nearestFloor = y => floorYs.reduce((best, value, index) =>
+    Math.abs(value - y) < Math.abs(floorYs[best] - y) ? index : best, 0);
+  const currentY = Number.isFinite(player.y) ? player.y : groundY;
+  const fromFloor = Math.max(0, Math.min(floorYs.length - 1,
+    Number.isInteger(player.floorIndex) ? player.floorIndex : nearestFloor(currentY)));
+  const step = direction === 0 ? (fromFloor > 0 ? -1 : 1) : Math.sign(direction);
+  const toFloor = Math.max(0, Math.min(floorYs.length - 1, fromFloor + step));
+  if (toFloor === fromFloor) return null;
+  const from = floorYs[fromFloor];
+  const to = floorYs[toFloor];
+  const maxX = Math.max(margin, (Number(screenWidth) || 1280) - (Number(player.w) || 0) - margin);
+  const clampX = value => Math.max(margin, Math.min(maxX, value));
+  const link = (building.stairLinks || []).find(item =>
+    (item.fromFloor === fromFloor && item.toFloor === toFloor) ||
+    (item.fromFloor === toFloor && item.toFloor === fromFloor));
+  let fromLocalX, toLocalX;
+  if (link) {
+    fromLocalX = link.fromFloor === fromFloor ? link.fromX : link.toX;
+    toLocalX = link.fromFloor === toFloor ? link.fromX : link.toX;
+  } else {
+    fromLocalX = fromFloor === 0 ? building.stairStart : building.stairEnd;
+    toLocalX = toFloor > fromFloor ? building.stairEnd : building.stairStart;
+  }
+  const fromX = clampX(Number.isFinite(player.x) ? player.x : building.x + fromLocalX);
+  const toX = clampX(Number.isFinite(building.x) && Number.isFinite(toLocalX)
+    ? building.x + toLocalX - (Number(player.w) || 0) * .5 : fromX);
   return {
-    buildingId: building.id,
-    from,
-    to,
-    fromX,
-    toX,
-    fromFloor: fromUpper ? 1 : 0,
-    toFloor: fromUpper ? 0 : 1,
-    time: 0,
-    duration: Math.max(0.1, Number(duration) || 1.05)
+    buildingId: building.id, from, to, fromX, toX, fromFloor, toFloor,
+    time: 0, duration: Math.max(0.1, Number(duration) || 1.05)
   };
 }
 
 /** Advance a stair transition and keep the player on a renderable, finite world position. */
-export function advanceStairTraversal(player, building, dt = 0, groundY = 590) {
+export function advanceStairTraversal(player, building, dt = 0, groundY = 590, screenWidth = 1280, margin = 16) {
   if (!player?.stairBuildingId) return { active: false, completed: false, progress: 0 };
   if (!building) {
     player.stairBuildingId = null;
@@ -41,7 +51,7 @@ export function advanceStairTraversal(player, building, dt = 0, groundY = 590) {
 
   let travel = player.stairTravel;
   if (!travel || travel.buildingId !== building.id) {
-    travel = createStairTravel(player, building, groundY);
+    travel = createStairTravel(player, building, groundY, 1.05, screenWidth, margin);
     player.stairTravel = travel;
   }
   if (!travel) return { active: false, completed: false, progress: 0 };
@@ -50,11 +60,13 @@ export function advanceStairTraversal(player, building, dt = 0, groundY = 590) {
   const progress = Math.max(0, Math.min(1, travel.time / travel.duration));
   const eased = progress * progress * (3 - 2 * progress);
   const nextY = travel.from + (travel.to - travel.from) * eased;
+  const maxX = Math.max(margin, (Number(screenWidth) || 1280) - (Number(player.w) || 0) - margin);
+  const clampX = value => Math.max(margin, Math.min(maxX, value));
   const nextX = Number.isFinite(travel.fromX) && Number.isFinite(travel.toX)
-    ? travel.fromX + (travel.toX - travel.fromX) * eased
-    : player.x;
+    ? clampX(travel.fromX + (travel.toX - travel.fromX) * eased)
+    : clampX(Number(player.x) || margin);
   player.y = Number.isFinite(nextY) ? Math.max(0, Math.min(groundY, nextY)) : groundY;
-  if (Number.isFinite(nextX)) player.x = nextX;
+  if (Number.isFinite(nextX)) player.x = clampX(nextX);
   player.floorIndex = progress < 0.5 ? travel.fromFloor : travel.toFloor;
   player.stairProgress = progress;
   player.onGround = true;
@@ -72,8 +84,10 @@ export function advanceStairTraversal(player, building, dt = 0, groundY = 590) {
 }
 
 /** Advance ladder movement without changing its target or the building attachment. */
-export function advanceLadderTraversal(player, dt = 0, speed = 260, groundY = 590) {
+export function advanceLadderTraversal(player, dt = 0, speed = 260, groundY = 590, screenWidth = 1280, margin = 16, floorYs = null) {
   if (!player || player.climbTargetY == null) return { active: false, completed: false };
+  const maxX = Math.max(margin, (Number(screenWidth) || 1280) - (Number(player.w) || 0) - margin);
+  player.x = Math.max(margin, Math.min(maxX, Number(player.x) || margin));
   const target = Number(player.climbTargetY);
   if (!Number.isFinite(target)) {
     player.climbTargetY = null;
@@ -90,7 +104,8 @@ export function advanceLadderTraversal(player, dt = 0, speed = 260, groundY = 59
   if (!Number.isFinite(player.climbStartY)) player.climbStartY = start;
   if (Math.abs(difference) <= step || step === 0 && Math.abs(difference) < 0.001) {
     player.y = target;
-    player.floorIndex = target < groundY - 10 ? 1 : 0;
+    const floors = Array.isArray(floorYs) && floorYs.length ? floorYs : [groundY, groundY - 145];
+    player.floorIndex = floors.reduce((best, value, index) => Math.abs(value - target) < Math.abs(floors[best] - target) ? index : best, 0);
     player.climbTargetY = null;
     player.climbBuildingId = null;
     player.climbStartY = null;
@@ -101,8 +116,10 @@ export function advanceLadderTraversal(player, dt = 0, speed = 260, groundY = 59
   player.y = current + Math.sign(difference) * step;
   const total = target - start;
   const progress = Math.abs(total) < 0.001 ? 1 : Math.abs(player.y - start) / Math.abs(total);
-  const startFloor = start < groundY - 10 ? 1 : 0;
-  const targetFloor = target < groundY - 10 ? 1 : 0;
+  const floors = Array.isArray(floorYs) && floorYs.length ? floorYs : [groundY, groundY - 145];
+  const nearest = y => floors.reduce((best, value, index) => Math.abs(value - y) < Math.abs(floors[best] - y) ? index : best, 0);
+  const startFloor = nearest(start);
+  const targetFloor = nearest(target);
   player.floorIndex = progress < .5 ? startFloor : targetFloor;
   player.onGround = false;
   player.vy = 0;
@@ -119,6 +136,6 @@ export function getPlayerRenderPose(player, groundY = 590) {
     y: Number.isFinite(y) ? Math.max(0, Math.min(groundY, y)) : groundY,
     visible: player.visible !== false && player.alive !== false,
     traversing: !!player.stairBuildingId || player.climbTargetY != null,
-    floorIndex: player.floorIndex === 1 ? 1 : 0
+    floorIndex: Number.isInteger(player.floorIndex) ? Math.max(0, player.floorIndex) : 0
   };
 }

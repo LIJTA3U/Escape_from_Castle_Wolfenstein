@@ -72,9 +72,71 @@ export function createWorldRendererSystems({ ctx: canvasContext, game, width = 1
   };
 
 function drawMountain(points,fill,parallax){
- const off=(worldOffset*parallax)%1500;ctx.fillStyle=fill;ctx.beginPath();ctx.moveTo(-100,GROUND);
- for(let i=-1;i<5;i++){const base=i*390-off;for(const [dx,dy] of points)ctx.lineTo(base+dx,dy);}
- ctx.lineTo(W+100,GROUND);ctx.closePath();ctx.fill();
+ if(!Array.isArray(points)||points.length<3)return;
+ const off=(worldOffset*parallax)%1500;
+ const repeats=[];
+ for(let i=-1;i<5;i++)repeats.push(i*390-off);
+ const peaks=[];
+ for(let i=1;i<points.length-1;i++){
+  if(points[i][1]<points[i-1][1]&&points[i][1]<points[i+1][1])peaks.push(i);
+ }
+ const traceSilhouette=()=>{
+  ctx.beginPath();ctx.moveTo(-100,GROUND);
+  for(const base of repeats)for(const [dx,dy] of points)ctx.lineTo(base+dx,dy);
+  ctx.lineTo(W+100,GROUND);ctx.closePath();
+ };
+ // Solid alpine silhouette, then clip all geological details to its profile.
+ ctx.fillStyle=fill;traceSilhouette();ctx.fill();
+ ctx.save();traceSilhouette();ctx.clip();
+ for(const base of repeats){
+  for(const peakIndex of peaks){
+   const [lx,ly]=points[peakIndex-1], [px,py]=points[peakIndex], [rx,ry]=points[peakIndex+1];
+   const leftShoulder=[lx+(px-lx)*.48,ly+(py-ly)*.48];
+   const rightShoulder=[px+(rx-px)*.56,py+(ry-py)*.56];
+   // Broad light and shadow facets give each summit a recognisable rock face.
+   ctx.globalAlpha=.20;ctx.fillStyle='#c4d0d2';ctx.beginPath();
+   ctx.moveTo(base+px,py);ctx.lineTo(base+leftShoulder[0],leftShoulder[1]);
+   ctx.lineTo(base+px-9,GROUND);ctx.lineTo(base+lx,GROUND);ctx.closePath();ctx.fill();
+   ctx.globalAlpha=.24;ctx.fillStyle='#172431';ctx.beginPath();
+   ctx.moveTo(base+px,py);ctx.lineTo(base+rightShoulder[0],rightShoulder[1]);
+   ctx.lineTo(base+rx,GROUND);ctx.lineTo(base+px+9,GROUND);ctx.closePath();ctx.fill();
+
+   // Broken snow cornices and exposed ice along both sides of the ridge.
+   const snowLeft=px-(px-lx)*.20, snowLeftY=py+(ly-py)*.20;
+   const snowRight=px+(rx-px)*.19, snowRightY=py+(ry-py)*.19;
+   ctx.globalAlpha=.82;ctx.fillStyle='#dce6e5';ctx.beginPath();
+   ctx.moveTo(base+snowLeft,snowLeftY);ctx.lineTo(base+px-9,py+16);
+   ctx.lineTo(base+px-2,py+5);ctx.lineTo(base+px+5,py+19);
+   ctx.lineTo(base+px+12,py+10);ctx.lineTo(base+snowRight,snowRightY);
+   ctx.lineTo(base+px+5,py+28);ctx.lineTo(base+px-10,py+31);ctx.closePath();ctx.fill();
+   ctx.globalAlpha=.52;ctx.strokeStyle='#f1f4ec';ctx.lineWidth=2;ctx.beginPath();
+   ctx.moveTo(base+snowLeft+5,snowLeftY+4);ctx.lineTo(base+px-2,py+10);
+   ctx.lineTo(base+px+8,py+22);ctx.stroke();
+
+   // Fine diagonal strata and gullies break up the large flat colour planes.
+   ctx.globalAlpha=.25;ctx.strokeStyle='#c0c9c7';ctx.lineWidth=1.35;
+   for(let layer=0;layer<3;layer++){
+    const y=py+48+layer*36;
+    ctx.beginPath();ctx.moveTo(base+px-42-layer*11,y);
+    ctx.lineTo(base+px-19,y+8);ctx.lineTo(base+px+9,y+5);
+    ctx.lineTo(base+px+31+layer*9,y+18);ctx.stroke();
+   }
+   ctx.globalAlpha=.18;ctx.strokeStyle='#101b25';ctx.lineWidth=2;
+   ctx.beginPath();ctx.moveTo(base+px+18,py+35);ctx.lineTo(base+px+31,py+77);
+   ctx.lineTo(base+px+48,py+111);ctx.stroke();
+  }
+ }
+ // Cold atmospheric bands and distant glacier seams run across the full range.
+ ctx.globalAlpha=.16;ctx.strokeStyle='#d5dfe0';ctx.lineWidth=2;
+ for(let band=0;band<3;band++){
+  ctx.beginPath();
+  for(let x=-100;x<=W+100;x+=42){
+   const y=315+band*34+Math.sin((x+off*.4)*.012+band)*9;
+   if(x===-100)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+  }
+  ctx.stroke();
+ }
+ ctx.restore();
 }
 
 function drawCastle(x,baseY,scale=1){
@@ -179,7 +241,9 @@ function drawCastle(x,baseY,scale=1){
 function drawBackgroundStatic(){
  const sky=ctx.createLinearGradient(0,0,0,GROUND);sky.addColorStop(0,'#101b2b');sky.addColorStop(.52,'#455562');sky.addColorStop(1,'#879096');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
  const moon=ctx.createRadialGradient(1030,108,8,1030,108,150);moon.addColorStop(0,'#f0e8d4aa');moon.addColorStop(1,'#e2e6ed00');ctx.fillStyle=moon;ctx.fillRect(860,-40,340,300);ctx.fillStyle='#d7d7c5';ctx.globalAlpha=.35;ctx.beginPath();ctx.arc(1030,108,31,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;
- drawMountain([[0,400],[95,240],[170,348],[275,190],[370,400]],'#61727f',.035);drawMountain([[0,420],[120,280],[210,360],[340,220],[390,420]],'#3a4b59',.065);
+ drawMountain([[0,414],[54,342],[111,375],[176,256],[232,347],[294,211],[352,328],[390,414]],'#778791',.018);
+ drawMountain([[0,400],[95,240],[170,348],[275,190],[370,400]],'#61727f',.035);
+ drawMountain([[0,420],[120,280],[210,360],[340,220],[390,420]],'#3a4b59',.065);
  for(let i=-1;i<3;i++)drawCastle(i*1320+160,431,.9);
  for(let i=-1;i<6;i++){let x=i*360;ctx.fillStyle='#29343c';ctx.fillRect(x,385,260,GROUND-385);ctx.fillStyle='#66747a';ctx.fillRect(x+16,385,210,8);ctx.fillStyle='#3b484e';ctx.fillRect(x+35,397,5,GROUND-397);ctx.fillRect(x+228,397,5,GROUND-397);}
  // Broken stone causeway: irregular flagstones, chipped edges, rubble and dark joints.
@@ -252,6 +316,30 @@ function drawDynamicShadow(x,baseY,w,altitude=0,opacity=.34){
  g.addColorStop(0,'rgba(8,13,15,.42)');g.addColorStop(.45,'rgba(8,13,15,.22)');g.addColorStop(1,'rgba(8,13,15,0)');
  ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(x+w*.5+shift,baseY+6,rx,ry,0,0,Math.PI*2);ctx.fill();ctx.restore();
 }
+
+function drawSnifferShadow(x,baseY,w,altitude=0,phase=0,state='sniff',opacity=.50){
+ // A multi-part moving shadow follows the Sniffer's low crawling anatomy: torso,
+ // long planted hands and bent feet. Limb shadows lag and shift with each stride.
+ const h=Math.max(0,altitude),stride=Math.sin(phase*(state==='charge'?2.8:1.35));
+ const lift=Math.max(0,Math.cos(phase*(state==='charge'?2.8:1.35)))*3;
+ const drift=Math.sin(gameClock*1.25+x*.004)*8;
+ const fade=opacity*(1-Math.min(.62,h/220));
+ const cx=x+w*.5+drift;
+ const blobs=[
+  {x:cx,y:baseY+5,rx:w*.40,ry:8,a:1},
+  {x:x+w*.14-drift*.22+stride*4,y:baseY+7-lift,rx:w*.15,ry:5.5,a:.78},
+  {x:x+w*.88-drift*.18-stride*4,y:baseY+7-lift*.5,rx:w*.14,ry:5.2,a:.72},
+  {x:x+w*.53+stride*5,y:baseY+8,rx:w*.18,ry:4.2,a:.64}
+ ];
+ ctx.save();
+ for(const blob of blobs){
+  ctx.globalAlpha=fade*blob.a;
+  const gradient=ctx.createRadialGradient(blob.x,blob.y,1,blob.x,blob.y,blob.rx);
+  gradient.addColorStop(0,'rgba(4,7,9,.72)');gradient.addColorStop(.55,'rgba(5,9,11,.38)');gradient.addColorStop(1,'rgba(5,9,11,0)');
+  ctx.fillStyle=gradient;ctx.beginPath();ctx.ellipse(blob.x,blob.y,blob.rx,blob.ry,0,0,Math.PI*2);ctx.fill();
+ }
+ ctx.restore();
+}
   return Object.freeze({ beginFrame() { frameActive = false; sync(); frameActive = true; }, endFrame() { frameActive = false; },      drawMountain( ...args ) { sync(); return drawMountain(...args); },
     drawCastle( ...args ) { sync(); return drawCastle(...args); },
     drawBackgroundStatic( ...args ) { sync(); return drawBackgroundStatic(...args); },
@@ -259,5 +347,6 @@ function drawDynamicShadow(x,baseY,w,altitude=0,opacity=.34){
     drawBackground( ...args ) { sync(); return drawBackground(...args); },
     drawCloudsAndFoliage( ...args ) { sync(); return drawCloudsAndFoliage(...args); },
     drawIronCross( ...args ) { sync(); return drawIronCross(...args); },
-    drawDynamicShadow( ...args ) { sync(); return drawDynamicShadow(...args); } });
+    drawDynamicShadow( ...args ) { sync(); return drawDynamicShadow(...args); },
+    drawSnifferShadow( ...args ) { sync(); return drawSnifferShadow(...args); } });
 }

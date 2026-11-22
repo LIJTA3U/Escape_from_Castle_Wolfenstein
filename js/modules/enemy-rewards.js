@@ -8,7 +8,8 @@ export function createEnemyRewardSystem({
   random = Math.random,
   addParticles,
   playGoldSound,
-  playUberDeathSound
+  playUberDeathSound,
+  onDynamiteDeath = () => {}
 } = {}) {
   if (!game || !Array.isArray(enemyTypes)) {
     throw new TypeError('Enemy reward system requires game state and enemy definitions');
@@ -21,8 +22,13 @@ export function createEnemyRewardSystem({
   function awardDeathRewards(enemy) {
     if (!enemy || !Number.isInteger(enemy.type) || !enemyTypes[enemy.type]) return false;
 
-    game.score += enemy.type === 7 ? 22 : enemy.type === 9 ? 42 : enemy.type >= 5 ? 35 : enemy.type >= 3 ? 25 : 15;
+    game.score += enemy.type === 13 ? (enemy.dynamiteVariant ? 38 : 28) : enemy.type === 7 ? 22 : enemy.type === 9 ? 42 : enemy.type >= 5 ? 35 : enemy.type >= 3 ? 25 : 15;
     particles(enemy.x + enemy.w * 0.5, (enemy.floorY ?? 590) - enemy.h * 0.5, enemyTypes[enemy.type].color, 12);
+
+    if (enemy.type === 13 && enemy.dynamiteVariant && !enemy.dynamiteExplosionProcessed) {
+      enemy.dynamiteExplosionProcessed = true;
+      onDynamiteDeath(enemy);
+    }
 
     if (enemy.buildingId) {
       decrementBuildingPopulation(game, enemy.buildingId, {

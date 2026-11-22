@@ -190,3 +190,61 @@ AI не вычисляет урон и не выдаёт награды. Runtime
 - `building-update-system.js` не применяет обычную посадку на этаж к персонажу, который движется по вертикальной лестнице. В `building-renderer.js` окна размещаются по комнатным anchor-точкам с проверкой расстояния от дверей и лестницы; дверь и служебная лестница рисуются после окон. `building-generation.js` смещает сервисную лестницу в отдельный пролёт.
 - `world-renderer-systems.js` ограничивает оконные проёмы замка прямоугольником центрального keep и отрисовывает имперский горизонтальный триколор; горы и параллакс сохраняются. `world-generation.js`, `environment-spawn.js`, `world-spawn-system.js`, `environment-renderer.js` и collision systems добавляют вертикальный лифт, который переносит игрока и отпускает его при прыжке.
 - Проверки Stage 4.4 находятся в `tests/stage44-navigation-and-world.test.mjs`: граф, проход бойца через дверь и этаж, навигация собаки без прерывания прыжка, видимость/targeting игрока в переходе, блокировка ошибочного snap-back на лестнице, создание и движение лифта, оконные anchor-точки для всех пяти типов здания.
+
+
+## Боевые и визуальные исправления — Stage 4.5
+
+- Попадания снарядов игрока и Rail Cannon определяются фактической swept-геометрией относительно хитбоксов врагов. Номер этажа, вычисленный по `floorIndex`, больше не отбрасывает реальное пересечение во время прыжка с временной платформы или лифта.
+- `weapon-inventory.js` разделяет заряженный магазин (`ammo`) и запасные обоймы (`reloads`). Подбор патронов для перезаряжаемого оружия увеличивает резерв на одну обойму; Panzerfaust и Rail Cannon пополняют свои дискретные заряды.
+- Дорожная генерация предметов использует базовый порог оружия 0.86 вместо 0.81; адаптивная надбавка за малое количество разблокированных видов оружия не меняется.
+- `world-renderer-systems.js` рисует снежные шапки, скальные грани и геологические слои внутри маски горного силуэта; фон по-прежнему собирается в существующий статический cache.
+
+## Щитоносец Вермахта и коллизии интерьерных объектов — Stage 4.6
+
+- `shield-soldier.js` содержит единое правило направления щита, плавный поворот и создание отражённого снаряда. Тип противника `12` регистрируется в `game-config.js`, спавнится как в дорожных встречах, так и в гарнизонах зданий; AI использует существующий enemy update/navigation/attack runtime.
+- `combat-hitboxes.js` описывает дополнительную выступающую вперёд пластину щита. `player-projectile-system.js` и `rail-cannon.js` проверяют swept-попадания по этой пластине до урона; при переднем ударе создаётся `shieldRicochet`. `enemy-projectile-system.js` обрабатывает возвратный рикошет как вражеский снаряд с обычным уроном игроку.
+- Проверка направления повторно используется в melee, Tesla и `explosion-system.js`; фронтальный щит блокирует эти источники, а атака сзади уязвима. Дробовик создаётся в `enemy-attack-system.js` как пять `shotgunPellet` с разными вертикальными углами.
+- `enemy-renderer.js` рисует самостоятельный процедурный Canvas-спрайт с тяжёлым полевым доспехом, шлемом, респиратором/фильтрами, дробовиком и многослойным металлическим щитом. Визуальный поворот интерполируется отдельно от боевого направления; `effects-renderer.js`, `weapon-renderer.js` и `game.js` добавляют дульную вспышку, гильзу, искры, след рикошета и синтезированные звуковые сигналы.
+- `building-interior-layout.js` единоразово распределяет windows/furniture/decor в координатах здания, резервируя интервалы статических препятствий и ранее размещённых объектов. `building-generation.js` прикладывает layout к blueprint; `building-renderer.js` использует те же anchor-координаты, чтобы визуальная расстановка совпадала с проверяемой.
+- `validateInteriorLayout()` проверяет room bounds, взаимные пересечения и конфликты с дверями, сундуками, лестницей, верхней площадкой, стремянкой, фиксированными койками, шкафом и окнами одноэтажного здания. Если свободного места нет, декоративный элемент не размещается.
+- Регрессионные тесты Stage 4.6 находятся в `tests/shield-soldier-and-interior-layout.test.mjs`; полный набор — **137/137**.
+
+## Stage 4.8 runtime additions
+
+- `world-spawn-system.js` теперь управляет отдельным таймером случайных дорожных припасов, плотностью encounter/cover и короткими повторными попытками при блокировке spawn anchor. Таймер припасов локален системе и сбрасывается через `resetSpawning()` на старте забега.
+- `combat-hitboxes.js` вычисляет turret critical zone от текущего pivot/aim/bob/recoil оптики; renderer и collision share одну world-space pose.
+- `enemy-lifecycle.js` отделяет off-screen retention от немедленного удаления: враги зданий удерживаются, пока игрок находится в том же помещении/на этаже, затем получают отдельный grace period.
+- `player-controller.js` и `building-update-system.js` удерживают X игрока внутри горизонтального viewport во время подъёма и движения по ступеням.
+- `world-generation.js` регистрирует `shell_crater`; его графическая геометрия находится в `environment-renderer.js`, а физический урон остаётся в общей `environment-collision-system.js`.
+- `enemy-renderer.js` рисует разные визуальные профили Wehrmacht weapons, `uber-mutant-renderer.js` — обновлённую голову, `effects-renderer.js` — слоистый туман и атмосферные частицы.
+
+## Stage 4.9 runtime additions
+
+- `enemy-attack-system.js` задаёт четыре независимых варианта ближней атаки Hunter; `enemy-attack-runtime.js` ведёт собственные таймеры замаха/удара/восстановления и создаёт события урона/эффектов. Тип `13` (`sniffer`) подключён через `game-config.js`, `enemy-spawn.js`, `enemy-update-system.js`, `enemy-renderer.js` и `enemy-rewards.js`.
+- `updateSniffer()` использует фазы преследования, wind-up, claw strike и recovery. Удары различаются: `rake` наносит быстрый боковой урон, `lungeClaw` добавляет резкий бросок/отдачу. Проверка перехода таймера через ноль выполняется до потери факта wind-up, поэтому крупный fixed-step не пропускает сам удар. Носитель динамита детонирует при смерти через callback из `game.js`; отдельные FX kinds рисуются `effects-renderer.js`.
+- `world-spawn-system.js` снижает вероятность cover до 0.45, сохраняя короткие retry при блокировке точки и независимый таймер припасов.
+- `fortress_lift` добавлен в geometry/spawn/render/collision/update цепочку как вертикальная движущаяся платформа увеличенного размера. Обновление платформы переносит стоящего игрока; прыжок снимает attachment.
+- `enemy-renderer.js` разводит silhouette light/heavy turret на открытый tripod и закрытый reinforced casemate; slot identity и attack runtime остаются прежними.
+- `building-generation.js` знает archetype `6` (`black_sun_keep`): девять комнат на трёх уровнях, двери и stair links для каждого перехода; `building-population.js` задаёт фиксированный гарнизон из семи сущностей с одной light turret и одним mutant. `building-renderer.js` рисует орган, портрет и зеркало, а `building-interior-layout.js` резервирует их позиции вместе с остальным интерьером.
+- `gold_crown` — отдельный pickup kind: он поддержан loot table, pickup handling, Canvas renderer и `WolfGame.spawnPickup/list/help`.
+- `hud-system.js` распознаёт третий этаж. `enemy-targeting-system.js` берёт межэтажный шаг из `BUILDING_FLOOR_SPACING` вместо локальной константы. Тесты геометрии охватывают архетипы `0..6`.
+- `index.html` и `styles.css` содержат обновлённый брифинг и адаптивные карточки функций; `README.md`, `CHANGELOG.md` и `QA_REPORT.md` описывают Stage 4.9 и текущие console aliases.
+
+
+### Stage 4.10 integration notes
+
+- `clampEnemyToBuildingFloor` keeps `floorIndex` and `floorY` aligned across every storey; stair interpolation switches the logical floor at its midpoint. This prevents the Black Sun Keep's top-floor defenders from being snapped down to floor 2.
+- `strasser_portrait` is a procedural Canvas prop in gothic layouts.
+- `gold_black_sun` is integrated with the pickup renderer, score/notice handler, chest loot, building treasure rolls and `WolfGame.spawnPickup`.
+- `clockwork_lift` follows the same moving-platform lifecycle as the existing lifts, including world animation, player carry, landing, collision exclusions, and `WolfGame.spawnObstacle`.
+- All alerted human infantry archetypes share the building-door navigation route and door-open action.
+
+
+### Stage 4.11 integration notes
+
+- `enemy-renderer.js` draws the Sniffer's low human-derived quadrupedal sprite; `world-renderer-systems.js` exposes `drawSnifferShadow`, which builds four soft radial lobes for torso, hands and feet, and `world-renderer.js` draws the dedicated shadow pass.
+- `building-renderer.js` centralizes interior decoration bounds in `getInteriorDecorBounds`: 24 px below the ceiling and 12 px above the floor. Each interior decor pass is clipped to those bounds; tall decorations are positioned against `safeTop`. The Strasse portrait uses a local 0.58 transform and restores the Canvas state before drawing the next prop.
+- `ss-squad-system.js` assigns deterministic commander-suppressor/flanker/support roles. `enemy-update-system.js` owns the 8-second wind-up and launch; `enemy-projectile-system.js` owns the anti-armour grenade trajectory, target-cover destruction, blast FX and player damage. `enemy-renderer.js` displays the attack tell.
+- `hud-system.js` has a rocket-specific Panzerfaust label and shows `НЕТ РАКЕТ` at zero. `enemy-renderer.js` bridges the Shield soldier's pelvis and thigh plates.
+- `index.html` exposes the exact document title `Escape from Castle Wolfenstein`; `index.html`, `js/game.js` and `styles.css` provide matching static/dynamic menu layout and control instructions.
+- `tests/stage411-polish-and-ss-tactics.test.mjs` covers rocket HUD, SS grenade timing/damage, squad roles, Sniffer renderer/shadow, interior roof margin/Canvas transform and Shield soldier leg/torso continuity.

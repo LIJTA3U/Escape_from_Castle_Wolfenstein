@@ -121,11 +121,11 @@ test('enemy attack runtime preserves hunter wind-up, dog latch and delayed heavy
   const hunter = { type: 4, x: 150, y: 590, w: 60, floorY: 590, stun: 0, meleeCooldown: 0,
     meleeWindup: 0, aim: 0 };
   runtime.updateHunter(hunter, { dt: .01, player, hidden: false, damageCooldown: 0, state });
-  assert.equal(hunter.meleeVariant, 'powerPunch');
-  assert.equal(hunter.meleeWindup, .42);
-  runtime.updateHunter(hunter, { dt: .42, player, hidden: false, damageCooldown: 0, state });
+  assert.equal(hunter.meleeVariant, 'leftSwipe');
+  assert.equal(hunter.meleeWindup, .30);
+  runtime.updateHunter(hunter, { dt: .30, player, hidden: false, damageCooldown: 0, state });
   assert.equal(events.hurt, 1);
-  assert.equal(player.knockbackTime, .28);
+  assert.equal(player.knockbackTime, undefined, 'a swipe uses a distinct non-knockback animation');
 
   const dog = { type: 7, x: 125, y: 590, w: 70, floorY: 590, stun: 0, runPhase: 0,
     dogState: 'leap', dogLeap: .25, aim: 0 };

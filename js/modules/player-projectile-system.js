@@ -1,3 +1,6 @@
+import { createShieldRicochet, isShieldFrontProjectile, SHIELD_SOLDIER_TYPE } from './shield-soldier.js';
+import { getEnemyShieldHitbox, rectanglesIntersect } from './combat-hitboxes.js';
+
 /**
  * Player projectile simulation, collision arbitration and enemy-hit resolution.
  * Damage/death/rewards remain delegated to the shared enemy-death transaction;
@@ -9,7 +12,7 @@ export function createPlayerProjectileSystem({
   getRailEnemyHits, classifyEnemyHit, damageEnemy, detonatePanzerRocket,
   canRailPenetrateWorldImpact, registerRailObstaclePenetration,
   filterRailHitsBeforeImpact, registerRailEnemyHit, railDamage = 6,
-  addParticles, onHeadshot = () => {}, visualRandom = Math.random
+  addParticles, onHeadshot = () => {}, onShieldRicochet = () => {}, visualRandom = Math.random, random = Math.random
 } = {}) {
   const required = {
     advanceProjectile, sweptRect, traceWorldImpact, resolveWorldImpact,
@@ -20,6 +23,19 @@ export function createPlayerProjectileSystem({
   if (!game || !Array.isArray(game.bullets) || !Array.isArray(game.enemies) ||
       Object.entries(required).some(([, value]) => typeof value !== 'function')) {
     throw new TypeError('PlayerProjectileSystem requires game state and collision/combat dependencies');
+  }
+
+  function deflectFromShield(enemy, projectile, x = projectile.x, y = projectile.y) {
+    const ricochet = createShieldRicochet({ enemy, projectile, x, y, player: game.player,
+      floorY: projectile.floorY ?? enemy.floorY ?? ground, random });
+    if (!ricochet) return false;
+    game.enemyBullets.push(ricochet);
+    projectile.life = 0;
+    enemy.shieldFlash = 0.28;
+    addParticles(x, y, '#fff0ad', 8);
+    addParticles(x, y, '#9ba9a5', 5);
+    onShieldRicochet({ enemy, projectile, x, y, returnedToPlayer: ricochet.returnedToPlayer, angle: Math.atan2(ricochet.vy, ricochet.vx) });
+    return true;
   }
 
   function update(dt) {
@@ -83,6 +99,10 @@ export function createPlayerProjectileSystem({
         const hittable = filterRailHitsBeforeImpact(railHits, projectile, blockedByWorld ? worldHit : null);
         for (const hit of hittable) {
           const enemy = hit.enemy;
+          if (enemy.type === SHIELD_SOLDIER_TYPE && (hit.hitPart === 'shield' || isShieldFrontProjectile(enemy, projectile.vx, projectile.previousX))) {
+            deflectFromShield(enemy, projectile, projectile.x, projectile.y);
+            break;
+          }
           damageEnemy(enemy, railDamage, 'rail');
           enemy.hit = .14;
           if (projectile.x < enemy.x + enemy.w * .5) {
@@ -101,8 +121,22 @@ export function createPlayerProjectileSystem({
 
       let struck = false;
       for (const enemy of enemies) {
-        if (enemy.dead || Math.abs((enemy.floorY ?? ground) - (projectile.floorY ?? ground)) > 55) continue;
+        // The projectile's live swept box is the source of truth for enemy
+        // collisions. A player's floorIndex can be stale while jumping off a
+        // bonus platform or lift, so floor-only filtering silently discarded
+        // otherwise valid hits in the air.
+        if (enemy.dead) continue;
         const hitPart = classifyEnemyHit(sweptBox, enemy);
+        const shieldSurfaceHit = enemy.type === SHIELD_SOLDIER_TYPE &&
+          isShieldFrontProjectile(enemy, projectile.vx, previousX) &&
+          rectanglesIntersect(sweptBox, getEnemyShieldHitbox(enemy));
+        if (!hitPart && !shieldSurfaceHit) continue;
+
+        if (enemy.type === SHIELD_SOLDIER_TYPE && isShieldFrontProjectile(enemy, projectile.vx, previousX)) {
+          deflectFromShield(enemy, projectile, projectile.x, projectile.y);
+          struck = true;
+          break;
+        }
         if (!hitPart) continue;
 
         if (projectile.kind === 'panzerRocket') {

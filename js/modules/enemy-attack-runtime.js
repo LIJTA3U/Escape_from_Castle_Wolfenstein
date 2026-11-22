@@ -1,4 +1,4 @@
-import { chooseHunterMeleeVariant } from './enemy-attack-system.js';
+import { chooseHunterMeleeVariant, chooseSnifferAttack } from './enemy-attack-system.js';
 
 /** Runtime attack decisions and attack-state transitions for enemy archetypes. */
 export function createEnemyAttackRuntime({
@@ -151,38 +151,108 @@ export function createEnemyAttackRuntime({
     if (!enemy || enemy.dead || enemy.type !== 4 || enemy.stun > 0 || hidden) return;
     const distance = Math.abs(enemy.x - player.x);
     const sameLevel = Math.abs((enemy.floorY ?? 590) - player.y) < 66;
-    if (distance < 100 && sameLevel) {
+    enemy.meleeAnim = Math.max(0, (enemy.meleeAnim || 0) - dt);
+    if (distance < 106 && sameLevel) {
       enemy.meleeCooldown = Math.max(0, (enemy.meleeCooldown || 0) - dt);
       if (enemy.meleeWindup > 0) {
         enemy.meleeWindup -= dt;
+        enemy.meleeAnim = Math.max(enemy.meleeAnim, .08);
         if (enemy.meleeWindup <= 0) {
-          if (distance < 100 && damageCooldown <= 0) {
+          if (distance < (enemy.meleeVariant === 'doubleClaw' ? 112 : 100) && damageCooldown <= 0) {
             hurt();
+            const away = player.x + player.w * .5 >= enemy.x + enemy.w * .5 ? 1 : -1;
             if (enemy.meleeVariant === 'powerPunch') {
-              const away = player.x + player.w * .5 >= enemy.x + enemy.w * .5 ? 1 : -1;
-              player.knockbackVelocity = away * 1140;
-              player.knockbackTime = .28;
-              state.notice = 'МУТАНТ-ОХОТНИК МОЩНО УДАРИЛ КУЛАКОМ · ОТБРАСЫВАНИЕ';
+              player.knockbackVelocity = away * 1140; player.knockbackTime = .28;
+              state.notice = 'МУТАНТ-ОХОТНИК ОБРУШИЛ ТЯЖЁЛЫЙ КУЛАК';
               addParticles(player.x + player.w * .5, player.y - 42, '#a6d56d', 16);
+            } else if (enemy.meleeVariant === 'doubleClaw') {
+              state.notice = 'МУТАНТ-ОХОТНИК ПРОВЁЛ ДВОЙНОЙ РАЗРЫВАЮЩИЙ УДАР';
+              addParticles(player.x + player.w * .5, player.y - 44, '#b5cd82', 14);
             } else {
-              state.notice = 'МУТАНТ-ОХОТНИК УДАРИЛ ВБЛИЗИ';
+              state.notice = enemy.meleeVariant === 'leftSwipe'
+                ? 'МУТАНТ-ОХОТНИК РАССЁК СЛЕВА НАПРАВО'
+                : 'МУТАНТ-ОХОТНИК РАССЁК СПРАВА НАЛЕВО';
+              addParticles(player.x + player.w * .5, player.y - 38, '#a6d56d', 10);
             }
+            enemy.meleeImpact = .22;
           }
-          enemy.meleeCooldown = 1.65;
+          enemy.meleeCooldown = enemy.meleeVariant === 'doubleClaw' ? 1.9 : 1.55;
+          enemy.meleeRecover = .22;
+          enemy.meleePose = enemy.meleeVariant;
           enemy.meleeVariant = null;
         }
-      } else if (enemy.meleeCooldown <= 0) {
+      } else if (enemy.meleeCooldown <= 0 && (enemy.meleeRecover || 0) <= 0) {
         enemy.meleeVariant = chooseHunterMeleeVariant(random);
-        enemy.meleeWindup = enemy.meleeVariant === 'powerPunch' ? .42 : .34;
+        enemy.meleePose = enemy.meleeVariant;
+        const durations = { powerPunch: .46, leftSwipe: .30, rightSwipe: .30, doubleClaw: .39 };
+        enemy.meleeWindup = durations[enemy.meleeVariant];
+        enemy.meleeAnim = enemy.meleeWindup;
+        enemy.meleePhase = 0;
         enemy.aim = 0;
-        state.notice = enemy.meleeVariant === 'powerPunch'
-          ? 'МУТАНТ-ОХОТНИК ЗАНОСИТ КУЛАК ДЛЯ МОЩНОГО УДАРА'
-          : 'МУТАНТ-ОХОТНИК ЗАМЫХАЕТСЯ ДЛЯ УДАРА';
+        state.notice = ({ powerPunch: 'МУТАНТ-ОХОТНИК ЗАНОСИТ ТЯЖЁЛЫЙ КУЛАК', leftSwipe: 'МУТАНТ-ОХОТНИК ГОТОВИТ ЛЕВЫЙ РУБЯЩИЙ УДАР', rightSwipe: 'МУТАНТ-ОХОТНИК ГОТОВИТ ПРАВЫЙ РУБЯЩИЙ УДАР', doubleClaw: 'МУТАНТ-ОХОТНИК РАСКРЫВАЕТ ОБЕ КОГТИСТЫЕ РУКИ' })[enemy.meleeVariant];
       }
+      enemy.meleeRecover = Math.max(0, (enemy.meleeRecover || 0) - dt);
     } else {
-      enemy.meleeWindup = 0;
-      enemy.meleeVariant = null;
+      enemy.meleeWindup = 0; enemy.meleeVariant = null;
+      enemy.meleeRecover = Math.max(0, (enemy.meleeRecover || 0) - dt);
     }
+  }
+
+  function updateSniffer(enemy, { dt, player, hidden, sameLevel, damageCooldown, state, visualFx = [] }) {
+    if (!enemy || enemy.dead || enemy.type !== 13 || enemy.stun > 0) return;
+    const floorY = enemy.floorY ?? 590;
+    const playerCenter = player.x + player.w * .5;
+    const center = enemy.x + enemy.w * .5;
+    const dx = playerCenter - center;
+    enemy.sniffPhase = (enemy.sniffPhase || 0) + dt * (enemy.snifferState === 'charge' ? 12 : 4.2);
+    enemy.sniffCooldown = Math.max(0, (enemy.sniffCooldown || 0) - dt);
+    const wasWindingUp = (enemy.sniffWindup || 0) > 0 || enemy.snifferState === 'windup';
+    enemy.sniffWindup = Math.max(0, (enemy.sniffWindup || 0) - dt);
+    enemy.sniffRecover = Math.max(0, (enemy.sniffRecover || 0) - dt);
+    enemy.sniffFacing = Math.sign(dx) || enemy.sniffFacing || -1;
+    if (!sameLevel || hidden) { enemy.snifferState = 'sniff'; enemy.sniffWindup = 0; return; }
+    const gap = Math.abs(dx);
+    if (wasWindingUp) {
+      enemy.snifferState = 'windup';
+      if (enemy.sniffWindup <= .001) {
+        const range = enemy.sniffVariant === 'lungeClaw' ? 104 : 82;
+        if (gap < range && damageCooldown <= 0) {
+          hurt();
+          const dir = Math.sign(dx) || 1;
+          if (enemy.sniffVariant === 'lungeClaw') {
+            player.knockbackVelocity = dir * 460; player.knockbackTime = .16;
+            state.notice = 'НЮХАЧ ВПИЛСЯ КОГТЯМИ';
+          } else state.notice = 'НЮХАЧ РАЗОРВАЛ КОГТЯМИ';
+          addParticles(playerCenter, player.y - 36, '#91a37a', 12);
+        } else {
+          state.notice = 'НЮХАЧ ПРОМАХНУЛСЯ';
+          addParticles(center, floorY - 24, '#777e6c', 7);
+        }
+        visualFx.push({ kind: 'snifferSlash', x: center + enemy.sniffFacing * 35, y: floorY - 54, facing: enemy.sniffFacing, attack: enemy.sniffVariant, life: .28, max: .28 });
+        tone(enemy.sniffVariant === 'lungeClaw' ? 74 : 106, .11, 'sawtooth', .035);
+        enemy.sniffRecover = .38; enemy.sniffCooldown = enemy.sniffVariant === 'lungeClaw' ? 1.55 : 1.15;
+        enemy.snifferState = 'recover'; enemy.sniffVariant = null;
+      }
+    } else if (gap < 84 && enemy.sniffCooldown <= 0 && enemy.sniffRecover <= 0) {
+      enemy.sniffVariant = chooseSnifferAttack(random);
+      enemy.sniffWindup = enemy.sniffVariant === 'lungeClaw' ? .32 : .24;
+      enemy.snifferState = 'windup'; enemy.attackPhase = (enemy.attackPhase || 0) + Math.PI * .5;
+      visualFx.push({ kind: 'snifferTell', x: center, y: floorY - 64, life: .2, max: .2 });
+      tone(170, .055, 'triangle', .018);
+    } else {
+      enemy.snifferState = gap < 220 ? 'stalk' : 'charge';
+      if (gap > 62 && gap < 520) {
+        const speed = enemy.snifferState === 'charge' ? 152 : 88;
+        enemy.x += Math.sign(dx) * speed * dt;
+        enemy.y = floorY - Math.abs(Math.sin(enemy.sniffPhase)) * (enemy.snifferState === 'charge' ? 9 : 3);
+      } else enemy.y = floorY;
+    }
+    if (enemy.dynamiteVariant && enemy.hp <= 1 && !enemy.dynamiteFusing) {
+      enemy.dynamiteFusing = true; enemy.dynamiteFuse = .38;
+      visualFx.push({ kind: 'snifferFuse', x: center, y: floorY - 70, life: .38, max: .38 });
+      tone(720, .04, 'square', .03);
+    }
+    if (enemy.dynamiteFusing) enemy.dynamiteFuse = Math.max(0, enemy.dynamiteFuse - dt);
   }
 
   function updateLooper(enemy, { dt, player, hidden, damageCooldown, enemyBullets, state }) {
@@ -304,25 +374,27 @@ export function createEnemyAttackRuntime({
     if (!enemy || enemy.dead || !enemyType) return;
     if (enemy.attackPending) {
       enemy.attackTimer -= dt;
+      if (enemy.type === 6) enemy.turretCharge = Math.max(0, Math.min(1, 1 - Math.max(0, enemy.attackTimer) / .58));
       if (enemy.attackTimer <= 0) {
         launch(enemy);
         enemy.attackPending = false;
-        enemy.fireCooldown = enemyType.fire;
+        enemy.turretCharge = 0;
+        enemy.fireCooldown = enemyType.fire * (enemy.type === 8 && enemy.ssSuppressing ? .68 : 1);
         enemy.aim = 0;
       }
     } else if (visible && enemy.stun <= 0 && !(enemy.type === 4 && Math.abs(dx) < 112)) {
       enemy.aim += dt;
-      const aimTime = enemy.type === 11 ? 3.5 : enemy.type === 10 ? 1.9 : enemy.type === 8 ? 1.45 :
+      const aimTime = enemy.type === 11 ? 3.5 : enemy.type === 12 ? 1.05 : enemy.type === 10 ? 1.9 : enemy.type === 8 ? (enemy.ssSuppressing ? .78 : 1.45) :
         enemy.type === 6 ? 1.7 : enemy.type === 3 ? 1.7 : enemy.type === 1 ? 1.0 : 3;
-      if (enemy.aim >= aimTime && enemy.fireCooldown <= 0) {
+      if (enemy.aim >= aimTime && enemy.fireCooldown <= 0 && !(enemy.type === 12 && enemy.shieldTurning)) {
         enemy.facingPlayer = true;
-        if (enemy.type === 6) {
+        if (enemy.type === 6 || enemy.type === 12) {
           enemy.attackPending = true;
-          enemy.attackTimer = .58;
+          enemy.attackTimer = enemy.type === 12 ? .22 : .58;
           enemy.aim = 0;
         } else {
           launch(enemy);
-          enemy.fireCooldown = enemyType.fire;
+          enemy.fireCooldown = enemyType.fire * (enemy.type === 8 && enemy.ssSuppressing ? .68 : 1);
           enemy.aim = 0;
         }
       }
@@ -358,6 +430,6 @@ export function createEnemyAttackRuntime({
   }
 
   return Object.freeze({
-    updateDog, updateHunter, updateLooper, updateUberMutant, updateRanged, updateSSKnife
+    updateDog, updateHunter, updateSniffer, updateLooper, updateUberMutant, updateRanged, updateSSKnife
   });
 }

@@ -128,8 +128,33 @@ ctx.beginPath();
 ctx.moveTo(x+45,y-190);
 ctx.quadraticCurveTo(x+59,y-194,x+72,y-187);
 ctx.stroke();
- // Pale square head, black eye sockets, turquoise eyes and snarling red mouth.
- ctx.fillStyle='#d6d6c8';ctx.fillRect(x+34,y-180,46,41);ctx.fillStyle='#f0eee1';ctx.fillRect(x+39,y-176,36,31);ctx.fillStyle='#192326';ctx.fillRect(x+39,y-167,10,8);ctx.fillRect(x+65,y-167,10,8);ctx.fillStyle='#4bd5d0';ctx.fillRect(x+42,y-165,4,4);ctx.fillRect(x+68,y-165,4,4);ctx.fillStyle='#9d3029';ctx.fillRect(x+52,y-158,11,7);ctx.fillStyle='#151918';ctx.fillRect(x+47,y-151,22,8);ctx.fillStyle='#f1e6d1';for(let i=0;i<5;i++)ctx.fillRect(x+49+i*4,y-151,2,5);ctx.fillStyle='#6c6d65';ctx.fillRect(x+33,y-182,48,5);ctx.fillStyle='#c9c8bb';ctx.fillRect(x+42,y-185,30,3);
+ // Ubermutant's exposed, unnaturally pale face: heavy brow, sunken eyes,
+ // broad cheek plates, a broken nose bridge and a split, tooth-lined snarl.
+ ctx.fillStyle='#aeb0a1';ctx.beginPath();ctx.moveTo(x+34,y-179);ctx.lineTo(x+39,y-185);ctx.lineTo(x+74,y-184);ctx.lineTo(x+81,y-175);ctx.lineTo(x+78,y-148);ctx.lineTo(x+68,y-139);ctx.lineTo(x+48,y-139);ctx.lineTo(x+36,y-147);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#e3e1d1';ctx.beginPath();ctx.moveTo(x+38,y-178);ctx.lineTo(x+44,y-181);ctx.lineTo(x+71,y-180);ctx.lineTo(x+77,y-171);ctx.lineTo(x+73,y-151);ctx.lineTo(x+66,y-144);ctx.lineTo(x+48,y-145);ctx.lineTo(x+41,y-152);ctx.closePath();ctx.fill();
+ // Deep asymmetrical orbital cavities under a pronounced, ridged brow.
+ ctx.fillStyle='#202724';ctx.beginPath();ctx.moveTo(x+39,y-169);ctx.lineTo(x+45,y-174);ctx.lineTo(x+57,y-171);ctx.lineTo(x+56,y-162);ctx.lineTo(x+47,y-160);ctx.closePath();ctx.fill();
+ ctx.beginPath();ctx.moveTo(x+60,y-171);ctx.lineTo(x+71,y-176);ctx.lineTo(x+77,y-168);ctx.lineTo(x+72,y-160);ctx.lineTo(x+62,y-161);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#4bd5d0';ctx.beginPath();ctx.ellipse(x+49,y-166,4.2,2.3,-.1,0,Math.PI*2);ctx.ellipse(x+68,y-167,4.1,2.3,.12,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#ecffff';ctx.fillRect(x+48,y-167,2,2);ctx.fillRect(x+67,y-168,2,2);
+ ctx.strokeStyle='#74796f';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x+36,y-175);ctx.lineTo(x+48,y-178);ctx.lineTo(x+58,y-174);ctx.moveTo(x+60,y-174);ctx.lineTo(x+70,y-179);ctx.lineTo(x+79,y-174);ctx.stroke();
+ // Fractured nasal bridge and flared nostrils.
+ ctx.fillStyle='#b4b3a5';ctx.beginPath();ctx.moveTo(x+57,y-164);ctx.lineTo(x+53,y-153);ctx.lineTo(x+58,y-149);ctx.lineTo(x+65,y-153);ctx.lineTo(x+62,y-164);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#33332f';ctx.beginPath();ctx.ellipse(x+55,y-151,2.4,1.7,0,0,Math.PI*2);ctx.ellipse(x+63,y-151,2.2,1.6,0,0,Math.PI*2);ctx.fill();
+ // Cheekbones and scarred jaw plates.
+ ctx.fillStyle='#c5c2b1';ctx.beginPath();ctx.moveTo(x+39,y-159);ctx.lineTo(x+49,y-157);ctx.lineTo(x+47,y-148);ctx.lineTo(x+39,y-151);ctx.closePath();ctx.fill();
+ ctx.beginPath();ctx.moveTo(x+69,y-158);ctx.lineTo(x+78,y-162);ctx.lineTo(x+76,y-151);ctx.lineTo(x+69,y-148);ctx.closePath();ctx.fill();
+ ctx.strokeStyle='#8a4c42';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+42,y-157);ctx.lineTo(x+47,y-153);ctx.lineTo(x+44,y-148);ctx.moveTo(x+73,y-159);ctx.lineTo(x+70,y-153);ctx.lineTo(x+76,y-149);ctx.stroke();
+ // Torn red mouth, dark split jaw, individual uneven teeth and exposed gumline.
+ ctx.fillStyle='#4a2422';ctx.beginPath();ctx.moveTo(x+46,y-146);ctx.lineTo(x+54,y-149);ctx.lineTo(x+64,y-147);ctx.lineTo(x+73,y-150);ctx.lineTo(x+72,y-142);ctx.lineTo(x+62,y-139);ctx.lineTo(x+51,y-140);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#9a312c';ctx.beginPath();ctx.moveTo(x+48,y-146);ctx.lineTo(x+58,y-147);ctx.lineTo(x+71,y-146);ctx.lineTo(x+69,y-143);ctx.lineTo(x+60,y-142);ctx.lineTo(x+51,y-143);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#eee6d3';for(const [tx,tw,ty] of [[50,3,-146],[55,3,-146],[60,4,-146],[66,3,-147],[53,3,-142],[60,3,-142],[66,3,-143]])ctx.fillRect(x+tx,y+ty,tw,4);
+ ctx.strokeStyle='#252a27';ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(x+49,y-139);ctx.lineTo(x+59,y-137);ctx.lineTo(x+70,y-140);ctx.stroke();
+ // Veins, staples, old surgical seams and a metallic cranial fixture.
+ ctx.strokeStyle='#8e5247';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(x+41,y-173);ctx.lineTo(x+44,y-166);ctx.lineTo(x+40,y-160);ctx.moveTo(x+76,y-174);ctx.lineTo(x+72,y-168);ctx.lineTo(x+77,y-162);ctx.stroke();
+ ctx.strokeStyle='#777d75';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x+45,y-157);ctx.lineTo(x+51,y-154);ctx.lineTo(x+50,y-150);ctx.moveTo(x+70,y-157);ctx.lineTo(x+66,y-153);ctx.lineTo(x+68,y-149);ctx.stroke();
+ ctx.fillStyle='#b4b09e';for(const [sx,sy] of [[38,-176],[77,-179],[41,-148],[74,-146]]){ctx.beginPath();ctx.arc(x+sx,y+sy,1.7,0,Math.PI*2);ctx.fill();}
+ ctx.fillStyle='#555b54';ctx.fillRect(x+33,y-184,49,5);ctx.fillStyle='#c4c5b8';ctx.fillRect(x+42,y-188,31,3);ctx.strokeStyle='#889086';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x+36,y-181);ctx.lineTo(x+39,y-178);ctx.moveTo(x+78,y-181);ctx.lineTo(x+75,y-177);ctx.stroke();
  if(e.uberOverheadTimer>0){
   const progress=1-e.uberOverheadTimer/.46;
   const swing=progress<.48?progress/.48:1-(progress-.48)/.52;

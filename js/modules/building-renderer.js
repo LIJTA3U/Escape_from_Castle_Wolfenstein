@@ -1,24 +1,19 @@
 import { drawRoofGargoyle } from './building-roof-renderer.js';
 import { BUILDING_DOOR_HEIGHT, BUILDING_DOOR_WIDTH } from './building-geometry.js';
+import { getInteriorWindowAnchors } from './building-interior-layout.js';
+export { getInteriorWindowAnchors } from './building-interior-layout.js';
 
-/** Safe window positions for multi-room facades, expressed in building-local X. */
-export function getInteriorWindowAnchors(building) {
- const anchors=[];
- for(const floor of [1,0]){
-  for(const room of (building?.rooms||[]).filter(item=>item.floor===floor)){
-   const roomWidth=room.x1-room.x0;
-   const fractions=roomWidth>230?[.32,.68]:[.5];
-   for(const fraction of fractions){
-    const center=room.x0+roomWidth*fraction;
-    const nearDoor=(building.doors||[]).some(door=>door.floor===floor&&
-      Math.abs(door.x-center)<(door.width??BUILDING_DOOR_WIDTH)*.5+47);
-    const nearLadder=Math.abs((building.ladderOffset??-1000)-center)<45;
-    if(nearDoor||nearLadder||center-29<room.x0+5||center+29>room.x1-5)continue;
-    anchors.push({floor,center,room:room.name});
-   }
-  }
- }
- return anchors;
+
+export function getInteriorDecorBounds(building, floor = 0, ground = 590) {
+ const floorYs = Array.isArray(building?.floorYs) && building.floorYs.length ? building.floorYs : [ground];
+ const safeFloor = Math.max(0, Math.min(floorYs.length - 1, Number.isInteger(floor) ? floor : 0));
+ const floorY = floorYs[safeFloor] ?? ground;
+ const nextFloor = floorYs[safeFloor + 1];
+ const ceilingY = nextFloor != null ? nextFloor + 17 : (Number(building?.top) || 0) + 20;
+ const safeTop = ceilingY + 24;
+ const safeBottom = floorY - 12;
+ return { floor: safeFloor, floorY, ceilingY, safeTop, safeBottom,
+   height: Math.max(1, safeBottom - safeTop), clearance: 24 };
 }
 
 /** Canvas-only renderer. It reads the live game view and owns no gameplay state. */
@@ -133,7 +128,7 @@ function drawInteriorWindow(x,y,w=54,h=68,variant=0){
 
 function drawTreasureChests(b){
  for(const chest of (b.chests||[])){
-  const cx=b.x+chest.x,fy=chest.floor===1?(b.floorYs[1]??GROUND):GROUND,cy=fy-26;
+  const cx=b.x+chest.x,fy=b.floorYs?.[chest.floor]??(chest.floor===1?b.floorYs[1]:GROUND),cy=fy-26;
   ctx.save();ctx.translate(cx,cy);
   ctx.fillStyle='#38291f';ctx.fillRect(-19,3,38,23);ctx.fillStyle='#76532f';ctx.fillRect(-18,5,36,17);
   ctx.fillStyle='#b58b4b';ctx.fillRect(-19,3,38,4);ctx.fillRect(-16,11,32,3);ctx.fillRect(-3,4,6,18);
@@ -149,24 +144,33 @@ function drawTreasureChests(b){
 }
 
 function drawBuildingDecor(b){
- const upper=b.floorYs[1],items=b.decor||[];
- items.forEach((kind,index)=>{
-  const floor=upper!=null&&index%2===1?1:0,fy=floor===1?upper:GROUND;
-  const lowerReference=upper??(b.top+26);
-  const ceiling=floor===1?b.top+20:lowerReference+17;
-  const cx=b.x+92+((index*137+42)%(Math.max(1,b.w-184)));
-  const wallY=floor===1?b.top+55:lowerReference+43;
+ const upper=b.floorYs[1],items=b.decor||[],floorYs=b.floorYs||[GROUND,upper];
+ const placements = Array.isArray(b.interiorLayout?.decor)
+  ? b.interiorLayout.decor
+  : items.map((kind,index)=>({kind,index,floor:upper!=null&&index%2===1?1:0,center:92+((index*137+42)%(Math.max(1,b.w-184)))}));
+ placements.forEach(({kind,index,floor,center})=>{
+  const fy=floorYs[floor]??GROUND;
+  const nextFloor=floorYs[floor+1];
+  const lowerReference=nextFloor??(b.top+26);
+  const vertical=getInteriorDecorBounds(b,floor,GROUND);
+  const ceiling=vertical.ceilingY;
+  const safeTop=vertical.safeTop;
+  const cx=b.x+center;
+  const wallY=nextFloor!=null?nextFloor+43:b.top+55;
   ctx.save();
+  // Hard ceiling clearance: every decorative primitive is clipped below an
+  // interior safety margin, so no prop can touch or protrude through the roof.
+  ctx.beginPath();ctx.rect(b.x+10,safeTop,b.w-20,vertical.height);ctx.clip();
   if(kind==='wall_torch'){
    const tx=cx,ty=wallY+14;ctx.strokeStyle='#817960';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(tx-5,ty+8);ctx.lineTo(tx,ty);ctx.lineTo(tx+6,ty+8);ctx.stroke();
    ctx.fillStyle='#b68b51';ctx.fillRect(tx-5,ty+7,10,7);ctx.fillStyle='#e06a32';ctx.beginPath();ctx.moveTo(tx,ty-22);ctx.quadraticCurveTo(tx-12,ty-9,tx,ty+3);ctx.quadraticCurveTo(tx+11,ty-9,tx,ty-22);ctx.fill();ctx.fillStyle='#ffd07a';ctx.beginPath();ctx.moveTo(tx,ty-15);ctx.quadraticCurveTo(tx-5,ty-6,tx,ty+1);ctx.quadraticCurveTo(tx+5,ty-6,tx,ty-15);ctx.fill();
   }else if(kind==='stained_glass'){
-   const sx=cx-24,sy=wallY-16;ctx.fillStyle='#151f27';ctx.beginPath();ctx.moveTo(sx,sy+58);ctx.lineTo(sx,sy+20);ctx.quadraticCurveTo(sx+24,sy-12,sx+48,sy+20);ctx.lineTo(sx+48,sy+58);ctx.closePath();ctx.fill();
+   const sx=cx-24,sy=Math.max(wallY-16,safeTop+7);ctx.fillStyle='#151f27';ctx.beginPath();ctx.moveTo(sx,sy+58);ctx.lineTo(sx,sy+20);ctx.quadraticCurveTo(sx+24,sy-12,sx+48,sy+20);ctx.lineTo(sx+48,sy+58);ctx.closePath();ctx.fill();
    const panes=['#356c83','#8f4d50','#c19c57','#335d73'];for(let q=0;q<4;q++){ctx.fillStyle=panes[q];ctx.globalAlpha=.78;ctx.fillRect(sx+5+(q%2)*19,sy+25+Math.floor(q/2)*15,15,15);}ctx.globalAlpha=1;ctx.strokeStyle='#b7ac8e';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(cx,sy+1);ctx.lineTo(cx,sy+58);ctx.moveTo(sx+4,sy+40);ctx.lineTo(sx+44,sy+40);ctx.stroke();ctx.strokeRect(sx,sy+17,48,42);
   }else if(kind==='stone_column'){
-   const px=cx-10,py=fy-111;ctx.fillStyle='#303a3c';ctx.fillRect(px,py,20,101);ctx.fillStyle='#77817b';ctx.fillRect(px-7,py-5,34,10);ctx.fillRect(px-8,fy-16,36,13);ctx.fillStyle='#56615e';for(let q=0;q<3;q++)ctx.fillRect(px+4+q*6,py+8,2,82);ctx.strokeStyle='#a4a18c';ctx.lineWidth=1;ctx.strokeRect(px-5,py+3,30,94);
+   const px=cx-10,py=Math.max(fy-111,safeTop+8);ctx.fillStyle='#303a3c';ctx.fillRect(px,py,20,101);ctx.fillStyle='#77817b';ctx.fillRect(px-7,py-5,34,10);ctx.fillRect(px-8,fy-16,36,13);ctx.fillStyle='#56615e';for(let q=0;q<3;q++)ctx.fillRect(px+4+q*6,py+8,2,82);ctx.strokeStyle='#a4a18c';ctx.lineWidth=1;ctx.strokeRect(px-5,py+3,30,94);
   }else if(kind==='chandelier'){
-   const lx=cx,ly=ceiling+35;ctx.strokeStyle='#a6a08f';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(lx,ceiling);ctx.lineTo(lx,ly);ctx.stroke();ctx.strokeStyle='#8e754b';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(lx-28,ly);ctx.lineTo(lx+28,ly);ctx.moveTo(lx-18,ly-5);ctx.lineTo(lx-18,ly+7);ctx.moveTo(lx+18,ly-5);ctx.lineTo(lx+18,ly+7);ctx.stroke();ctx.fillStyle='#d2b878';for(let q=-1;q<=1;q++){ctx.fillRect(lx+q*18-2,ly-10,4,11);ctx.fillStyle='#ffd47b';ctx.beginPath();ctx.arc(lx+q*18,ly-13,3,0,Math.PI*2);ctx.fill();ctx.fillStyle='#d2b878';}
+   const lx=cx,ly=Math.max(ceiling+58,safeTop+50);ctx.strokeStyle='#a6a08f';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(lx,safeTop+4);ctx.lineTo(lx,ly);ctx.stroke();ctx.strokeStyle='#8e754b';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(lx-28,ly);ctx.lineTo(lx+28,ly);ctx.moveTo(lx-18,ly-5);ctx.lineTo(lx-18,ly+7);ctx.moveTo(lx+18,ly-5);ctx.lineTo(lx+18,ly+7);ctx.stroke();ctx.fillStyle='#d2b878';for(let q=-1;q<=1;q++){ctx.fillRect(lx+q*18-2,ly-10,4,11);ctx.fillStyle='#ffd47b';ctx.beginPath();ctx.arc(lx+q*18,ly-13,3,0,Math.PI*2);ctx.fill();ctx.fillStyle='#d2b878';}
   }else if(kind==='candelabra'){
    const bx=cx,by=fy-9;ctx.fillStyle='#34393a';ctx.fillRect(bx-3,by-34,6,31);ctx.fillRect(bx-17,by-27,34,4);ctx.fillRect(bx-21,by-6,42,5);ctx.fillStyle='#b78e4c';ctx.fillRect(bx-2,by-39,4,8);ctx.fillRect(bx-18,by-33,4,8);ctx.fillRect(bx+14,by-33,4,8);ctx.fillStyle='#ffd174';for(const dx of [-16,0,16]){ctx.beginPath();ctx.arc(bx+dx,by-42,3,0,Math.PI*2);ctx.fill();}
   }else if(kind==='tapestry'){
@@ -176,7 +180,55 @@ function drawBuildingDecor(b){
   }else if(kind==='iron_grille'){
    const gx=cx-27,gy=wallY+5;ctx.strokeStyle='#7c8987';ctx.lineWidth=3;ctx.strokeRect(gx,gy,54,65);for(let q=1;q<5;q++){ctx.beginPath();ctx.moveTo(gx+q*9,gy+2);ctx.lineTo(gx+q*9,gy+63);ctx.stroke();}for(let q=1;q<4;q++){ctx.beginPath();ctx.moveTo(gx+2,gy+q*16);ctx.lineTo(gx+52,gy+q*16);ctx.stroke();}ctx.strokeStyle='#c3a96e';ctx.lineWidth=1;ctx.strokeRect(gx+5,gy+5,44,55);
   }else if(kind==='gothic_arch'){
-   const ax=cx-30,ay=fy-135;ctx.strokeStyle='#66716c';ctx.lineWidth=9;ctx.beginPath();ctx.moveTo(ax,fy-8);ctx.lineTo(ax,ay+42);ctx.quadraticCurveTo(cx,ay-20,ax+60,ay+42);ctx.lineTo(ax+60,fy-8);ctx.stroke();ctx.strokeStyle='#a3a18c';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(ax+8,fy-12);ctx.lineTo(ax+8,ay+44);ctx.quadraticCurveTo(cx,ay-4,ax+52,ay+44);ctx.lineTo(ax+52,fy-12);ctx.stroke();ctx.fillStyle='#242c31';ctx.fillRect(cx-11,ay+59,22,35);
+   const ax=cx-30,ay=Math.max(fy-135,safeTop+48);ctx.strokeStyle='#66716c';ctx.lineWidth=9;ctx.beginPath();ctx.moveTo(ax,fy-8);ctx.lineTo(ax,ay+42);ctx.quadraticCurveTo(cx,ay-20,ax+60,ay+42);ctx.lineTo(ax+60,fy-8);ctx.stroke();ctx.strokeStyle='#a3a18c';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(ax+8,fy-12);ctx.lineTo(ax+8,ay+44);ctx.quadraticCurveTo(cx,ay-4,ax+52,ay+44);ctx.lineTo(ax+52,fy-12);ctx.stroke();ctx.fillStyle='#242c31';ctx.fillRect(cx-11,ay+59,22,35);
+  }else if(kind==='signal_lamp'){
+   const lx=cx,ly=wallY+22;ctx.fillStyle='#1b292d';ctx.fillRect(lx-10,ly-14,20,28);ctx.fillStyle='#677b79';ctx.fillRect(lx-7,ly-10,14,20);ctx.fillStyle='#f0b95f';ctx.shadowColor='#f0b95f';ctx.shadowBlur=10;ctx.beginPath();ctx.arc(lx,ly,5+Math.sin(gameClock*5+index)*1.2,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.strokeStyle='#9ba99c';ctx.lineWidth=2;ctx.strokeRect(lx-10,ly-14,20,28);
+  }else if(kind==='radar_console'){
+   const bx=cx-40,by=Math.max(fy-70,safeTop+8);ctx.fillStyle='#26383e';ctx.fillRect(bx,by,80,62);ctx.fillStyle='#71817a';ctx.fillRect(bx+4,by+4,72,8);ctx.fillStyle='#0c1c22';ctx.fillRect(bx+8,by+16,64,34);ctx.strokeStyle='#79d5c9';ctx.lineWidth=2;ctx.beginPath();ctx.arc(cx,by+33,14,0,Math.PI*2);ctx.moveTo(cx-12,by+33);ctx.lineTo(cx+12,by+33);ctx.moveTo(cx,by+21);ctx.lineTo(cx,by+45);ctx.stroke();ctx.strokeStyle='#d9b56d';ctx.beginPath();ctx.moveTo(cx,by+33);ctx.lineTo(cx+10*Math.cos(gameClock*.8+index),by+33+10*Math.sin(gameClock*.8+index));ctx.stroke();ctx.fillStyle='#bd995b';ctx.fillRect(bx+7,by+54,66,5);
+  }else if(kind==='steel_cabinet'){
+   const bx=cx-22,by=Math.max(fy-103,safeTop+8);ctx.fillStyle='#1f2d32';ctx.fillRect(bx,by,44,96);ctx.fillStyle='#58686b';ctx.fillRect(bx+4,by+4,36,86);ctx.fillStyle='#35464b';ctx.fillRect(bx+9,by+12,26,24);ctx.fillRect(bx+9,by+45,26,34);ctx.fillStyle='#c1a46b';ctx.fillRect(bx+34,by+43,3,10);ctx.strokeStyle='#9ca79c';ctx.lineWidth=1.5;ctx.strokeRect(bx,by,44,96);
+  }else if(kind==='gothic_organ'){
+   const ox=cx-34,oy=Math.max(wallY-10,safeTop+38);ctx.fillStyle='#261d25';ctx.fillRect(ox,oy+20,68,46);ctx.fillStyle='#8a653f';ctx.fillRect(ox-4,oy+15,76,8);ctx.fillStyle='#41313a';for(let q=0;q<7;q++){const ph=12+q%3*10;ctx.fillRect(ox+5+q*9,oy-ph,6,ph+19);ctx.fillStyle='#b99b6a';ctx.fillRect(ox+7+q*9,oy-ph,2.5,7);ctx.fillStyle='#41313a';}ctx.fillStyle='#c4a66e';for(let q=0;q<5;q++)ctx.fillRect(ox+9+q*11,oy+31,6,3);ctx.strokeStyle='#bda174';ctx.lineWidth=2;ctx.strokeRect(ox-4,oy+15,76,51);
+  }else if(kind==='strasser_portrait'){
+   // Painted likeness of General Wilhelm Strasse / Deathshead from The New Order:
+   // bald, deeply lined and scarred face, dark green-black general's tunic,
+   // red collar piping, leather cross-straps and cold industrial portrait lighting.
+   const px=cx-34,py=Math.max(wallY-88,safeTop+14);
+   // The Strasse portrait is a smaller wall plaque, centred below the roofline.
+   ctx.save();ctx.translate(cx,py);ctx.scale(.58,.58);ctx.translate(-cx,-py);
+   ctx.fillStyle='#2c2024';ctx.fillRect(px-7,py-7,82,100);
+   ctx.fillStyle='#9a7449';ctx.fillRect(px-3,py-3,74,92);
+   ctx.strokeStyle='#e0c18a';ctx.lineWidth=3;ctx.strokeRect(px-3,py-3,74,92);
+   ctx.fillStyle='#101b20';ctx.fillRect(px+3,py+3,62,80);
+   const backdrop=ctx.createLinearGradient(px,py,px+60,py+82);backdrop.addColorStop(0,'#33444a');backdrop.addColorStop(.58,'#17262d');backdrop.addColorStop(1,'#090f14');ctx.fillStyle=backdrop;ctx.fillRect(px+5,py+5,58,76);
+   // Shoulders and high-collared officer tunic.
+   ctx.fillStyle='#182b28';ctx.beginPath();ctx.moveTo(px+8,py+78);ctx.lineTo(px+12,py+56);ctx.lineTo(px+25,py+48);ctx.lineTo(px+48,py+48);ctx.lineTo(px+61,py+59);ctx.lineTo(px+62,py+80);ctx.closePath();ctx.fill();
+   ctx.fillStyle='#40534a';ctx.beginPath();ctx.moveTo(px+16,py+61);ctx.lineTo(px+26,py+48);ctx.lineTo(px+48,py+48);ctx.lineTo(px+58,py+64);ctx.lineTo(px+54,py+80);ctx.lineTo(px+19,py+80);ctx.closePath();ctx.fill();
+   ctx.fillStyle='#9b463e';ctx.fillRect(px+19,py+52,8,3);ctx.fillRect(px+47,py+52,8,3);
+   // Leather shoulder and chest straps.
+   ctx.strokeStyle='#6a4932';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(px+14,py+55);ctx.lineTo(px+48,py+80);ctx.moveTo(px+58,py+55);ctx.lineTo(px+28,py+80);ctx.stroke();
+   ctx.strokeStyle='#b08a56';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(px+14,py+55);ctx.lineTo(px+48,py+80);ctx.moveTo(px+58,py+55);ctx.lineTo(px+28,py+80);ctx.stroke();
+   // Neck, broad jaw and gaunt, bald head.
+   ctx.fillStyle='#8e7768';ctx.fillRect(px+30,py+42,15,13);
+   ctx.fillStyle='#c0a18a';ctx.beginPath();ctx.moveTo(px+17,py+15);ctx.quadraticCurveTo(px+18,py+2,px+37,py+1);ctx.quadraticCurveTo(px+58,py+2,px+57,py+23);ctx.lineTo(px+53,py+43);ctx.lineTo(px+43,py+52);ctx.lineTo(px+26,py+48);ctx.lineTo(px+18,py+35);ctx.closePath();ctx.fill();
+   ctx.fillStyle='#d2b49a';ctx.beginPath();ctx.ellipse(px+38,py+9,17,8,-.08,Math.PI,Math.PI*2);ctx.fill();
+   // Deep eye sockets, severe gaze and heavy brow.
+   ctx.fillStyle='#78645c';ctx.beginPath();ctx.moveTo(px+20,py+22);ctx.lineTo(px+34,py+18);ctx.lineTo(px+34,py+24);ctx.lineTo(px+21,py+27);ctx.closePath();ctx.fill();
+   ctx.beginPath();ctx.moveTo(px+40,py+18);ctx.lineTo(px+55,py+21);ctx.lineTo(px+53,py+27);ctx.lineTo(px+40,py+24);ctx.closePath();ctx.fill();
+   ctx.fillStyle='#171d20';ctx.fillRect(px+23,py+25,9,3);ctx.fillRect(px+42,py+25,9,3);ctx.fillStyle='#d7c5a1';ctx.fillRect(px+26,py+25,3,2);ctx.fillRect(px+45,py+25,3,2);
+   // Signature scar across the cheek and lines around the mouth.
+   ctx.strokeStyle='#874e49';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(px+18,py+31);ctx.lineTo(px+26,py+35);ctx.lineTo(px+22,py+42);ctx.moveTo(px+46,py+34);ctx.lineTo(px+53,py+31);ctx.stroke();
+   ctx.strokeStyle='#795b51';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(px+31,py+38);ctx.lineTo(px+43,py+38);ctx.moveTo(px+32,py+42);ctx.lineTo(px+43,py+42);ctx.stroke();
+   ctx.fillStyle='#3d2425';ctx.fillRect(px+31,py+45,14,3);ctx.fillStyle='#ddc4a7';ctx.fillRect(px+33,py+45,10,1);
+   // General's collar tabs, medal bar and a small nameplate.
+   ctx.fillStyle='#a84b3f';ctx.fillRect(px+20,py+55,10,6);ctx.fillRect(px+48,py+55,10,6);ctx.fillStyle='#d5bb7c';ctx.fillRect(px+23,py+56,4,2);ctx.fillRect(px+51,py+56,4,2);
+   ctx.fillStyle='#bca36e';ctx.fillRect(px+33,py+67,12,5);ctx.fillStyle='#dfd2a4';ctx.fillRect(px+36,py+68,5,3);
+   ctx.fillStyle='#151d20';ctx.fillRect(px+10,py+85,52,7);ctx.fillStyle='#d4bd88';ctx.font='bold 5px Consolas';ctx.textAlign='center';ctx.fillText('GENERAL W. STRASSE',px+36,py+90);
+   ctx.restore();
+  }else if(kind==='ornate_mirror'){
+   const mx=cx-24,my=wallY-79;ctx.fillStyle='#33252b';ctx.beginPath();ctx.moveTo(mx,my+76);ctx.lineTo(mx,my+21);ctx.quadraticCurveTo(mx+24,my-15,mx+48,my+21);ctx.lineTo(mx+48,my+76);ctx.closePath();ctx.fill();ctx.strokeStyle='#c0a36a';ctx.lineWidth=5;ctx.stroke();ctx.strokeStyle='#e1ca8f';ctx.lineWidth=1.5;ctx.strokeRect(mx+7,my+25,34,45);ctx.fillStyle='rgba(143,190,194,.34)';ctx.fillRect(mx+9,my+27,30,40);ctx.strokeStyle='#b9a16d';ctx.lineWidth=2;for(const yy of [my+8,my+77]){ctx.beginPath();ctx.arc(mx+24,yy,9,0,Math.PI*2);ctx.stroke();}ctx.fillStyle='#e0c38a';ctx.beginPath();ctx.arc(mx+24,my+3,4,0,Math.PI*2);ctx.fill();
+  }else if(kind==='cable_tray'){
+   const bx=cx-42,by=wallY+9;ctx.fillStyle='#26353a';ctx.fillRect(bx,by,84,12);ctx.fillStyle='#89958d';ctx.fillRect(bx,by,84,3);ctx.strokeStyle='#b58c54';ctx.lineWidth=2;for(let q=0;q<5;q++){ctx.beginPath();ctx.moveTo(bx+8+q*17,by+3);ctx.lineTo(bx+8+q*17,by+12);ctx.stroke();}
   }
   ctx.restore();
  });
@@ -187,6 +239,29 @@ function drawBuildingDecor(b){
 function drawBuilding(b){
  const x=b.x,w=b.w,top=b.top,upper=b.floorYs[1]??GROUND,ladderX=x+b.ladderOffset;if(x>W+180||x+w<-40)return;ctx.save();
  if(b.singleStorey){
+  if(b.buildingType===5){
+   // Distinct radio-relay bunker: poured-concrete shell, blast shutters and a rooftop antenna dish.
+   ctx.fillStyle='#172126';ctx.fillRect(x+8,top+34,w-16,GROUND-top-34);
+   ctx.fillStyle='#344248';ctx.beginPath();ctx.moveTo(x-14,top+48);ctx.lineTo(x+24,top+13);ctx.lineTo(x+w-28,top+13);ctx.lineTo(x+w+14,top+48);ctx.lineTo(x+w+8,GROUND-5);ctx.lineTo(x-8,GROUND-5);ctx.closePath();ctx.fill();
+   ctx.fillStyle='#56656a';ctx.fillRect(x+18,top+37,w-36,12);ctx.fillStyle='#202d33';ctx.fillRect(x+28,top+53,w-56,GROUND-top-62);
+   ctx.fillStyle='#7a8580';ctx.fillRect(x+35,top+23,w-70,6);ctx.fillStyle='#303c41';ctx.fillRect(x+44,top+31,w-88,8);
+   // Concrete seams, blast ribs and yellow-black warning strips.
+   ctx.strokeStyle='#87918a';ctx.lineWidth=2;for(const sx of [x+225,x+505]){ctx.beginPath();ctx.moveTo(sx,top+52);ctx.lineTo(sx,GROUND-8);ctx.stroke();ctx.fillStyle='#232f34';ctx.fillRect(sx-5,top+58,10,GROUND-top-74);}
+   ctx.fillStyle='#c3a04e';ctx.fillRect(x+18,GROUND-25,w-36,5);ctx.fillStyle='#202a2d';for(let q=0;q<16;q++)ctx.fillRect(x+24+q*45,GROUND-25,20,5);
+   // Shielded slit windows and amber observation lamps.
+   for(const wx of [x+112,x+w-172]){ctx.fillStyle='#0a1419';ctx.fillRect(wx,top+79,68,28);ctx.fillStyle='#65777a';ctx.fillRect(wx-5,top+74,78,5);ctx.fillStyle='#bd8e4e';ctx.fillRect(wx+7,top+87,54,3);ctx.fillStyle='#263b40';ctx.fillRect(wx+8,top+94,52,8);ctx.fillStyle='#edbd69';ctx.globalAlpha=.45;ctx.fillRect(wx+10,top+90,48,2);ctx.globalAlpha=1;}
+   // Relay dish and mast are the building's signature silhouette.
+   const mastX=x+w*.5;ctx.strokeStyle='#8d9992';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(mastX,top+19);ctx.lineTo(mastX,top-35);ctx.stroke();ctx.strokeStyle='#b6b7a5';ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(mastX+20,top-30,32,15,-.35,Math.PI*1.08,Math.PI*1.92);ctx.stroke();ctx.beginPath();ctx.moveTo(mastX,top-34);ctx.lineTo(mastX+43,top-19);ctx.stroke();ctx.fillStyle='#d8ba70';ctx.beginPath();ctx.arc(mastX+43,top-19,4,0,Math.PI*2);ctx.fill();
+   ctx.fillStyle='#8e9a92';ctx.font='bold 9px Consolas';ctx.textAlign='center';ctx.fillText('RADIO RELAY / SECTOR 05',mastX,top+7);
+   // Inside: relay racks, map table, cable runs and a generator coil.
+   ctx.fillStyle='#26383e';ctx.fillRect(x+80,GROUND-93,82,73);ctx.fillStyle='#71827c';ctx.fillRect(x+87,GROUND-85,68,8);ctx.fillStyle='#101c22';ctx.fillRect(x+89,GROUND-72,64,36);ctx.fillStyle='#d6a75e';for(let q=0;q<4;q++)ctx.fillRect(x+95+q*14,GROUND-66,7,5);ctx.fillStyle='#7dd5d0';ctx.globalAlpha=.7;ctx.fillRect(x+96,GROUND-55,48,3);ctx.globalAlpha=1;
+   ctx.fillStyle='#4c5c5d';ctx.fillRect(x+390,GROUND-64,132,10);ctx.fillRect(x+400,GROUND-54,8,32);ctx.fillRect(x+504,GROUND-54,8,32);ctx.fillStyle='#ac8d58';ctx.fillRect(x+410,GROUND-70,94,7);ctx.fillStyle='#d7bc79';ctx.fillRect(x+430,GROUND-87,54,13);ctx.fillStyle='#273c43';ctx.fillRect(x+434,GROUND-84,46,8);
+   ctx.fillStyle='#263439';ctx.fillRect(x+590,GROUND-108,74,98);ctx.fillStyle='#63716e';ctx.fillRect(x+596,GROUND-102,62,8);ctx.fillStyle='#0e181d';ctx.fillRect(x+602,GROUND-88,50,68);ctx.strokeStyle='#859590';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x+627,GROUND-54,18,0,Math.PI*2);ctx.stroke();ctx.strokeStyle='#d1a45d';ctx.beginPath();ctx.moveTo(x+627,GROUND-54);ctx.lineTo(x+627,GROUND-69);ctx.moveTo(x+627,GROUND-54);ctx.lineTo(x+640,GROUND-47);ctx.stroke();
+   ctx.fillStyle='#d0ad69';ctx.font='bold 9px Consolas';ctx.textAlign='center';ctx.fillText('FUNKSTELLE 05',x+w*.5,top+63);
+   for(const d of b.doors)drawBarracksDoor(x+d.x-(d.width??BUILDING_DOOR_WIDTH)*.5,GROUND,d.outer?'ENTRY':'CONTROL',d.open,d);
+   drawBuildingDecor(b);drawTreasureChests(b);
+   ctx.restore();return;
+  }
   // Compact one-floor guardhouse with a sloped roof, bunk beds, lockers and a central door.
   ctx.fillStyle='#20292b';ctx.fillRect(x+12,top+24,w-24,GROUND-top-24);ctx.fillStyle='#56615c';ctx.fillRect(x+8,top+18,w-16,9);
   ctx.fillStyle='#343f3d';ctx.beginPath();ctx.moveTo(x-8,top+22);ctx.lineTo(x+105,top-38);ctx.lineTo(x+w-90,top-38);ctx.lineTo(x+w+8,top+22);ctx.closePath();ctx.fill();ctx.strokeStyle='#92958a';ctx.lineWidth=4;ctx.stroke();
@@ -203,6 +278,29 @@ function drawBuilding(b){
   for(const d of b.doors)drawBarracksDoor(x+d.x-(d.width??BUILDING_DOOR_WIDTH)*.5,GROUND,d.outer?'ENTRY':'ROOM',d.open,d);
   drawBuildingDecor(b);drawTreasureChests(b);
   ctx.restore();return;
+ }
+ // Three-storey Black Sun Keep: an open-front Castlevania/Wolfenstein fortress.
+ if(b.buildingType===6){
+  const floors=b.floorYs, f0=floors[0], f1=floors[1], f2=floors[2];
+  ctx.fillStyle='#171b24';ctx.fillRect(x+12,top,w-24,f0-top);ctx.fillStyle='#34323a';ctx.fillRect(x+5,top+22,25,f0-top-22);ctx.fillRect(x+w-30,top+12,25,f0-top-12);
+  ctx.fillStyle='#4a3d43';ctx.beginPath();ctx.moveTo(x-18,top+32);ctx.lineTo(x+110,top-54);ctx.lineTo(x+242,top+17);ctx.lineTo(x+372,top-77);ctx.lineTo(x+520,top+18);ctx.lineTo(x+690,top-68);ctx.lineTo(x+w+18,top+31);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='#8d8278';ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(x-8,top+24);ctx.lineTo(x+110,top-48);ctx.lineTo(x+242,top+23);ctx.lineTo(x+372,top-71);ctx.lineTo(x+520,top+24);ctx.lineTo(x+690,top-62);ctx.lineTo(x+w+8,top+24);ctx.stroke();
+  // Iron cross-bracing, Black Sun generator pylons and roof crenellations.
+  ctx.fillStyle='#272a31';for(let q=0;q<11;q++){const px=x+34+q*104;ctx.fillRect(px,top+35,9,f0-top-38);ctx.fillStyle='#9c805a';ctx.fillRect(px-3,top+32,15,5);ctx.fillStyle='#272a31';}
+  ctx.fillStyle='#4a3b3e';ctx.fillRect(x+18,top+57,w-36,f0-top-60);
+  for(const fy of [f1,f2]){ctx.fillStyle='#655a57';ctx.fillRect(x+18,fy,w-36,13);ctx.fillStyle='#b6a17a';ctx.fillRect(x+24,fy+2,w-48,3);ctx.fillStyle='#282c33';ctx.fillRect(x+22,fy+13,w-44,6);}
+  for(let level=0;level<3;level++){const fy=floors[level],ceiling=level===2?top+22:floors[level+1]+15;ctx.fillStyle=level===2?'#1b2028':'#22252e';ctx.fillRect(x+28,ceiling,w-56,Math.max(20,fy-ceiling));for(let q=0;q<5;q++){const px=x+72+q*220;ctx.fillStyle='#6a5b52';ctx.fillRect(px,ceiling,8,fy-ceiling-9);ctx.fillStyle='#b49a6b';ctx.fillRect(px-2,ceiling+17,12,4);}}
+  // Pointed lancet windows and cold red/cyan glass at every level.
+  for(let level=0;level<3;level++){const fy=floors[level],wy=level===2?top+49:floors[level+1]+37;for(const px of [x+120,x+480,x+850,x+w-150]){ctx.fillStyle='#0b141c';ctx.beginPath();ctx.moveTo(px,fy-21);ctx.lineTo(px,wy+17);ctx.quadraticCurveTo(px+24,wy-23,px+48,wy+17);ctx.lineTo(px+48,fy-21);ctx.closePath();ctx.fill();ctx.fillStyle='#604050';ctx.fillRect(px+6,wy+22,13,fy-wy-44);ctx.fillStyle='#397080';ctx.fillRect(px+24,wy+22,17,fy-wy-44);ctx.strokeStyle='#b29b73';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(px+24,wy+3);ctx.lineTo(px+24,fy-21);ctx.moveTo(px+4,fy-44);ctx.lineTo(px+44,fy-44);ctx.stroke();}}
+  // Two playable stair flights between adjacent floors, offset to form a spiral route.
+  const flights=[{from:f0,to:f1,x0:x+440,x1:x+584},{from:f1,to:f2,x0:x+620,x1:x+764}];
+  for(const flight of flights){const steps=12;for(let q=0;q<steps;q++){const t=q/steps,px=flight.x0+(flight.x1-flight.x0)*t,py=flight.from-(flight.from-flight.to)*t;ctx.fillStyle=q%2?'#68615d':'#94816a';ctx.fillRect(px,py,14,8);ctx.fillStyle='#332e31';ctx.fillRect(px,py+8,14,3);}}
+  // Iron lift shaft and ladder keep the vertical route visible behind occupants.
+  const ladderX=x+b.ladderOffset;ctx.fillStyle='#343b3e';ctx.fillRect(ladderX-19,top+24,38,f0-top-24);ctx.strokeStyle='#c0ab7d';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(ladderX-10,top+20);ctx.lineTo(ladderX-10,f0-3);ctx.moveTo(ladderX+10,top+20);ctx.lineTo(ladderX+10,f0-3);ctx.stroke();ctx.lineWidth=2;for(let yy=top+28;yy<f0-4;yy+=17){ctx.beginPath();ctx.moveTo(ladderX-10,yy);ctx.lineTo(ladderX+10,yy);ctx.stroke();}
+  ctx.fillStyle='#c8a46a';ctx.font='bold 12px Consolas';ctx.textAlign='center';ctx.fillText('SCHWARZE SONNE  ·  FESTUNG',x+w*.5,top+18);
+  for(const room of b.rooms||[]){const fy=floors[room.floor];ctx.fillStyle='#d0bd95';ctx.globalAlpha=.55;ctx.font='bold 8px Consolas';ctx.fillText(room.name,x+(room.x0+room.x1)*.5,fy-85);ctx.globalAlpha=1;}
+  for(const door of b.doors||[]){const fy=floors[door.floor]??f0;drawBarracksDoor(x+door.x-(door.width??BUILDING_DOOR_WIDTH)*.5,fy,door.outer?'FORTRESS':'HALL',door.open,door);}
+  drawBuildingDecor(b);drawTreasureChests(b);ctx.restore();return;
  }
  // Open-front multi-level building with type-specific industrial or barracks interior:
  // Broken roofline, exposed two-level rooms, beams and stonework.
@@ -236,12 +334,12 @@ function drawBuilding(b){
  for(const local of (b.upperDividers||[])){const dividerX=x+local;ctx.fillStyle='#465257';ctx.fillRect(dividerX-5,top+18,10,Math.max(18,upper-top-94));ctx.fillStyle='#87918a';ctx.fillRect(dividerX-7,top+18,14,4);}
  ctx.fillStyle='#b1b8a8';ctx.font='bold 8px Consolas';ctx.textAlign='center';for(const room of b.rooms){const base=room.floor===0?GROUND:upper;ctx.globalAlpha=.52;ctx.fillText('ROOM '+room.name,x+(room.x0+room.x1)*.5,base-91);ctx.globalAlpha=1;}
  // Interior furniture and amber lamps.
-  for(const fy of [upper+20,GROUND-92]){ctx.fillStyle=b.buildingType===1?'#53636a':'#66533d';ctx.fillRect(x+72,fy+27,62,8);ctx.fillRect(x+78,fy+35,6,16);ctx.fillRect(x+122,fy+35,6,16);ctx.fillStyle='#a27b4d';ctx.fillRect(x+83,fy+7,31,19);ctx.fillStyle='#d3a35f';ctx.globalAlpha=.45;ctx.fillRect(x+94,fy+11,8,11);ctx.globalAlpha=1;}
+  for(const furniture of (b.interiorLayout?.furniture||[])){const fy=(b.floorYs?.[furniture.floor]??(furniture.floor===1?upper:GROUND))-92,fx=x+furniture.center-furniture.width*.5;ctx.fillStyle=b.buildingType===1?'#53636a':'#66533d';ctx.fillRect(fx,fy+27,furniture.width,8);ctx.fillRect(fx+6,fy+35,6,16);ctx.fillRect(fx+furniture.width-12,fy+35,6,16);ctx.fillStyle='#a27b4d';ctx.fillRect(fx+11,fy+7,31,19);ctx.fillStyle='#d3a35f';ctx.globalAlpha=.45;ctx.fillRect(fx+22,fy+11,8,11);ctx.globalAlpha=1;}
  // Arched glazing is anchored inside each room bay. Door, stair and ladder
  // exclusion zones prevent panes from occupying openings or overlapping ironwork.
  let windowIndex=0;
- for(const anchor of getInteriorWindowAnchors(b)){
-  const fy=anchor.floor===1?top+57:upper+27;
+ for(const anchor of (b.interiorLayout?.windows||getInteriorWindowAnchors(b))){
+  const fy=anchor.floor < (b.floorYs?.length||2)-1 ? (b.floorYs[anchor.floor+1]??upper)+27 : top+57;
   const wx=x+anchor.center-29;
   drawInteriorWindow(wx,fy,58,72,windowIndex++ + b.buildingType*2);
   if(windowIndex%3===0){ctx.fillStyle='#555d5a';ctx.fillRect(wx-7,fy+70,72,4);ctx.fillStyle='#9b7549';ctx.fillRect(wx+25,fy+19,4,31);}
@@ -249,7 +347,7 @@ function drawBuilding(b){
  // Door geometry is the foreground architectural layer: windows cannot show
  // through it, and the opening remains visually distinct while closed or open.
  for (const door of (b.doors || [])) {
-  const fy = door.floor === 0 ? GROUND : upper;
+  const fy = b.floorYs?.[door.floor] ?? (door.floor === 0 ? GROUND : upper);
   drawBarracksDoor(x + door.x - (door.width ?? BUILDING_DOOR_WIDTH) * .5, fy,
     door.outer ? (door.x < 100 ? 'ENTRY' : 'EXIT') : 'ROOM', door.open, door);
  }

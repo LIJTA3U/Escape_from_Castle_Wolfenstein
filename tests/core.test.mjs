@@ -29,9 +29,9 @@ test('PANZERFAUST, RAIL CANNON and TESLA GUN have stable independent slots', () 
   assert.notEqual(weapons[4].kind, weapons[6].kind);
 });
 
-test('the five building archetypes have valid geometry and room-contained chest anchors', () => {
-  const seen = [0, 1, 2, 3, 4].map(n => chooseBuildingType(() => (n + 0.1) / 5));
-  assert.deepEqual(seen, [0, 1, 2, 3, 4]);
+test('all seven building archetypes have valid geometry and room-contained chest anchors', () => {
+  const seen = [0, 1, 2, 3, 4, 5, 6].map(n => chooseBuildingType(() => (n + 0.1) / 7));
+  assert.deepEqual(seen, [0, 1, 2, 3, 4, 5, 6]);
   for (const type of seen) {
     const building = createBuildingBlueprint(type + 1, 1000, type, 590);
     assert.ok(building.w > 0 && building.top < 590);
@@ -294,6 +294,8 @@ test('HUD snapshot shows independent two-rocket ammunition and cover exposure st
   assert.equal(hud.mode, 'PEEKING');
   assert.equal(hud.weapon, 'PANZERFAUST');
   assert.equal(hud.distance, '0012 m');
+  player.floorIndex = 2;
+  assert.equal(buildHudSnapshot({ player, weapon: { name: 'LUGER' } }).mode, '3RD FLOOR');
 });
 
 

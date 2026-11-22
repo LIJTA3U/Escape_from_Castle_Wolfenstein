@@ -11,10 +11,12 @@ test('hunter fires exactly two acid projectiles in one attack event', () => {
   assert.notEqual(result.projectiles[0].y, result.projectiles[1].y);
 });
 
-test('hunter melee selection uses an exact 50/50 threshold', () => {
-  assert.equal(chooseHunterMeleeVariant(() => 0.49), 'powerPunch');
-  assert.equal(chooseHunterMeleeVariant(() => 0.5), 'classic');
-  assert.equal(chooseHunterMeleeVariant(() => 0.99), 'classic');
+test('hunter melee selection distributes four distinct attack animations evenly', () => {
+  assert.equal(chooseHunterMeleeVariant(() => 0.00), 'powerPunch');
+  assert.equal(chooseHunterMeleeVariant(() => 0.25), 'leftSwipe');
+  assert.equal(chooseHunterMeleeVariant(() => 0.50), 'rightSwipe');
+  assert.equal(chooseHunterMeleeVariant(() => 0.75), 'doubleClaw');
+  assert.equal(chooseHunterMeleeVariant(() => 0.99), 'doubleClaw');
 });
 
 test('two-storey building floor spacing retains the Stage 3.3 increase', () => {

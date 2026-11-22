@@ -18,21 +18,23 @@ export function bindKeyboardInput({ commands, getState = () => 'playing', window
     const key = (event.key || '').toLowerCase();
     const code = event.code || key;
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(code)) event.preventDefault();
-    if (['ArrowLeft', 'KeyD'].includes(code)) held(code, 'forward');
-    if (['ArrowRight', 'KeyA'].includes(code)) held(code, 'backward');
+    if (['ArrowRight', 'KeyD'].includes(code)) held(code, 'forward');
+    if (['ArrowLeft', 'KeyA'].includes(code)) held(code, 'backward');
     if (['ShiftLeft', 'ShiftRight'].includes(code)) held(code, 'shift');
     if (['KeyS', 'ArrowDown', 'ControlLeft', 'ControlRight'].includes(code)) held(code, 'crouch');
     if (code === 'KeyC') held(code, 'peek');
     if (['Space', 'ArrowUp'].includes(code)) held(code, 'jump');
     if (code === 'KeyW') held(code, 'climb');
     if (['KeyI', 'Numpad8'].includes(code)) held(code, 'aimUp');
-    if (['KeyO', 'Numpad2'].includes(code)) held(code, 'aimDown');
-    if (['KeyU', 'Numpad7'].includes(code)) held(code, 'aimUpDiag');
-    if (['KeyM', 'Numpad3'].includes(code)) held(code, 'aimDownDiag');
+    if (code === 'KeyO') held(code, 'aimDown');
+    if (code === 'KeyU') held(code, 'aimUpDiag');
+    if (code === 'KeyM') held(code, 'aimDownDiag');
+    const weaponSlot = /^(?:Digit|Numpad)([1-7])$/.exec(code);
+    if (weaponSlot && !event.repeat) commands.trigger('selectWeapon', Number(weaponSlot[1]) - 1);
     if (['KeyJ', 'KeyK', 'Enter', 'Numpad0'].includes(code) || ['j', 'k', 'о', 'л'].includes(key)) {
       held(code, 'fire'); if (!event.repeat) commands.trigger('fire');
     }
-    if (['KeyF', 'KeyV', 'Numpad1'].includes(code) || ['f', 'v', 'а'].includes(key)) { if (!event.repeat) commands.trigger('melee'); }
+    if (['KeyF', 'KeyV'].includes(code) || ['f', 'v', 'а'].includes(key)) { if (!event.repeat) commands.trigger('melee'); }
     if (['KeyX'].includes(code) || ['x', 'ч'].includes(key)) { if (!event.repeat) commands.trigger('throwWeapon'); }
     if (code === 'Escape' && !event.repeat) commands.trigger('pause');
     if (code === 'KeyT' && ['gameover', 'playing'].includes(getState())) commands.trigger('restart');

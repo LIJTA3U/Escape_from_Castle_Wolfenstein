@@ -272,6 +272,20 @@ test('environment population preserves encounter templates and vertical cover cl
   assert.equal(game.pickups.at(-1).kind, 'health');
 });
 
+
+test('roadside weapon pickup chance is five percentage points higher', () => {
+  const game = { distance: 900, unlocked: [true, false, false, false, false, false, false],
+    obstacles: [], covers: [], buildings: [], pickups: [] };
+  const rolls = [0.96, 0.5];
+  const environment = createEnvironmentSpawnSystem({ game, width: 1280, ground: 590,
+    random: () => rolls.shift() ?? 0.5, rand: a => a,
+    getObstacleDimensions, createVerticalCover: () => null,
+    spawnEnemy: () => {}, chooseEnemyType: () => 0 });
+  assert.equal(environment.spawnPickup(), true);
+  assert.equal(game.pickups[0].kind, 'weapon', 'a roll of 96% now falls inside the increased weapon band');
+});
+
+
 test('world collision system consistently checks doors, building geometry and obstacles', () => {
   const { view: game } = makeStateBindings();
   game.buildings = [{ id: 1, x: 100, w: 220, top: 340, floorYs: [590, 445],
@@ -331,7 +345,7 @@ test('keyboard and mouse adapters route discrete and held controls through the c
   const keys = {};
   const received = [];
   const commands = createInputCommandBus({ keys, handlers: {
-    interact: () => received.push('interact'), reload: () => received.push('reload'), fire: () => received.push('fire')
+    interact: () => received.push('interact'), reload: () => received.push('reload'), fire: () => received.push('fire'), selectWeapon: index => received.push(`weapon:${index}`)
   } });
   const unbindKeyboard = bindKeyboardInput({ commands, windowRef });
   const emit = (name, event) => events.get(name)?.({ preventDefault() {}, repeat: false, ...event });
@@ -339,12 +353,20 @@ test('keyboard and mouse adapters route discrete and held controls through the c
   assert.equal(keys.forward, true);
   emit('keyup', { code: 'KeyD', key: 'd' });
   assert.equal(keys.forward, false);
+  emit('keydown', { code: 'ArrowRight', key: 'ArrowRight' });
+  assert.equal(keys.forward, true);
+  emit('keyup', { code: 'ArrowRight', key: 'ArrowRight' });
+  emit('keydown', { code: 'ArrowLeft', key: 'ArrowLeft' });
+  assert.equal(keys.backward, true);
+  emit('keyup', { code: 'ArrowLeft', key: 'ArrowLeft' });
+  emit('keydown', { code: 'Digit3', key: '3' });
+  emit('keydown', { code: 'Numpad6', key: '6' });
   emit('keydown', { code: 'KeyW', key: 'w' });
   assert.equal(keys.climb, true);
   emit('keyup', { code: 'KeyW', key: 'w' });
   emit('keydown', { code: 'KeyE', key: 'e' });
   emit('keydown', { code: 'KeyR', key: 'r' });
-  assert.deepEqual(received, ['interact', 'reload']);
+  assert.deepEqual(received, ['weapon:2', 'weapon:5', 'interact', 'reload']);
   unbindKeyboard();
   assert.equal(events.size, 0);
 

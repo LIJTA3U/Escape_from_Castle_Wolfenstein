@@ -1,3 +1,6 @@
+import { getEnemyShieldHitbox, rectanglesIntersect } from './combat-hitboxes.js';
+import { isShieldFrontProjectile, SHIELD_SOLDIER_TYPE } from './shield-soldier.js';
+
 /** Rail Cannon penetration rules shared by the game loop and focused unit tests. */
 export const RAIL_CANNON_DAMAGE = 6;
 export const RAIL_CANNON_MAX_ENEMIES = 3;
@@ -45,11 +48,16 @@ export function getRailEnemyHits({
   const dx = Number(projectile.vx) || 0;
   const dy = Number(projectile.vy) || 0;
   return enemies
-    .filter(enemy => !enemy.dead && !alreadyHit.includes(enemy)
-      && Math.abs((enemy.floorY ?? floorY) - (projectile.floorY ?? floorY)) <= 55)
+    // As with ordinary rounds, actual swept geometry decides whether a hit
+    // is possible. floorY may describe a temporary platform rather than the
+    // enemy's physical level while the player is airborne.
+    .filter(enemy => !enemy.dead && !alreadyHit.includes(enemy))
     .map(enemy => {
       const hitPart = classifyEnemyHit(sweptBox, enemy);
-      if (!hitPart) return null;
+      const shieldPart = enemy.type === SHIELD_SOLDIER_TYPE &&
+        isShieldFrontProjectile(enemy, dx, projectile.previousX) &&
+        rectanglesIntersect(sweptBox, getEnemyShieldHitbox(enemy));
+      if (!hitPart && !shieldPart) return null;
       // Use the leading edge of the target, not its center, so a target whose
       // front edge is before a wall is still hit even when its center is behind it.
       const leadingX = dx >= 0 ? enemy.x : enemy.x + enemy.w;
@@ -57,7 +65,7 @@ export function getRailEnemyHits({
       const leadingY = dy >= 0 ? enemyTop : enemy.y;
       const projection = (leadingX - projectile.previousX) * dx
         + (leadingY - projectile.previousY) * dy;
-      return { enemy, hitPart, projection };
+      return { enemy, hitPart: shieldPart ? 'shield' : hitPart, projection };
     })
     .filter(Boolean)
     .sort((left, right) => left.projection - right.projection)

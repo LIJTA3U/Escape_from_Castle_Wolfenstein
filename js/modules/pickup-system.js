@@ -46,10 +46,10 @@ export function createPickupSystem({
           game.notice = 'ОРУЖИЕ: ' + weapons[game.weaponIndex].name;
           tone(560, .12, 'square', .05);
         }
-      } else if (pickup.kind === 'gold' || pickup.kind === 'gold_idol' || pickup.kind === 'gold_watch') {
+      } else if (pickup.kind === 'gold' || pickup.kind === 'gold_idol' || pickup.kind === 'gold_watch' || pickup.kind === 'gold_reliquary' || pickup.kind === 'gold_crown' || pickup.kind === 'gold_black_sun') {
         game.score += pickup.value || 200;
         game.notice = (pickup.kind === 'gold_idol' ? 'ЗОЛОТОЙ ИДОЛ'
-          : pickup.kind === 'gold_watch' ? 'ЗОЛОТЫЕ ЧАСЫ' : 'ЗОЛОТО')
+          : pickup.kind === 'gold_watch' ? 'ЗОЛОТЫЕ ЧАСЫ' : pickup.kind === 'gold_reliquary' ? 'ЗОЛОТАЯ РЕЛИКВИЯ' : pickup.kind === 'gold_crown' ? 'ЗОЛОТАЯ КОРОНА' : pickup.kind === 'gold_black_sun' ? 'ЗНАК ЧЁРНОГО СОЛНЦА' : 'ЗОЛОТО')
           + ' +' + (pickup.value || 200) + ' ОЧКОВ';
         playGoldSound();
         addParticles(pickup.x + 15, pickup.y + 15, '#f5d47b', 12);
@@ -60,7 +60,9 @@ export function createPickupSystem({
           const result = applyAmmoPickup(currentWeapon);
           game.notice = game.weaponIndex === 4
             ? (result.added ? 'PANZERFAUST · +1 РАКЕТА' : 'БОЕЗАПАС PANZERFAUST ПОЛОН')
-            : 'БОЕПРИПАСЫ' + (result.added ? ' +' + result.added : '');
+            : result.reserve
+              ? 'ЗАПАС ОБОЙМ +' + result.added
+              : 'БОЕПРИПАСЫ' + (result.added ? ' +' + result.added : '');
         } else {
           game.notice = 'НЕТ ОРУЖИЯ ДЛЯ ЭТИХ БОЕПРИПАСОВ';
         }

@@ -20,8 +20,9 @@ export function buildHudSnapshot({
   const mode = player?.exhausted > 0 ? 'EXHAUSTED'
     : player?.sprintEnergy < 1 ? `SPRINT ${Math.round((player?.sprintEnergy || 0) * 100)}%`
       : player?.climbTargetY != null || player?.stairBuildingId ? 'CLIMB'
-        : player?.floorIndex === 1 ? '2ND FLOOR'
-          : player?.crouch ? (player?.peekState?.active ? 'PEEKING' : hidden ? 'IN COVER' : 'CROUCH')
+        : player?.floorIndex === 2 ? '3RD FLOOR'
+          : player?.floorIndex === 1 ? '2ND FLOOR'
+            : player?.crouch ? (player?.peekState?.active ? 'PEEKING' : hidden ? 'IN COVER' : 'CROUCH')
             : worldSpeed > 10 ? 'SPRINT'
               : worldSpeed > 1 ? 'WALK'
                 : worldSpeed < -10 ? 'REVERSE RUN'
@@ -35,9 +36,10 @@ export function buildHudSnapshot({
     health: '♥'.repeat(currentHp) + '♡'.repeat(Math.max(0, maxHp - currentHp)),
     weapon: weapon?.name || '—',
     weaponColor: weapon?.color || '#fff',
-    ammo: weaponIndex === 4
-      ? `${weapon?.ammo ?? 0} / 2 РАКЕТЫ`
-      : `${weapon?.ammo ?? 0} / ${weapon?.reloads === 0 ? '—' : (weapon?.reloads ?? 0)}`,
+    ammo: (weapon?.kind === 'rocket' || weaponIndex === 4 || /PANZERFAUST/i.test(weapon?.name || ''))
+      ? (Math.max(0, Math.floor(Number(weapon?.ammo) || 0)) > 0
+        ? `${Math.max(0, Math.floor(Number(weapon?.ammo) || 0))} / ${Math.max(1, Math.floor(Number(weapon?.mag) || 2))} РАКЕТЫ` : 'НЕТ РАКЕТ')
+      : `${weapon?.ammo ?? 0} / ${weapon?.reloads === 0 ? '—' : (weapon?.reloads ?? 0)}`, 
     mode: mode + aimLabel,
     status: notice || coverStatus
   };

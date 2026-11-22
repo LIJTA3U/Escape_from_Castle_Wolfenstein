@@ -16,14 +16,15 @@ function fixture(overrides = {}) {
   return { state, calls, system };
 }
 
-test('world spawning preserves encounter, cover, health and building timer cadence', () => {
+test('world spawning uses denser encounter cadence and preserves guaranteed health/building triggers', () => {
   const f = fixture();
   f.state.spawnTimer = 0; f.state.coverTimer = 0; f.state.distance = 800;
   f.system.updateSpawning(.1);
-  assert.deepEqual(f.calls, ['encounter', 'cover', 'pickup:health', 'building']);
+  assert.deepEqual(f.calls, ['encounter', 'pickup:health', 'building']);
   assert.equal(f.state.healthNext, 800 + 770);
-  assert.equal(f.state.nextBuildingDistance, 800 + 1250);
-  assert.equal(f.state.spawnTimer, 3.125 * .97 / (1 + Math.min(.28, 800 / 11000)));
+  assert.equal(f.state.nextBuildingDistance, 800 + 1105);
+  assert.equal(f.state.spawnTimer, 2.55 * .97 / (1 + Math.min(.28, 800 / 11000)));
+  assert.ok(f.state.coverTimer >= 1.85 && f.state.coverTimer <= 3.05, 'a failed cover roll waits for the next cover window');
 });
 
 test('world obstacle animation updates only electric and flame activity', () => {
@@ -67,9 +68,36 @@ test('world spawning works with the same live validated state view used by the g
   });
 
   system.updateSpawning(.1);
-  assert.deepEqual(calls, ['encounter', 'cover', 'pickup:health', 'building']);
+  assert.deepEqual(calls, ['encounter', 'pickup:health', 'building']);
   assert.ok(Number.isFinite(liveState.spawnTimer));
   assert.ok(Number.isFinite(liveState.coverTimer));
   assert.ok(Number.isFinite(liveState.healthNext));
   assert.ok(Number.isFinite(liveState.nextBuildingDistance));
+});
+
+
+test('world spawning retries blocked encounters and supplies random roadside pickups', () => {
+  const state = { spawnTimer: 0, coverTimer: 20, healthNext: 9999, nextBuildingDistance: 9999, distance: 0 };
+  const calls = [];
+  const system = createWorldSpawnSystem({ getState: () => state, random: () => 0.5,
+    rand: (a, b) => (a + b) / 2,
+    spawnEncounter: () => { calls.push('blocked-encounter'); return false; },
+    spawnCover: () => false, spawnPickup: kind => { calls.push(kind || 'supply'); return true; },
+    spawnBuilding: () => true });
+  system.updateSpawning(7);
+  assert.deepEqual(calls, ['blocked-encounter', 'supply']);
+  assert.ok(state.spawnTimer < 1, 'a blocked encounter retries promptly rather than waiting for the full interval');
+  system.resetSpawning();
+});
+
+
+test('cover generation probability is 45 percent with an exact threshold', () => {
+  const low = fixture({ random: () => .449 });
+  low.state.coverTimer = 0; low.state.spawnTimer = 999; low.state.healthNext = 9999; low.state.nextBuildingDistance = 9999;
+  low.system.updateSpawning(.01);
+  assert.ok(low.calls.includes('cover'));
+  const high = fixture({ random: () => .45 });
+  high.state.coverTimer = 0; high.state.spawnTimer = 999; high.state.healthNext = 9999; high.state.nextBuildingDistance = 9999;
+  high.system.updateSpawning(.01);
+  assert.ok(!high.calls.includes('cover'));
 });

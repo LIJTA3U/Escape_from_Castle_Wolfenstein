@@ -12,7 +12,33 @@ export function specialHeadHitbox(e) {
     };
   }
   if (e.type === 4) return { x: e.x + e.w * 0.17, y: e.y - e.h - 3, w: e.w * 0.66, h: Math.max(48, e.h * 0.43) }; // hunter: arms excluded
+  if (e.type === 13) {
+    const facing = (e.sniffFacing ?? -1) < 0 ? -1 : 1;
+    const center = e.x + e.w * .5;
+    const headCenter = center + facing * 5;
+    return { x: headCenter - 25, y: e.y - 169, w: 50, h: 58 }; // perforated metal helmet and exposed jaw
+  }
   return null;
+}
+
+
+/** World-space shield plate, including the portion extending beyond the soldier's body. */
+export function getEnemyShieldHitbox(enemy) {
+  if (enemy?.type !== 12 || !Number.isFinite(enemy.x) || !Number.isFinite(enemy.w)) return null;
+  const scale = Number.isFinite(enemy.shieldVisualScale) ? enemy.shieldVisualScale : Number.isFinite(enemy.visualScale) ? enemy.visualScale : 0.8;
+  const center = enemy.x + enemy.w * 0.5;
+  const facing = Math.sign(enemy.lookDir || enemy.facingDir || -1) || -1;
+  // Original shield plate spans local x=47..102 around the soldier's center
+  // and y=-123..-14. Apply the same 0.8 sprite scale to its live hitbox.
+  const offsets = [47 - 41, 102 - 41].map(value => value * scale);
+  const left = facing > 0 ? center + offsets[0] : center - offsets[1];
+  return { x: left, y: enemy.y - 123 * scale,
+    w: (102 - 47) * scale, h: (123 - 14) * scale };
+}
+
+export function rectanglesIntersect(a, b) {
+  return !!a && !!b && a.x < b.x + b.w && a.x + a.w > b.x &&
+    a.y < b.y + b.h && a.y + a.h > b.y;
 }
 
 /**
@@ -36,7 +62,20 @@ export function getEnemyHitboxes(e) {
       body: { x: x - 39, y: y - 90 + bob, w: 121, h: 90 }
     },
     hunter: { body: { x: x - 2, y: y - h + 54, w: w + 4, h: h - 54 }, head: { x: x - 10, y: y - h - 8, w: w + 20, h: Math.max(86, h * 0.70) } },
-    robot: { body: { x: x - 2, y: y - h + 52, w: w + 4, h: h - 52 }, head: { x: x - 11, y: y - h - 8, w: w + 22, h: Math.max(84, h * 0.68) } },
+    turret: { body: { x: x + w * 0.08, y: y - h + 8, w: w * 0.84, h: h - 8 }, head: (() => {
+      // Keep the critical region attached to the animated optical core. The gun
+      // assembly rotates, bobs and recoils independently from the fixed base.
+      const angle = Math.max(-0.6, Math.min(0.6, Number(e.turretAimAngle) || 0));
+      const pivotY = y - (e.type === 6 ? 58 : 51);
+      const opticX = x + w * 0.5 + Math.sin(angle) * 8;
+      const opticY = pivotY - Math.cos(angle) * 8 + (Number(e.turretBob) || 0) +
+        Math.max(0, Number(e.turretRecoil) || 0) * (e.type === 6 ? 11 : 8);
+      // A slightly generous lens/armour critical zone fixes missed headshots
+      // while preserving the upper optic as a distinct weak point.
+      return { x: opticX - 16, y: opticY - 15, w: 32, h: 30 };
+    })() },
+    shield: { body: { x: x + w * 0.17, y: y - 111 * (e.shieldVisualScale ?? .8), w: w * 0.66, h: 104 * (e.shieldVisualScale ?? .8) },
+      head: { x: x + w * 0.29, y: y - 158 * (e.shieldVisualScale ?? .8), w: w * 0.42, h: 54 * (e.shieldVisualScale ?? .8) } },
     // The broad lower silhouette covers torso and articulated legs; the
     // directional head zone above is the only region eligible for a headshot.
     dog: { body: { x: x - 7, y: y - 48, w: w + 14, h: 44 }, head: { x: x, y: y, w: 1, h: 1 } },
@@ -45,15 +84,18 @@ export function getEnemyHitboxes(e) {
     // x+3..x+40 and y-54..y-2. These non-overlapping zones follow that model.
     geist: { body: { x: x + 3, y: y - 35, w: Math.min(37, Math.max(1, w - 3)), h: 33 },
       head: { x: x + 10, y: y - 54, w: Math.max(1, w - 26), h: 19 } },
-    uber: { body: { x: x - 2, y: y - 139, w: w + 4, h: 137 }, head: { x: x + 22, y: y - 202, w: Math.max(1, w - 44), h: 66 } }
+    uber: { body: { x: x - 2, y: y - 139, w: w + 4, h: 137 }, head: { x: x + 22, y: y - 202, w: Math.max(1, w - 44), h: 66 } },
+    sniffer: { body: { x: x + 5, y: y - 111, w: Math.max(1, w - 10), h: 108 }, head: { x: x + 36, y: y - 169, w: 50, h: 58 } }
   };
   const selected = e.type === 7 ? hitboxes.dog
     : e.type === 3 ? hitboxes.grenadier
       : e.type === 4 ? hitboxes.hunter
-        : e.type === 5 || e.type === 6 ? hitboxes.robot
-          : e.type === 9 ? hitboxes.looper
+        : e.type === 5 || e.type === 6 ? hitboxes.turret
+          : e.type === 12 ? hitboxes.shield
+            : e.type === 9 ? hitboxes.looper
             : e.type === 10 ? hitboxes.geist
-              : e.type === 11 ? hitboxes.uber : hitboxes.human;
+              : e.type === 11 ? hitboxes.uber
+              : e.type === 13 ? hitboxes.sniffer : hitboxes.human;
   const special = specialHeadHitbox(e);
   return { body: selected.body, head: special || selected.head };
 }

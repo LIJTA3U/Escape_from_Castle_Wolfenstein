@@ -41,6 +41,43 @@ export function createEnemyProjectileSystem({
       }
 
       const f = dt * 60, impactFloor = b.floorY ?? ground;
+      if (b.type === 'ssATGrenade') {
+        b.fuse -= dt;
+        advanceProjectile(b, dt);
+        if (visualRandom(0, 1) < .72) {
+          addParticles(b.x, b.y, '#9b9581', 2);
+          game.visualFx.push({ kind: 'ssGrenadeSmoke', x: b.x, y: b.y, life: .2, max: .2 });
+        }
+        if (b.fuse <= 0 || b.life <= 0) {
+          const x = Number.isFinite(b.targetX) ? b.targetX : b.x;
+          const y = Number.isFinite(b.targetY) ? b.targetY : impactFloor - 18;
+          b.x = x; b.y = y; b.dead = true;
+          const targetCover = b.targetCover;
+          if (targetCover) {
+            const coverIndex = covers.indexOf(targetCover);
+            if (coverIndex >= 0) covers.splice(coverIndex, 1);
+            if (Array.isArray(game.obstacles)) {
+              const obstacleIndex = game.obstacles.indexOf(targetCover);
+              if (obstacleIndex >= 0) game.obstacles.splice(obstacleIndex, 1);
+            }
+          }
+          const blastRadius = 154;
+          const playerCenterX = player.x + player.w * .5;
+          const playerCenterY = player.y - (player.crouch ? 28 : 42);
+          const sameFloor = Math.abs(getPlayerFloor() - impactFloor) < floorTolerance;
+          const closeToBlast = Math.hypot(playerCenterX - x, playerCenterY - y) <= blastRadius;
+          addParticles(x, y, '#ffb45e', 30); addParticles(x, y, '#b5a58a', 24);
+          addParticles(x, y, '#d94b32', 14);
+          game.visualFx.push({ kind: 'blast', x, y, life: .62, max: .62, radius: blastRadius },
+            { kind: 'coverDebris', x, y, life: .72, max: .72, radius: 60 });
+          game.shake = Math.max(game.shake, 7); game.flash = Math.max(game.flash, .075);
+          game.notice = 'ПРОТИВОТАНКОВАЯ ГРАНАТА УНИЧТОЖИЛА УКРЫТИЕ';
+          tone(58, .32, 'sawtooth', .072);
+          onExplosion({ x, y, floorY: impactFloor, radius: 1000, kind: 'ss-antitank-grenade' });
+          if (sameFloor && closeToBlast && game.damageCooldown <= 0 && player.invuln <= 0) hurt();
+        }
+        continue;
+      }
       if (b.type === 'playergrenade') {
         // Player-thrown grenades bounce and damage enemies, but never collide with their owner.
         b.fuse -= dt; advanceProjectile(b, dt);
@@ -100,6 +137,7 @@ export function createEnemyProjectileSystem({
       }
       if (player.invuln <= 0 && Math.abs(getPlayerFloor() - impactFloor) < floorTolerance && rectHit(box, playerBox)) {
         b.dead = true; hurt();
+        if (b.type === 'shieldRicochet' && b.returnedToPlayer) game.notice = 'РИКОШЕТ ОТ ЩИТА ПОПАЛ В ВАС';
         if (b.type === 'acid') game.hazards.push({ type: 'acid', x: b.x - 20, y: impactFloor - 8,
           w: 44, h: 9, life: 1.7, tick: 0, floorY: impactFloor });
       }

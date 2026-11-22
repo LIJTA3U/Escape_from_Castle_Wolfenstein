@@ -4,6 +4,10 @@ import { WORLD_UPDATE_ORDER, createWorldUpdateSystem } from '../js/modules/world
 import { createEffectsUpdateSystem } from '../js/modules/effects-update-system.js';
 import { createPlayerProjectileSystem } from '../js/modules/player-projectile-system.js';
 import { createGameLifecycle } from '../js/modules/game-lifecycle.js';
+import { sweptRect } from '../js/modules/geometry.js';
+import { advancePlayerProjectile } from '../js/modules/projectile-system.js';
+import { classifyEnemyHit } from '../js/modules/combat-hitboxes.js';
+import { getRailEnemyHits } from '../js/modules/rail-cannon.js';
 
 function createNoopWorldSystems(overrides = {}) {
   return Object.fromEntries(WORLD_UPDATE_ORDER.map(name => [name, overrides[name] || (() => {})]));
@@ -98,6 +102,35 @@ test('player projectile system resolves enemy hit through shared damage callback
   system.update(1 / 60);
   assert.equal(damageCalls, 1);
 });
+
+
+test('airborne player bullets and rail shots can damage enemies when their swept hitboxes intersect', () => {
+  const enemy = { x: 20, y: 590, w: 62, h: 91, type: 0, floorY: 590,
+    hp: 5, hit: 0, fireCooldown: 1, dead: false };
+  const bullet = { x: 0, y: 540, vx: 10, vy: 0, w: 4, h: 4, life: 1,
+    damage: 1, floorY: 442, color: '#fff', kind: 'bullet' };
+  const game = { bullets: [bullet], enemies: [enemy], visualFx: [], score: 0, notice: '' };
+  const system = createPlayerProjectileSystem({
+    game, advanceProjectile: advancePlayerProjectile, sweptRect, traceWorldImpact: () => null,
+    resolveWorldImpact: () => false, getRailEnemyHits: () => [], classifyEnemyHit,
+    damageEnemy(target, amount) { target.hp -= amount; }, detonatePanzerRocket: () => false,
+    canRailPenetrateWorldImpact: () => false, registerRailObstaclePenetration: () => false,
+    filterRailHitsBeforeImpact: hits => hits, registerRailEnemyHit: () => false,
+    addParticles: () => {}
+  });
+
+  system.update(0.1);
+  assert.equal(enemy.hp, 4, 'the actual hitbox intersection wins over a stale upper-platform floor index');
+  assert.equal(game.bullets.length, 0);
+
+  const railProjectile = { kind: 'rail', x: 0, y: 540, vx: 34, vy: 0,
+    previousX: 0, previousY: 540, floorY: 442, railHitEnemies: [], railEnemyHits: 0 };
+  const railHits = getRailEnemyHits({ projectile: railProjectile,
+    sweptBox: sweptRect(0, 540, 70, 540, 2, 2), enemies: [enemy],
+    classifyEnemyHit, floorY: 590 });
+  assert.equal(railHits.length, 1, 'Rail Cannon uses the same geometry-first airborne collision rule');
+});
+
 
 test('game lifecycle enforces valid state transitions and disposes loop and listeners once', () => {
   let state = 'start';

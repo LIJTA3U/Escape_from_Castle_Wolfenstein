@@ -1,4 +1,5 @@
 import { BUILDING_FLOOR_SPACING, BUILDING_DOOR_HEIGHT, BUILDING_DOOR_WIDTH, getBuildingTopY, UPPER_STOREY_CLEARANCE } from './building-geometry.js';
+import { createInteriorLayout, validateInteriorLayout } from './building-interior-layout.js';
 /**
  * Deterministic building blueprints.
  * This module owns architectural geometry and safe local placement points only.
@@ -10,7 +11,9 @@ const ARCHETYPES = Object.freeze({
   1: Object.freeze({ key: 'factory', name: 'Industrial block', width: 930, singleStorey: false }),
   2: Object.freeze({ key: 'checkpoint', name: 'Field post', width: 650, singleStorey: true }),
   3: Object.freeze({ key: 'gothic_chapel', name: 'Gothic chapel', width: 840, singleStorey: false }),
-  4: Object.freeze({ key: 'command_crypt', name: 'Command crypt', width: 1040, singleStorey: false })
+  4: Object.freeze({ key: 'command_crypt', name: 'Command crypt', width: 1040, singleStorey: false }),
+  5: Object.freeze({ key: 'radio_bunker', name: 'Radio relay bunker', width: 780, singleStorey: true }),
+  6: Object.freeze({ key: 'black_sun_keep', name: 'Black Sun Keep', width: 1160, singleStorey: false, storeys: 3 })
 });
 
 const BASE_ROOMS = Object.freeze([
@@ -26,11 +29,23 @@ function copyRooms(rooms) {
 }
 
 function buildRooms(type, width) {
+  if (type === 6) return [
+    { name: 'DUNGEON HALL', floor: 0, x0: 34, x1: 348 }, { name: 'RELIQUARY', floor: 0, x0: 362, x1: 744 }, { name: 'IRON CHAPEL', floor: 0, x0: 758, x1: width - 34 },
+    { name: 'BLOOD GALLERY', floor: 1, x0: 34, x1: 365 }, { name: 'ORGAN LOFT', floor: 1, x0: 380, x1: 760 }, { name: 'GUARD WALK', floor: 1, x0: 775, x1: width - 34 },
+    { name: 'BLACK SUN ARCHIVE', floor: 2, x0: 34, x1: 355 }, { name: 'THRONE CHAMBER', floor: 2, x0: 370, x1: 790 }, { name: 'BELL TOWER', floor: 2, x0: 805, x1: width - 34 }
+  ];
   if (type === 2) {
     return [
       { name: 'H1', floor: 0, x0: 30, x1: 220 },
       { name: 'H2', floor: 0, x0: 225, x1: 430 },
       { name: 'H3', floor: 0, x0: 435, x1: 620 }
+    ];
+  }
+  if (type === 5) {
+    return [
+      { name: 'RADAR BAY', floor: 0, x0: 30, x1: 238 },
+      { name: 'CONTROL ROOM', floor: 0, x0: 244, x1: 505 },
+      { name: 'POWER CELL', floor: 0, x0: 512, x1: width - 28 }
     ];
   }
   if (type === 3) {
@@ -55,10 +70,22 @@ function buildRooms(type, width) {
 }
 
 function buildDoors(type, width) {
+  if (type === 6) return [
+    { x: 34, floor: 0, outer: true, open: false }, { x: 356, floor: 0, open: false }, { x: 752, floor: 0, open: false },
+    { x: 370, floor: 1, open: false }, { x: 770, floor: 1, open: false },
+    { x: 365, floor: 2, open: false }, { x: width - 38, floor: 2, outer: true, open: false }
+  ];
   if (type === 2) {
     return [
       { x: 40, floor: 0, outer: true, open: false },
       { x: 326, floor: 0, open: false },
+      { x: width - 32, floor: 0, outer: true, open: false }
+    ];
+  }
+  if (type === 5) {
+    return [
+      { x: 40, floor: 0, outer: true, open: false },
+      { x: 345, floor: 0, open: false },
       { x: width - 32, floor: 0, outer: true, open: false }
     ];
   }
@@ -91,32 +118,36 @@ function buildDoors(type, width) {
 
 function decorFor(type) {
   if (type === 2) return ['wall_torch', 'painting', 'iron_grille'];
-  if (type === 3) return ['stained_glass', 'stone_column', 'chandelier', 'tapestry', 'candelabra', 'gothic_arch', 'wall_torch'];
-  if (type === 4) return ['stone_column', 'iron_grille', 'painting', 'tapestry', 'candelabra', 'wall_torch', 'gothic_arch'];
+  if (type === 5) return ['signal_lamp', 'radar_console', 'steel_cabinet', 'cable_tray', 'wall_torch'];
+  if (type === 3) return ['gothic_organ', 'strasser_portrait', 'ornate_mirror', 'stained_glass', 'stone_column', 'chandelier', 'tapestry', 'candelabra', 'gothic_arch', 'wall_torch'];
+  if (type === 4) return ['gothic_organ', 'strasser_portrait', 'ornate_mirror', 'stone_column', 'iron_grille', 'painting', 'tapestry', 'candelabra', 'wall_torch', 'gothic_arch'];
+  if (type === 6) return ['gothic_organ', 'strasser_portrait', 'ornate_mirror', 'stained_glass', 'stone_column', 'gothic_arch', 'wall_torch', 'chandelier', 'tapestry'];
   if (type === 1) return ['iron_grille', 'wall_torch', 'painting'];
   return ['wall_torch', 'painting', 'tapestry', 'stone_column'];
 }
 
-/** Returns a blueprint for archetypes 0..4; unknown values safely map to barracks. */
+/** Returns a blueprint for the supported building archetypes 0..6; unknown values safely map to barracks. */
 export function createBuildingBlueprint(id, x, buildingType, ground, random = Math.random) {
   const type = Number.isInteger(buildingType) && ARCHETYPES[buildingType] ? buildingType : 0;
   const archetype = ARCHETYPES[type];
   const width = archetype.width;
   const singleStorey = archetype.singleStorey;
-  const upperFloor = ground - BUILDING_FLOOR_SPACING;
-  const stair = type === 3
+  const storeys = archetype.storeys || (singleStorey ? 1 : 2);
+  const floorYs = Array.from({ length: storeys }, (_, index) => ground - BUILDING_FLOOR_SPACING * index);
+  const upperFloor = floorYs[1] ?? ground - BUILDING_FLOOR_SPACING;
+  const stair = type === 6 ? { offset: 530, start: 440, end: 584 } : type === 3
     ? { offset: 244, start: 172, end: 316 }
     : type === 4
       ? { offset: 365, start: 286, end: 430 }
       : { offset: 164, start: 92, end: 236 };
   // Keep the service ladder in its own wall bay, clear of the outer exit door.
-  const ladderOffset = type === 3 ? width - 158 : type === 4 ? width - 172 : width - 158;
+  const ladderOffset = type === 6 ? width - 118 : type === 3 ? width - 158 : type === 4 ? width - 172 : width - 158;
   const lowerDividers = type === 3 ? [260, 525] : type === 4 ? [320, 685] : [286, 566];
   const upperDividers = type === 3 ? [390] : type === 4 ? [472] : [type === 1 ? 470 : 410];
 
   // Chest and pickup anchors stay inside navigable room spans, away from doorways.
-  const chestSlots = singleStorey
-    ? [{ x: 470, floor: 0, room: 'H3' }]
+  const chestSlots = type === 6 ? [{ x: 575, floor: 2, room: 'THRONE CHAMBER' }] : singleStorey
+    ? [{ x: type === 5 ? 625 : 470, floor: 0, room: type === 5 ? 'POWER CELL' : 'H3' }]
     : type === 3
       ? [{ x: 430, floor: 1, room: 'ORGAN GALLERY' }]
       : type === 4
@@ -131,8 +162,10 @@ export function createBuildingBlueprint(id, x, buildingType, ground, random = Ma
     id,
     x,
     w: width,
-    floorYs: singleStorey ? [ground] : [ground, upperFloor],
-    top: getBuildingTopY(ground, singleStorey ? 0 : 1),
+    floorYs,
+    storeys,
+    top: getBuildingTopY(ground, singleStorey ? 0 : storeys - 1),
+    stairLinks: storeys > 2 ? [{ fromFloor: 0, toFloor: 1, fromX: 512, toX: 585 }, { fromFloor: 1, toFloor: 2, fromX: 618, toX: 680 }] : null,
     stairOffset: stair.offset,
     stairStart: stair.start,
     stairEnd: stair.end,
@@ -149,8 +182,8 @@ export function createBuildingBlueprint(id, x, buildingType, ground, random = Ma
     // Gothic chapels always carry roof gargoyles; other multi-storey buildings use a 49% roll (+40% relative to the 35% baseline).
     roofGargoyleChance,
     roofGargoyles,
-    lowerDividers,
-    upperDividers,
+    lowerDividers: type === 6 ? [356, 752] : lowerDividers,
+    upperDividers: type === 6 ? [370, 770] : upperDividers,
     chestSlots,
     chests: chestSlots.map((slot, index) => ({ ...slot, id: `${id}-chest-${index}`, opened: false })),
     decor: decorFor(type),
@@ -160,9 +193,12 @@ export function createBuildingBlueprint(id, x, buildingType, ground, random = Ma
       stairWidth: stair.end - stair.start,
       ladderOffset,
       floorHeight: singleStorey ? null : BUILDING_FLOOR_SPACING,
+      storeys,
       upperStoreyClearance: singleStorey ? null : UPPER_STOREY_CLEARANCE
     }
   };
+
+  blueprint.interiorLayout = createInteriorLayout(blueprint);
 
   const validation = validateBuildingBlueprint(blueprint);
   if (!validation.valid) {
@@ -173,7 +209,7 @@ export function createBuildingBlueprint(id, x, buildingType, ground, random = Ma
 
 export function chooseBuildingType(random = Math.random) {
   const value = Number(random());
-  return Math.min(4, Math.max(0, Math.floor((Number.isFinite(value) ? value : 0) * 5)));
+  return Math.min(6, Math.max(0, Math.floor((Number.isFinite(value) ? value : 0) * 7)));
 }
 
 /** Useful for offline validation and safe placement assertions. */
@@ -192,7 +228,8 @@ export function validateBuildingBlueprint(blueprint) {
   const { w, x, top, floorYs, geometry } = blueprint;
 
   if (!finite(x) || !finite(w) || w <= 0 || !finite(top)) errors.push('building bounds must be finite and positive');
-  if (!Array.isArray(floorYs) || floorYs.length !== (blueprint.singleStorey ? 1 : 2) || floorYs.some(value => !finite(value))) {
+  const expectedStoreys = blueprint.storeys || (blueprint.singleStorey ? 1 : 2);
+  if (!Array.isArray(floorYs) || floorYs.length !== expectedStoreys || floorYs.some(value => !finite(value))) {
     errors.push('floor list does not match the storey count');
   }
   if (!geometry || !finite(geometry.outerWall) || geometry.outerWall <= 0 ||
@@ -200,9 +237,11 @@ export function validateBuildingBlueprint(blueprint) {
     errors.push('wall and floor slab geometry must be positive');
   }
 
-  if (!blueprint.singleStorey && Array.isArray(floorYs) && floorYs.length === 2) {
-    if (!near(floorYs[1], floorYs[0] - BUILDING_FLOOR_SPACING)) errors.push('upper floor does not use shared floor spacing');
-    if (!near(top, getBuildingTopY(floorYs[0], 1))) errors.push('roof height does not preserve upper-floor clearance');
+  if (!blueprint.singleStorey && Array.isArray(floorYs) && floorYs.length >= 2) {
+    for (let floor = 1; floor < floorYs.length; floor++) {
+      if (!near(floorYs[floor], floorYs[floor - 1] - BUILDING_FLOOR_SPACING)) errors.push(`floor ${floor + 1} does not use shared floor spacing`);
+    }
+    if (!near(top, getBuildingTopY(floorYs[0], floorYs.length - 1))) errors.push('roof height does not preserve upper-floor clearance');
     if (!near(geometry?.floorHeight, BUILDING_FLOOR_SPACING)) errors.push('geometry floor height is inconsistent');
     if (!near(geometry?.upperStoreyClearance, UPPER_STOREY_CLEARANCE)) errors.push('upper-storey clearance is inconsistent');
     for (const key of ['stairStart', 'stairEnd', 'stairOffset', 'ladderOffset']) {
@@ -228,6 +267,9 @@ export function validateBuildingBlueprint(blueprint) {
       errors.push('chest anchor is outside a room or on a missing floor');
     }
   }
+  const interiorValidation = validateInteriorLayout(blueprint, blueprint.interiorLayout);
+  if (!interiorValidation.valid) errors.push(...interiorValidation.errors.map(error => `interior layout: ${error}`));
+
   for (const gargoyle of blueprint.roofGargoyles || []) {
     if (![gargoyle.x, gargoyle.w, gargoyle.h].every(finite) || gargoyle.x < 0 || gargoyle.w <= 0 || gargoyle.x + gargoyle.w > w || gargoyle.h <= 0) {
       errors.push('roof decoration is outside the building');

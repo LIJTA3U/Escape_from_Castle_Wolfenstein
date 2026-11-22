@@ -100,7 +100,7 @@ test('enemy update coordinator passes heard stimuli into the live dog AI before 
   const hiddenBy = () => true;
   const calls = [];
   const runtime = {
-    updateDog: (_enemy, options) => calls.push(options), updateHunter() {}, updateLooper() {},
+    updateDog: (_enemy, options) => calls.push(options), updateHunter() {}, updateSniffer() {}, updateLooper() {},
     updateUberMutant() {}, updateRanged() {}, updateSSKnife() {}
   };
   senses.emitNoise({ x: 440, y: 550, floorY: 590, radius: 700, kind: 'gunshot' });
@@ -140,6 +140,10 @@ test('building windows and the alpine fortress background render through Canvas 
   buildingRenderer.drawBuilding(building);
   const worldRenderer = createWorldRendererSystems({ ctx, game, documentRef: null, ground: 590 });
   worldRenderer.drawCastle(160, 431, 0.9);
+  worldRenderer.drawMountain([[0, 414], [54, 342], [111, 375], [176, 256],
+    [232, 347], [294, 211], [352, 328], [390, 414]], '#778791', 0.018);
   assert.ok(calls.filter(([name]) => name === 'quadraticCurveTo').length > 10, 'arched windows and fortress openings use curved geometry');
   assert.ok(calls.filter(([name]) => name === 'strokeRect').length > 5, 'stone/window detailing is drawn');
+  assert.ok(calls.filter(([name]) => name === 'clip').length > 0, 'mountain rock and snow facets are clipped to the ridge silhouette');
+  assert.ok(calls.filter(([name]) => name === 'stroke').length > 5, 'mountain ridges and geological strata are drawn');
 });

@@ -3,6 +3,8 @@ import { BUILDING_FLOOR_SPACING, BUILDING_DOOR_WIDTH } from './building-geometry
 export function createBuildingUpdateSystem({
   game,
   ground = 590,
+  width = 1280,
+  margin = 16,
   playerBox,
   getBuildingFloorY,
   updateStairTraversal,
@@ -25,13 +27,13 @@ export function createBuildingUpdateSystem({
     // clears the attachment in PlayerUpdateSystem before this phase executes.
     if (player.verticalPlatformId) {
       const lift = obstacles.find(obstacle => obstacle.id === player.verticalPlatformId &&
-        obstacle.type === 'vertical_platform' && !obstacle.dead);
+        (obstacle.type === 'vertical_platform' || obstacle.type === 'fortress_lift' || obstacle.type === 'clockwork_lift') && !obstacle.dead);
       const overlapsLift = lift && player.x + player.w > lift.x + 7 && player.x < lift.x + lift.w - 7;
       if (overlapsLift) {
         player.y = lift.platformY;
         player.onGround = true;
         player.vy = 0;
-        player.floorIndex = lift.platformY < ground - 10 ? 1 : 0;
+        player.floorIndex = Math.max(0, Math.round((ground - lift.platformY) / BUILDING_FLOOR_SPACING));
       } else {
         player.verticalPlatformId = null;
       }
@@ -45,7 +47,7 @@ export function createBuildingUpdateSystem({
         const doorX = building.x + door.x - doorWidth * 0.5;
         const box = playerBox();
         if (doorX < box.x + box.w && doorX + doorWidth > box.x &&
-            Math.abs(player.y - (door.floor ? getBuildingFloorY(ground, 1) : ground)) < 52) {
+            Math.abs(player.y - (building.floorYs?.[door.floor] ?? getBuildingFloorY(ground, door.floor))) < 52) {
           building.x += scroll;
           game.worldSpeed = 0;
           game.notice = 'ДВЕРЬ ЗАКРЫТА · НАЖМИ E';
@@ -58,10 +60,12 @@ export function createBuildingUpdateSystem({
     if (player.climbTargetY !== null && player.climbBuildingId) {
       const ladderBuilding = buildings.find(building => building.id === player.climbBuildingId);
       if (ladderBuilding) {
-        player.x = ladderBuilding.x + ladderBuilding.ladderOffset - player.w * 0.5;
+        const maxX = Math.max(margin, width - player.w - margin);
+        player.x = Math.max(margin, Math.min(maxX, ladderBuilding.x + ladderBuilding.ladderOffset - player.w * 0.5));
       } else {
         player.y = player.climbTargetY;
-        player.floorIndex = player.y < ground - 10 ? 1 : 0;
+        const floors = ladderBuilding?.floorYs || [ground, getBuildingFloorY(ground, 1)];
+        player.floorIndex = floors.reduce((best, value, index) => Math.abs(value - player.y) < Math.abs(floors[best] - player.y) ? index : best, 0);
         player.climbTargetY = null;
         player.climbBuildingId = null;
         player.climbStartY = null;
@@ -88,7 +92,7 @@ export function createBuildingUpdateSystem({
       player.y = ground - lift * (ground - bypass.platformY);
       player.onGround = true;
       player.vy = 0;
-      player.floorIndex = lift > 0.45 ? 1 : 0;
+      player.floorIndex = lift > 0.45 ? Math.max(1, Math.round((ground - player.y) / BUILDING_FLOOR_SPACING)) : 0;
       player.bypassRouteId = bypass.id;
     } else if (player.bypassRouteId && !bypass) {
       player.y = ground;
@@ -109,31 +113,32 @@ export function createBuildingUpdateSystem({
       let landingPlatformId = null;
       for (const building of buildings) {
         if (player.x + player.w > building.x + 24 && player.x < building.x + building.w - 24) {
-          const floorY = building.floorYs[1];
-          if (previousPlayerY <= floorY && player.y >= floorY) landing = Math.min(landing, floorY);
+          for (const floorY of building.floorYs || []) {
+            if (previousPlayerY <= floorY && player.y >= floorY) landing = Math.min(landing, floorY);
+          }
         }
       }
       for (const obstacle of obstacles) {
-        if ((obstacle.type === 'bonus_platform' || obstacle.type === 'vertical_platform') &&
+        if ((obstacle.type === 'bonus_platform' || obstacle.type === 'vertical_platform' || obstacle.type === 'fortress_lift' || obstacle.type === 'clockwork_lift') &&
             player.x + player.w > obstacle.x + 8 && player.x < obstacle.x + obstacle.w - 8 &&
             previousPlayerY <= obstacle.platformY && player.y >= obstacle.platformY &&
             obstacle.platformY < landing) {
           landing = obstacle.platformY;
-          landingPlatformId = obstacle.type === 'vertical_platform' ? obstacle.id : null;
+          landingPlatformId = (obstacle.type === 'vertical_platform' || obstacle.type === 'fortress_lift' || obstacle.type === 'clockwork_lift') ? obstacle.id : null;
         }
       }
       if (player.y >= landing) {
         player.y = landing;
         player.vy = 0;
         player.onGround = true;
-        player.floorIndex = landing < ground - 10 ? 1 : 0;
+        player.floorIndex = Math.max(0, Math.round((ground - landing) / BUILDING_FLOOR_SPACING));
         player.verticalPlatformId = landingPlatformId;
         addParticles(player.x + 20, player.y - 3, '#c3b58e', 5);
       }
     } else if (player.climbTargetY === null && !player.stairBuildingId && player.onGround && player.y < ground - 10) {
       const supported = buildings.some(building => player.x + player.w > building.x + 24 &&
-        player.x < building.x + building.w - 24 && Math.abs(player.y - building.floorYs[1]) < 3) ||
-        obstacles.some(obstacle => (obstacle.type === 'bonus_platform' || obstacle.type === 'bypass_route' || obstacle.type === 'vertical_platform') &&
+        player.x < building.x + building.w - 24 && (building.floorYs || []).some(floorY => Math.abs(player.y - floorY) < 3)) ||
+        obstacles.some(obstacle => (obstacle.type === 'bonus_platform' || obstacle.type === 'bypass_route' || obstacle.type === 'vertical_platform' || obstacle.type === 'fortress_lift' || obstacle.type === 'clockwork_lift') &&
           player.x + player.w > obstacle.x + 8 && player.x < obstacle.x + obstacle.w - 8 &&
           Math.abs(player.y - obstacle.platformY) < 3) || player.stairBuildingId !== null ||
         player.bypassRouteId !== null || !!player.verticalPlatformId;

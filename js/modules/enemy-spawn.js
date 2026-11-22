@@ -11,9 +11,11 @@ export function createEnemySpawnSystem({
   function chooseEnemyType() {
     const d = game.distance;
     if (d > 900 && random() < 0.018) return 10;
+    if (d > 520 && random() < Math.min(0.075, 0.035 + d / 52000)) return 12;
     if (d > 900 && random() < 0.018) return 11;
     if (d > 1500 && random() < Math.min(0.16, 0.035 + d / 26000)) return 9;
     if (d > 1000 && random() < Math.min(0.22, 0.08 + d / 18000)) return 8;
+    if (d > 700 && random() < Math.min(.085, .025 + d / 24000)) return 13;
     const pool = d < 350 ? [0, 0, 0, 1, 2, 3, 7]
       : d < 1100 ? [0, 0, 1, 2, 3, 4, 5, 7]
         : [0, 1, 2, 3, 3, 4, 4, 5, 6, 7, 8, 9];
@@ -21,11 +23,11 @@ export function createEnemySpawnSystem({
   }
 
   function getEnemyDimensions(type) {
-    const dog = type === 7, looper = type === 9, geist = type === 10, uber = type === 11;
+    const dog = type === 7, looper = type === 9, geist = type === 10, uber = type === 11, shield = type === 12, sniffer = type === 13, turret = type === 5 || type === 6;
     return {
-      w: dog ? 70 : looper ? 78 : geist ? 48 : uber ? 112 : type === 8 ? 69 : [0, 1, 2].includes(type) ? 62 : 56,
-      h: dog ? 64 : looper ? 126 : geist ? 54 : uber ? 154 : [0, 1, 2, 8].includes(type) ? 91
-        : enemyTypes[type].kind === 'robot' ? 108 : enemyTypes[type].kind === 'mutant' ? 105 : 86
+      w: dog ? 70 : looper ? 78 : geist ? 48 : uber ? 112 : shield ? 82 : sniffer ? 122 : turret ? (type === 6 ? 118 : 100) : type === 8 ? 69 : [0, 1, 2].includes(type) ? 62 : 56,
+      h: dog ? 64 : looper ? 126 : geist ? 54 : uber ? 154 : shield ? 126 : sniffer ? 170 : turret ? (type === 6 ? 110 : 92) : [0, 1, 2, 8].includes(type) ? 91
+        : enemyTypes[type].kind === 'mutant' ? 105 : 86
     };
   }
 
@@ -40,10 +42,12 @@ export function createEnemySpawnSystem({
     const { buildingId, floorY, room } = getRoomPlacementContext(meta);
     const dimensions = getEnemyDimensions(type);
     // Keep the original 28px legacy anchor for existing archetypes; Geist uses its true center.
-    const centerOffset = type === 10 ? dimensions.w * .5 : 28;
-    const minGap = buildingId ? 80 : 112;
+    const turret = type === 5 || type === 6;
+    const centerOffset = type === 10 || turret || type === 13 ? dimensions.w * .5 : 28;
+    const minGap = turret || type === 13 ? dimensions.w + 20 : buildingId ? 80 : 112;
+    const floorIndex = room?.floorYs ? room.floorYs.reduce((best, value, index) => Math.abs(value - floorY) < Math.abs(room.floorYs[best] - floorY) ? index : best, 0) : (floorY < ground - 10 ? 1 : 0);
     const insideDoor = candidate => !!room && (room.doors || []).some(door =>
-      door.floor === (floorY < ground - 10 ? 1 : 0)
+      door.floor === floorIndex
       && Math.abs(candidate + centerOffset - (room.x + door.x)) < 52);
     const occupiedAt = candidate => insideDoor(candidate) || game.enemies.some(enemy => !enemy.dead
       && enemy.buildingId === buildingId && Math.abs((enemy.floorY ?? ground) - floorY) < 58
@@ -83,8 +87,9 @@ export function createEnemySpawnSystem({
   function canPlaceGeistPartner(x, partnerX, meta = {}) {
     const { buildingId, floorY, room } = getRoomPlacementContext(meta);
     const center = candidate => candidate + 24;
+    const floorIndex = room?.floorYs ? room.floorYs.reduce((best, value, index) => Math.abs(value - floorY) < Math.abs(room.floorYs[best] - floorY) ? index : best, 0) : (floorY < ground - 10 ? 1 : 0);
     const insideDoor = candidate => !!room && (room.doors || []).some(door =>
-      door.floor === (floorY < ground - 10 ? 1 : 0)
+      door.floor === floorIndex
       && Math.abs(center(candidate) - (room.x + door.x)) < 52);
     if (insideDoor(partnerX)) return false;
     if (room && (partnerX < room.x + 32 || partnerX > room.x + room.w - 90)) return false;
@@ -107,15 +112,17 @@ export function createEnemySpawnSystem({
   }
 
   function createEnemyRecord(x, type, meta = {}) {
-    const dog = type === 7, looper = type === 9, geist = type === 10, uber = type === 11;
-    const { floorY, buildingId } = getRoomPlacementContext(meta);
+    const dog = type === 7, looper = type === 9, geist = type === 10, uber = type === 11, shield = type === 12, sniffer = type === 13, turret = type === 5 || type === 6;
+    const { floorY, buildingId, room } = getRoomPlacementContext(meta);
     const dimensions = getEnemyDimensions(type);
-    const size = type === 6 ? 1.15 : type === 3 ? 1.08 : looper ? 1.12
-      : geist ? GEIST_SCALE : uber ? 1.42 : 1;
+    const floorYs = room?.floorYs || [ground];
+    const floorIndex = Number.isInteger(meta.floorIndex) ? meta.floorIndex : floorYs.reduce((best, value, index) => Math.abs(value - floorY) < Math.abs(floorYs[best] - floorY) ? index : best, 0);
+    const size = type === 3 ? 1.08 : looper ? 1.12
+      : geist ? GEIST_SCALE : uber ? 1.42 : sniffer ? 1.02 : 1;
     return {
       x, y: floorY, floorY,
       w: dimensions.w, h: dimensions.h,
-      type, hp: enemyTypes[type].hp, maxHp: enemyTypes[type].hp,
+      type, floorIndex, hp: enemyTypes[type].hp, maxHp: enemyTypes[type].hp,
       aim: 0, fireCooldown: rand(0.25, 0.95), stun: 0, dead: false, hit: 0,
       runPhase: rand(0, 6), walkBlend: 0, attackPending: false, attackTimer: 0,
       attackPhase: rand(0, 6), meleeWindup: 0, meleeCooldown: rand(0.4, 1.1), size,
@@ -127,7 +134,11 @@ export function createEnemySpawnSystem({
       dogLatch: 0, dogBite: 0, uberRage: false, uberKnifeCooldown: 0,
       uberBurstCount: 0, uberApproach: false, uberOverheadTimer: 0,
       uberOverheadHit: false, uberDeathDrops: false,
-      ...(dog ? { facing: -1 } : {})
+      ...(sniffer ? { snifferState: 'sniff', sniffPhase: rand(0, 6), sniffFacing: -1, sniffWindup: 0, sniffCooldown: rand(.45, .95), sniffRecover: 0, sniffVariant: null, dynamiteVariant: random() < .14, dynamiteFusing: false, dynamiteFuse: 0 } : {}),
+      ...(type === 4 ? { meleeVariant: null, meleeWindup: 0, meleeCooldown: rand(.3, .9), meleeAnim: 0, meleeRecover: 0, meleeImpact: 0 } : {}),
+      ...(dog ? { facing: -1 } : {}),
+      ...(turret ? { turretFacing: -1, turretAimAngle: 0, turretRecoil: 0, turretShotFlash: 0, turretCharge: 0 } : {}),
+      ...(shield ? { lookDir: -1, shieldFacingVisual: -1, shieldVisualScale: 0.8, shieldFlash: 0, shieldTurnTimer: 0, shieldPendingDirection: null, shieldTurning: false, shieldShotPhase: 0 } : {})
     };
   }
 
@@ -170,7 +181,7 @@ export function createEnemySpawnSystem({
     const uber = type === 11;
     if (uber && game.enemies.some(enemy => enemy.type === 11 && !enemy.dead)) return null;
     const buildingId = meta.buildingId ?? null;
-    if (buildingId && game.enemies.filter(enemy => !enemy.dead && enemy.buildingId === buildingId).length >= 6) return null;
+    if (buildingId && !meta.ignoreCap && game.enemies.filter(enemy => !enemy.dead && enemy.buildingId === buildingId).length >= 6) return null;
 
     const x = resolveSpawnX(offset, type, meta);
     if (x == null) return null;

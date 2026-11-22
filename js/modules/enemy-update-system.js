@@ -1,6 +1,10 @@
 import { advanceEnemyStatus } from './enemy-status-system.js';
 import { createDogAISystem, DOG_AI_CONFIG } from './dog-ai.js';
 import { createDogPackSystem } from './dog-pack-system.js';
+import { updateShieldFacing } from './shield-soldier.js';
+import { isPlayerInsideEnemyBuilding, updateEnemyOffscreenLifecycle } from './enemy-lifecycle.js';
+import { findPlayerCover, isCoveredFromEnemy } from './cover-system.js';
+import { assignSSSquadRoles, getSSFlankTargetX } from './ss-squad-system.js';
 
 /** Per-enemy simulation coordinator; decisions and attack rules live in dedicated systems. */
 export function createEnemyUpdateSystem({
@@ -24,7 +28,7 @@ export function createEnemyUpdateSystem({
 } = {}) {
   const requiredCollections = ['enemies', 'buildings', 'covers', 'obstacles', 'enemyBullets', 'visualFx'];
   const requiredAttackMethods = [
-    'updateDog', 'updateHunter', 'updateLooper', 'updateUberMutant', 'updateRanged', 'updateSSKnife'
+    'updateDog', 'updateHunter', 'updateSniffer', 'updateLooper', 'updateUberMutant', 'updateRanged', 'updateSSKnife'
   ];
   if (!game || !game.player || requiredCollections.some(name => !Array.isArray(game[name])) ||
       !Array.isArray(enemyTypes) || typeof aiSystem?.update !== 'function' ||
@@ -53,7 +57,8 @@ export function createEnemyUpdateSystem({
     const state = { meleeCooldown: game.meleeCooldown, notice: game.notice };
     const damageCooldown = game.damageCooldown;
     const hiddenByEnemy = enemy => hiddenBy(enemy, pb);
-    dogPerceptionSystem?.update(dt, player, { scroll, floorY: player.climbTargetY != null || player.stairBuildingId || player.floorIndex === 1 ? player.y : ground });
+    dogPerceptionSystem?.update(dt, player, { scroll, floorY: player.climbTargetY != null || player.stairBuildingId || (player.floorIndex || 0) > 0 ? player.y : ground });
+    const ssRoles = assignSSSquadRoles(enemies);
     const dogRoles = dogPackSystem.coordinate(enemies, player, {
       canSee: enemy => Math.abs((enemy.floorY ?? ground) - player.y) < 72 &&
         Math.abs((enemy.x + enemy.w * 0.5) - (player.x + player.w * 0.5)) < DOG_AI_CONFIG.sightRange &&
@@ -133,6 +138,13 @@ export function createEnemyUpdateSystem({
           dt, player, hidden: hiddenBeforeDecision, damageCooldown, state
         });
       }
+      if (enemy.type === 13) {
+        const snifferAI = aiSystem.update(enemy, { dt, player, playerBox: pb, buildings });
+        attackRuntime.updateSniffer(enemy, {
+          dt, player, hidden: hiddenBeforeDecision || snifferAI.hidden, sameLevel: snifferAI.sameLevel,
+          damageCooldown, state, visualFx
+        });
+      }
       if (enemy.type === 9) {
         attackRuntime.updateLooper(enemy, {
           dt, player, hidden: hiddenBeforeDecision, damageCooldown, enemyBullets, state
@@ -140,11 +152,15 @@ export function createEnemyUpdateSystem({
       }
 
       clampToBuilding(enemy, buildings, ground);
-      if (enemy.x + enemy.w < 0) enemy.dead = true;
+      const playerInsideHome = isPlayerInsideEnemyBuilding(enemy, player, pb, buildings, ground);
+      if (updateEnemyOffscreenLifecycle(enemy, { dt, playerInsideHome })) enemy.dead = true;
       if (enemy.dead) continue;
 
       if (!ai) ai = aiSystem.update(enemy, { dt, player, playerBox: pb, buildings });
       const { dx, sameLevel } = ai;
+      if (enemy.type === 8) {
+        updateSSSquadBehavior(enemy, ssRoles.get(enemy), { dt, ai, dx, sameLevel, player, pb, covers, enemyBullets, visualFx, state });
+      }
       if (enemy.type === 11) {
         attackRuntime.updateUberMutant(enemy, {
           dt, player, hidden: ai.hidden, damageCooldown, dx, sameLevel,
@@ -157,19 +173,33 @@ export function createEnemyUpdateSystem({
         player,
         buildings,
         ground,
-        targetX: enemy.type === 7 && enemy.dogAlerted ? enemy.dogLastSeenX : null,
-        targetFloorY: enemy.type === 7 && enemy.dogAlerted ? enemy.dogLastSeenY : null,
+        targetX: enemy.type === 7 && enemy.dogAlerted ? enemy.dogLastSeenX
+          : enemy.type === 8 && enemy.ssRole === 'flanker' && enemy.ssSquadAlerted ? enemy.ssFlankTargetX : null,
+        targetFloorY: enemy.type === 7 && enemy.dogAlerted ? enemy.dogLastSeenY
+          : enemy.type === 8 && enemy.ssRole === 'flanker' && enemy.ssSquadAlerted ? (player.floorIndex > 0 ? player.y : ground) : null,
         onDoorOpened: (room, door) => {
-          state.notice = 'БОЕЦ СС ОТКРЫВАЕТ ДВЕРЬ';
+          state.notice = enemy.type === 8 ? 'БОЕЦ СС ОТКРЫВАЕТ ДВЕРЬ' : 'СОЛДАТ ОТКРЫВАЕТ ДВЕРЬ';
           visualFx.push({ kind: 'doorDust', x: room.x + door.x, y: enemy.floorY - 28, life: .24, max: .24 });
         },
         playDoorSound: () => game.playDoorSound?.()
       });
       clampToBuilding(enemy, buildings, ground);
 
+      if (enemy.type === 12) updateShieldFacing(enemy, pb.x + pb.w * 0.5, dt);
+      if (enemy.type === 5 || enemy.type === 6) {
+        const targetX = pb.x + pb.w * 0.5;
+        const targetY = pb.y + pb.h * 0.5;
+        const centerX = enemy.x + enemy.w * 0.5;
+        enemy.turretFacing = Math.sign(targetX - centerX) || enemy.turretFacing || -1;
+        enemy.turretBob = Math.sin((game.gameClock || 0) * 3.2 + (enemy.attackPhase || 0)) * .8;
+        const muzzleY = enemy.y - (enemy.type === 6 ? 64 : 58);
+        const desiredAngle = Math.atan2(targetY - muzzleY, Math.max(1, Math.abs(targetX - centerX)));
+        const clampedAngle = Math.max(-0.42, Math.min(0.42, desiredAngle));
+        enemy.turretAimAngle += (clampedAngle - (enemy.turretAimAngle || 0)) * Math.min(1, dt * 8);
+      }
       const hidden = hiddenByEnemy(enemy);
       const enemyRange = enemyTypes[enemy.type].range;
-      const visible = enemy.type !== 7 && enemy.type !== 9 && enemy.type !== 11 &&
+      const visible = enemy.type !== 7 && enemy.type !== 9 && enemy.type !== 11 && enemy.type !== 13 &&
         sameLevel && Math.abs(dx) > 40 && Math.abs(dx) < enemyRange && !hidden;
       attackRuntime.updateRanged(enemy, {
         dt, visible, dx, enemyType: enemyTypes[enemy.type]
@@ -205,20 +235,140 @@ export function createEnemyUpdateSystem({
   }
 
   return Object.freeze({ update });
+
+
+  function updateSSSquadBehavior(enemy, team, { dt, ai, dx, sameLevel, player, pb, covers, enemyBullets, visualFx, state }) {
+    if (!enemy || enemy.dead || enemy.stun > 0) return;
+    const playerCenter = player.x + player.w * .5;
+    const enemyCenter = enemy.x + enemy.w * .5;
+    const hidden = !!ai.hidden;
+    const visible = sameLevel && !hidden && Math.abs(dx) < (enemyTypes[8]?.range ?? 760);
+    const members = team?.members ?? [enemy];
+    enemy.ssRole = team?.role ?? 'commander-suppressor';
+
+    enemy.ssCoverGrenadeCooldown = Math.max(0, (enemy.ssCoverGrenadeCooldown || 0) - dt);
+    enemy.ssSignalPulse = Math.max(0, (enemy.ssSignalPulse || 0) - dt);
+    enemy.ssSquadAlertTimer = Math.max(0, (enemy.ssSquadAlertTimer || 0) - dt);
+    if (visible) {
+      const firstSignal = !members.some(member => member.ssSquadAlerted && member.ssSquadAlertTimer > 0);
+      for (const member of members) {
+        member.alerted = true;
+        member.ssSquadAlerted = true;
+        member.ssSquadAlertTimer = Math.max(member.ssSquadAlertTimer || 0, 5.5);
+        member.ssSawPlayer = true;
+        member.ssLastSeenX = playerCenter;
+        member.ssLastSeenFloor = player.floorIndex || 0;
+      }
+      if (firstSignal) {
+        const commander = team?.commander ?? enemy;
+        commander.ssSignalPulse = .62;
+        visualFx.push({ kind: 'ssSquadSignal', x: commander.x + commander.w * .5, y: commander.y - commander.h - 12, life: .52, max: .52 });
+        tone(290, .075, 'square', .024);
+        state.notice = 'БОЙЦЫ СС: КОМАНДНАЯ КООРДИНАЦИЯ';
+      }
+    } else {
+      enemy.ssSquadAlerted = (enemy.ssSquadAlertTimer || 0) > 0;
+    }
+
+    const playerCover = player.crouch ? findPlayerCover(player, covers) : null;
+    const behindCover = !!playerCover && sameLevel && isCoveredFromEnemy(player, covers, enemyCenter, {
+      peeking: !!player.peekState?.active, groundY: ground
+    });
+
+    // The commander-suppressor announces the anti-armour grenade after seeing
+    // the player enter cover. The full eight-second tell gives time to relocate.
+    let grenadeWindupStartedThisTick = false;
+    if (enemy.ssRole === 'commander-suppressor' && behindCover && enemy.ssSawPlayer &&
+        !(enemy.ssCoverGrenadeTimer > 0) && enemy.ssCoverGrenadeCooldown <= 0) {
+      enemy.ssCoverGrenadeTarget = playerCover;
+      enemy.ssCoverGrenadeTimer = 8;
+      grenadeWindupStartedThisTick = true;
+      enemy.ssSawPlayer = false;
+      enemy.ssCoverGrenadeState = 'windup';
+      visualFx.push({ kind: 'ssGrenadeTell', x: enemyCenter, y: enemy.y - 92, life: .5, max: .5 });
+      addParticles(enemyCenter, enemy.y - 72, '#d6a04c', 7);
+      tone(430, .08, 'square', .032);
+      state.notice = 'БОЕЦ СС ГОТОВИТ ПРОТИВОТАНКОВУЮ ГРАНАТУ · 8 СЕК';
+    }
+
+    if (enemy.ssCoverGrenadeTimer > 0) {
+      const targetCover = enemy.ssCoverGrenadeTarget;
+      if (!targetCover || !covers.includes(targetCover)) {
+        enemy.ssCoverGrenadeTimer = 0;
+        enemy.ssCoverGrenadeTarget = null;
+        enemy.ssCoverGrenadeState = '';
+      } else {
+        if (!grenadeWindupStartedThisTick) {
+          enemy.ssCoverGrenadeTimer = Math.max(0, enemy.ssCoverGrenadeTimer - dt);
+        }
+        if (enemy.ssCoverGrenadeTimer <= 0) {
+          const targetX = targetCover.x + targetCover.w * .5;
+          const targetY = ground - targetCover.h * .52;
+          const startX = enemyCenter;
+          const startY = enemy.y - 78;
+          const travelTime = Math.max(.5, Math.min(1.15, Math.abs(targetX - startX) / 520));
+          const frames = travelTime * 60;
+          const gravity = .19;
+          const deltaX = targetX - startX;
+          const deltaY = targetY - startY;
+          enemyBullets.push({ type: 'ssATGrenade', x: startX, y: startY,
+            vx: deltaX / frames, vy: (deltaY - .5 * gravity * frames * frames) / frames,
+            gravity, r: 10, life: travelTime + .25, fuse: travelTime,
+            targetX, targetY, targetCover, floorY: ground, launched: true });
+          enemy.ssCoverGrenadeState = 'thrown';
+          enemy.ssCoverGrenadeTarget = null;
+          enemy.ssCoverGrenadeCooldown = 17;
+          visualFx.push({ kind: 'ssGrenadeLaunch', x: startX, y: startY, life: .34, max: .34 });
+          addParticles(startX, startY, '#b4aa8c', 7);
+          tone(180, .12, 'sawtooth', .035);
+          state.notice = 'БОЕЦ СС БРОСИЛ ПРОТИВОТАНКОВУЮ ГРАНАТУ!';
+        }
+      }
+    }
+
+    // A second fighter peels toward the near edge of the player's cover while
+    // the commander-suppressor maintains pressure with a faster firing cadence.
+    enemy.ssSuppressing = enemy.ssRole !== 'flanker' && visible && Math.abs(dx) > 125;
+    if (enemy.ssRole === 'flanker' && enemy.ssSquadAlerted && enemy.stun <= 0) {
+      const coverTarget = playerCover && behindCover ? playerCover : null;
+      enemy.ssFlankTargetX = getSSFlankTargetX(enemy, player, coverTarget);
+      if (!enemy.buildingId && sameLevel && !enemy.attackPending && Math.abs(dx) > 115) {
+        const delta = enemy.ssFlankTargetX - enemyCenter;
+        if (Math.abs(delta) > 18) {
+          enemy.x += Math.sign(delta) * Math.min(Math.abs(delta), 76 * dt);
+          enemy.runPhase = (enemy.runPhase || 0) + dt * 5.2;
+          enemy.walkBlend = Math.min(1, (enemy.walkBlend || 0) + dt * 2.5);
+        }
+      }
+    }
+  }
 }
 
-function clampToBuilding(enemy, buildings, ground) {
+export function clampEnemyToBuildingFloor(enemy, buildings, ground = 590) {
   if (!enemy.buildingId) return;
   const home = buildings.find(building => building.id === enemy.buildingId);
   if (!home) return;
   const margin = 34;
   enemy.x = Math.max(home.x + margin, Math.min(home.x + home.w - enemy.w - margin, enemy.x));
-  // Stair transitions use a real interpolated floor coordinate; do not snap
-  // them back to either storey while the actor is on the stair run.
+  // Preserve all storeys, not just ground and first floor. During a stair run,
+  // the actor switches its logical floor at the midpoint of the interpolation.
+  const maxFloor = Math.max(0, (home.floorYs?.length || 1) - 1);
+  let floorIndex = Number.isInteger(enemy.floorIndex) ? enemy.floorIndex : 0;
   if (enemy.buildingNavTransition) {
-    enemy.y = enemy.floorY;
+    const transition = enemy.buildingNavTransition;
+    const progress = transition.duration > 0 ? transition.time / transition.duration : 1;
+    floorIndex = progress < .5 ? transition.fromFloor : transition.toFloor;
+  }
+  floorIndex = Math.max(0, Math.min(maxFloor, floorIndex));
+  enemy.floorIndex = floorIndex;
+  enemy.navFloor = floorIndex;
+  if (enemy.buildingNavTransition) {
+    enemy.floorY = enemy.y = enemy.floorY;
     return;
   }
-  enemy.floorY = home.floorYs[enemy.floorY < ground - 10 ? 1 : 0] ?? ground;
+  enemy.floorY = home.floorYs?.[floorIndex] ?? ground;
   enemy.y = enemy.floorY;
 }
+
+// Backward-compatible local alias used by the update loop.
+const clampToBuilding = clampEnemyToBuildingFloor;

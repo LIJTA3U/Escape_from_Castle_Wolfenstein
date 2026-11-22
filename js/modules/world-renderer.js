@@ -22,9 +22,14 @@ export function createWorldRenderer({ ctx, game, world, buildings, player, weapo
       // Height-aware contact shadows preserve the existing depth cues for actors and scenery.
       for (const obstacle of obstacles) if (obstacle.x > -100 && obstacle.x < W + 100) world.drawDynamicShadow(obstacle.x, GROUND, obstacle.w, obstacle.h * .12, .2);
       for (const cover of covers) if (cover.x > -100 && cover.x < W + 100) world.drawDynamicShadow(cover.x, GROUND, cover.w, cover.h * .15, .22);
-      for (const enemy of currentEnemies) if (enemy.x > -120 && enemy.x < W + 120) world.drawDynamicShadow(enemy.x, enemy.type === 10 ? enemy.y + 38 : (enemy.floorY ?? GROUND), enemy.w, Math.max(0, (enemy.floorY ?? GROUND) - enemy.y), enemy.type === 7 ? .42 : enemy.type === 10 ? .10 : .30);
+      for (const enemy of currentEnemies) if (enemy.x > -120 && enemy.x < W + 120) {
+        const baseY = enemy.type === 10 ? enemy.y + 38 : (enemy.floorY ?? GROUND);
+        const altitude = Math.max(0, baseY - enemy.y);
+        if (enemy.type === 13) world.drawSnifferShadow(enemy.x, baseY, enemy.w, altitude, enemy.sniffPhase || 0, enemy.snifferState || 'sniff', .54);
+        else world.drawDynamicShadow(enemy.x, baseY, enemy.w, altitude, enemy.type === 7 ? .42 : enemy.type === 10 ? .10 : .30);
+      }
       const playerFloor = currentPlayer.climbTargetY != null || currentPlayer.stairBuildingId ? currentPlayer.y
-        : currentPlayer.floorIndex === 1 ? GROUND - BUILDING_FLOOR_SPACING : GROUND;
+        : GROUND - Math.max(0, Number(currentPlayer.floorIndex) || 0) * BUILDING_FLOOR_SPACING;
       world.drawDynamicShadow(currentPlayer.x, playerFloor, currentPlayer.w, Math.max(0, playerFloor - currentPlayer.y), .38);
       for (const obstacle of obstacles) if (obstacle.x > -120 && obstacle.x < W + 120) environment.drawObstacle(obstacle);
       for (const cover of covers) if (cover.x > -120 && cover.x < W + 120) environment.drawCover(cover);

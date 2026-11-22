@@ -1,3 +1,5 @@
+import { isShieldFrontSource } from './shield-soldier.js';
+
 /** Pure radial blast target selection; damage and death rewards are delegated to their systems. */
 export function collectBlastTargets(enemies, center, {
   radius,
@@ -47,7 +49,12 @@ export function createExplosionSystem({ getEnemies, damageEnemy, addParticles })
       particleCount = 8,
       ...selection
     } = options;
-    const targets = collectBlastTargets(getEnemies(), center, selection);
+    const worldBlocked = selection.isBlocked || (() => false);
+    const targets = collectBlastTargets(getEnemies(), center, {
+      ...selection,
+      isBlocked: (ax, ay, bx, by, enemy) => worldBlocked(ax, ay, bx, by, enemy) ||
+        isShieldFrontSource(enemy, center.x)
+    });
     for (const hit of targets) {
       const amount = typeof damageForTarget === 'function'
         ? damageForTarget(hit)
