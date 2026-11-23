@@ -28,17 +28,17 @@ export function createWorldCollisionSystem({ game, ground = 590, pointBlockedByC
     return false;
   }
 
-  function pointBlockedByBuildingGeometry(x, y) {
+  function pointBlockedByBuildingGeometry(x, y, halfWidth = 0, halfHeight = 0) {
     for (const building of game.buildings) {
       const top = building.top ?? ground - 250, upper = building.floorYs?.[1];
       if (y < top || y > ground) continue;
       const wall = building.geometry?.outerWall ?? 28;
       // Match the visible horizontal roof slab; projectiles and sight rays cannot pass through it.
-      const insideRoofSpan = x >= building.x + 16 && x <= building.x + building.w - 16;
-      if (insideRoofSpan && y >= top + 18 && y <= top + 30) return true;
+      const insideRoofSpan = x + halfWidth >= building.x + 16 && x - halfWidth <= building.x + building.w - 16;
+      if (insideRoofSpan && y + halfHeight >= top + 18 && y - halfHeight <= top + 30) return true;
       if (y >= top + 8) {
-        const atLeftWall = x >= building.x && x <= building.x + wall;
-        const atRightWall = x >= building.x + building.w - wall && x <= building.x + building.w;
+        const atLeftWall = x + halfWidth >= building.x && x - halfWidth <= building.x + wall;
+        const atRightWall = x + halfWidth >= building.x + building.w - wall && x - halfWidth <= building.x + building.w;
         if (atLeftWall || atRightWall) {
           const inOpenOuterDoor = (building.doors || []).some(door => door.outer && door.open
             && y >= (building.floorYs?.[door.floor] ?? ground - BUILDING_FLOOR_SPACING * door.floor) - (door.height ?? BUILDING_DOOR_HEIGHT)
@@ -50,7 +50,14 @@ export function createWorldCollisionSystem({ game, ground = 590, pointBlockedByC
       if (upper != null) {
         for (let floor = 1; floor < (building.floorYs?.length || 2); floor++) {
           const floorY = building.floorYs[floor];
-          if (x >= building.x + 26 && x <= building.x + building.w - 26 && y >= floorY && y <= floorY + 12) return true;
+          // Black Sun Keep renders a 13px deck plus a 6px underside; the
+          // other multi-storey shells use a 12px deck plus a 5px lintel.
+          const sideInset = building.buildingType === 6 ? 18 : 26;
+          const slabThickness = building.buildingType === 6 ? 19 : 17;
+          const overlapsSlabX = x + halfWidth >= building.x + sideInset
+            && x - halfWidth <= building.x + building.w - sideInset;
+          const overlapsSlabY = y + halfHeight >= floorY && y - halfHeight <= floorY + slabThickness;
+          if (overlapsSlabX && overlapsSlabY) return true;
         }
         for (let floor = 0; floor < (building.floorYs?.length || 2) - 1; floor++) {
           const slabY = building.floorYs[floor + 1];
@@ -85,7 +92,7 @@ export function createWorldCollisionSystem({ game, ground = 590, pointBlockedByC
       });
       if (obstacle) return { x, y, kind: 'obstacle', object: obstacle };
       if (pointBlockedByClosedDoor(x, y, floorY)) return { x, y, kind: 'door', object: null };
-      if (pointBlockedByBuildingGeometry(x, y)) return { x, y, kind: 'building', object: null };
+      if (pointBlockedByBuildingGeometry(x, y, halfWidth, halfHeight)) return { x, y, kind: 'building', object: null };
     }
     return null;
   }

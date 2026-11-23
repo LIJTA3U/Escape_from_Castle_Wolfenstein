@@ -136,7 +136,7 @@ export function createPlayerUpdateSystem({
       player.reloadAnim = player.reloadTimer / .82;
       if (player.reloadTimer === 0 && player.reloadTarget === game.weaponIndex) {
         const weapon = game.weapons[game.weaponIndex];
-        weapon.ammo = weapon.mag;
+        weapon.ammo = Math.min(weapon.mag, Number.isFinite(weapon.maxAmmo) ? Math.max(0, weapon.maxAmmo) : weapon.mag);
         game.notice = 'МАГАЗИН ГОТОВ';
         onReloadComplete();
       }

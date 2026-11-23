@@ -87,6 +87,14 @@ function drawCover(c){const y=GROUND-c.h;ctx.save();
   ctx.fillStyle='#131c20';ctx.beginPath();ctx.moveTo(c.x+34,GROUND);ctx.lineTo(c.x+34,y+57);ctx.quadraticCurveTo(c.x+c.w/2,y+6,c.x+c.w-34,y+57);ctx.lineTo(c.x+c.w-34,GROUND);ctx.closePath();ctx.fill();
   ctx.strokeStyle='#8d958b';ctx.lineWidth=2;for(let gx=c.x+45;gx<c.x+c.w-36;gx+=13){ctx.beginPath();ctx.moveTo(gx,y+75);ctx.lineTo(gx,GROUND-3);ctx.stroke();}
   ctx.strokeStyle='#b58c4c';ctx.beginPath();ctx.moveTo(c.x+38,y+116);ctx.lineTo(c.x+c.w-38,y+116);ctx.stroke();
+ }else if(c.armouredWreck){
+  // Overturned armoured half-track: a tall, broad wreck that is solid cover.
+  ctx.fillStyle='#202b2c';ctx.beginPath();ctx.moveTo(c.x+5,GROUND-18);ctx.lineTo(c.x+12,y+30);ctx.lineTo(c.x+35,y+7);ctx.lineTo(c.x+c.w-27,y+4);ctx.lineTo(c.x+c.w-6,y+34);ctx.lineTo(c.x+c.w-2,GROUND-18);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#536257';ctx.beginPath();ctx.moveTo(c.x+13,GROUND-21);ctx.lineTo(c.x+24,y+31);ctx.lineTo(c.x+42,y+15);ctx.lineTo(c.x+c.w-38,y+11);ctx.lineTo(c.x+c.w-15,y+39);ctx.lineTo(c.x+c.w-12,GROUND-21);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#303b3e';ctx.fillRect(c.x+38,y+25,c.w-75,33);ctx.fillStyle='#7a8478';ctx.fillRect(c.x+28,y+18,c.w-56,7);
+  ctx.strokeStyle='#9a9c88';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(c.x+20,y+54);ctx.lineTo(c.x+50,y+32);ctx.lineTo(c.x+70,y+57);ctx.moveTo(c.x+c.w-20,y+52);ctx.lineTo(c.x+c.w-48,y+29);ctx.lineTo(c.x+c.w-69,y+56);ctx.stroke();
+  ctx.fillStyle='#171f20';for(let wheel=0;wheel<5;wheel++){ctx.beginPath();ctx.arc(c.x+23+wheel*29,GROUND-13,9,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#899184';ctx.lineWidth=2;ctx.stroke();}
+  ctx.fillStyle='#a05b37';ctx.fillRect(c.x+73,y+17,15,5);
  }else if(c.bunker){ctx.fillStyle='#59625b';ctx.fillRect(c.x,y+13,c.w,c.h-13);ctx.fillStyle='#737e72';ctx.beginPath();ctx.moveTo(c.x-8,y+17);ctx.lineTo(c.x+8,y+5);ctx.lineTo(c.x+c.w-8,y+5);ctx.lineTo(c.x+c.w+8,y+17);ctx.closePath();ctx.fill();ctx.fillStyle='#171f20';ctx.fillRect(c.x+12,y+25,c.w-24,24);ctx.fillStyle='#a1a18c';ctx.fillRect(c.x+4,y+13,c.w-8,4);ctx.fillStyle='#3d4742';ctx.fillRect(c.x+15,GROUND-9,c.w-30,9);ctx.fillStyle='#202a27';ctx.fillRect(c.x+12,y+22,c.w-24,3);ctx.fillRect(c.x+12,y+48,c.w-24,3);}
  else if(c.bush){
   // A tall, irregular hedge of overlapping leaf masses; no box frame or rectangular backing.
@@ -99,7 +107,7 @@ function drawCover(c){const y=GROUND-c.h;ctx.save();
   ctx.strokeStyle='#87956a';ctx.lineWidth=1.5;ctx.globalAlpha=.7;for(let i=0;i<5;i++){ctx.beginPath();ctx.moveTo(c.x+12+i*17,GROUND-8);ctx.quadraticCurveTo(c.x+7+i*17,GROUND-25,c.x+15+i*17,GROUND-39);ctx.stroke();}ctx.globalAlpha=1;
  }
  else{ctx.fillStyle=c.high?'#58636a':'#75684f';ctx.fillRect(c.x,y,c.w,c.h);ctx.fillStyle=c.high?'#879197':'#a28d68';ctx.fillRect(c.x,y,c.w,7);ctx.fillStyle='#303a3e';for(let xx=c.x+12;xx<c.x+c.w-5;xx+=25)ctx.fillRect(xx,y+14,4,c.h-18);}
- if(!c.bush&&!c.bunker&&!c.type){ctx.strokeStyle='#a9b0ab';ctx.globalAlpha=.16;ctx.beginPath();ctx.moveTo(c.x+4,y+1);ctx.lineTo(c.x+c.w-4,y+1);ctx.moveTo(c.x+4,GROUND-2);ctx.lineTo(c.x+c.w-4,GROUND-2);ctx.stroke();}ctx.restore();}
+ if(!c.bush&&!c.bunker&&!c.armouredWreck&&!c.type){ctx.strokeStyle='#a9b0ab';ctx.globalAlpha=.16;ctx.beginPath();ctx.moveTo(c.x+4,y+1);ctx.lineTo(c.x+c.w-4,y+1);ctx.moveTo(c.x+4,GROUND-2);ctx.lineTo(c.x+c.w-4,GROUND-2);ctx.stroke();}ctx.restore();}
 
 function drawObstacle(o){
  const x=o.x,y=GROUND-o.h;ctx.save();

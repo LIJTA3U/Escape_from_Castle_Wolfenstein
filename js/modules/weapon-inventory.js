@@ -12,13 +12,15 @@ export function applyAmmoPickup(weapon, fraction = 0.45) {
     && weapon.kind !== 'rocket' && weapon.kind !== 'rail';
   if (usesReserveMagazines) {
     const previous = Math.max(0, Math.floor(Number(weapon.reloads) || 0));
-    weapon.reloads = previous + 1;
-    return { added: 1, ammo: Math.max(0, Number(weapon.ammo) || 0), reloads: weapon.reloads, reserve: true };
+    const cap = Number.isFinite(weapon.maxReserve) ? Math.max(0, Math.floor(weapon.maxReserve)) : Infinity;
+    weapon.reloads = Math.min(cap, previous + 1);
+    return { added: weapon.reloads - previous, ammo: Math.max(0, Number(weapon.ammo) || 0), reloads: weapon.reloads, reserve: true };
   }
 
   const previous = Math.max(0, Number(weapon.ammo) || 0);
   const amount = Math.max(1, Math.ceil(weapon.mag * fraction));
-  weapon.ammo = Math.min(weapon.mag, previous + amount);
+  const cap = Number.isFinite(weapon.maxAmmo) ? Math.max(0, Math.floor(weapon.maxAmmo)) : weapon.mag;
+  weapon.ammo = Math.min(cap, previous + amount);
   return { added: weapon.ammo - previous, ammo: weapon.ammo, reloads: weapon.reloads ?? 0, reserve: false };
 }
 
@@ -47,7 +49,7 @@ export function collectWeaponPickup({ weaponIndex, weapons, unlocked, player } =
   const weapon = weapons?.[weaponIndex];
   if (!weapon || !Array.isArray(unlocked)) return false;
   unlocked[weaponIndex] = true;
-  weapon.ammo = weapon.mag;
+  weapon.ammo = Math.min(weapon.mag, Number.isFinite(weapon.maxAmmo) ? Math.max(0, weapon.maxAmmo) : weapon.mag);
   player && (player.weaponThrown = false);
   if (player) {
     player.reloadTimer = 0;

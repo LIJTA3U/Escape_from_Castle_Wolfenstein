@@ -113,15 +113,15 @@ test('pickup system preserves every existing reward type and removes collected i
   assert.equal(player.armor, 55);
   assert.equal(player.grenades, 1);
   assert.equal(weapons[0].ammo, 0, 'ammo pickups do not refill the loaded magazine');
-  assert.equal(weapons[0].reloads, 5, 'ammo pickups add one spare magazine');
+  assert.equal(weapons[0].reloads, 4, 'Luger spare magazines are capped at four (five magazines including the loaded one)');
   assert.equal(unlocked[2], true);
   assert.equal(weapons[2].ammo, weapons[2].mag);
   assert.equal(game.weaponIndex, 2);
   assert.equal(game.score, 1160);
-  assert.equal(game.pickups.length, 0);
+  assert.equal(game.pickups.length, 1, 'ammo that would exceed the Luger cap remains available only if there is room');
   assert.equal(goldSounds, 3);
   assert.equal(particles, 3);
-  assert.ok(tones >= 5);
+  assert.ok(tones >= 4, 'the rejected full-cap ammo pickup does not play a collection sound');
 });
 
 

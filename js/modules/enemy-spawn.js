@@ -118,7 +118,7 @@ export function createEnemySpawnSystem({
     const floorYs = room?.floorYs || [ground];
     const floorIndex = Number.isInteger(meta.floorIndex) ? meta.floorIndex : floorYs.reduce((best, value, index) => Math.abs(value - floorY) < Math.abs(floorYs[best] - floorY) ? index : best, 0);
     const size = type === 3 ? 1.08 : looper ? 1.12
-      : geist ? GEIST_SCALE : uber ? 1.42 : sniffer ? 0.8 : 1;
+      : geist ? GEIST_SCALE : uber ? 1.42 : sniffer ? 0.72 : 1;
     return {
       x, y: floorY, floorY,
       w: dimensions.w, h: dimensions.h,

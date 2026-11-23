@@ -107,6 +107,8 @@ export function createEnemyUpdateSystem({
       let ai = null;
       if (enemy.type === 7) {
         clampToBuilding(enemy, buildings, ground);
+        const dogMovementStartX = enemy.x;
+        const dogMovementFloor = enemy.floorY ?? ground;
         ai = aiSystem.update(enemy, { dt, player, playerBox: pb, buildings });
         const visibleToDog = ai.sameLevel && !ai.hidden && Math.abs(ai.dx) < DOG_AI_CONFIG.sightRange;
         const scrollDelta = enemy.buildingId ? scroll : (enemy.stun <= 0 ? scroll * .82 : 0);
@@ -131,6 +133,18 @@ export function createEnemyUpdateSystem({
           canAttack: dogDecision.canAttack, targetX: dogDecision.targetX,
           sameLevel: ai.sameLevel, damageCooldown, state
         });
+        const dogStartCenter = dogMovementStartX + enemy.w * .5;
+        const dogEndCenter = enemy.x + enemy.w * .5;
+        if (Math.abs(dogEndCenter - dogStartCenter) > .01
+          && isWorldBlocked(dogStartCenter, dogMovementFloor - 34,
+            dogEndCenter, dogMovementFloor - 34, dogMovementFloor)) {
+          enemy.x = dogMovementStartX;
+          enemy.y = dogMovementFloor;
+          if (enemy.dogState === 'leap') {
+            enemy.dogState = 'recover'; enemy.dogRecover = Math.max(enemy.dogRecover || 0, .45);
+            enemy.dogLeap = 0; enemy.dogLeapTargetX = null;
+          }
+        }
       }
       const hiddenBeforeDecision = hiddenByEnemy(enemy);
       if (enemy.type === 4) {

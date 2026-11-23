@@ -208,7 +208,9 @@ export function createEnemyAttackRuntime({
     const direction = Math.sign(dx) || enemy.sniffFacing || -1;
     const wasWindingUp = (enemy.sniffWindup || 0) > 0 || enemy.snifferState === 'windup';
 
-    enemy.sniffPhase = (enemy.sniffPhase || 0) + dt * (enemy.snifferState === 'charge' ? 18 : 13);
+    const gaitState = enemy.snifferState || 'sniff';
+    const gaitSpeed = gaitState === 'charge' ? 7.2 : gaitState === 'stalk' ? 5.6 : 2.2;
+    enemy.sniffPhase = (enemy.sniffPhase || 0) + dt * gaitSpeed;
     enemy.sniffCooldown = Math.max(0, (enemy.sniffCooldown || 0) - dt);
     enemy.sniffRecover = Math.max(0, (enemy.sniffRecover || 0) - dt);
     enemy.sniffFacing = direction;
@@ -286,8 +288,9 @@ export function createEnemyAttackRuntime({
         const step = Math.min(speed * dt, Math.max(0, gap - 76));
         enemy.x += direction * step;
       }
-      const gait = Math.abs(Math.sin(enemy.sniffPhase * 1.6));
-      enemy.y = floorY - gait * (enemy.snifferState === 'charge' ? 7 : 4);
+      // Keep the collision body planted; the renderer animates a low-amplitude
+      // sinusoidal shoulder/hip motion from the same continuous phase.
+      enemy.y = floorY;
       enemy.quadrupedRun = true;
     }
 

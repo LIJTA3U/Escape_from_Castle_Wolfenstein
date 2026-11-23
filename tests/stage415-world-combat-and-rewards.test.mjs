@@ -202,7 +202,7 @@ test('Sniffer renderer uses a squat low-running pose and displays a separate att
   const runner = { type: 13, x: 200, y: 590, w: 98, h: 136, floorY: 590,
     sniffPhase: 2.1, snifferState: 'charge', quadrupedRun: true, sniffFacing: -1, sniffWindup: 0, hit: 0, stun: 0 };
   renderer.drawSoldier(runner);
-  assert.ok(recorder.calls.some(([name, sx, sy]) => name === 'scale' && sx === .8 && sy === .69), 'running body is compressed into a low quadruped silhouette');
+  assert.ok(recorder.calls.some(([name, sx, sy]) => name === 'scale' && sx === .72 && sy === .621), 'running body is compressed into a low quadruped silhouette');
   assert.ok(recorder.calls.some(([name, dx]) => name === 'translate' && dx === 0), 'run pose includes its floor-level body transform');
   const warning = canvasSpy();
   const warningRenderer = createEnemyRenderer({ ctx: warning.ctx, game, enemyTypes });

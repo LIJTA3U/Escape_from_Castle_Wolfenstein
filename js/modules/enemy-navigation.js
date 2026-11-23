@@ -87,6 +87,22 @@ export function createBuildingNavigationGraph(building) {
     }
   }
 
+  // Some single-storey interiors (checkpoint and relay bunker) are open halls:
+  // their room records divide AI spawn zones, not sealed rooms. Link adjacent
+  // spans directly when their gap is too small to contain a real doorway.
+  for (const floor of new Set(nodes.map(node => node.floor))) {
+    const floorNodes = nodes.filter(node => node.floor === floor).sort((a, b) => a.room.x0 - b.room.x0);
+    for (let index = 0; index < floorNodes.length - 1; index += 1) {
+      const left = floorNodes[index], right = floorNodes[index + 1];
+      const gap = right.room.x0 - left.room.x1;
+      const hasDoor = (building.doors || []).some(door => !door.outer && door.floor === floor
+        && Math.abs(door.x - (left.room.x1 + right.room.x0) * 0.5) <= 54);
+      if (gap >= 0 && gap <= 18 && !hasDoor) {
+        connect(left, right, { kind: 'open', floor, localX: (left.room.x1 + right.room.x0) * 0.5 });
+      }
+    }
+  }
+
   if (!building.singleStorey && building.floorYs?.length > 1) {
     const links = building.stairLinks?.length ? building.stairLinks : [{
       fromFloor: 0, toFloor: 1,
@@ -180,6 +196,22 @@ export function advanceEnemyBuildingNavigation(enemy, {
   const nearestFloor = y => floorYs.reduce((best, value, index) => Math.abs(value - y) < Math.abs(floorYs[best] - y) ? index : best, 0);
   const actorFloor = Number.isInteger(enemy.floorIndex) ? Math.max(0, Math.min(floorYs.length - 1, enemy.floorIndex)) : nearestFloor(enemy.floorY ?? ground);
   const targetFloor = Number.isInteger(player.floorIndex) ? Math.max(0, Math.min(floorYs.length - 1, player.floorIndex)) : nearestFloor(targetY);
+  // Once a dog reaches a closed portal, remember which side it belongs to.
+  // Room selection is based on proximity and could otherwise switch to the
+  // adjacent room while the dog stands in the doorway gap, bypassing the edge.
+  if (dog && enemy.buildingNavBlockedDoor) {
+    const blockedDoor = enemy.buildingNavBlockedDoor;
+    const portalX = building.x + blockedDoor.x;
+    const direction = enemy.buildingNavBlockedDirection || 1;
+    const targetStillAcross = (targetX - portalX) * direction > 0;
+    if (!blockedDoor.open && blockedDoor.floor === actorFloor && targetStillAcross) {
+      enemy.doorOpenTimer = 0;
+      enemy.walkBlend = Math.max(0, (enemy.walkBlend || 0) - dt * 3);
+      return true;
+    }
+    enemy.buildingNavBlockedDoor = null;
+    enemy.buildingNavBlockedDirection = 0;
+  }
   const actorRooms = building.rooms.filter(room => room.floor === actorFloor);
   const targetRooms = building.rooms.filter(room => room.floor === targetFloor);
   if (!actorRooms.length || !targetRooms.length) return false;
@@ -216,6 +248,10 @@ export function advanceEnemyBuildingNavigation(enemy, {
   }
 
   const edge = path[0];
+  if (edge.kind === 'open') {
+    moveToward(targetX);
+    return true;
+  }
   if (edge.kind === 'door') {
     const portalX = building.x + edge.localX;
     const direction = edge.reverse ? -1 : 1;
@@ -231,6 +267,15 @@ export function advanceEnemyBuildingNavigation(enemy, {
       return true;
     }
     if (!edge.door.open) {
+      // Dogs may paw at a door but are not capable of operating its handle.
+      // Keep them on the near side instead of repeatedly walking into the panel.
+      if (dog) {
+        enemy.buildingNavBlockedDoor = edge.door;
+        enemy.buildingNavBlockedDirection = direction;
+        enemy.doorOpenTimer = 0;
+        enemy.walkBlend = Math.max(0, (enemy.walkBlend || 0) - dt * 3);
+        return true;
+      }
       enemy.doorOpenTimer = (enemy.doorOpenTimer || 0) + dt;
       if (enemy.doorOpenTimer >= .58) {
         edge.door.open = true;

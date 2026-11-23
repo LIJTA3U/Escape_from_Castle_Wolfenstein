@@ -15,6 +15,11 @@ export const ACHIEVEMENT_DEFINITIONS = Object.freeze([
   Object.freeze({ id: 'uber_slayer', title: 'ПАЛАЧ ТИТАНОВ', description: 'Уничтожить Убермутанта', action: 'uber_kill' }),
   Object.freeze({ id: 'relic_seeker', title: 'ОХОТНИК ЗА РЕЛИКВИЯМИ', description: 'Найти редкую реликвию на верхнем маршруте или в здании', action: 'rare_relic' }),
   Object.freeze({ id: 'high_ground', title: 'ВЫСОТА — МОЯ', description: 'Впервые приземлиться на верхнюю платформу', action: 'platform_landing' }),
+  Object.freeze({ id: 'dogcatcher', title: 'ПЁС НА ПОВОДКЕ', description: 'Уничтожить боевую овчарку', action: 'dog_kill' }),
+  Object.freeze({ id: 'turret_silencer', title: 'ГНЕЗДО ПОДАВЛЕНО', description: 'Уничтожить автоматическую турель', action: 'turret_kill' }),
+  Object.freeze({ id: 'full_arsenal', title: 'ПОЛНЫЙ АРСЕНАЛ', description: 'Собрать все семь видов оружия', action: 'full_arsenal' }),
+  Object.freeze({ id: 'untouchable', title: 'БЕЗ ЕДИНОЙ ЦАРАПИНЫ', description: 'Уничтожить 10 противников подряд, не получив урона', action: 'clean_streak' }),
+  Object.freeze({ id: 'keep_treasure', title: 'ТАЙНА ЧЁРНОЙ ЦИТАДЕЛИ', description: 'Найти реликвию в сундуке на третьем этаже', action: 'third_floor_relic' }),
   ...DISTANCE_MILESTONES.map(milestone => Object.freeze({
     id: milestone.id, title: milestone.title, description: `Достичь дистанции ${milestone.distance} м`, distance: milestone.distance
   }))

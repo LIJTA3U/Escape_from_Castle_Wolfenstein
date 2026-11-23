@@ -97,7 +97,8 @@ function buildDoors(type, width) {
   if (type === 6) return [
     { x: 34, floor: 0, outer: true, open: false }, { x: 356, floor: 0, open: false }, { x: 752, floor: 0, open: false },
     { x: 370, floor: 1, open: false }, { x: 770, floor: 1, open: false },
-    { x: 365, floor: 2, open: false }, { x: width - 38, floor: 0, outer: true, open: false }
+    { x: 365, floor: 2, open: false }, { x: 797, floor: 2, open: false },
+    { x: width - 38, floor: 0, outer: true, open: false }
   ];
   if (type === 2) {
     return [

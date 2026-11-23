@@ -375,8 +375,8 @@ function drawSniffer(e){
  const facing=(e.sniffFacing??-1)<0?-1:1,run=!!e.quadrupedRun||state==='charge'||state==='stalk',wind=state==='windup',recover=state==='recover';
  const crouch=Math.max(0,Math.min(1,Number(e.sniffCrouch)||0));
  const attack=e.sniffVariant;
- const bob=Math.sin(phase*(run?4.8:1.15))*(run?3.1:1.1);
- const stride=Math.sin(phase*(run?4.8:1.35));
+ const bob=Math.sin(phase*2)*(run?1.45:.55);
+ const stride=Math.sin(phase);
  const windTotal=attack==='lungeClaw'?SNIFFER_ATTACK_WINDUP.lungeClaw:SNIFFER_ATTACK_WINDUP.rake;
  const windProgress=wind?Math.max(0,Math.min(1,1-(e.sniffWindup||0)/windTotal)):0;
  const rake=wind&&attack==='rake'?windProgress:0;
@@ -385,8 +385,8 @@ function drawSniffer(e){
  const rearHandX=x+106-(run?stride*22:0)+(rake?18:0);
  const shoulderLift=run?Math.abs(stride)*3:recover?-2:0;
  ctx.save();
- ctx.translate(e.x+e.w*.5,y);ctx.scale(.8,run ? 0.69 : 0.8);ctx.translate(-(x+61),-y);
- ctx.translate(x+w*.5,0);ctx.scale(facing,1);ctx.translate(-(x+w*.5),0);ctx.translate(0,bob+(run?5:0));
+ ctx.translate(e.x+e.w*.5,y);ctx.scale(.72,run ? 0.621 : 0.72);ctx.translate(-(x+61),-y);
+ ctx.translate(x+w*.5,0);ctx.scale(facing,1);ctx.translate(-(x+w*.5),0);ctx.translate(0,bob+(run?2.2:0));
  if(e.hit>0)ctx.globalAlpha=.66;
  // Knees and long, folded legs: the creature travels almost on all fours.
  ctx.fillStyle='#22282a';ctx.beginPath();ctx.moveTo(x+42,y-52);ctx.lineTo(x+59,y-48);ctx.lineTo(x+77+stride*10,y-27+Math.max(0,-stride)*8);ctx.lineTo(x+103+stride*12,y-10+Math.max(0,-stride)*5);ctx.lineTo(x+89+stride*4,y-3);ctx.lineTo(x+68,y-12);ctx.lineTo(x+54,y-31);ctx.closePath();ctx.fill();

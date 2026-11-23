@@ -101,7 +101,7 @@ let distance=0,score=0,worldSpeed=0,worldOffset=0,runCharge=0,spawnTimer=1.4,cov
 let enemies=[],covers=[],obstacles=[],pickups=[],bullets=[],enemyBullets=[],hazards=[],particles=[],muzzleFlashes=[],visualFx=[],drops=[],buildings=[],unlocked=[true,false,false,false,false,false,false];
 let player=createPlayerState({x:PLAYER_X,y:GROUND}),weaponIndex=0,attackCooldown=0,meleeCooldown=0,damageCooldown=0,notice='',noticeTimer=0;
 const PANZER_BLAST_RADIUS=146;
-const initialWeaponReloads=index=>(index===1||index===6)?2:((index===4||index===5)?0:4);
+const initialWeaponReloads=index=>[4,3,4,3,0,0,3][index]??0;
 const weapons=GAME_WEAPONS.map((definition,index)=>createWeaponRuntime(definition,{reloads:initialWeaponReloads(index)}));
 const progressionSystem = createProgressionSystem();
 const enemyTypes=GAME_ENEMY_TYPES;
@@ -178,7 +178,13 @@ const spawnEnemy = enemySpawnSystem.spawnEnemy;
 const enemyRewardSystem = createEnemyRewardSystem({game:gameState, enemyTypes, rand, random, addParticles, noDamageKillStreak,
  playGoldSound:sfxGold, playUberDeathSound:()=>sweepTone(240,42,.65,'sawtooth',.07),
  onDynamiteDeath:enemy=>{const cx=enemy.x+enemy.w*.5,fy=enemy.floorY??GROUND;visualFx.push({kind:'snifferExplosion',x:cx,y:fy-42,life:.62,max:.62});addParticles(cx,fy-38,'#ffb45f',24);addParticles(cx,fy-38,'#8c9b72',13);sweepTone(180,38,.34,'sawtooth',.065);if(Math.abs(player.y-fy)<68&&Math.abs((player.x+player.w*.5)-cx)<112&&damageCooldown<=0)hurt();if(explosionSystem)explosionSystem.applyBlast({x:cx,y:fy-40},{radius:128,floorY:fy,maxFloorDelta:58,maxDamage:3,minDamage:1,particleColor:'#b4a078',particleCount:5});gameState.shake=Math.max(gameState.shake,3.5);},
- onEnemyKilled:enemy=>{if(enemy.type===13)trackAchievement('sniffer_kill');else if(enemy.type===11)trackAchievement('uber_kill');}});
+ onEnemyKilled:enemy=>{
+  if(enemy.type===13)trackAchievement('sniffer_kill');
+  else if(enemy.type===11)trackAchievement('uber_kill');
+  if(enemy.type===7)trackAchievement('dog_kill');
+  if(enemy.type===5||enemy.type===6)trackAchievement('turret_kill');
+  if(noDamageKillStreak.getState().kills>=10)trackAchievement('clean_streak');
+ }});
 const enemyDeathSystem = createEnemyDeathSystem({awardDeathRewards:enemyRewardSystem.awardDeathRewards});
 const killEnemy = enemyDeathSystem.killEnemy;
 const damageEnemy = enemyDeathSystem.damageEnemy;
@@ -344,8 +350,8 @@ const resolveEnemyHidden = (enemy, pb) => isPlayerHiddenFromEnemy({
  player,covers,enemy,playerBox:pb,peekActive:!!player.peekState?.active,
  isCovered:(sourcePlayer,sourceCovers,enemyX,options)=>isCoveredFromEnemy(sourcePlayer,sourceCovers,enemyX,options),
  isDoorBlocked:segmentBlockedByClosedDoor,
- // Attack dogs need a genuine line of sight; walls, doors and all solid cover block detection.
- isWorldBlocked:enemy.type===7?segmentBlockedByWorld:null
+ // Turrets and dogs use actual world occlusion; solid walls and storey slabs block sight.
+ isWorldBlocked:[5,6,7].includes(enemy.type)?segmentBlockedByWorld:null
 });
 const enemyAISystem = createEnemyAISystem({ enemyTypes, ground: GROUND, hiddenBy: resolveEnemyHidden });
 const enemyAttackRuntime = createEnemyAttackRuntime({
@@ -371,7 +377,14 @@ const playerUpdateSystem = createPlayerUpdateSystem({
 const pickupSystem = createPickupSystem({
   game: gameState, rectHit, applyAmmoPickup, collectWeaponPickup,
   playGoldSound: sfxGold, addParticles, tone,
-  onPickupCollected:pickup=>{if(['gold','gold_idol','gold_watch','gold_reliquary','gold_crown','gold_black_sun'].includes(pickup.kind))trackAchievement('rare_relic');}
+  onPickupCollected:pickup=>{
+   if(['gold','gold_idol','gold_watch','gold_reliquary','gold_crown','gold_black_sun'].includes(pickup.kind)){
+    trackAchievement('rare_relic');
+    const sourceBuilding=buildings.find(building=>building.id===pickup.buildingId&&building.buildingType===6);
+    if(sourceBuilding&&Math.abs(pickup.y-((sourceBuilding.floorYs?.[2]??0)-48))<12)trackAchievement('third_floor_relic');
+   }
+   if(pickup.kind==='weapon'&&unlocked.length===7&&unlocked.every(Boolean))trackAchievement('full_arsenal');
+  }
 });
 // Pass the live validated state view directly. A hand-built object with both
 // shorthand values and same-named setters shadows its values with setter-only
@@ -582,10 +595,10 @@ const worldRenderer = createWorldRenderer({ ctx, game: gameState, world: worldRe
 function draw(){ worldRenderer.render(); }
 
 function showOverlay(kind){const el=$('overlay'),panel=$('menuPanel');el.classList.remove('hidden');panel.className='panel '+kind+'Panel';if(kind==='start'){panel.innerHTML=`
-  <div class="menuTopline"><span>CLASSIFIED FIELD DOSSIER</span><span class="menuSerial">1944&nbsp; // &nbsp;EUROPEAN THEATRE&nbsp; // &nbsp;FIELD BUILD 4.16</span></div>
+  <div class="menuTopline"><span>CLASSIFIED FIELD DOSSIER</span><span class="menuSerial">1944&nbsp; // &nbsp;EUROPEAN THEATRE&nbsp; // &nbsp;FIELD BUILD 4.17</span></div>
   <div class="menuHeading"><div class="menuEmblem" aria-hidden="true"><span>W</span></div><div class="menuTitleGroup"><div class="kicker">OPERATION WOLFENSTEIN&nbsp; · &nbsp;TOP SECRET</div><h1 class="logo">Escape from <span>Castle</span><em>Wolfenstein</em></h1></div></div>
   <div class="subtitle">Б.Дж. Бласковиц пробивается через укрепления, готические здания и лаборатории Чёрного Солнца. Исследуй этажи, собирай оружие и реликвии, используй лестницы и укрытия. Следи за индикаторами атак: противники предупреждают о сильных ударах, а бойцы СС могут координироваться и атаковать укрытия.</div>
-  <div class="menuMeta"><span>ИССЛЕДОВАНИЕ</span><i></i><span>БОЙ</span><i></i><span>ВЫЖИВАНИЕ</span><i></i><span>BUILD 4.16</span></div>
+  <div class="menuMeta"><span>ИССЛЕДОВАНИЕ</span><i></i><span>БОЙ</span><i></i><span>ВЫЖИВАНИЕ</span><i></i><span>BUILD 4.17</span></div>
   <div class="menuFeatures" aria-label="Ключевые возможности">
    <div class="menuFeature"><b>НОВЫЙ ПРОТИВНИК</b><strong>НЮХАЧ</strong><span>Низкая стойка, когти и предупреждение перед атакой</span></div>
    <div class="menuFeature"><b>ЭЛИТНЫЙ ОТРЯД</b><strong>БОЙЦЫ СС</strong><span>Подавление огнём, фланговый манёвр и граната против укрытий</span></div>
@@ -611,9 +624,12 @@ function showOverlay(kind){const el=$('overlay'),panel=$('menuPanel');el.classLi
   const progress=progressionSystem.getProgress();
   const nextMilestone=DISTANCE_MILESTONES.find(item=>item.distance>progress.furthestDistance);
   const milestoneHint=nextMilestone?`Следующий рубеж: ${nextMilestone.distance.toLocaleString('ru-RU')} м — ${nextMilestone.rewardLabel} и ${nextMilestone.points} очков.`:'Все дистанционные рубежи пройдены.';
-  const recordRows=records.map((record,index)=>`<div class="recordRow"><b>#${index+1}</b><span>${record.score.toLocaleString('ru-RU')} очк.</span><span>${record.distance.toLocaleString('ru-RU')} м</span><small>${record.date?new Date(record.date).toLocaleDateString('ru-RU'):''}</small></div>`).join('');
-  const achievementRows=achievements.map(item=>`<div class="achievementRow ${item.unlocked?'unlocked':'locked'}"><b>${item.unlocked?'★':'◇'} ${item.title}</b><span>${item.description}</span></div>`).join('');
-  panel.innerHTML=`<div class="menuTopline"><span>PLAYER ARCHIVE / RECORDS</span><span class="menuSerial">FIELD BUILD 4.16</span></div><div class="kicker">PERSONAL COMBAT ARCHIVE</div><h1 class="logo">ТАБЛИЦА <span>РЕКОРДОВ</span></h1><div class="subtitle">Лучшие забеги и личные достижения сохраняются в этом браузере. Открыто достижений: ${progress.unlockedCount}/${progress.totalAchievements} · Дальняя дистанция: ${progress.furthestDistance.toLocaleString('ru-RU')} м. ${milestoneHint}</div><div class="rule"></div><div class="sectionCaption">ЛУЧШИЕ ЗАБЕГИ <span> / </span> ТОП 10</div><div class="recordList">${recordRows||'<div class="emptyState">Рекордов пока нет. Заверши первый забег, чтобы попасть в таблицу.</div>'}</div><div class="sectionCaption" style="margin-top:18px">ДОСТИЖЕНИЯ <span> / </span> ${progress.unlockedCount} ИЗ ${progress.totalAchievements}</div><div class="achievementList">${achievementRows}</div><div class="actions"><button class="secondary" id="backMenuBtn">В ГЛАВНОЕ МЕНЮ</button></div>`;
+  const bestScore=records[0]?.score??0;
+  const bestDistance=records.reduce((best,item)=>Math.max(best,item.distance),0);
+  const achievementPercent=Math.round(progress.unlockedCount/Math.max(1,progress.totalAchievements)*100);
+  const recordRows=records.map((record,index)=>`<div class="recordRow rank-${index+1}"><div class="recordRank">${index===0?'Ⅰ':index===1?'Ⅱ':index===2?'Ⅲ':String(index+1).padStart(2,'0')}</div><div class="recordMain"><b>${record.score.toLocaleString('ru-RU')} <small>ОЧКОВ</small></b><span>${record.distance.toLocaleString('ru-RU')} м пройдено</span></div><div class="recordDistance"><span>${record.date?new Date(record.date).toLocaleDateString('ru-RU'):''}</span></div></div>`).join('');
+  const achievementRows=achievements.map((item,index)=>`<div class="achievementRow ${item.unlocked?'unlocked':'locked'}"><div class="achievementIcon">${item.unlocked?'✦':'◈'}</div><div class="achievementCopy"><b>${item.title}</b><span>${item.description}</span>${item.unlocked?`<small>ПОЛУЧЕНО · ${new Date(item.date).toLocaleDateString('ru-RU')}</small>`:'<small>СЕКРЕТНОЕ ЗАДАНИЕ · НЕ ВЫПОЛНЕНО</small>'}</div></div>`).join('');
+  panel.innerHTML=`<div class="menuTopline"><span>PLAYER ARCHIVE / RECORDS</span><span class="menuSerial">FIELD BUILD 4.17</span></div><div class="kicker">PERSONAL COMBAT ARCHIVE · CLASSIFIED</div><h1 class="logo">ТАБЛИЦА <span>РЕКОРДОВ</span></h1><div class="recordSummary"><div><small>ЛУЧШИЙ СЧЁТ</small><b>${bestScore.toLocaleString('ru-RU')}</b><span>очков</span></div><div><small>ДАЛЬНЯЯ ДИСТАНЦИЯ</small><b>${bestDistance.toLocaleString('ru-RU')}</b><span>метров</span></div><div><small>АРХИВ ДОСТИЖЕНИЙ</small><b>${achievementPercent}%</b><span>${progress.unlockedCount} / ${progress.totalAchievements} открыто</span></div></div><div class="achievementProgress"><div><span>ПРОГРЕСС КОЛЛЕКЦИИ</span><b>${achievementPercent}%</b></div><i><u style="width:${achievementPercent}%"></u></i></div><div class="subtitle">${milestoneHint} Рекорды и достижения хранятся локально в этом браузере.</div><div class="rule"></div><div class="sectionCaption">БОЕВОЙ РЕЙТИНГ <span> / </span> ТОП 10</div><div class="recordList">${recordRows||'<div class="emptyState">АРХИВ ПУСТ. ЗАВЕРШИ ПЕРВЫЙ ЗАБЕГ, ЧТОБЫ ЗАПИСАТЬ РЕЗУЛЬТАТ.</div>'}</div><div class="sectionCaption achievementHeading">КОЛЛЕКЦИЯ ДОСТИЖЕНИЙ <span> / </span> ${progress.unlockedCount} ИЗ ${progress.totalAchievements}</div><div class="achievementList">${achievementRows}</div><div class="actions"><button class="secondary" id="backMenuBtn">В ГЛАВНОЕ МЕНЮ</button></div>`;
   $('backMenuBtn').onclick=()=>showOverlay('start');
  }
  if(kind==='gameover'){const records=recordSystem.getRecords();const recordRows=records.slice(0,5).map((r,i)=>`<div><b>#${i+1}</b> ${r.score.toLocaleString('ru-RU')} очк. · ${r.distance.toLocaleString('ru-RU')} м <small>${r.date?new Date(r.date).toLocaleDateString('ru-RU'):''}</small></div>`).join('');panel.innerHTML=`<div class="kicker">SIGNAL LOST / RUN TERMINATED</div><h1 class="logo">MISSION <span>FAILED</span></h1><div class="subtitle">Бласковиц пал в секторе. Но маршрут бесконечен — попробуй ещё раз.</div><div class="rule"></div><div class="controls"><div><b>ДИСТАНЦИЯ</b> ${Math.floor(distance)} м</div><div><b>СЧЁТ</b> ${Math.floor(score)}</div><div><b>ЛУЧШИЙ РЕЗУЛЬТАТ</b> ${records[0]?.score?.toLocaleString('ru-RU')||0}</div></div><div class="sectionCaption">ТАБЛИЦА РЕКОРДОВ · ТОП 5</div><div class="controls">${recordRows||'<div>Пока нет рекордов</div>'}</div><div class="actions"><button id="startBtn">ПОВТОРИТЬ ЗАБЕГ</button><button class="secondary" id="menuBtn">В МЕНЮ</button></div>`;$('startBtn').onclick=startGame;$('menuBtn').onclick=()=>{gameLifecycle.toMenu();showOverlay('start')}}

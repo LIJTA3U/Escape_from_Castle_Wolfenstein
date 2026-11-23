@@ -32,15 +32,15 @@ export function isPlayerHiddenFromEnemy({
     player.y - (player.crouch ? 34 : 54),
     enemy.floorY ?? 590
   );
-  const dogWorldBlocked = enemy.type === 7 && typeof isWorldBlocked === 'function'
+  const worldBlocked = typeof isWorldBlocked === 'function'
     && isWorldBlocked(
       enemy.x + enemy.w * 0.5,
-      enemy.y - 34,
+      enemy.y - (enemy.type === 7 ? 34 : enemy.h * 0.55),
       playerBox.x + playerBox.w * 0.5,
       player.y - (player.crouch ? 34 : 54),
       enemy.floorY ?? 590
     );
-  return covered || doorBlocked || dogWorldBlocked;
+  return covered || doorBlocked || worldBlocked;
 }
 
 /** Searchlight sweep reports a single recent player position to the whole nearby squad. */

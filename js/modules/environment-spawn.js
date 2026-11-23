@@ -20,13 +20,14 @@ export function createEnvironmentSpawnSystem({
 
   function spawnCover(offset = rand(20, 130)) {
     const roll = random(), bunker = roll < 0.14, bush = !bunker && roll < 0.48;
+    const armouredWreck = roll >= 0.92;
     const high = !bunker && !bush && random() < 0.38;
-    const w = bunker ? 136 : bush ? 92 : high ? 82 : 70;
+    const w = armouredWreck ? 164 : bunker ? 136 : bush ? 92 : high ? 82 : 70;
     const x = width + offset;
     if (game.buildings.some(b => x < b.x + b.w && x + w > b.x) || !spawnAreaClear(x, w, 8)) return false;
-    game.covers.push({ x, y: ground, w, h: bunker ? 68 : bush ? 68 : high ? 118 : 48,
-      high: high || bunker, blocksActors: true, blocksProjectiles: true, blocksSight: true,
-      kind: bunker ? 'полевая огневая ниша' : bush ? 'кусты' : high ? 'бетонный блок' : 'низкий ящик', bunker, bush });
+    game.covers.push({ x, y: ground, w, h: armouredWreck ? 86 : bunker ? 68 : bush ? 68 : high ? 118 : 48,
+      high: high || bunker || armouredWreck, blocksActors: true, blocksProjectiles: true, blocksSight: true,
+      kind: armouredWreck ? 'перевёрнутый бронетранспортёр' : bunker ? 'полевая огневая ниша' : bush ? 'кусты' : high ? 'бетонный блок' : 'низкий ящик', bunker, bush, armouredWreck });
     return true;
   }
 

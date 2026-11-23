@@ -45,7 +45,7 @@ function makeAttackRuntime(onLaunch = () => {}) {
   });
 }
 
-test('Sniffer spawn dimensions and model scale are exactly 80% of the previous size', () => {
+test('Sniffer model scale is reduced by 10% without changing its gameplay collision box', () => {
   const game = makeGame();
   const spawner = createEnemySpawnSystem({ game, enemyTypes, width: 1280, ground: GROUND,
     random: () => 0.5, rand: (a, b) => (a + b) / 2 });
@@ -53,11 +53,11 @@ test('Sniffer spawn dimensions and model scale are exactly 80% of the previous s
   assert.ok(sniffer);
   assert.equal(sniffer.w, 98);
   assert.equal(sniffer.h, 136);
-  assert.equal(sniffer.size, 0.8);
+  assert.equal(sniffer.size, 0.72);
   const { ctx, calls } = canvasSpy();
   const renderer = createEnemyRenderer({ ctx, game, enemyTypes });
   renderer.drawSoldier({ ...sniffer, stun: 0, hit: 0, sniffPhase: 0, sniffFacing: -1 });
-  assert.ok(calls.some(([name, sx, sy]) => name === 'scale' && sx === 0.8 && sy === 0.8),
+  assert.ok(calls.some(([name, sx, sy]) => name === 'scale' && sx === 0.72 && sy === 0.72),
     'the drawn Sniffer model must shrink with its collision dimensions');
 });
 

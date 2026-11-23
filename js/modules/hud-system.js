@@ -38,8 +38,10 @@ export function buildHudSnapshot({
     weaponColor: weapon?.color || '#fff',
     ammo: (weapon?.kind === 'rocket' || weaponIndex === 4 || /PANZERFAUST/i.test(weapon?.name || ''))
       ? (Math.max(0, Math.floor(Number(weapon?.ammo) || 0)) > 0
-        ? `${Math.max(0, Math.floor(Number(weapon?.ammo) || 0))} / ${Math.max(1, Math.floor(Number(weapon?.mag) || 2))} РАКЕТЫ` : 'НЕТ РАКЕТ')
-      : `${weapon?.ammo ?? 0} / ${weapon?.reloads === 0 ? '—' : (weapon?.reloads ?? 0)}`, 
+        ? `${Math.max(0, Math.floor(Number(weapon?.ammo) || 0))} / ${Math.max(1, Math.floor(Number(weapon?.maxAmmo) || Number(weapon?.mag) || 2))} РАКЕТЫ` : 'НЕТ РАКЕТ')
+      : weapon?.kind === 'rail'
+        ? `${Math.max(0, Math.floor(Number(weapon?.ammo) || 0))} / ${Math.max(1, Math.floor(Number(weapon?.maxAmmo) || 4))} ВЫСТРЕЛА`
+        : `${weapon?.ammo ?? 0} / ${weapon?.reloads === 0 ? '—' : (weapon?.reloads ?? 0)}`, 
     mode: mode + aimLabel,
     status: notice || coverStatus
   };
