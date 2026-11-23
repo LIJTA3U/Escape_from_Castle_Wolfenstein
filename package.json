@@ -1,0 +1,10 @@
+{
+  "name": "escape-from-castle-wolfenstein-v12",
+  "version": "12.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "node scripts/check-imports.mjs && node scripts/check-syntax.mjs",
+    "test": "node --test"
+  }
+}

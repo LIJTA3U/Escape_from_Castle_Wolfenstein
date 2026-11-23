@@ -1,0 +1,267 @@
+/** Room-aware patrol, investigation, doors and inter-floor enemy navigation. */
+const INVESTIGATORS = new Set([0, 1, 2, 8, 12]);
+const DOG_ATTACK_STATES = new Set(['windup', 'leap', 'latched', 'recover']);
+
+export function advanceEnemyInvestigation(enemy, { dt, sameLevel, visible, playerX }) {
+  if (!(enemy.investigateTimer > 0)) return;
+  enemy.investigateTimer = Math.max(0, enemy.investigateTimer - dt);
+  const targetX = enemy.investigateX ?? playerX;
+  if (!enemy.buildingId && INVESTIGATORS.has(enemy.type) && sameLevel && !visible && Math.abs(targetX - enemy.x) > 38) {
+    const step = Math.min(48 * dt, Math.abs(targetX - enemy.x));
+    enemy.x += Math.sign(targetX - enemy.x) * step;
+    enemy.facingPlayer = targetX < enemy.x;
+  }
+  if (enemy.investigateTimer <= 0 && !visible && INVESTIGATORS.has(enemy.type)) {
+    enemy.alerted = false;
+    enemy.investigateX = null;
+    enemy.lastKnownPlayer = null;
+  }
+}
+
+export function advanceEnemyNavigation(enemy, {
+  dt, sameLevel, visible, playerX
+} = {}) {
+  advanceEnemyInvestigation(enemy, { dt, sameLevel, visible, playerX });
+  // Actors inside a building use its room/door graph below; a horizontal chase
+  // here would push them through masonry before the route planner can intervene.
+  if (enemy.buildingId) {
+    enemy.walkBlend = Math.max(0, (enemy.walkBlend || 0) - dt * 2);
+    return;
+  }
+  if (INVESTIGATORS.has(enemy.type) && enemy.alerted && enemy.stun <= 0 && sameLevel &&
+      Math.abs(playerX - (enemy.x + enemy.w * 0.5)) > 72) {
+    const dx = (enemy.x + enemy.w * 0.5) - playerX;
+    const pace = enemy.type === 12 ? 48 : enemy.type === 8 ? 84 : enemy.type === 1 ? 78 : 70;
+    enemy.x -= Math.sign(dx) * pace * dt;
+    enemy.runPhase = (enemy.runPhase || 0) + dt * (enemy.type === 8 ? 10 : 8.5);
+    enemy.walkBlend = Math.min(1, (enemy.walkBlend || 0) + dt * 5);
+    enemy.facingPlayer = dx > 0;
+  } else if (INVESTIGATORS.has(enemy.type)) {
+    enemy.walkBlend = Math.max(0, (enemy.walkBlend || 0) - dt * 3);
+    enemy.runPhase = (enemy.runPhase || 0) + dt * 1.1;
+  }
+}
+
+function nearestRoomIndex(rooms, x) {
+  if (!rooms.length) return -1;
+  let best = 0, distance = Infinity;
+  for (let index = 0; index < rooms.length; index += 1) {
+    const room = rooms[index];
+    const d = x < room.x0 ? room.x0 - x : x > room.x1 ? x - room.x1 : 0;
+    if (d < distance) { distance = d; best = index; }
+  }
+  return best;
+}
+
+function nodeId(floor, roomIndex) { return `${floor}:${roomIndex}`; }
+
+/** Build a tiny deterministic graph from blueprint rooms, doorways and the stair run. */
+export function createBuildingNavigationGraph(building) {
+  if (!building || !Array.isArray(building.rooms)) return { nodes: [], edges: new Map() };
+  const nodes = building.rooms.map((room, index) => ({
+    id: nodeId(room.floor, index), roomIndex: index, floor: room.floor, room
+  }));
+  const edges = new Map(nodes.map(node => [node.id, []]));
+  const connect = (from, to, edge) => {
+    if (!from || !to || from.id === to.id) return;
+    edges.get(from.id).push({ ...edge, to: to.id });
+    edges.get(to.id).push({ ...edge, to: from.id, reverse: true });
+  };
+
+  for (const door of building.doors || []) {
+    if (door.outer) continue;
+    const floorRooms = nodes.filter(node => node.floor === door.floor);
+    let left = null, right = null, leftGap = Infinity, rightGap = Infinity;
+    for (const node of floorRooms) {
+      if (node.room.x1 <= door.x + 18) {
+        const gap = Math.max(0, door.x - node.room.x1);
+        if (gap < leftGap) { leftGap = gap; left = node; }
+      }
+      if (node.room.x0 >= door.x - 18) {
+        const gap = Math.max(0, node.room.x0 - door.x);
+        if (gap < rightGap) { rightGap = gap; right = node; }
+      }
+    }
+    if (left && right && leftGap <= 42 && rightGap <= 42) {
+      connect(left, right, { kind: 'door', door, localX: door.x, floor: door.floor });
+    }
+  }
+
+  if (!building.singleStorey && building.floorYs?.length > 1) {
+    const links = building.stairLinks?.length ? building.stairLinks : [{
+      fromFloor: 0, toFloor: 1,
+      fromX: building.stairEnd ?? building.stairOffset ?? building.w * .5,
+      toX: building.stairStart ?? building.stairOffset ?? building.w * .5
+    }];
+    for (const link of links) {
+      const fromRooms = nodes.filter(node => node.floor === link.fromFloor);
+      const toRooms = nodes.filter(node => node.floor === link.toFloor);
+      const from = fromRooms[nearestRoomIndex(fromRooms.map(node => node.room), link.fromX)];
+      const to = toRooms[nearestRoomIndex(toRooms.map(node => node.room), link.toX)];
+      connect(from, to, { kind: 'stairs', fromX: link.fromX, toX: link.toX,
+        fromFloor: link.fromFloor, toFloor: link.toFloor });
+    }
+  }
+  return { nodes, edges };
+}
+
+function findPath(graph, startId, goalId) {
+  if (startId === goalId) return [];
+  if (!graph.edges.has(startId) || !graph.edges.has(goalId)) return null;
+  const queue = [startId], previous = new Map([[startId, null]]), via = new Map();
+  for (let cursor = 0; cursor < queue.length; cursor += 1) {
+    const current = queue[cursor];
+    if (current === goalId) break;
+    for (const edge of graph.edges.get(current) || []) {
+      if (previous.has(edge.to)) continue;
+      previous.set(edge.to, current);
+      via.set(edge.to, edge);
+      queue.push(edge.to);
+    }
+  }
+  if (!previous.has(goalId)) return null;
+  const path = [];
+  for (let cursor = goalId; cursor !== startId;) {
+    const edge = via.get(cursor);
+    path.push(edge);
+    cursor = previous.get(cursor);
+  }
+  return path.reverse();
+}
+
+function ease(value) { return value * value * (3 - 2 * value); }
+
+function updateStairTransition(enemy, building, dt, ground) {
+  const transition = enemy.buildingNavTransition;
+  if (!transition) return false;
+  transition.time = Math.min(transition.duration, transition.time + dt);
+  const progress = transition.time / transition.duration;
+  const eased = ease(progress);
+  enemy.x = building.x + transition.fromX + (transition.toX - transition.fromX) * eased - enemy.w * .5;
+  enemy.floorY = transition.fromY + (transition.toY - transition.fromY) * eased;
+  enemy.y = enemy.floorY;
+  enemy.navFloor = progress < .5 ? transition.fromFloor : transition.toFloor;
+  enemy.floorIndex = enemy.navFloor;
+  if (progress >= 1) {
+    enemy.x = building.x + transition.toX - enemy.w * .5;
+    enemy.floorY = transition.toY;
+    enemy.y = transition.toY;
+    enemy.navFloor = transition.toFloor;
+    enemy.floorIndex = transition.toFloor;
+    enemy.buildingNavTransition = null;
+    enemy.stairDescend = 0;
+  }
+  return true;
+}
+
+/**
+ * Navigate alerted actors through rooms and floors. Door interactions are
+ * explicit, and floor changes follow the actual stair run rather than teleporting.
+ */
+export function advanceEnemyBuildingNavigation(enemy, {
+  dt, player, buildings, ground = 590, onDoorOpened = () => {}, playDoorSound = () => {},
+  targetX: overrideTargetX = null, targetFloorY: overrideTargetY = null
+} = {}) {
+  if (!enemy?.buildingId || !player || !Array.isArray(buildings) || !Number.isFinite(dt) || dt < 0) return false;
+  // Mounted gun emplacements keep their assigned firing position inside a building.
+  if (enemy.type === 5 || enemy.type === 6) return false;
+  const building = buildings.find(item => item.id === enemy.buildingId);
+  if (!building) { enemy.buildingId = null; enemy.buildingNavTransition = null; return false; }
+  if (updateStairTransition(enemy, building, dt, ground)) return true;
+
+  const dog = enemy.type === 7;
+  const engaged = dog ? !!enemy.dogAlerted : !!enemy.alerted;
+  if (!engaged || enemy.stun > 0 || (dog && DOG_ATTACK_STATES.has(enemy.dogState))) return false;
+
+  const actorCenter = enemy.x + enemy.w * .5;
+  const targetX = Number.isFinite(overrideTargetX) ? overrideTargetX : player.x + player.w * .5;
+  const targetY = Number.isFinite(overrideTargetY) ? overrideTargetY : player.y;
+  const floorYs = building.floorYs || [ground, ground - 145];
+  const nearestFloor = y => floorYs.reduce((best, value, index) => Math.abs(value - y) < Math.abs(floorYs[best] - y) ? index : best, 0);
+  const actorFloor = Number.isInteger(enemy.floorIndex) ? Math.max(0, Math.min(floorYs.length - 1, enemy.floorIndex)) : nearestFloor(enemy.floorY ?? ground);
+  const targetFloor = Number.isInteger(player.floorIndex) ? Math.max(0, Math.min(floorYs.length - 1, player.floorIndex)) : nearestFloor(targetY);
+  const actorRooms = building.rooms.filter(room => room.floor === actorFloor);
+  const targetRooms = building.rooms.filter(room => room.floor === targetFloor);
+  if (!actorRooms.length || !targetRooms.length) return false;
+  const actorLocalX = actorCenter - building.x;
+  const targetLocalX = targetX - building.x;
+  const currentNode = actorRooms[nearestRoomIndex(actorRooms, actorLocalX)];
+  const targetNode = targetRooms[nearestRoomIndex(targetRooms, targetLocalX)];
+  if (!currentNode || !targetNode) return false;
+
+  const currentId = nodeId(actorFloor, building.rooms.indexOf(currentNode));
+  const targetId = nodeId(targetFloor, building.rooms.indexOf(targetNode));
+  const graph = createBuildingNavigationGraph(building);
+  const path = findPath(graph, currentId, targetId);
+  if (path === null) return false;
+
+  const pace = dog ? (enemy.dogState === 'investigate' ? 72 : 104)
+    : enemy.type === 8 ? 92 : enemy.type === 4 ? 84 : enemy.type === 11 ? 60 : 78;
+  const moveToward = (worldTarget, speed = pace) => {
+    const delta = worldTarget - (enemy.x + enemy.w * .5);
+    if (Math.abs(delta) <= 1) return true;
+    const step = Math.min(Math.abs(delta), speed * dt);
+    enemy.x += Math.sign(delta) * step;
+    if (dog) enemy.facing = Math.sign(delta) || enemy.facing || -1;
+    else enemy.facingPlayer = delta < 0;
+    enemy.runPhase = (enemy.runPhase || 0) + dt * (dog ? 8.5 : 7.5);
+    enemy.walkBlend = Math.min(1, (enemy.walkBlend || 0) + dt * 4);
+    return Math.abs(delta) <= step + 1;
+  };
+
+  if (!path.length) {
+    // Within one room the actor may pursue directly; all other motion must use a portal.
+    if (Math.abs(targetX - (enemy.x + enemy.w * .5)) > 34) moveToward(targetX);
+    return true;
+  }
+
+  const edge = path[0];
+  if (edge.kind === 'door') {
+    const portalX = building.x + edge.localX;
+    const direction = edge.reverse ? -1 : 1;
+    const center = enemy.x + enemy.w * .5;
+    const passed = (center - portalX) * direction >= 31;
+    if (passed) {
+      enemy.doorOpenTimer = 0;
+      return true;
+    }
+    if (Math.abs(center - portalX) > 25) {
+      moveToward(portalX);
+      enemy.doorOpenTimer = 0;
+      return true;
+    }
+    if (!edge.door.open) {
+      enemy.doorOpenTimer = (enemy.doorOpenTimer || 0) + dt;
+      if (enemy.doorOpenTimer >= .58) {
+        edge.door.open = true;
+        enemy.doorOpenTimer = 0;
+        onDoorOpened(building, edge.door, enemy);
+        playDoorSound();
+      }
+      return true;
+    }
+    moveToward(portalX + direction * 54);
+    return true;
+  }
+
+  if (edge.kind === 'stairs') {
+    const fromX = edge.reverse ? edge.toX : edge.fromX;
+    const toX = edge.reverse ? edge.fromX : edge.toX;
+    const fromFloor = edge.reverse ? edge.toFloor : edge.fromFloor;
+    const toFloor = edge.reverse ? edge.fromFloor : edge.toFloor;
+    const startX = building.x + fromX;
+    if (Math.abs((enemy.x + enemy.w * .5) - startX) > 22) {
+      moveToward(startX);
+      return true;
+    }
+    enemy.buildingNavTransition = {
+      fromX, toX,
+      fromY: building.floorYs[fromFloor] ?? ground,
+      toY: building.floorYs[toFloor] ?? ground,
+      fromFloor, toFloor, time: 0, duration: .92
+    };
+    updateStairTransition(enemy, building, dt, ground);
+    return true;
+  }
+  return false;
+}

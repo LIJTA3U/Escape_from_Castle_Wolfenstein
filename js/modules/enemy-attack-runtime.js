@@ -1,0 +1,435 @@
+import { chooseHunterMeleeVariant, chooseSnifferAttack } from './enemy-attack-system.js';
+
+/** Runtime attack decisions and attack-state transitions for enemy archetypes. */
+export function createEnemyAttackRuntime({
+  hurt,
+  addParticles,
+  tone,
+  sweepTone,
+  sfxTesla,
+  launchEnemyAttack,
+  segmentBlockedByWorld,
+  playerBox,
+  random = Math.random
+} = {}) {
+  const required = { hurt, addParticles, tone, sweepTone, sfxTesla, launchEnemyAttack,
+    segmentBlockedByWorld, playerBox };
+  if (Object.entries(required).some(([, callback]) => typeof callback !== 'function')) {
+    throw new TypeError('Enemy attack runtime requires combat, presentation and targeting callbacks');
+  }
+
+  function updateDog(enemy, {
+    dt, player, hidden, visible = !hidden, canAttack = visible,
+    targetX = player.x + player.w * 0.5, sameLevel = true,
+    damageCooldown, state
+  }) {
+    if (!enemy || enemy.dead || enemy.type !== 7) return;
+    const floorY = enemy.floorY ?? 590;
+    const playerCenterX = player.x + player.w * 0.5;
+    const attackState = ['windup', 'leap', 'latched', 'recover'].includes(enemy.dogState);
+    const towardPlayer = Number.isFinite(targetX) ? targetX : playerCenterX;
+    const centerX = enemy.x + enemy.w * 0.5;
+    const delta = towardPlayer - centerX;
+    const direction = Math.sign(delta) || enemy.facing || -1;
+    enemy.facing = direction;
+
+    if (enemy.stun > 0) {
+      enemy.dogState = 'stunned';
+      enemy.dogLatch = 0;
+      enemy.dogWindup = 0;
+      enemy.aim = 0;
+    } else if (enemy.dogState === 'stunned') {
+      enemy.dogState = enemy.dogAlerted ? 'approach' : 'patrol';
+    }
+
+    if (enemy.stun <= 0 && enemy.dogState === 'leap') {
+      enemy.dogLeap += dt;
+      const t = Math.min(1, enemy.dogLeap / .26);
+      const leapTargetX = Number.isFinite(enemy.dogLeapTargetX)
+        ? enemy.dogLeapTargetX : player.x + player.w - 18;
+      enemy.x += (leapTargetX - enemy.x) * Math.min(1, dt * 18);
+      enemy.y = floorY - Math.sin(t * Math.PI) * 43;
+      if (t >= 1) {
+        const playerStillInRange = Math.abs((enemy.x + enemy.w * .5) - playerCenterX) < 68;
+        if (!player.onGround && player.y < floorY - 52) {
+          enemy.dogState = 'recover'; enemy.dogRecover = .72;
+          enemy.x = player.x + player.w + 28; enemy.y = floorY;
+          state.notice = 'ВЫ ПЕРЕПРЫГНУЛИ ОВЧАРКУ!';
+          addParticles(enemy.x, enemy.y - 28, '#c5a77b', 8);
+        } else if (playerStillInRange && sameLevel) {
+          enemy.dogState = 'latched'; enemy.dogLatch = 2.0; enemy.dogBite = .12;
+          enemy.biteAnim = .28; enemy.y = floorY; enemy.x = player.x + player.w - 18;
+          state.notice = 'ОВЧАРКА ВЦЕПИЛАСЬ · F — ОТБРОСИТЬ';
+        } else {
+          enemy.dogState = 'recover'; enemy.dogRecover = .72;
+          enemy.y = floorY;
+          state.notice = 'ОВЧАРКА ПРОМАХНУЛАСЬ';
+          addParticles(enemy.x + enemy.w * .5, floorY - 12, '#c5a77b', 6);
+        }
+      }
+    } else if (enemy.stun <= 0 && enemy.dogState === 'latched' && !sameLevel) {
+      enemy.dogState = 'recover';
+      enemy.dogRecover = .48;
+      enemy.dogLatch = 0;
+      enemy.aim = 0;
+    } else if (enemy.stun <= 0 && enemy.dogState === 'latched' && sameLevel) {
+      enemy.x = player.x + player.w - 18;
+      enemy.y = floorY;
+      enemy.dogLatch -= dt; enemy.dogBite -= dt; enemy.aim = 1;
+      if (enemy.dogBite <= 0) {
+        if (damageCooldown <= 0) {
+          hurt(); addParticles(player.x + player.w - 1, player.y - 30, '#c85b48', 10);
+          tone(58, .15, 'sawtooth', .06);
+        }
+        enemy.dogBite = .72; enemy.biteAnim = .32;
+      }
+      enemy.biteAnim = Math.max(0, (enemy.biteAnim || 0) - dt);
+      if (enemy.dogLatch <= 0) {
+        enemy.dogState = 'recover'; enemy.dogRecover = .48;
+        enemy.x += direction * -38;
+      }
+    } else if (enemy.stun <= 0 && enemy.dogState === 'recover') {
+      enemy.dogRecover -= dt;
+      const awayFromPlayer = Math.sign(centerX - playerCenterX) || -direction;
+      enemy.x += awayFromPlayer * 70 * dt;
+      enemy.y = floorY;
+      enemy.aim = 0;
+      if (enemy.dogRecover <= 0) {
+        enemy.dogState = enemy.dogAlerted ? 'approach' : 'patrol';
+        enemy.dogLeapTargetX = null;
+      }
+    } else if (enemy.stun <= 0 && enemy.dogState === 'windup') {
+      if (!canAttack || !sameLevel) {
+        enemy.dogState = 'approach';
+        enemy.dogWindup = 0;
+        enemy.aim = 0;
+      } else {
+        enemy.dogWindup -= dt;
+        enemy.x += direction * Math.min(25 * dt, Math.max(0, Math.abs(delta) - 78));
+        enemy.aim = Math.max(0, 1 - enemy.dogWindup / .34);
+        if (enemy.dogWindup <= 0) {
+          enemy.dogState = 'leap';
+          enemy.dogLeap = 0;
+          enemy.dogLeapTargetX = player.x + player.w - 18;
+          enemy.dogLeapDirection = direction;
+          tone(360, .07, 'triangle', .035);
+        }
+      }
+    } else if (enemy.stun <= 0 && ['approach', 'tracking', 'investigate'].includes(enemy.dogState) && enemy.dogAlerted) {
+      if (!Number.isFinite(targetX)) {
+        enemy.dogState = 'search';
+      } else if (!canAttack || !sameLevel) {
+        const trackSpeed = enemy.dogState === 'investigate' ? 72 : (enemy.dogTrackSpeed || 92);
+        const trackStep = Math.min(Math.abs(delta), trackSpeed * dt);
+        enemy.x += direction * trackStep;
+        enemy.runPhase = (enemy.runPhase || 0) + dt * (enemy.dogState === 'investigate' ? 5.2 : 7.2);
+        enemy.aim = 0;
+      } else if (Math.abs(delta) < 155) {
+        enemy.dogState = 'windup'; enemy.dogWindup = .34; enemy.aim = 0;
+        state.notice = 'ОВЧАРКА ЗАМЕТИЛА ВАС · ГОТОВИТСЯ К БРОСКУ';
+        tone(190, .09, 'sawtooth', .025);
+      } else {
+        const chaseSpeed = Math.max(90, Math.min(260, (Math.abs(delta) - 82) * 2.1));
+        enemy.x += direction * chaseSpeed * dt;
+        enemy.runPhase = (enemy.runPhase || 0) + dt * 13;
+        enemy.aim = 0;
+      }
+    } else if (enemy.stun <= 0 && !attackState && ['patrol', 'sit', 'lie', 'search', 'stunned'].includes(enemy.dogState)) {
+      enemy.aim = 0;
+      enemy.y = floorY;
+    }
+
+    enemy.facing = enemy.dogState === 'patrol'
+      ? (enemy.dogPatrolDirection || enemy.facing || -1)
+      : (enemy.dogState === 'leap' ? (enemy.dogLeapDirection || direction) : direction);
+    if (enemy.dogState === 'leap') return;
+    if (['sit', 'lie', 'stunned'].includes(enemy.dogState)) enemy.y = floorY;
+    else enemy.y = floorY + Math.sin(enemy.runPhase || 0) * 1.1;
+  }
+
+  function updateHunter(enemy, { dt, player, hidden, damageCooldown, state }) {
+    if (!enemy || enemy.dead || enemy.type !== 4 || enemy.stun > 0 || hidden) return;
+    const distance = Math.abs(enemy.x - player.x);
+    const sameLevel = Math.abs((enemy.floorY ?? 590) - player.y) < 66;
+    enemy.meleeAnim = Math.max(0, (enemy.meleeAnim || 0) - dt);
+    if (distance < 106 && sameLevel) {
+      enemy.meleeCooldown = Math.max(0, (enemy.meleeCooldown || 0) - dt);
+      if (enemy.meleeWindup > 0) {
+        enemy.meleeWindup -= dt;
+        enemy.meleeAnim = Math.max(enemy.meleeAnim, .08);
+        if (enemy.meleeWindup <= 0) {
+          if (distance < (enemy.meleeVariant === 'doubleClaw' ? 112 : 100) && damageCooldown <= 0) {
+            hurt();
+            const away = player.x + player.w * .5 >= enemy.x + enemy.w * .5 ? 1 : -1;
+            if (enemy.meleeVariant === 'powerPunch') {
+              player.knockbackVelocity = away * 1140; player.knockbackTime = .28;
+              state.notice = 'МУТАНТ-ОХОТНИК ОБРУШИЛ ТЯЖЁЛЫЙ КУЛАК';
+              addParticles(player.x + player.w * .5, player.y - 42, '#a6d56d', 16);
+            } else if (enemy.meleeVariant === 'doubleClaw') {
+              state.notice = 'МУТАНТ-ОХОТНИК ПРОВЁЛ ДВОЙНОЙ РАЗРЫВАЮЩИЙ УДАР';
+              addParticles(player.x + player.w * .5, player.y - 44, '#b5cd82', 14);
+            } else {
+              state.notice = enemy.meleeVariant === 'leftSwipe'
+                ? 'МУТАНТ-ОХОТНИК РАССЁК СЛЕВА НАПРАВО'
+                : 'МУТАНТ-ОХОТНИК РАССЁК СПРАВА НАЛЕВО';
+              addParticles(player.x + player.w * .5, player.y - 38, '#a6d56d', 10);
+            }
+            enemy.meleeImpact = .22;
+          }
+          enemy.meleeCooldown = enemy.meleeVariant === 'doubleClaw' ? 1.9 : 1.55;
+          enemy.meleeRecover = .22;
+          enemy.meleePose = enemy.meleeVariant;
+          enemy.meleeVariant = null;
+        }
+      } else if (enemy.meleeCooldown <= 0 && (enemy.meleeRecover || 0) <= 0) {
+        enemy.meleeVariant = chooseHunterMeleeVariant(random);
+        enemy.meleePose = enemy.meleeVariant;
+        const durations = { powerPunch: .46, leftSwipe: .30, rightSwipe: .30, doubleClaw: .39 };
+        enemy.meleeWindup = durations[enemy.meleeVariant];
+        enemy.meleeAnim = enemy.meleeWindup;
+        enemy.meleePhase = 0;
+        enemy.aim = 0;
+        state.notice = ({ powerPunch: 'МУТАНТ-ОХОТНИК ЗАНОСИТ ТЯЖЁЛЫЙ КУЛАК', leftSwipe: 'МУТАНТ-ОХОТНИК ГОТОВИТ ЛЕВЫЙ РУБЯЩИЙ УДАР', rightSwipe: 'МУТАНТ-ОХОТНИК ГОТОВИТ ПРАВЫЙ РУБЯЩИЙ УДАР', doubleClaw: 'МУТАНТ-ОХОТНИК РАСКРЫВАЕТ ОБЕ КОГТИСТЫЕ РУКИ' })[enemy.meleeVariant];
+      }
+      enemy.meleeRecover = Math.max(0, (enemy.meleeRecover || 0) - dt);
+    } else {
+      enemy.meleeWindup = 0; enemy.meleeVariant = null;
+      enemy.meleeRecover = Math.max(0, (enemy.meleeRecover || 0) - dt);
+    }
+  }
+
+  function updateSniffer(enemy, { dt, player, hidden, sameLevel, damageCooldown, state, visualFx = [] }) {
+    if (!enemy || enemy.dead || enemy.type !== 13 || enemy.stun > 0) return;
+    const floorY = enemy.floorY ?? 590;
+    const playerCenter = player.x + player.w * .5;
+    const center = enemy.x + enemy.w * .5;
+    const dx = playerCenter - center;
+    enemy.sniffPhase = (enemy.sniffPhase || 0) + dt * (enemy.snifferState === 'charge' ? 12 : 4.2);
+    enemy.sniffCooldown = Math.max(0, (enemy.sniffCooldown || 0) - dt);
+    const wasWindingUp = (enemy.sniffWindup || 0) > 0 || enemy.snifferState === 'windup';
+    enemy.sniffWindup = Math.max(0, (enemy.sniffWindup || 0) - dt);
+    enemy.sniffRecover = Math.max(0, (enemy.sniffRecover || 0) - dt);
+    enemy.sniffFacing = Math.sign(dx) || enemy.sniffFacing || -1;
+    if (!sameLevel || hidden) { enemy.snifferState = 'sniff'; enemy.sniffWindup = 0; return; }
+    const gap = Math.abs(dx);
+    if (wasWindingUp) {
+      enemy.snifferState = 'windup';
+      if (enemy.sniffWindup <= .001) {
+        const range = enemy.sniffVariant === 'lungeClaw' ? 104 : 82;
+        if (gap < range && damageCooldown <= 0) {
+          hurt();
+          const dir = Math.sign(dx) || 1;
+          if (enemy.sniffVariant === 'lungeClaw') {
+            player.knockbackVelocity = dir * 460; player.knockbackTime = .16;
+            state.notice = 'НЮХАЧ ВПИЛСЯ КОГТЯМИ';
+          } else state.notice = 'НЮХАЧ РАЗОРВАЛ КОГТЯМИ';
+          addParticles(playerCenter, player.y - 36, '#91a37a', 12);
+        } else {
+          state.notice = 'НЮХАЧ ПРОМАХНУЛСЯ';
+          addParticles(center, floorY - 24, '#777e6c', 7);
+        }
+        visualFx.push({ kind: 'snifferSlash', x: center + enemy.sniffFacing * 35, y: floorY - 54, facing: enemy.sniffFacing, attack: enemy.sniffVariant, life: .28, max: .28 });
+        tone(enemy.sniffVariant === 'lungeClaw' ? 74 : 106, .11, 'sawtooth', .035);
+        enemy.sniffRecover = .38; enemy.sniffCooldown = enemy.sniffVariant === 'lungeClaw' ? 1.55 : 1.15;
+        enemy.snifferState = 'recover'; enemy.sniffVariant = null;
+      }
+    } else if (gap < 84 && enemy.sniffCooldown <= 0 && enemy.sniffRecover <= 0) {
+      enemy.sniffVariant = chooseSnifferAttack(random);
+      enemy.sniffWindup = enemy.sniffVariant === 'lungeClaw' ? .32 : .24;
+      enemy.snifferState = 'windup'; enemy.attackPhase = (enemy.attackPhase || 0) + Math.PI * .5;
+      visualFx.push({ kind: 'snifferTell', x: center, y: floorY - 64, life: .2, max: .2 });
+      tone(170, .055, 'triangle', .018);
+    } else {
+      enemy.snifferState = gap < 220 ? 'stalk' : 'charge';
+      if (gap > 62 && gap < 520) {
+        const speed = enemy.snifferState === 'charge' ? 152 : 88;
+        enemy.x += Math.sign(dx) * speed * dt;
+        enemy.y = floorY - Math.abs(Math.sin(enemy.sniffPhase)) * (enemy.snifferState === 'charge' ? 9 : 3);
+      } else enemy.y = floorY;
+    }
+    if (enemy.dynamiteVariant && enemy.hp <= 1 && !enemy.dynamiteFusing) {
+      enemy.dynamiteFusing = true; enemy.dynamiteFuse = .38;
+      visualFx.push({ kind: 'snifferFuse', x: center, y: floorY - 70, life: .38, max: .38 });
+      tone(720, .04, 'square', .03);
+    }
+    if (enemy.dynamiteFusing) enemy.dynamiteFuse = Math.max(0, enemy.dynamiteFuse - dt);
+  }
+
+  function updateLooper(enemy, { dt, player, hidden, damageCooldown, enemyBullets, state }) {
+    if (enemy.type !== 9 || enemy.dead || enemy.stun > 0) return;
+    enemy.leapCooldown -= dt;
+    enemy.teslaCooldown -= dt;
+    const gap = enemy.x - player.x;
+    const sameLevel = Math.abs((enemy.floorY ?? 590) - player.y) < 62;
+    if (enemy.charging) {
+      enemy.chargeTimer -= dt;
+      if (enemy.chargeTimer <= 0) {
+        enemyBullets.push({ type: 'teslaPulse', x: enemy.x + enemy.w * .48, y: enemy.y - 7,
+          vx: 0, vy: 0, life: .46, maxLife: .46, age: 0, hit: false, floorY: enemy.floorY ?? 590 });
+        enemy.charging = false;
+        enemy.teslaCooldown = 2.65;
+        sfxTesla();
+        addParticles(enemy.x + enemy.w * .5, enemy.y - 8, '#7ceaff', 16);
+      }
+    } else if (!enemy.leaping && sameLevel && !hidden && gap > 56 && gap < 205 && enemy.teslaCooldown <= 0) {
+      enemy.charging = true; enemy.chargeTimer = .62; enemy.aim = .01;
+      state.notice = 'ЛОПЕР ЗАРЯЖАЕТ ТЕСЛА-ДИСК';
+    }
+    if (enemy.charging) enemy.aim = Math.max(.01, 1 - enemy.chargeTimer / .62);
+    if (!enemy.charging && !enemy.leaping && sameLevel && !hidden && gap > 205 && gap < 390 && enemy.leapCooldown <= 0) {
+      enemy.leaping = true; enemy.leapTime = 0; enemy.aim = 0; sfxTesla();
+    }
+    if (enemy.leaping) {
+      enemy.leapTime += dt;
+      const t = Math.min(1, enemy.leapTime / .72);
+      enemy.x -= 205 * dt;
+      enemy.y = (enemy.floorY ?? 590) - Math.sin(t * Math.PI) * 150;
+      if (t >= 1) {
+        if (Math.abs(enemy.x - player.x) < 112 && sameLevel && !hidden && damageCooldown <= 0) {
+          hurt(); addParticles(player.x + 20, player.y - 20, '#a7f0ee', 12);
+        } else if (Math.abs(enemy.x - player.x) < 145) {
+          state.meleeCooldown = Math.max(state.meleeCooldown, .2);
+        }
+        enemy.y = enemy.floorY ?? 590;
+        enemy.leaping = false;
+        enemy.leapCooldown = 2.35;
+        enemy.teslaCooldown = Math.max(enemy.teslaCooldown, .7);
+      }
+    }
+  }
+
+  function updateUberMutant(enemy, {
+    dt, player, hidden, damageCooldown, dx, sameLevel, covers, obstacles,
+    enemyBullets, visualFx, state, isCurrentlyHidden = () => hidden
+  }) {
+    if (!enemy || enemy.dead || enemy.type !== 11 || enemy.stun > 0) return;
+    const gap = Math.abs(dx);
+    const visible = sameLevel && !hidden && gap < 760;
+    if (enemy.lookDir == null) enemy.lookDir = dx > 0 ? -1 : 1;
+    enemy.uberKnifeCooldown = Math.max(0, (enemy.uberKnifeCooldown || 0) - dt);
+    enemy.runPhase = (enemy.runPhase || 0) + dt * 2.2;
+    if (!enemy.uberRage && enemy.hp <= Math.max(5, enemy.maxHp * .28)) {
+      enemy.uberRage = true; enemy.aim = 0; enemy.attackPending = false;
+      const dir = dx > 0 ? -1 : 1;
+      enemyBullets.push({ type: 'knife', x: enemy.x + (dir < 0 ? 5 : enemy.w - 5), y: enemy.y - 108,
+        vx: dir * 15, vy: -.35, gravity: .045, r: 10, life: 1.8, floorY: enemy.floorY ?? 590 });
+      visualFx.push({ kind: 'uberRage', x: enemy.x + enemy.w * .5, y: enemy.y - 80, life: .62, max: .62 });
+      sweepTone(190, 54, .42, 'sawtooth', .06);
+      tone(72, .3, 'square', .045);
+      state.notice = 'UBERMUTANT ВПАЛ В ЯРОСТЬ!';
+    }
+    if (enemy.uberRage) {
+      enemy.aim = 0; enemy.attackPending = false;
+      const verticalBlock = covers.some(cover => cover.x < Math.max(enemy.x, player.x) + Math.min(enemy.w, player.w) &&
+        cover.x + cover.w > Math.min(enemy.x, player.x) && cover.h > 42) ||
+        obstacles.some(obstacle => obstacle.type !== 'bypass_route' && obstacle.type !== 'bonus_platform' &&
+          obstacle.x < Math.max(enemy.x, player.x) + Math.min(enemy.w, player.w) &&
+          obstacle.x + obstacle.w > Math.min(enemy.x, player.x) && obstacle.h > 48);
+      if (visible && !verticalBlock && gap > 76) {
+        enemy.x -= Math.sign(dx) * 245 * dt;
+        enemy.runPhase += dt * 12;
+        enemy.walkBlend = 1;
+      }
+    } else if (visible) {
+      if (enemy.uberApproach && gap > 122) {
+        const blocked = segmentBlockedByWorld(enemy.x + enemy.w * .5, enemy.y - 95,
+          player.x + player.w * .5, player.y - 45, enemy.floorY ?? 590);
+        if (!blocked) {
+          enemy.x -= Math.sign(dx) * 58 * dt;
+          enemy.walkBlend = 1;
+          enemy.runPhase += dt * 3.2;
+        }
+      }
+      enemy.aim += dt;
+      if (enemy.aim >= 3.5 && enemy.fireCooldown <= 0) {
+        launchEnemyAttack(enemy);
+        enemy.fireCooldown = 2.8;
+        enemy.aim = 0;
+      }
+    } else {
+      enemy.aim = Math.max(0, enemy.aim - dt * .8);
+    }
+
+    // The overhead cleaver attack has a wind-up, visible swing and a timed hit frame.
+    enemy.uberOverheadTimer = Math.max(0, (enemy.uberOverheadTimer || 0) - dt);
+    if (!hidden && !player.onGround && sameLevel && gap < 116 && enemy.uberKnifeCooldown <= 0 && enemy.uberOverheadTimer <= 0) {
+      enemy.uberKnifeCooldown = 1.05;
+      enemy.uberOverheadTimer = .46;
+      enemy.uberOverheadHit = false;
+      visualFx.push({ kind: 'uberOverheadTell', x: enemy.x + enemy.w * .5, y: enemy.y - 180, life: .22, max: .22 });
+    }
+    if (enemy.uberOverheadTimer > 0 && !enemy.uberOverheadHit && enemy.uberOverheadTimer <= .22) {
+      enemy.uberOverheadHit = true;
+      visualFx.push({ kind: 'knifeArc', x: enemy.x + enemy.w * .5, y: enemy.y - 174, life: .28, max: .28 });
+      addParticles(player.x + player.w * .5, player.y - 45, '#c94a55', 10);
+      sweepTone(420, 110, .16, 'sawtooth', .04);
+      const currentPlayerBox = playerBox();
+      if (!isCurrentlyHidden() && Math.abs(currentPlayerBox.x + currentPlayerBox.w * .5 - (enemy.x + enemy.w * .5)) < 126 && damageCooldown <= 0) {
+        hurt(); state.notice = 'УДЕРЖИВАЙТЕСЬ: УБЕРМУТАНТ НАНЁС УДАР СВЕРХУ';
+      }
+    }
+  }
+
+  function updateRanged(enemy, { dt, visible, dx, launchEnemyAttack: launch = launchEnemyAttack, enemyType }) {
+    if (!enemy || enemy.dead || !enemyType) return;
+    if (enemy.attackPending) {
+      enemy.attackTimer -= dt;
+      if (enemy.type === 6) enemy.turretCharge = Math.max(0, Math.min(1, 1 - Math.max(0, enemy.attackTimer) / .58));
+      if (enemy.attackTimer <= 0) {
+        launch(enemy);
+        enemy.attackPending = false;
+        enemy.turretCharge = 0;
+        enemy.fireCooldown = enemyType.fire * (enemy.type === 8 && enemy.ssSuppressing ? .68 : 1);
+        enemy.aim = 0;
+      }
+    } else if (visible && enemy.stun <= 0 && !(enemy.type === 4 && Math.abs(dx) < 112)) {
+      enemy.aim += dt;
+      const aimTime = enemy.type === 11 ? 3.5 : enemy.type === 12 ? 1.05 : enemy.type === 10 ? 1.9 : enemy.type === 8 ? (enemy.ssSuppressing ? .78 : 1.45) :
+        enemy.type === 6 ? 1.7 : enemy.type === 3 ? 1.7 : enemy.type === 1 ? 1.0 : 3;
+      if (enemy.aim >= aimTime && enemy.fireCooldown <= 0 && !(enemy.type === 12 && enemy.shieldTurning)) {
+        enemy.facingPlayer = true;
+        if (enemy.type === 6 || enemy.type === 12) {
+          enemy.attackPending = true;
+          enemy.attackTimer = enemy.type === 12 ? .22 : .58;
+          enemy.aim = 0;
+        } else {
+          launch(enemy);
+          enemy.fireCooldown = enemyType.fire * (enemy.type === 8 && enemy.ssSuppressing ? .68 : 1);
+          enemy.aim = 0;
+        }
+      }
+    } else if (!enemy.attackPending && enemy.type !== 11) {
+      enemy.aim = 0;
+    }
+  }
+
+  function updateSSKnife(enemy, { dt, sameLevel, hidden, dx, player, damageCooldown, state, visualFx }) {
+    if (!enemy || enemy.dead || enemy.type !== 8) return;
+    if (sameLevel && !hidden && enemy.alerted && enemy.stun <= 0 && Math.abs(dx) < 86) {
+      enemy.knifeCooldown = Math.max(0, (enemy.knifeCooldown || 0) - dt);
+      if (enemy.knifeCooldown <= 0) {
+        enemy.knifeWindup = (enemy.knifeWindup || 0) + dt;
+        enemy.knifeSwing = Math.min(1, enemy.knifeWindup / .18);
+        if (enemy.knifeWindup >= .18) {
+          tone(360, .045, 'sawtooth', .035);
+          visualFx.push({ kind: 'knifeArc', x: enemy.x + enemy.w * .5, y: enemy.y - 54, life: .2, max: .2 });
+          if (damageCooldown <= 0 && Math.abs(dx) < 72) {
+            hurt(); state.notice = 'УДАР НОЖОМ БОЙЦА СС';
+            addParticles(player.x + player.w * .5, player.y - 38, '#d75b4d', 8);
+            tone(105, .08, 'sawtooth', .035);
+          }
+          enemy.knifeWindup = 0;
+          enemy.knifeSwing = 0;
+          enemy.knifeCooldown = .82;
+        }
+      }
+    } else {
+      enemy.knifeWindup = 0;
+      enemy.knifeSwing = 0;
+    }
+  }
+
+  return Object.freeze({
+    updateDog, updateHunter, updateSniffer, updateLooper, updateUberMutant, updateRanged, updateSSKnife
+  });
+}

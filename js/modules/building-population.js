@@ -1,0 +1,109 @@
+/** Building garrison and guaranteed item placement, preserving the v12 tables. */
+export function createBuildingPopulationSystem({
+  game, width = 1280, ground = 590, random = Math.random,
+  rand = (a, b) => a + random() * (b - a),
+  createBuildingBlueprint, chooseBuildingType, spawnEnemy
+} = {}) {
+  if (!game || typeof createBuildingBlueprint !== 'function' || typeof spawnEnemy !== 'function') {
+    throw new TypeError('building population system requires state, blueprint and enemy-spawn dependencies');
+  }
+
+  function spawnBuilding(forcedType = null, xOffset = 220) {
+    if (!Number.isFinite(xOffset)) throw new TypeError('building spawn offset must be finite');
+    const buildingType = forcedType == null ? chooseBuildingType(random) : Number(forcedType);
+    if (!Number.isInteger(buildingType) || buildingType < 0 || buildingType > 6) throw new RangeError('unknown building archetype: ' + forcedType);
+    const id = game.buildingSerial++;
+    const single = buildingType === 2 || buildingType === 5;
+    const x = width + xOffset;
+    const building = createBuildingBlueprint(id, x, buildingType, ground, random);
+    const w = building.w;
+    const floorYs = building.floorYs;
+    game.buildings.push(building);
+    let spawned = 0;
+
+    if (buildingType === 6) {
+      const garrison = [
+        { type: 0, dx: 145, floor: 0 }, { type: 1, dx: 900, floor: 0 },
+        { type: 5, dx: 165, floor: 1 }, { type: 4, dx: 500, floor: 1 }, { type: 8, dx: 970, floor: 1 },
+        { type: 2, dx: 165, floor: 2 }, { type: 1, dx: 930, floor: 2 }
+      ];
+      for (const guard of garrison) {
+        const enemy = spawnEnemy(0, guard.type, { x: x + guard.dx, floorY: floorYs[guard.floor], floorIndex: guard.floor, buildingId: id, ignoreCap: true });
+        if (enemy) { enemy.garrison = true; spawned++; }
+      }
+      game.pickups.push(
+        { x: x + 235, y: floorYs[0] - 48, w: 28, h: 28, kind: 'ammo', bob: rand(0, 6), buildingId: id },
+        { x: x + 840, y: floorYs[1] - 48, w: 28, h: 28, kind: 'health', bob: rand(0, 6), buildingId: id },
+        { x: x + 600, y: floorYs[2] - 48, w: 28, h: 28, kind: 'armor', bob: rand(0, 6), buildingId: id }
+      );
+      game.notice = 'ЧЁРНАЯ ЦИТАДЕЛЬ · 7 ЗАЩИТНИКОВ · ТУРЕЛЬ И МУТАНТ';
+    } else if (single) {
+      const mutantTypes = [3, 4];
+      const otherTypes = [0, 1, 2, 3, 4, 8];
+      const guaranteedMutant = mutantTypes[Math.floor(random() * mutantTypes.length)];
+      const types = [guaranteedMutant,
+        otherTypes[Math.floor(random() * otherTypes.length)],
+        otherTypes[Math.floor(random() * otherTypes.length)]];
+      const slots = [130, 445, 535];
+      for (let i = 0; i < 3; i++) {
+        const enemy = spawnEnemy(0, types[i], { x: x + slots[i], floorY: ground, buildingId: id, ignoreCap: true });
+        if (enemy) { enemy.garrison = true; spawned++; }
+      }
+      game.pickups.push({ x: x + 220, y: ground - 45, w: 28, h: 28, kind: 'ammo', bob: rand(0, 6), buildingId: id });
+      game.notice = buildingType === 5
+        ? 'РАДИОБУНКЕР · ДО 3 ЗАЩИТНИКОВ · МУТАНТЫ ОБНАРУЖЕНЫ'
+        : 'ОДНОЭТАЖНЫЙ БЛОК · ДО 3 ЗАЩИТНИКОВ · МУТАНТЫ ОБНАРУЖЕНЫ';
+    } else {
+      const total = buildingType === 1 ? 6 : 5;
+      const humanCount = total - 1;
+      const humanTypes = buildingType === 1 ? [1, 2, 8, 0, 12]
+        : buildingType === 3 ? [0, 3, 8, 12]
+          : buildingType === 4 ? [1, 2, 8, 12] : [0, 1, 2, 8, 12];
+      const slots = buildingType === 3
+        ? [{ dx: 120, floor: 0 }, { dx: 365, floor: 0 }, { dx: 630, floor: 0 }, { dx: 180, floor: 1 }, { dx: 500, floor: 1 }]
+        : buildingType === 4
+          ? [{ dx: 145, floor: 0 }, { dx: 430, floor: 0 }, { dx: 760, floor: 0 }, { dx: 225, floor: 1 }, { dx: 650, floor: 1 }]
+          : [{ dx: 92, floor: 0 }, { dx: 330, floor: 0 }, { dx: 560, floor: 0 }, { dx: 205, floor: 1 }, { dx: 455, floor: 1 }];
+      const garrison = slots.slice(0, humanCount).map(slot => ({
+        type: humanTypes[Math.floor(random() * humanTypes.length)], ...slot
+      }));
+      garrison.push({ type: 3, dx: w - 145, floor: 1 });
+      let stairNudge = 0;
+      for (const guard of garrison) {
+        let spawnX = x + guard.dx;
+        // Never spawn enemies on the stair entrance/exit — nudge them past it
+        if (guard.dx >= building.stairStart && guard.dx <= building.stairEnd) {
+          stairNudge += 50;
+          spawnX = x + building.stairEnd + stairNudge;
+          if (spawnX > x + building.w - 40) {
+            spawnX = x + building.stairStart - 40 - stairNudge;
+          }
+        }
+        const enemy = spawnEnemy(0, guard.type, {
+          x: spawnX, floorY: floorYs[guard.floor], floorIndex: guard.floor, buildingId: id, ignoreCap: true
+        });
+        if (enemy) { enemy.garrison = true; spawned++; }
+      }
+      game.pickups.push(
+        { x: x + 170, y: ground - 48, w: 28, h: 28, kind: 'health', bob: rand(0, 6), buildingId: id },
+        { x: x + 360, y: floorYs[1] - 48, w: 28, h: 28, kind: 'ammo', bob: rand(0, 6), buildingId: id }
+      );
+      game.notice = (buildingType === 1 ? 'ПРОМЫШЛЕННЫЙ КОРПУС'
+        : buildingType === 3 ? 'ГОТИЧЕСКАЯ ЧАСОВНЯ'
+          : buildingType === 4 ? 'КОМАНДНЫЙ СКЛЕП' : 'КАЗАРМЫ') + ' · ' + spawned + ' ЗАЩИТНИКОВ';
+    }
+
+    building.remaining = spawned;
+    const roll = random();
+    const treasure = roll < 0.18 ? { kind: 'gold', value: 250 }
+      : roll < 0.35 ? { kind: 'gold_idol', value: 420 }
+        : roll < 0.52 ? { kind: 'gold_watch', value: 540 }
+          : roll < 0.69 ? { kind: 'gold_reliquary', value: 760 }
+            : roll < 0.86 ? { kind: 'gold_crown', value: 980 } : { kind: 'gold_black_sun', value: 1320 };
+    game.pickups.push({ x: x + w * 0.58, y: floorYs[0] - 48, w: 30, h: 30,
+      ...treasure, bob: rand(0, 6), buildingId: id });
+    return building;
+  }
+
+  return Object.freeze({ spawnBuilding });
+}

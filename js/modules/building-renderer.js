@@ -1,0 +1,370 @@
+import { drawRoofGargoyle } from './building-roof-renderer.js';
+import { BUILDING_DOOR_HEIGHT, BUILDING_DOOR_WIDTH } from './building-geometry.js';
+import { getInteriorWindowAnchors } from './building-interior-layout.js';
+export { getInteriorWindowAnchors } from './building-interior-layout.js';
+
+
+export function getInteriorDecorBounds(building, floor = 0, ground = 590) {
+ const floorYs = Array.isArray(building?.floorYs) && building.floorYs.length ? building.floorYs : [ground];
+ const safeFloor = Math.max(0, Math.min(floorYs.length - 1, Number.isInteger(floor) ? floor : 0));
+ const floorY = floorYs[safeFloor] ?? ground;
+ const nextFloor = floorYs[safeFloor + 1];
+ const ceilingY = nextFloor != null ? nextFloor + 17 : (Number(building?.top) || 0) + 20;
+ const safeTop = ceilingY + 24;
+ const safeBottom = floorY - 12;
+ return { floor: safeFloor, floorY, ceilingY, safeTop, safeBottom,
+   height: Math.max(1, safeBottom - safeTop), clearance: 24 };
+}
+
+/** Canvas-only renderer. It reads the live game view and owns no gameplay state. */
+export function createBuildingRenderer({ ctx: canvasContext, game, width = 1280, height = 720, ground = 590, playerX = 210, documentRef = globalThis.document, rand = (a,b)=>a+Math.random()*(b-a), getAimAngle = ()=>0, getSearchlightPose = null, isHidden = ()=>false, drawUberMutantSprite = null }) {
+  let ctx = canvasContext;
+  const W = width, H = height, GROUND = ground, PLAYER_X = playerX;
+  const document = documentRef;
+  let player;
+  let enemies;
+  let covers;
+  let obstacles;
+  let pickups;
+  let bullets;
+  let enemyBullets;
+  let hazards;
+  let particles;
+  let muzzleFlashes;
+  let visualFx;
+  let drops;
+  let buildings;
+  let unlocked;
+  let weapons;
+  let weaponIndex;
+  let gameClock;
+  let distance;
+  let score;
+  let worldSpeed;
+  let worldOffset;
+  let runCharge;
+  let spawnTimer;
+  let coverTimer;
+  let healthNext;
+  let flash;
+  let shake;
+  let notice;
+  let state;
+  let mouseAim;
+  let mouseAimActive;
+  let backgroundCanvas = null;
+  let frameActive = false;
+  const sync = () => {
+    if (frameActive) return;
+    player = game.player;
+    enemies = game.enemies;
+    covers = game.covers;
+    obstacles = game.obstacles;
+    pickups = game.pickups;
+    bullets = game.bullets;
+    enemyBullets = game.enemyBullets;
+    hazards = game.hazards;
+    particles = game.particles;
+    muzzleFlashes = game.muzzleFlashes;
+    visualFx = game.visualFx;
+    drops = game.drops;
+    buildings = game.buildings;
+    unlocked = game.unlocked;
+    weapons = game.weapons;
+    weaponIndex = game.weaponIndex;
+    gameClock = game.gameClock;
+    distance = game.distance;
+    score = game.score;
+    worldSpeed = game.worldSpeed;
+    worldOffset = game.worldOffset;
+    runCharge = game.runCharge;
+    spawnTimer = game.spawnTimer;
+    coverTimer = game.coverTimer;
+    healthNext = game.healthNext;
+    flash = game.flash;
+    shake = game.shake;
+    notice = game.notice;
+    state = game.state;
+    mouseAim = game.mouseAim;
+    mouseAimActive = game.mouseAimActive;
+  };
+
+function drawBarracksDoor(dx,floorY,tag='ROOM',open=false,geometry={}){
+ const doorH=geometry.height??BUILDING_DOOR_HEIGHT,w=geometry.width??BUILDING_DOOR_WIDTH,top=floorY-doorH,innerW=w-10,innerH=doorH-8;ctx.save();
+ // Deep stone reveal and lintel make the taller opening read as part of the wall.
+ ctx.fillStyle='#0b1217';ctx.fillRect(dx-3,top-4,w+6,doorH+4);
+ ctx.fillStyle='#68736f';ctx.fillRect(dx-5,top-5,w+10,7);ctx.fillRect(dx-5,top,5,doorH);ctx.fillRect(dx+w,top,5,doorH);
+ ctx.fillStyle='#27343a';ctx.fillRect(dx+4,top+4,innerW,innerH);
+ if(open){
+  ctx.fillStyle='#080f13';ctx.fillRect(dx+5,top+5,innerW,innerH);
+  ctx.save();ctx.translate(dx+6,top+5);ctx.transform(.28,.035,.025,1,0,0);ctx.fillStyle='#34433f';ctx.fillRect(0,0,innerW,innerH);ctx.strokeStyle='#8b987f';ctx.lineWidth=2;ctx.strokeRect(0,0,innerW,innerH);
+  ctx.fillStyle='#59645c';for(let py=18;py<innerH-8;py+=30)ctx.fillRect(5,py,innerW-10,3);ctx.restore();
+ }else{
+  ctx.fillStyle='#34433f';ctx.beginPath();ctx.moveTo(dx+5,top+5);ctx.lineTo(dx+w-7,top+12);ctx.lineTo(dx+w-10,floorY-4);ctx.lineTo(dx+5,floorY-4);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='#8b987f';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(dx+8,top+10);ctx.lineTo(dx+w-14,floorY-10);ctx.moveTo(dx+w-14,top+12);ctx.lineTo(dx+8,floorY-12);ctx.stroke();
+  ctx.strokeStyle='#53615a';ctx.lineWidth=1;for(let py=top+25;py<floorY-12;py+=29){ctx.beginPath();ctx.moveTo(dx+8,py);ctx.lineTo(dx+w-12,py+4);ctx.stroke();}
+ }
+ ctx.fillStyle='#9ba49a';ctx.fillRect(dx+7,top+22,3,13);ctx.fillRect(dx+7,top+doorH*.53,3,13);ctx.fillStyle='#d1b36e';ctx.beginPath();ctx.arc(dx+w-15,top+doorH*.5,2.8,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#8d9a93';ctx.font='bold 6px Consolas';ctx.textAlign='center';ctx.fillText(tag,dx+w/2,top-7);ctx.restore();
+}
+
+function drawInteriorWindow(x,y,w=54,h=68,variant=0){
+ ctx.save();
+ const archTop=y+15,colors=variant%3===0?['#314d5c','#6e4543','#b18a54','#263e51']:variant%3===1?['#344e58','#8b6044','#6d8790','#243d49']:['#4b5360','#7c4d48','#bd9b64','#344d5b'];
+ // Recessed arched opening, glass, lead cames and carved stone surround.
+ ctx.fillStyle='#0b1218';ctx.beginPath();ctx.moveTo(x,y+h);ctx.lineTo(x,archTop);ctx.quadraticCurveTo(x+w*.5,y-7,x+w,archTop);ctx.lineTo(x+w,y+h);ctx.closePath();ctx.fill();
+ ctx.save();ctx.beginPath();ctx.moveTo(x+5,y+h-5);ctx.lineTo(x+5,archTop+3);ctx.quadraticCurveTo(x+w*.5,y+2,x+w-5,archTop+3);ctx.lineTo(x+w-5,y+h-5);ctx.closePath();ctx.clip();
+ const glass=ctx.createLinearGradient(x,y,x+w,y+h);glass.addColorStop(0,'#263f50');glass.addColorStop(.48,'#526b72');glass.addColorStop(1,'#172b3a');ctx.fillStyle=glass;ctx.fillRect(x+4,y+3,w-8,h-6);
+ ctx.globalAlpha=.42;ctx.fillStyle='#d9b16b';ctx.fillRect(x+7,y+20,w-14,h-25);ctx.globalAlpha=1;
+ for(let pane=0;pane<3;pane++){ctx.fillStyle=colors[pane];ctx.globalAlpha=.62;ctx.fillRect(x+7+pane*(w-14)/3,y+18,(w-14)/3-2,h-24);ctx.globalAlpha=1;}
+ ctx.strokeStyle='#b8a982';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+w*.5,y+9);ctx.lineTo(x+w*.5,y+h-4);ctx.moveTo(x+5,y+35);ctx.lineTo(x+w-5,y+35);ctx.stroke();
+ ctx.strokeStyle='#d5d9d0';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(x+12,y+18);ctx.lineTo(x+22,y+28);ctx.lineTo(x+18,y+43);ctx.moveTo(x+w-14,y+15);ctx.lineTo(x+w-22,y+29);ctx.stroke();ctx.restore();
+ ctx.strokeStyle='#7b8580';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(x-2,y+h);ctx.lineTo(x-2,archTop);ctx.quadraticCurveTo(x+w*.5,y-10,x+w+2,archTop);ctx.lineTo(x+w+2,y+h);ctx.stroke();
+ ctx.strokeStyle='#c0b79d';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x+4,y+h-2);ctx.lineTo(x+4,archTop+2);ctx.quadraticCurveTo(x+w*.5,y+1,x+w-4,archTop+2);ctx.lineTo(x+w-4,y+h-2);ctx.stroke();
+ ctx.fillStyle='#777d76';ctx.fillRect(x-5,y+h-3,w+10,6);ctx.fillStyle='#a8a38e';ctx.fillRect(x-7,y+h+2,w+14,3);
+ const glow=ctx.createRadialGradient(x+w*.5,y+h*.55,2,x+w*.5,y+h*.55,w*.9);glow.addColorStop(0,'rgba(238,174,91,.16)');glow.addColorStop(1,'rgba(238,174,91,0)');ctx.fillStyle=glow;ctx.fillRect(x-w*.5,y-h*.1,w*2,h*1.6);
+ ctx.restore();
+}
+
+function drawTreasureChests(b){
+ for(const chest of (b.chests||[])){
+  const cx=b.x+chest.x,fy=b.floorYs?.[chest.floor]??(chest.floor===1?b.floorYs[1]:GROUND),cy=fy-26;
+  ctx.save();ctx.translate(cx,cy);
+  ctx.fillStyle='#38291f';ctx.fillRect(-19,3,38,23);ctx.fillStyle='#76532f';ctx.fillRect(-18,5,36,17);
+  ctx.fillStyle='#b58b4b';ctx.fillRect(-19,3,38,4);ctx.fillRect(-16,11,32,3);ctx.fillRect(-3,4,6,18);
+  ctx.strokeStyle='#d8b96b';ctx.lineWidth=1.5;ctx.strokeRect(-16,6,32,16);
+  if(chest.opened){
+   ctx.save();ctx.translate(-17,1);ctx.rotate(-.62);ctx.fillStyle='#4b3425';ctx.fillRect(0,-11,35,12);ctx.fillStyle='#bc965b';ctx.fillRect(0,-10,35,3);ctx.restore();
+   ctx.fillStyle='#121a1d';ctx.fillRect(-15,8,30,14);ctx.fillStyle='#f1c76b';ctx.globalAlpha=.8;ctx.fillRect(-6,5,12,4);ctx.globalAlpha=1;
+  }else{
+   ctx.fillStyle='#5a3c29';ctx.fillRect(-18,-8,36,12);ctx.fillStyle='#987044';ctx.fillRect(-18,-8,36,4);ctx.fillStyle='#ddc27a';ctx.fillRect(-3,-2,6,8);ctx.fillStyle='#302621';ctx.fillRect(-1,0,2,4);
+  }
+  ctx.fillStyle='#c9b17b';ctx.fillRect(-21,23,42,3);ctx.restore();
+ }
+}
+
+function drawBuildingDecor(b){
+ const upper=b.floorYs[1],items=b.decor||[],floorYs=b.floorYs||[GROUND,upper];
+ const placements = Array.isArray(b.interiorLayout?.decor)
+  ? b.interiorLayout.decor
+  : items.map((kind,index)=>({kind,index,floor:upper!=null&&index%2===1?1:0,center:92+((index*137+42)%(Math.max(1,b.w-184)))}));
+ placements.forEach(({kind,index,floor,center})=>{
+  const fy=floorYs[floor]??GROUND;
+  const nextFloor=floorYs[floor+1];
+  const lowerReference=nextFloor??(b.top+26);
+  const vertical=getInteriorDecorBounds(b,floor,GROUND);
+  const ceiling=vertical.ceilingY;
+  const safeTop=vertical.safeTop;
+  const cx=b.x+center;
+  const wallY=nextFloor!=null?nextFloor+43:b.top+55;
+  ctx.save();
+  // Hard ceiling clearance: every decorative primitive is clipped below an
+  // interior safety margin, so no prop can touch or protrude through the roof.
+  ctx.beginPath();ctx.rect(b.x+10,safeTop,b.w-20,vertical.height);ctx.clip();
+  if(kind==='wall_torch'){
+   const tx=cx,ty=wallY+14;ctx.strokeStyle='#817960';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(tx-5,ty+8);ctx.lineTo(tx,ty);ctx.lineTo(tx+6,ty+8);ctx.stroke();
+   ctx.fillStyle='#b68b51';ctx.fillRect(tx-5,ty+7,10,7);ctx.fillStyle='#e06a32';ctx.beginPath();ctx.moveTo(tx,ty-22);ctx.quadraticCurveTo(tx-12,ty-9,tx,ty+3);ctx.quadraticCurveTo(tx+11,ty-9,tx,ty-22);ctx.fill();ctx.fillStyle='#ffd07a';ctx.beginPath();ctx.moveTo(tx,ty-15);ctx.quadraticCurveTo(tx-5,ty-6,tx,ty+1);ctx.quadraticCurveTo(tx+5,ty-6,tx,ty-15);ctx.fill();
+  }else if(kind==='stained_glass'){
+   const sx=cx-24,sy=Math.max(wallY-16,safeTop+7);ctx.fillStyle='#151f27';ctx.beginPath();ctx.moveTo(sx,sy+58);ctx.lineTo(sx,sy+20);ctx.quadraticCurveTo(sx+24,sy-12,sx+48,sy+20);ctx.lineTo(sx+48,sy+58);ctx.closePath();ctx.fill();
+   const panes=['#356c83','#8f4d50','#c19c57','#335d73'];for(let q=0;q<4;q++){ctx.fillStyle=panes[q];ctx.globalAlpha=.78;ctx.fillRect(sx+5+(q%2)*19,sy+25+Math.floor(q/2)*15,15,15);}ctx.globalAlpha=1;ctx.strokeStyle='#b7ac8e';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(cx,sy+1);ctx.lineTo(cx,sy+58);ctx.moveTo(sx+4,sy+40);ctx.lineTo(sx+44,sy+40);ctx.stroke();ctx.strokeRect(sx,sy+17,48,42);
+  }else if(kind==='stone_column'){
+   const px=cx-10,py=Math.max(fy-111,safeTop+8);ctx.fillStyle='#303a3c';ctx.fillRect(px,py,20,101);ctx.fillStyle='#77817b';ctx.fillRect(px-7,py-5,34,10);ctx.fillRect(px-8,fy-16,36,13);ctx.fillStyle='#56615e';for(let q=0;q<3;q++)ctx.fillRect(px+4+q*6,py+8,2,82);ctx.strokeStyle='#a4a18c';ctx.lineWidth=1;ctx.strokeRect(px-5,py+3,30,94);
+  }else if(kind==='chandelier'){
+   const lx=cx,ly=Math.max(ceiling+58,safeTop+50);ctx.strokeStyle='#a6a08f';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(lx,safeTop+4);ctx.lineTo(lx,ly);ctx.stroke();ctx.strokeStyle='#8e754b';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(lx-28,ly);ctx.lineTo(lx+28,ly);ctx.moveTo(lx-18,ly-5);ctx.lineTo(lx-18,ly+7);ctx.moveTo(lx+18,ly-5);ctx.lineTo(lx+18,ly+7);ctx.stroke();ctx.fillStyle='#d2b878';for(let q=-1;q<=1;q++){ctx.fillRect(lx+q*18-2,ly-10,4,11);ctx.fillStyle='#ffd47b';ctx.beginPath();ctx.arc(lx+q*18,ly-13,3,0,Math.PI*2);ctx.fill();ctx.fillStyle='#d2b878';}
+  }else if(kind==='candelabra'){
+   const bx=cx,by=fy-9;ctx.fillStyle='#34393a';ctx.fillRect(bx-3,by-34,6,31);ctx.fillRect(bx-17,by-27,34,4);ctx.fillRect(bx-21,by-6,42,5);ctx.fillStyle='#b78e4c';ctx.fillRect(bx-2,by-39,4,8);ctx.fillRect(bx-18,by-33,4,8);ctx.fillRect(bx+14,by-33,4,8);ctx.fillStyle='#ffd174';for(const dx of [-16,0,16]){ctx.beginPath();ctx.arc(bx+dx,by-42,3,0,Math.PI*2);ctx.fill();}
+  }else if(kind==='tapestry'){
+   const tx=cx-25,ty=wallY;ctx.fillStyle='#5b2830';ctx.fillRect(tx,ty,50,76);ctx.strokeStyle='#c3a363';ctx.lineWidth=3;ctx.strokeRect(tx,ty,50,76);ctx.fillStyle='#9f7745';ctx.fillRect(cx-2,ty+7,4,62);ctx.beginPath();ctx.moveTo(cx,ty+13);ctx.lineTo(cx+14,ty+29);ctx.lineTo(cx,ty+48);ctx.lineTo(cx-14,ty+29);ctx.closePath();ctx.fill();ctx.fillStyle='#d4bd7d';ctx.beginPath();ctx.arc(cx,ty+31,5,0,Math.PI*2);ctx.fill();
+  }else if(kind==='painting'){
+   const px=cx-23,py=wallY+6;ctx.fillStyle='#a47c44';ctx.fillRect(px-4,py-4,54,45);ctx.fillStyle='#151e22';ctx.fillRect(px,py,46,37);ctx.fillStyle='#7c5141';ctx.beginPath();ctx.arc(cx,py+16,10,Math.PI,0);ctx.lineTo(cx+10,py+31);ctx.lineTo(cx-10,py+31);ctx.closePath();ctx.fill();ctx.fillStyle='#d0b575';ctx.fillRect(cx-2,py+7,4,20);ctx.strokeStyle='#d8bf82';ctx.lineWidth=2;ctx.strokeRect(px-2,py-2,50,41);
+  }else if(kind==='iron_grille'){
+   const gx=cx-27,gy=wallY+5;ctx.strokeStyle='#7c8987';ctx.lineWidth=3;ctx.strokeRect(gx,gy,54,65);for(let q=1;q<5;q++){ctx.beginPath();ctx.moveTo(gx+q*9,gy+2);ctx.lineTo(gx+q*9,gy+63);ctx.stroke();}for(let q=1;q<4;q++){ctx.beginPath();ctx.moveTo(gx+2,gy+q*16);ctx.lineTo(gx+52,gy+q*16);ctx.stroke();}ctx.strokeStyle='#c3a96e';ctx.lineWidth=1;ctx.strokeRect(gx+5,gy+5,44,55);
+  }else if(kind==='gothic_arch'){
+   const ax=cx-30,ay=Math.max(fy-135,safeTop+48);ctx.strokeStyle='#66716c';ctx.lineWidth=9;ctx.beginPath();ctx.moveTo(ax,fy-8);ctx.lineTo(ax,ay+42);ctx.quadraticCurveTo(cx,ay-20,ax+60,ay+42);ctx.lineTo(ax+60,fy-8);ctx.stroke();ctx.strokeStyle='#a3a18c';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(ax+8,fy-12);ctx.lineTo(ax+8,ay+44);ctx.quadraticCurveTo(cx,ay-4,ax+52,ay+44);ctx.lineTo(ax+52,fy-12);ctx.stroke();ctx.fillStyle='#242c31';ctx.fillRect(cx-11,ay+59,22,35);
+  }else if(kind==='signal_lamp'){
+   const lx=cx,ly=wallY+22;ctx.fillStyle='#1b292d';ctx.fillRect(lx-10,ly-14,20,28);ctx.fillStyle='#677b79';ctx.fillRect(lx-7,ly-10,14,20);ctx.fillStyle='#f0b95f';ctx.shadowColor='#f0b95f';ctx.shadowBlur=10;ctx.beginPath();ctx.arc(lx,ly,5+Math.sin(gameClock*5+index)*1.2,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.strokeStyle='#9ba99c';ctx.lineWidth=2;ctx.strokeRect(lx-10,ly-14,20,28);
+  }else if(kind==='radar_console'){
+   const bx=cx-40,by=Math.max(fy-70,safeTop+8);ctx.fillStyle='#26383e';ctx.fillRect(bx,by,80,62);ctx.fillStyle='#71817a';ctx.fillRect(bx+4,by+4,72,8);ctx.fillStyle='#0c1c22';ctx.fillRect(bx+8,by+16,64,34);ctx.strokeStyle='#79d5c9';ctx.lineWidth=2;ctx.beginPath();ctx.arc(cx,by+33,14,0,Math.PI*2);ctx.moveTo(cx-12,by+33);ctx.lineTo(cx+12,by+33);ctx.moveTo(cx,by+21);ctx.lineTo(cx,by+45);ctx.stroke();ctx.strokeStyle='#d9b56d';ctx.beginPath();ctx.moveTo(cx,by+33);ctx.lineTo(cx+10*Math.cos(gameClock*.8+index),by+33+10*Math.sin(gameClock*.8+index));ctx.stroke();ctx.fillStyle='#bd995b';ctx.fillRect(bx+7,by+54,66,5);
+  }else if(kind==='steel_cabinet'){
+   const bx=cx-22,by=Math.max(fy-103,safeTop+8);ctx.fillStyle='#1f2d32';ctx.fillRect(bx,by,44,96);ctx.fillStyle='#58686b';ctx.fillRect(bx+4,by+4,36,86);ctx.fillStyle='#35464b';ctx.fillRect(bx+9,by+12,26,24);ctx.fillRect(bx+9,by+45,26,34);ctx.fillStyle='#c1a46b';ctx.fillRect(bx+34,by+43,3,10);ctx.strokeStyle='#9ca79c';ctx.lineWidth=1.5;ctx.strokeRect(bx,by,44,96);
+  }else if(kind==='gothic_organ'){
+   const ox=cx-34,oy=Math.max(wallY-10,safeTop+38);ctx.fillStyle='#261d25';ctx.fillRect(ox,oy+20,68,46);ctx.fillStyle='#8a653f';ctx.fillRect(ox-4,oy+15,76,8);ctx.fillStyle='#41313a';for(let q=0;q<7;q++){const ph=12+q%3*10;ctx.fillRect(ox+5+q*9,oy-ph,6,ph+19);ctx.fillStyle='#b99b6a';ctx.fillRect(ox+7+q*9,oy-ph,2.5,7);ctx.fillStyle='#41313a';}ctx.fillStyle='#c4a66e';for(let q=0;q<5;q++)ctx.fillRect(ox+9+q*11,oy+31,6,3);ctx.strokeStyle='#bda174';ctx.lineWidth=2;ctx.strokeRect(ox-4,oy+15,76,51);
+  }else if(kind==='strasser_portrait'){
+   // Painted likeness of General Wilhelm Strasse / Deathshead from The New Order:
+   // bald, deeply lined and scarred face, dark green-black general's tunic,
+   // red collar piping, leather cross-straps and cold industrial portrait lighting.
+   const px=cx-34,py=Math.max(wallY-88,safeTop+14);
+   // The Strasse portrait is a smaller wall plaque, centred below the roofline.
+   ctx.save();ctx.translate(cx,py);ctx.scale(.58,.58);ctx.translate(-cx,-py);
+   ctx.fillStyle='#2c2024';ctx.fillRect(px-7,py-7,82,100);
+   ctx.fillStyle='#9a7449';ctx.fillRect(px-3,py-3,74,92);
+   ctx.strokeStyle='#e0c18a';ctx.lineWidth=3;ctx.strokeRect(px-3,py-3,74,92);
+   ctx.fillStyle='#101b20';ctx.fillRect(px+3,py+3,62,80);
+   const backdrop=ctx.createLinearGradient(px,py,px+60,py+82);backdrop.addColorStop(0,'#33444a');backdrop.addColorStop(.58,'#17262d');backdrop.addColorStop(1,'#090f14');ctx.fillStyle=backdrop;ctx.fillRect(px+5,py+5,58,76);
+   // Shoulders and high-collared officer tunic.
+   ctx.fillStyle='#182b28';ctx.beginPath();ctx.moveTo(px+8,py+78);ctx.lineTo(px+12,py+56);ctx.lineTo(px+25,py+48);ctx.lineTo(px+48,py+48);ctx.lineTo(px+61,py+59);ctx.lineTo(px+62,py+80);ctx.closePath();ctx.fill();
+   ctx.fillStyle='#40534a';ctx.beginPath();ctx.moveTo(px+16,py+61);ctx.lineTo(px+26,py+48);ctx.lineTo(px+48,py+48);ctx.lineTo(px+58,py+64);ctx.lineTo(px+54,py+80);ctx.lineTo(px+19,py+80);ctx.closePath();ctx.fill();
+   ctx.fillStyle='#9b463e';ctx.fillRect(px+19,py+52,8,3);ctx.fillRect(px+47,py+52,8,3);
+   // Leather shoulder and chest straps.
+   ctx.strokeStyle='#6a4932';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(px+14,py+55);ctx.lineTo(px+48,py+80);ctx.moveTo(px+58,py+55);ctx.lineTo(px+28,py+80);ctx.stroke();
+   ctx.strokeStyle='#b08a56';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(px+14,py+55);ctx.lineTo(px+48,py+80);ctx.moveTo(px+58,py+55);ctx.lineTo(px+28,py+80);ctx.stroke();
+   // Neck, broad jaw and gaunt, bald head.
+   ctx.fillStyle='#8e7768';ctx.fillRect(px+30,py+42,15,13);
+   ctx.fillStyle='#c0a18a';ctx.beginPath();ctx.moveTo(px+17,py+15);ctx.quadraticCurveTo(px+18,py+2,px+37,py+1);ctx.quadraticCurveTo(px+58,py+2,px+57,py+23);ctx.lineTo(px+53,py+43);ctx.lineTo(px+43,py+52);ctx.lineTo(px+26,py+48);ctx.lineTo(px+18,py+35);ctx.closePath();ctx.fill();
+   ctx.fillStyle='#d2b49a';ctx.beginPath();ctx.ellipse(px+38,py+9,17,8,-.08,Math.PI,Math.PI*2);ctx.fill();
+   // Deep eye sockets, severe gaze and heavy brow.
+   ctx.fillStyle='#78645c';ctx.beginPath();ctx.moveTo(px+20,py+22);ctx.lineTo(px+34,py+18);ctx.lineTo(px+34,py+24);ctx.lineTo(px+21,py+27);ctx.closePath();ctx.fill();
+   ctx.beginPath();ctx.moveTo(px+40,py+18);ctx.lineTo(px+55,py+21);ctx.lineTo(px+53,py+27);ctx.lineTo(px+40,py+24);ctx.closePath();ctx.fill();
+   ctx.fillStyle='#171d20';ctx.fillRect(px+23,py+25,9,3);ctx.fillRect(px+42,py+25,9,3);ctx.fillStyle='#d7c5a1';ctx.fillRect(px+26,py+25,3,2);ctx.fillRect(px+45,py+25,3,2);
+   // Signature scar across the cheek and lines around the mouth.
+   ctx.strokeStyle='#874e49';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(px+18,py+31);ctx.lineTo(px+26,py+35);ctx.lineTo(px+22,py+42);ctx.moveTo(px+46,py+34);ctx.lineTo(px+53,py+31);ctx.stroke();
+   ctx.strokeStyle='#795b51';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(px+31,py+38);ctx.lineTo(px+43,py+38);ctx.moveTo(px+32,py+42);ctx.lineTo(px+43,py+42);ctx.stroke();
+   ctx.fillStyle='#3d2425';ctx.fillRect(px+31,py+45,14,3);ctx.fillStyle='#ddc4a7';ctx.fillRect(px+33,py+45,10,1);
+   // General's collar tabs, medal bar and a small nameplate.
+   ctx.fillStyle='#a84b3f';ctx.fillRect(px+20,py+55,10,6);ctx.fillRect(px+48,py+55,10,6);ctx.fillStyle='#d5bb7c';ctx.fillRect(px+23,py+56,4,2);ctx.fillRect(px+51,py+56,4,2);
+   ctx.fillStyle='#bca36e';ctx.fillRect(px+33,py+67,12,5);ctx.fillStyle='#dfd2a4';ctx.fillRect(px+36,py+68,5,3);
+   ctx.fillStyle='#151d20';ctx.fillRect(px+10,py+85,52,7);ctx.fillStyle='#d4bd88';ctx.font='bold 5px Consolas';ctx.textAlign='center';ctx.fillText('GENERAL W. STRASSE',px+36,py+90);
+   ctx.restore();
+  }else if(kind==='ornate_mirror'){
+   const mx=cx-24,my=wallY-79;ctx.fillStyle='#33252b';ctx.beginPath();ctx.moveTo(mx,my+76);ctx.lineTo(mx,my+21);ctx.quadraticCurveTo(mx+24,my-15,mx+48,my+21);ctx.lineTo(mx+48,my+76);ctx.closePath();ctx.fill();ctx.strokeStyle='#c0a36a';ctx.lineWidth=5;ctx.stroke();ctx.strokeStyle='#e1ca8f';ctx.lineWidth=1.5;ctx.strokeRect(mx+7,my+25,34,45);ctx.fillStyle='rgba(143,190,194,.34)';ctx.fillRect(mx+9,my+27,30,40);ctx.strokeStyle='#b9a16d';ctx.lineWidth=2;for(const yy of [my+8,my+77]){ctx.beginPath();ctx.arc(mx+24,yy,9,0,Math.PI*2);ctx.stroke();}ctx.fillStyle='#e0c38a';ctx.beginPath();ctx.arc(mx+24,my+3,4,0,Math.PI*2);ctx.fill();
+  }else if(kind==='cable_tray'){
+   const bx=cx-42,by=wallY+9;ctx.fillStyle='#26353a';ctx.fillRect(bx,by,84,12);ctx.fillStyle='#89958d';ctx.fillRect(bx,by,84,3);ctx.strokeStyle='#b58c54';ctx.lineWidth=2;for(let q=0;q<5;q++){ctx.beginPath();ctx.moveTo(bx+8+q*17,by+3);ctx.lineTo(bx+8+q*17,by+12);ctx.stroke();}
+  }
+  ctx.restore();
+ });
+}
+
+
+
+function drawBuilding(b){
+ const x=b.x,w=b.w,top=b.top,upper=b.floorYs[1]??GROUND,ladderX=x+b.ladderOffset;if(x>W+180||x+w<-40)return;ctx.save();
+ if(b.singleStorey){
+  if(b.buildingType===5){
+   // Distinct radio-relay bunker: poured-concrete shell, blast shutters and a rooftop antenna dish.
+   ctx.fillStyle='#172126';ctx.fillRect(x+8,top+34,w-16,GROUND-top-34);
+   ctx.fillStyle='#344248';ctx.beginPath();ctx.moveTo(x-14,top+48);ctx.lineTo(x+24,top+13);ctx.lineTo(x+w-28,top+13);ctx.lineTo(x+w+14,top+48);ctx.lineTo(x+w+8,GROUND-5);ctx.lineTo(x-8,GROUND-5);ctx.closePath();ctx.fill();
+   ctx.fillStyle='#56656a';ctx.fillRect(x+18,top+37,w-36,12);ctx.fillStyle='#202d33';ctx.fillRect(x+28,top+53,w-56,GROUND-top-62);
+   ctx.fillStyle='#7a8580';ctx.fillRect(x+35,top+23,w-70,6);ctx.fillStyle='#303c41';ctx.fillRect(x+44,top+31,w-88,8);
+   // Concrete seams, blast ribs and yellow-black warning strips.
+   ctx.strokeStyle='#87918a';ctx.lineWidth=2;for(const sx of [x+225,x+505]){ctx.beginPath();ctx.moveTo(sx,top+52);ctx.lineTo(sx,GROUND-8);ctx.stroke();ctx.fillStyle='#232f34';ctx.fillRect(sx-5,top+58,10,GROUND-top-74);}
+   ctx.fillStyle='#c3a04e';ctx.fillRect(x+18,GROUND-25,w-36,5);ctx.fillStyle='#202a2d';for(let q=0;q<16;q++)ctx.fillRect(x+24+q*45,GROUND-25,20,5);
+   // Shielded slit windows and amber observation lamps.
+   for(const wx of [x+112,x+w-172]){ctx.fillStyle='#0a1419';ctx.fillRect(wx,top+79,68,28);ctx.fillStyle='#65777a';ctx.fillRect(wx-5,top+74,78,5);ctx.fillStyle='#bd8e4e';ctx.fillRect(wx+7,top+87,54,3);ctx.fillStyle='#263b40';ctx.fillRect(wx+8,top+94,52,8);ctx.fillStyle='#edbd69';ctx.globalAlpha=.45;ctx.fillRect(wx+10,top+90,48,2);ctx.globalAlpha=1;}
+   // Relay dish and mast are the building's signature silhouette.
+   const mastX=x+w*.5;ctx.strokeStyle='#8d9992';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(mastX,top+19);ctx.lineTo(mastX,top-35);ctx.stroke();ctx.strokeStyle='#b6b7a5';ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(mastX+20,top-30,32,15,-.35,Math.PI*1.08,Math.PI*1.92);ctx.stroke();ctx.beginPath();ctx.moveTo(mastX,top-34);ctx.lineTo(mastX+43,top-19);ctx.stroke();ctx.fillStyle='#d8ba70';ctx.beginPath();ctx.arc(mastX+43,top-19,4,0,Math.PI*2);ctx.fill();
+   ctx.fillStyle='#8e9a92';ctx.font='bold 9px Consolas';ctx.textAlign='center';ctx.fillText('RADIO RELAY / SECTOR 05',mastX,top+7);
+   // Inside: relay racks, map table, cable runs and a generator coil.
+   ctx.fillStyle='#26383e';ctx.fillRect(x+80,GROUND-93,82,73);ctx.fillStyle='#71827c';ctx.fillRect(x+87,GROUND-85,68,8);ctx.fillStyle='#101c22';ctx.fillRect(x+89,GROUND-72,64,36);ctx.fillStyle='#d6a75e';for(let q=0;q<4;q++)ctx.fillRect(x+95+q*14,GROUND-66,7,5);ctx.fillStyle='#7dd5d0';ctx.globalAlpha=.7;ctx.fillRect(x+96,GROUND-55,48,3);ctx.globalAlpha=1;
+   ctx.fillStyle='#4c5c5d';ctx.fillRect(x+390,GROUND-64,132,10);ctx.fillRect(x+400,GROUND-54,8,32);ctx.fillRect(x+504,GROUND-54,8,32);ctx.fillStyle='#ac8d58';ctx.fillRect(x+410,GROUND-70,94,7);ctx.fillStyle='#d7bc79';ctx.fillRect(x+430,GROUND-87,54,13);ctx.fillStyle='#273c43';ctx.fillRect(x+434,GROUND-84,46,8);
+   ctx.fillStyle='#263439';ctx.fillRect(x+590,GROUND-108,74,98);ctx.fillStyle='#63716e';ctx.fillRect(x+596,GROUND-102,62,8);ctx.fillStyle='#0e181d';ctx.fillRect(x+602,GROUND-88,50,68);ctx.strokeStyle='#859590';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x+627,GROUND-54,18,0,Math.PI*2);ctx.stroke();ctx.strokeStyle='#d1a45d';ctx.beginPath();ctx.moveTo(x+627,GROUND-54);ctx.lineTo(x+627,GROUND-69);ctx.moveTo(x+627,GROUND-54);ctx.lineTo(x+640,GROUND-47);ctx.stroke();
+   ctx.fillStyle='#d0ad69';ctx.font='bold 9px Consolas';ctx.textAlign='center';ctx.fillText('FUNKSTELLE 05',x+w*.5,top+63);
+   for(const d of b.doors)drawBarracksDoor(x+d.x-(d.width??BUILDING_DOOR_WIDTH)*.5,GROUND,d.outer?'ENTRY':'CONTROL',d.open,d);
+   drawBuildingDecor(b);drawTreasureChests(b);
+   ctx.restore();return;
+  }
+  // Compact one-floor guardhouse with a sloped roof, bunk beds, lockers and a central door.
+  ctx.fillStyle='#20292b';ctx.fillRect(x+12,top+24,w-24,GROUND-top-24);ctx.fillStyle='#56615c';ctx.fillRect(x+8,top+18,w-16,9);
+  ctx.fillStyle='#343f3d';ctx.beginPath();ctx.moveTo(x-8,top+22);ctx.lineTo(x+105,top-38);ctx.lineTo(x+w-90,top-38);ctx.lineTo(x+w+8,top+22);ctx.closePath();ctx.fill();ctx.strokeStyle='#92958a';ctx.lineWidth=4;ctx.stroke();
+  ctx.fillStyle='#11191c';ctx.fillRect(x+32,top+54,w-64,GROUND-top-65);
+  for(let q=0;q<3;q++){const bx=x+58+q*185;ctx.fillStyle='#6a5946';ctx.fillRect(bx,GROUND-94,106,8);ctx.fillRect(bx+8,GROUND-86,7,25);ctx.fillRect(bx+91,GROUND-86,7,25);ctx.fillStyle='#8e9a91';ctx.fillRect(bx+8,GROUND-113,90,18);ctx.fillStyle='#b7b09a';ctx.fillRect(bx+12,GROUND-110,82,7);}
+  ctx.fillStyle='#3f4a47';ctx.fillRect(x+18,top+72,40,94);ctx.fillStyle='#8b9589';ctx.strokeStyle='#a0a698';ctx.strokeRect(x+18,top+72,40,94);ctx.fillStyle='#9d7849';ctx.fillRect(x+27,top+85,22,8);ctx.fillRect(x+27,top+104,22,8);ctx.fillRect(x+27,top+123,22,8);
+  ctx.fillStyle='#d0ad69';ctx.font='bold 9px Consolas';ctx.textAlign='center';ctx.fillText(b.archetypeName?.toUpperCase()||'FIELD POST',x+w*.5,top+15);
+  // Place glazing first; the doorway pass below owns the clear opening and lintel.
+  for (const [wx, variant] of [[x+92,1],[x+w-150,2]]) {
+   if (!(b.doors || []).some(door => door.floor === 0 && Math.abs(door.x - (wx - x + 24)) < 72)) {
+    drawInteriorWindow(wx,top+70,48,58,variant);
+   }
+  }
+  for(const d of b.doors)drawBarracksDoor(x+d.x-(d.width??BUILDING_DOOR_WIDTH)*.5,GROUND,d.outer?'ENTRY':'ROOM',d.open,d);
+  drawBuildingDecor(b);drawTreasureChests(b);
+  ctx.restore();return;
+ }
+ // Three-storey Black Sun Keep: an open-front Castlevania/Wolfenstein fortress.
+ if(b.buildingType===6){
+  const floors=b.floorYs, f0=floors[0], f1=floors[1], f2=floors[2];
+  ctx.fillStyle='#171b24';ctx.fillRect(x+12,top,w-24,f0-top);ctx.fillStyle='#34323a';ctx.fillRect(x+5,top+22,25,f0-top-22);ctx.fillRect(x+w-30,top+12,25,f0-top-12);
+  ctx.fillStyle='#4a3d43';ctx.beginPath();ctx.moveTo(x-18,top+32);ctx.lineTo(x+110,top-54);ctx.lineTo(x+242,top+17);ctx.lineTo(x+372,top-77);ctx.lineTo(x+520,top+18);ctx.lineTo(x+690,top-68);ctx.lineTo(x+w+18,top+31);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='#8d8278';ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(x-8,top+24);ctx.lineTo(x+110,top-48);ctx.lineTo(x+242,top+23);ctx.lineTo(x+372,top-71);ctx.lineTo(x+520,top+24);ctx.lineTo(x+690,top-62);ctx.lineTo(x+w+8,top+24);ctx.stroke();
+  // Iron cross-bracing, Black Sun generator pylons and roof crenellations.
+  ctx.fillStyle='#272a31';for(let q=0;q<11;q++){const px=x+34+q*104;ctx.fillRect(px,top+35,9,f0-top-38);ctx.fillStyle='#9c805a';ctx.fillRect(px-3,top+32,15,5);ctx.fillStyle='#272a31';}
+  ctx.fillStyle='#4a3b3e';ctx.fillRect(x+18,top+57,w-36,f0-top-60);
+  for(const fy of [f1,f2]){ctx.fillStyle='#655a57';ctx.fillRect(x+18,fy,w-36,13);ctx.fillStyle='#b6a17a';ctx.fillRect(x+24,fy+2,w-48,3);ctx.fillStyle='#282c33';ctx.fillRect(x+22,fy+13,w-44,6);}
+  for(let level=0;level<3;level++){const fy=floors[level],ceiling=level===2?top+22:floors[level+1]+15;ctx.fillStyle=level===2?'#1b2028':'#22252e';ctx.fillRect(x+28,ceiling,w-56,Math.max(20,fy-ceiling));for(let q=0;q<5;q++){const px=x+72+q*220;ctx.fillStyle='#6a5b52';ctx.fillRect(px,ceiling,8,fy-ceiling-9);ctx.fillStyle='#b49a6b';ctx.fillRect(px-2,ceiling+17,12,4);}}
+  // Pointed lancet windows and cold red/cyan glass at every level.
+  for(let level=0;level<3;level++){const fy=floors[level],wy=level===2?top+49:floors[level+1]+37;for(const px of [x+120,x+480,x+850,x+w-150]){ctx.fillStyle='#0b141c';ctx.beginPath();ctx.moveTo(px,fy-21);ctx.lineTo(px,wy+17);ctx.quadraticCurveTo(px+24,wy-23,px+48,wy+17);ctx.lineTo(px+48,fy-21);ctx.closePath();ctx.fill();ctx.fillStyle='#604050';ctx.fillRect(px+6,wy+22,13,fy-wy-44);ctx.fillStyle='#397080';ctx.fillRect(px+24,wy+22,17,fy-wy-44);ctx.strokeStyle='#b29b73';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(px+24,wy+3);ctx.lineTo(px+24,fy-21);ctx.moveTo(px+4,fy-44);ctx.lineTo(px+44,fy-44);ctx.stroke();}}
+  // Two playable stair flights between adjacent floors, offset to form a spiral route.
+  const flights=[{from:f0,to:f1,x0:x+440,x1:x+584},{from:f1,to:f2,x0:x+620,x1:x+764}];
+  for(const flight of flights){const steps=12;for(let q=0;q<steps;q++){const t=q/steps,px=flight.x0+(flight.x1-flight.x0)*t,py=flight.from-(flight.from-flight.to)*t;ctx.fillStyle=q%2?'#68615d':'#94816a';ctx.fillRect(px,py,14,8);ctx.fillStyle='#332e31';ctx.fillRect(px,py+8,14,3);}}
+  // Iron lift shaft and ladder keep the vertical route visible behind occupants.
+  const ladderX=x+b.ladderOffset;ctx.fillStyle='#343b3e';ctx.fillRect(ladderX-19,top+24,38,f0-top-24);ctx.strokeStyle='#c0ab7d';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(ladderX-10,top+20);ctx.lineTo(ladderX-10,f0-3);ctx.moveTo(ladderX+10,top+20);ctx.lineTo(ladderX+10,f0-3);ctx.stroke();ctx.lineWidth=2;for(let yy=top+28;yy<f0-4;yy+=17){ctx.beginPath();ctx.moveTo(ladderX-10,yy);ctx.lineTo(ladderX+10,yy);ctx.stroke();}
+  ctx.fillStyle='#c8a46a';ctx.font='bold 12px Consolas';ctx.textAlign='center';ctx.fillText('SCHWARZE SONNE  ·  FESTUNG',x+w*.5,top+18);
+  for(const room of b.rooms||[]){const fy=floors[room.floor];ctx.fillStyle='#d0bd95';ctx.globalAlpha=.55;ctx.font='bold 8px Consolas';ctx.fillText(room.name,x+(room.x0+room.x1)*.5,fy-85);ctx.globalAlpha=1;}
+  for(const door of b.doors||[]){const fy=floors[door.floor]??f0;drawBarracksDoor(x+door.x-(door.width??BUILDING_DOOR_WIDTH)*.5,fy,door.outer?'FORTRESS':'HALL',door.open,door);}
+  drawBuildingDecor(b);drawTreasureChests(b);ctx.restore();return;
+ }
+ // Open-front multi-level building with type-specific industrial or barracks interior:
+ // Broken roofline, exposed two-level rooms, beams and stonework.
+ const gothic=b.buildingType===3,crypt=b.buildingType===4;
+ ctx.fillStyle=gothic?'#191d27':crypt?'#211f25':'#171f25';ctx.fillRect(x+20,top,w-40,GROUND-top);ctx.fillStyle=gothic?'#343847':crypt?'#40313a':'#39434a';ctx.fillRect(x,top+22,28,GROUND-top-22);ctx.fillRect(x+w-28,top+10,28,GROUND-top-10);
+ ctx.fillStyle=gothic?'#69717a':crypt?'#74605c':'#59646a';ctx.fillRect(x+16,top+20,w-32,9);ctx.fillStyle=gothic?'#24283a':crypt?'#30242c':'#252f35';ctx.fillRect(x+30,top+30,w-60,GROUND-top-30);
+ // Three distinct roof profiles.
+ if(gothic){
+  ctx.fillStyle='#303644';ctx.beginPath();ctx.moveTo(x-12,top+20);ctx.lineTo(x+110,top-34);ctx.lineTo(x+220,top-78);ctx.lineTo(x+335,top-34);ctx.lineTo(x+450,top-78);ctx.lineTo(x+w+12,top+20);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='#7b8290';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(x+4,top+16);ctx.lineTo(x+220,top-72);ctx.lineTo(x+436,top+16);ctx.moveTo(x+430,top+16);ctx.lineTo(x+610,top-72);ctx.lineTo(x+w-4,top+16);ctx.stroke();
+  ctx.fillStyle='#b7a27a';ctx.beginPath();ctx.arc(x+w*.5,top+9,18,Math.PI,0);ctx.fill();ctx.fillStyle='#293b50';ctx.beginPath();ctx.arc(x+w*.5,top+9,12,Math.PI,0);ctx.fill();ctx.strokeStyle='#d1bd8a';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+w*.5,top-3);ctx.lineTo(x+w*.5,top+20);ctx.moveTo(x+w*.5-12,top+9);ctx.lineTo(x+w*.5+12,top+9);ctx.stroke();
+ }else if(crypt){
+  ctx.fillStyle='#45363b';ctx.fillRect(x-12,top-24,w+24,44);ctx.fillStyle='#78645c';ctx.fillRect(x-8,top-28,w+16,7);ctx.fillStyle='#2d252a';
+  for(const tx of [x+90,x+w-158]){ctx.fillRect(tx,top-78,68,52);ctx.fillStyle='#6d5b55';ctx.beginPath();ctx.moveTo(tx-10,top-73);ctx.lineTo(tx+34,top-110);ctx.lineTo(tx+78,top-73);ctx.closePath();ctx.fill();ctx.fillStyle='#2d252a';}
+  ctx.fillStyle='#9b744a';ctx.fillRect(x+w*.5-38,top-21,76,12);ctx.fillStyle='#d4b36c';ctx.fillRect(x+w*.5-3,top-42,6,21);ctx.fillStyle='#4b3336';ctx.fillRect(x+w*.5-15,top-18,30,13);
+ }else if(b.variant===0){ctx.fillStyle='#3e4547';ctx.beginPath();ctx.moveTo(x-8,top+18);ctx.lineTo(x+w*.5,top-58);ctx.lineTo(x+w+8,top+18);ctx.closePath();ctx.fill();ctx.strokeStyle='#78817c';ctx.lineWidth=5;for(let q=0;q<7;q++){ctx.beginPath();ctx.moveTo(x+q*88,top+12);ctx.lineTo(x+80+q*88,top-35);ctx.stroke();}}
+ else if(b.variant===1){ctx.fillStyle='#596366';ctx.fillRect(x-10,top-25,w+20,27);ctx.fillStyle='#89918b';ctx.fillRect(x-6,top-28,w+12,6);ctx.fillStyle='#343e42';ctx.fillRect(x+35,top-48,74,22);ctx.fillRect(x+w-120,top-44,85,18);}
+ else{ctx.fillStyle='#303a40';ctx.beginPath();ctx.moveTo(x-12,top+15);ctx.lineTo(x+130,top-45);ctx.lineTo(x+270,top+15);ctx.lineTo(x+w+10,top-20);ctx.lineTo(x+w+10,top+24);ctx.closePath();ctx.fill();ctx.fillStyle='#77817d';ctx.fillRect(x+8,top+12,w-16,5);}
+ ctx.fillStyle='#697278';ctx.fillRect(x+22,top+8,82,14);ctx.fillRect(x+w-132,top+11,108,12);ctx.fillStyle='#343e43';ctx.beginPath();ctx.moveTo(x+94,top+22);ctx.lineTo(x+160,top-18);ctx.lineTo(x+224,top+22);ctx.closePath();ctx.fill();ctx.fillRect(x+250,top+8,44,11);
+ // Roof gargoyles are visible set pieces, placed at the roof edges.
+ for (const gargoyle of (b.roofGargoyles || [])) {
+  drawRoofGargoyle(ctx, x + gargoyle.x + gargoyle.w * 0.5, top + 18, 0.78);
+ }
+ // Upper-floor slab and lower lintel.
+ ctx.fillStyle='#5a6262';ctx.fillRect(x+26,upper,w-52,12);ctx.fillStyle='#858b80';ctx.fillRect(x+32,upper,w-64,3);ctx.fillStyle='#293238';ctx.fillRect(x+30,upper+12,w-60,5);
+ ctx.fillStyle='#424e52';for(let px=x+60;px<x+w-40;px+=92){ctx.fillRect(px,top+28,9,upper-top-28);ctx.fillRect(px,upper+18,9,GROUND-upper-18);}
+ // Stairs rise from the ground floor to the upper gallery; the ladder is a second route.
+ ctx.fillStyle='#737b76';const stairSteps=Math.max(1,Math.ceil((GROUND-upper)/16)),stairRise=(GROUND-upper)/stairSteps,stairRun=144/stairSteps;for(let i=0;i<stairSteps;i++){const sx=x+92+i*stairRun,sy=GROUND-10-(i+1)*stairRise;ctx.fillRect(sx,sy,stairRun+4,8);ctx.fillStyle=i%2?'#505c60':'#838a80';ctx.fillRect(sx,sy+7,stairRun+4,3);}
+ // Room partitions: visible masonry separators, one exterior entry and separate doors inside each floor.
+ for(const local of (b.lowerDividers||[])){const dx=x+local;ctx.fillStyle='#465257';ctx.fillRect(dx-5,upper+17,10,GROUND-upper-96);ctx.fillStyle='#87918a';ctx.fillRect(dx-7,upper+17,14,4);ctx.fillStyle='#333e42';ctx.fillRect(dx-7,GROUND-7,14,7);}
+ for(const local of (b.upperDividers||[])){const dividerX=x+local;ctx.fillStyle='#465257';ctx.fillRect(dividerX-5,top+18,10,Math.max(18,upper-top-94));ctx.fillStyle='#87918a';ctx.fillRect(dividerX-7,top+18,14,4);}
+ ctx.fillStyle='#b1b8a8';ctx.font='bold 8px Consolas';ctx.textAlign='center';for(const room of b.rooms){const base=room.floor===0?GROUND:upper;ctx.globalAlpha=.52;ctx.fillText('ROOM '+room.name,x+(room.x0+room.x1)*.5,base-91);ctx.globalAlpha=1;}
+ // Interior furniture and amber lamps.
+  for(const furniture of (b.interiorLayout?.furniture||[])){const fy=(b.floorYs?.[furniture.floor]??(furniture.floor===1?upper:GROUND))-92,fx=x+furniture.center-furniture.width*.5;ctx.fillStyle=b.buildingType===1?'#53636a':'#66533d';ctx.fillRect(fx,fy+27,furniture.width,8);ctx.fillRect(fx+6,fy+35,6,16);ctx.fillRect(fx+furniture.width-12,fy+35,6,16);ctx.fillStyle='#a27b4d';ctx.fillRect(fx+11,fy+7,31,19);ctx.fillStyle='#d3a35f';ctx.globalAlpha=.45;ctx.fillRect(fx+22,fy+11,8,11);ctx.globalAlpha=1;}
+ // Arched glazing is anchored inside each room bay. Door, stair and ladder
+ // exclusion zones prevent panes from occupying openings or overlapping ironwork.
+ let windowIndex=0;
+ for(const anchor of (b.interiorLayout?.windows||getInteriorWindowAnchors(b))){
+  const fy=anchor.floor < (b.floorYs?.length||2)-1 ? (b.floorYs[anchor.floor+1]??upper)+27 : top+57;
+  const wx=x+anchor.center-29;
+  drawInteriorWindow(wx,fy,58,72,windowIndex++ + b.buildingType*2);
+  if(windowIndex%3===0){ctx.fillStyle='#555d5a';ctx.fillRect(wx-7,fy+70,72,4);ctx.fillStyle='#9b7549';ctx.fillRect(wx+25,fy+19,4,31);}
+ }
+ // Door geometry is the foreground architectural layer: windows cannot show
+ // through it, and the opening remains visually distinct while closed or open.
+ for (const door of (b.doors || [])) {
+  const fy = b.floorYs?.[door.floor] ?? (door.floor === 0 ? GROUND : upper);
+  drawBarracksDoor(x + door.x - (door.width ?? BUILDING_DOOR_WIDTH) * .5, fy,
+    door.outer ? (door.x < 100 ? 'ENTRY' : 'EXIT') : 'ROOM', door.open, door);
+ }
+ // The ladder is a separate service route, in a bay deliberately clear of exits.
+ ctx.strokeStyle='#a4aaa0';ctx.lineWidth=5;ctx.beginPath();
+ ctx.moveTo(ladderX-10,GROUND-4);ctx.lineTo(ladderX-10,upper-4);
+ ctx.moveTo(ladderX+10,GROUND-4);ctx.lineTo(ladderX+10,upper-4);ctx.stroke();
+ ctx.lineWidth=2;for(let yy=upper+8;yy<GROUND-4;yy+=16){ctx.beginPath();ctx.moveTo(ladderX-10,yy);ctx.lineTo(ladderX+10,yy);ctx.stroke();}
+ ctx.fillStyle='#737b76';ctx.fillRect(ladderX-16,upper-8,32,4);ctx.fillRect(ladderX-16,GROUND-5,32,4);
+ ctx.fillStyle='#262f34';ctx.fillRect(x+2,GROUND-3,w-4,7);ctx.fillStyle='#777f7a';ctx.fillRect(x+4,GROUND-7,w-8,4);
+ // A small placard marks the combat room.
+ ctx.fillStyle='#b48c4b';ctx.fillRect(x+245,top+31,Math.min(168,w-270),18);ctx.fillStyle='#20282a';ctx.font='bold 9px Consolas';ctx.textAlign='center';ctx.fillText((b.archetypeName||'FORTIFIED BLOCK').toUpperCase(),x+245+Math.min(168,w-270)/2,top+44);
+ drawBuildingDecor(b);drawTreasureChests(b);
+ ctx.restore();
+}
+  return Object.freeze({ beginFrame() { frameActive = false; sync(); frameActive = true; }, endFrame() { frameActive = false; },      drawBarracksDoor( ...args ) { sync(); return drawBarracksDoor(...args); },
+    drawTreasureChests( ...args ) { sync(); return drawTreasureChests(...args); },
+    drawBuildingDecor( ...args ) { sync(); return drawBuildingDecor(...args); },
+    drawBuilding( ...args ) { sync(); return drawBuilding(...args); } });
+}
