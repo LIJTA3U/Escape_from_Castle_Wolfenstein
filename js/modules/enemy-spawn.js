@@ -25,8 +25,8 @@ export function createEnemySpawnSystem({
   function getEnemyDimensions(type) {
     const dog = type === 7, looper = type === 9, geist = type === 10, uber = type === 11, shield = type === 12, sniffer = type === 13, turret = type === 5 || type === 6;
     return {
-      w: dog ? 70 : looper ? 78 : geist ? 48 : uber ? 112 : shield ? 82 : sniffer ? 122 : turret ? (type === 6 ? 118 : 100) : type === 8 ? 69 : [0, 1, 2].includes(type) ? 62 : 56,
-      h: dog ? 64 : looper ? 126 : geist ? 54 : uber ? 154 : shield ? 126 : sniffer ? 170 : turret ? (type === 6 ? 110 : 92) : [0, 1, 2, 8].includes(type) ? 91
+      w: dog ? 70 : looper ? 78 : geist ? 48 : uber ? 112 : shield ? 82 : sniffer ? 98 : turret ? (type === 6 ? 118 : 100) : type === 8 ? 69 : [0, 1, 2].includes(type) ? 62 : 56,
+      h: dog ? 64 : looper ? 126 : geist ? 54 : uber ? 154 : shield ? 126 : sniffer ? 136 : turret ? (type === 6 ? 110 : 92) : [0, 1, 2, 8].includes(type) ? 91
         : enemyTypes[type].kind === 'mutant' ? 105 : 86
     };
   }
@@ -118,7 +118,7 @@ export function createEnemySpawnSystem({
     const floorYs = room?.floorYs || [ground];
     const floorIndex = Number.isInteger(meta.floorIndex) ? meta.floorIndex : floorYs.reduce((best, value, index) => Math.abs(value - floorY) < Math.abs(floorYs[best] - floorY) ? index : best, 0);
     const size = type === 3 ? 1.08 : looper ? 1.12
-      : geist ? GEIST_SCALE : uber ? 1.42 : sniffer ? 1.02 : 1;
+      : geist ? GEIST_SCALE : uber ? 1.42 : sniffer ? 0.8 : 1;
     return {
       x, y: floorY, floorY,
       w: dimensions.w, h: dimensions.h,

@@ -37,6 +37,7 @@ export function createEnvironmentSpawnSystem({
       const roll = random();
       if (d > 1180 && roll < 0.028) type = 'clockwork_lift';
       else if (d > 820 && roll < 0.035) type = 'fortress_lift';
+      else if (d > 650 && roll < 0.045) type = 'gothic_step';
       else if (d > 520 && roll < 0.055) type = 'vertical_platform';
       else if (d > 430 && roll < 0.15) type = 'bonus_platform';
       else {
@@ -50,21 +51,74 @@ export function createEnvironmentSpawnSystem({
     const [w, h] = getObstacleDimensions(type), spawnAt = width + offset;
     if (!spawnAreaClear(spawnAt, w, (type === 'searchlight' || type === 'signal_mast') ? 28 : 8)) return false;
     const phase = rand(0, Math.PI * 2);
+    // A subset of vertical-platform encounters spawns as an ascending staircase.
+    // Each tread is a separate collision surface with its own attached cache.
+    if (type === 'vertical_platform' && random() < 0.28) {
+      const count = random() < 0.5 ? 3 : 4;
+      const stepX = 112, rise = 48;
+      const groupWidth = w + (count - 1) * stepX;
+      if (!spawnAreaClear(spawnAt, groupWidth, 12)) return false;
+      const groupId = `platform-stairs-${Math.floor(d)}-${game.obstacles.length}`;
+      for (let index = 0; index < count; index += 1) {
+        const stepY = ground - 68 - index * rise;
+        const step = { id: `${groupId}-${index}`, staircaseId: groupId,
+          staircaseIndex: index, staircaseCount: count, x: spawnAt + index * stepX,
+          y: ground, w, h, type: 'vertical_platform', platformY: stepY,
+          platformBaseY: stepY, platformTravel: 0, platformSpeed: 0,
+          phase, active: true, triggered: false, dead: false, staircase: true };
+        game.obstacles.push(step);
+        // Guarantee useful loot on the highest tread; lower treads may hide extras.
+        if (index === count - 1 || random() < 0.42) {
+          const roll = random();
+          const kind = roll < 0.12 ? 'gold_black_sun' : roll < 0.24 ? 'gold_reliquary' : 'ammo';
+          game.pickups.push({ x: step.x + Math.max(8, Math.min(w - 38, Math.floor(w * 0.52))),
+            y: stepY - 34, w: 30, h: 30, kind,
+            value: kind === 'gold_black_sun' ? 1320 : kind === 'gold_reliquary' ? 760 : undefined,
+            bob: rand(0, 6), platformId: step.id, elevated: true, secretCache: true });
+        }
+      }
+      return true;
+    }
     const isLift = ['vertical_platform', 'fortress_lift', 'clockwork_lift'].includes(type);
     const platformBaseY = type === 'clockwork_lift' ? ground - 62 : type === 'fortress_lift' ? ground - 48 : ground - 30;
     const platformTravel = type === 'clockwork_lift' ? 206 : type === 'fortress_lift' ? 174 : 116;
     const platformY = type === 'bonus_platform' ? ground - 148
+      : type === 'gothic_step' ? ground - 154
       : isLift ? platformBaseY - (0.5 + 0.5 * Math.sin(phase)) * platformTravel : null;
     const verticalCover = createVerticalCover(type, spawnAt, [w, h], phase);
     if (verticalCover) { game.covers.push(verticalCover); return true; }
-    const placedObstacle = { id: isLift ? `lift-${Math.floor(d)}-${game.obstacles.length}` : undefined,
+    const isElevatedPlatform = ['bonus_platform', 'gothic_step', 'vertical_platform', 'fortress_lift', 'clockwork_lift'].includes(type);
+    const placedObstacle = { id: isElevatedPlatform ? `platform-${Math.floor(d)}-${game.obstacles.length}` : undefined,
       x: spawnAt, y: ground, w, h, type, platformY,
       platformBaseY: isLift ? platformBaseY : null,
       platformTravel: isLift ? platformTravel : 0,
       platformSpeed: isLift ? (type === 'clockwork_lift' ? 0.68 : type === 'fortress_lift' ? 0.56 : 0.82) : 0,
       phase, active: true, triggered: false,
       hp: type === 'searchlight' ? 2 : undefined, dead: false };
+    // Some upper steps connect to a sloped service gantry: it is an optional
+    // bypass route that lets the player reach the same high deck without a leap.
+    if (type === 'gothic_step' && random() < 0.34) {
+      game.obstacles.push({ id: `upper-bypass-${Math.floor(d)}-${game.obstacles.length}`,
+        x: spawnAt - 118, y: ground, w: 382, h: 145, type: 'bypass_route',
+        platformY, linkedType: 'gothic_step', phase, active: true });
+    }
     game.obstacles.push(placedObstacle);
+
+    // Upper platforms carry a deliberate cache: ammunition is common, while
+    // a relic is a rare secret reward. Loot follows moving lifts when attached.
+    if (isElevatedPlatform && random() < (type === 'gothic_step' ? 0.92 : 0.7)) {
+      const roll = random();
+      const kind = roll < 0.12 ? 'gold_black_sun' : roll < 0.25 ? 'gold_reliquary' : 'ammo';
+      const pickupX = spawnAt + Math.max(8, Math.min(w - 38, Math.floor(w * (0.42 + random() * 0.16))));
+      game.pickups.push({ x: pickupX, y: platformY - 34, w: 30, h: 30, kind,
+        value: kind === 'gold_black_sun' ? 1320 : kind === 'gold_reliquary' ? 760 : undefined,
+        bob: rand(0, 6), platformId: placedObstacle.id || null, elevated: true });
+      if (type === 'gothic_step' && kind === 'ammo' && random() < 0.28) {
+        game.pickups.push({ x: spawnAt + Math.max(8, w - 42), y: platformY - 34, w: 30, h: 30,
+          kind: 'ammo', bob: rand(0, 6), platformId: placedObstacle.id || null, elevated: true });
+      }
+    }
+
     if (type === 'searchlight' || type === 'signal_mast') {
       const clearL = spawnAt - 245, clearR = spawnAt + w + 245;
       game.obstacles = game.obstacles.filter(o => o === placedObstacle || o.type === 'bypass_route' || o.x + o.w < clearL || o.x > clearR);
@@ -97,8 +151,10 @@ export function createEnvironmentSpawnSystem({
 
   function spawnPickup(forcedKind = null) {
     const roll = random(), unlockedCount = game.unlocked.filter(Boolean).length;
-    const kind = forcedKind || (roll < 0.14 ? 'health' : roll < 0.48 ? 'ammo' : roll < 0.61 ? 'armor'
-      : roll < (0.86 + Math.max(0, 4 - unlockedCount) * 0.035) ? 'weapon' : 'grenade');
+    // The belt is a rare supply pickup: ordinary ammunition remains much more
+    // common (34% vs 2.5% of generic supply rolls).
+    const kind = forcedKind || (roll < 0.14 ? 'health' : roll < 0.48 ? 'ammo' : roll < 0.505 ? 'ammo_belt'
+      : roll < 0.635 ? 'armor' : roll < (0.885 + Math.max(0, 4 - unlockedCount) * 0.035) ? 'weapon' : 'grenade');
     const x = width + 80;
     if (game.pickups.some(p => Math.abs((p.x + p.w * 0.5) - (x + 15)) < 105)
       || game.obstacles.some(o => {
@@ -110,13 +166,28 @@ export function createEnvironmentSpawnSystem({
           ? x < o.x + o.w && x + 30 > o.x
           : o.type !== 'bypass_route' && x < o.x + o.w + 35 && x + 30 > o.x - 35;
       })) return false;
-    // A dropped Luger returns to the same ordinary bonus-pickup pool as other weapons.
-    // Tesla Gun remains a building reward rather than a roadside random weapon.
-    const candidates = [0, 1, 2, 3, 4, 5].filter(i => !game.unlocked[i]);
-    const fallback = [0, 1, 2, 3, 5];
+    if (kind !== 'weapon') {
+      game.pickups.push({ x, y: ground - rand(48, 112), w: 30, h: 30, kind, bob: rand(0, 6) });
+      return true;
+    }
+    // Every still-locked weapon, including the unique Tesla Gun, can be rolled
+    // at any distance. Rarity weights keep Tesla uncommon without a fixed unlock
+    // threshold or a guaranteed milestone drop.
+    const weights = [1, .92, .82, .72, .48, .34, .18];
+    const candidates = weights.map((weight, index) => ({ index, weight }))
+      .filter(entry => !game.unlocked[entry.index]);
+    const fallback = [{ index: 0, weight: 1 }, { index: 1, weight: .92 }, { index: 2, weight: .82 },
+      { index: 3, weight: .72 }, { index: 5, weight: .34 }];
     const pool = candidates.length ? candidates : fallback;
-    const weapon = pool[Math.floor(random() * pool.length)];
-    game.pickups.push({ x, y: ground - rand(48, 112), w: 30, h: 30, kind, weapon, bob: rand(0, 6) });
+    const totalWeight = pool.reduce((sum, entry) => sum + entry.weight, 0);
+    let ticket = random() * totalWeight;
+    let weapon = pool[pool.length - 1].index;
+    for (const entry of pool) {
+      ticket -= entry.weight;
+      if (ticket < 0) { weapon = entry.index; break; }
+    }
+    game.pickups.push({ x, y: ground - rand(48, 112), w: 30, h: 30, kind: 'weapon', weapon, bob: rand(0, 6),
+      unique: weapon === 6 });
     return true;
   }
 

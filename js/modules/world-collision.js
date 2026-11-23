@@ -78,7 +78,7 @@ export function createWorldCollisionSystem({ game, ground = 590, pointBlockedByC
           && right >= c.x && left <= c.x + c.w && bottom >= ground - c.h && top <= ground) || null };
       }
       const obstacle = game.obstacles.find(o => {
-        if (o === excludeObstacle || ignored.has(o) || o.dead || ['bypass_route', 'bonus_platform', 'vertical_platform', 'fortress_lift', 'clockwork_lift'].includes(o.type)) return false;
+        if (o === excludeObstacle || ignored.has(o) || o.dead || ['bypass_route', 'bonus_platform', 'gothic_step', 'vertical_platform', 'fortress_lift', 'clockwork_lift'].includes(o.type)) return false;
         const bounds = o.type === 'overhang' ? { x: o.x, y: ground - 148, w: o.w, h: 54 }
           : { x: o.x, y: ground - o.h, w: o.w, h: o.h };
         return right >= bounds.x && left <= bounds.x + bounds.w && bottom >= bounds.y && top <= bounds.y + bounds.h;

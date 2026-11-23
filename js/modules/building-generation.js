@@ -13,7 +13,9 @@ const ARCHETYPES = Object.freeze({
   3: Object.freeze({ key: 'gothic_chapel', name: 'Gothic chapel', width: 840, singleStorey: false }),
   4: Object.freeze({ key: 'command_crypt', name: 'Command crypt', width: 1040, singleStorey: false }),
   5: Object.freeze({ key: 'radio_bunker', name: 'Radio relay bunker', width: 780, singleStorey: true }),
-  6: Object.freeze({ key: 'black_sun_keep', name: 'Black Sun Keep', width: 1160, singleStorey: false, storeys: 3 })
+  6: Object.freeze({ key: 'black_sun_keep', name: 'Black Sun Keep', width: 1160, singleStorey: false, storeys: 3 }),
+  7: Object.freeze({ key: 'iron_foundry', name: 'Iron Foundry', width: 900, singleStorey: true }),
+  8: Object.freeze({ key: 'tesla_lab', name: 'Tesla Laboratory', width: 940, singleStorey: true })
 });
 
 const BASE_ROOMS = Object.freeze([
@@ -29,6 +31,16 @@ function copyRooms(rooms) {
 }
 
 function buildRooms(type, width) {
+  if (type === 7) return [
+    { name: 'FURNACE BAY', floor: 0, x0: 30, x1: 286 },
+    { name: 'ARMOURY', floor: 0, x0: 300, x1: 596 },
+    { name: 'FREIGHT LOCKER', floor: 0, x0: 610, x1: width - 30 }
+  ];
+  if (type === 8) return [
+    { name: 'COIL HALL', floor: 0, x0: 30, x1: 294 },
+    { name: 'CONTROL GALLERY', floor: 0, x0: 308, x1: 620 },
+    { name: 'CAPACITOR VAULT', floor: 0, x0: 634, x1: width - 30 }
+  ];
   if (type === 6) return [
     { name: 'DUNGEON HALL', floor: 0, x0: 34, x1: 348 }, { name: 'RELIQUARY', floor: 0, x0: 362, x1: 744 }, { name: 'IRON CHAPEL', floor: 0, x0: 758, x1: width - 34 },
     { name: 'BLOOD GALLERY', floor: 1, x0: 34, x1: 365 }, { name: 'ORGAN LOFT', floor: 1, x0: 380, x1: 760 }, { name: 'GUARD WALK', floor: 1, x0: 775, x1: width - 34 },
@@ -70,10 +82,22 @@ function buildRooms(type, width) {
 }
 
 function buildDoors(type, width) {
+  if (type === 7) return [
+    { x: 34, floor: 0, outer: true, open: false },
+    { x: 294, floor: 0, open: false },
+    { x: 604, floor: 0, open: false },
+    { x: width - 34, floor: 0, outer: true, open: false }
+  ];
+  if (type === 8) return [
+    { x: 34, floor: 0, outer: true, open: false },
+    { x: 301, floor: 0, open: false },
+    { x: 627, floor: 0, open: false },
+    { x: width - 34, floor: 0, outer: true, open: false }
+  ];
   if (type === 6) return [
     { x: 34, floor: 0, outer: true, open: false }, { x: 356, floor: 0, open: false }, { x: 752, floor: 0, open: false },
     { x: 370, floor: 1, open: false }, { x: 770, floor: 1, open: false },
-    { x: 365, floor: 2, open: false }, { x: width - 38, floor: 2, outer: true, open: false }
+    { x: 365, floor: 2, open: false }, { x: width - 38, floor: 0, outer: true, open: false }
   ];
   if (type === 2) {
     return [
@@ -119,6 +143,8 @@ function buildDoors(type, width) {
 function decorFor(type) {
   if (type === 2) return ['wall_torch', 'painting', 'iron_grille'];
   if (type === 5) return ['signal_lamp', 'radar_console', 'steel_cabinet', 'cable_tray', 'wall_torch'];
+  if (type === 7) return ['signal_lamp', 'steel_cabinet', 'cable_tray', 'iron_grille', 'wall_torch', 'painting'];
+  if (type === 8) return ['signal_lamp', 'radar_console', 'cable_tray', 'steel_cabinet', 'iron_grille', 'wall_torch'];
   if (type === 3) return ['gothic_organ', 'strasser_portrait', 'ornate_mirror', 'stained_glass', 'stone_column', 'chandelier', 'tapestry', 'candelabra', 'gothic_arch', 'wall_torch'];
   if (type === 4) return ['gothic_organ', 'strasser_portrait', 'ornate_mirror', 'stone_column', 'iron_grille', 'painting', 'tapestry', 'candelabra', 'wall_torch', 'gothic_arch'];
   if (type === 6) return ['gothic_organ', 'strasser_portrait', 'ornate_mirror', 'stained_glass', 'stone_column', 'gothic_arch', 'wall_torch', 'chandelier', 'tapestry'];
@@ -126,7 +152,7 @@ function decorFor(type) {
   return ['wall_torch', 'painting', 'tapestry', 'stone_column'];
 }
 
-/** Returns a blueprint for the supported building archetypes 0..6; unknown values safely map to barracks. */
+/** Returns a blueprint for the supported building archetypes 0..8; unknown values safely map to barracks. */
 export function createBuildingBlueprint(id, x, buildingType, ground, random = Math.random) {
   const type = Number.isInteger(buildingType) && ARCHETYPES[buildingType] ? buildingType : 0;
   const archetype = ARCHETYPES[type];
@@ -142,12 +168,12 @@ export function createBuildingBlueprint(id, x, buildingType, ground, random = Ma
       : { offset: 164, start: 92, end: 236 };
   // Keep the service ladder in its own wall bay, clear of the outer exit door.
   const ladderOffset = type === 6 ? width - 118 : type === 3 ? width - 158 : type === 4 ? width - 172 : width - 158;
-  const lowerDividers = type === 3 ? [260, 525] : type === 4 ? [320, 685] : [286, 566];
+  const lowerDividers = type === 3 ? [260, 525] : type === 4 ? [320, 685] : type === 7 ? [294, 604] : type === 8 ? [301, 627] : [286, 566];
   const upperDividers = type === 3 ? [390] : type === 4 ? [472] : [type === 1 ? 470 : 410];
 
   // Chest and pickup anchors stay inside navigable room spans, away from doorways.
   const chestSlots = type === 6 ? [{ x: 575, floor: 2, room: 'THRONE CHAMBER' }] : singleStorey
-    ? [{ x: type === 5 ? 625 : 470, floor: 0, room: type === 5 ? 'POWER CELL' : 'H3' }]
+    ? [{ x: type === 8 ? 780 : type === 7 ? 755 : type === 5 ? 625 : 470, floor: 0, room: type === 8 ? 'CAPACITOR VAULT' : type === 7 ? 'FREIGHT LOCKER' : type === 5 ? 'POWER CELL' : 'H3' }]
     : type === 3
       ? [{ x: 430, floor: 1, room: 'ORGAN GALLERY' }]
       : type === 4
@@ -209,7 +235,7 @@ export function createBuildingBlueprint(id, x, buildingType, ground, random = Ma
 
 export function chooseBuildingType(random = Math.random) {
   const value = Number(random());
-  return Math.min(6, Math.max(0, Math.floor((Number.isFinite(value) ? value : 0) * 7)));
+  return Math.min(8, Math.max(0, Math.floor((Number.isFinite(value) ? value : 0) * 9)));
 }
 
 /** Useful for offline validation and safe placement assertions. */
@@ -261,6 +287,7 @@ export function validateBuildingBlueprint(blueprint) {
   }
   for (const door of blueprint.doors || []) {
     if (!validFloor(door.floor) || !finite(door.x) || door.x < 0 || door.x > w) errors.push('door has invalid position or floor');
+    if (door.outer && door.floor !== 0) errors.push('outer exit doors must connect to the ground floor');
   }
   for (const chest of blueprint.chestSlots || []) {
     if (!validFloor(chest.floor) || !isLocalPointInsideRoom(blueprint, chest.x, chest.floor, 0)) {

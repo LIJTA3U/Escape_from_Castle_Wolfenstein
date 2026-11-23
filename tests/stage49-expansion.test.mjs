@@ -45,7 +45,9 @@ test('Sniffer is a distinct fast melee archetype with two different claw attack 
   const spawner = createEnemySpawnSystem({ game, enemyTypes, random: () => .2, rand: (a,b) => (a+b)/2 });
   const sniffer = spawner.spawnEnemy(160, 13);
   assert.equal(sniffer.type, 13);
-  assert.ok(sniffer.w >= 120 && sniffer.h >= 168 && sniffer.h > sniffer.w);
+  assert.equal(sniffer.w, 98);
+  assert.equal(sniffer.h, 136);
+  assert.ok(sniffer.h > sniffer.w);
   assert.equal(sniffer.snifferState, 'sniff');
 });
 
@@ -56,7 +58,7 @@ test('Sniffer melee attacks animate, deal damage and emit dedicated audiovisual 
     sweepTone: () => {}, sfxTesla: () => {}, launchEnemyAttack: () => {},
     segmentBlockedByWorld: () => false, playerBox: () => ({x:100,y:510,w:42,h:80}), random: () => .9
   });
-  const enemy = { type: 13, x: 130, y: 590, w: 122, h: 170, floorY: 590, hp: 4, stun: 0,
+  const enemy = { type: 13, x: 130, y: 590, w: 98, h: 136, floorY: 590, hp: 4, stun: 0,
     sniffCooldown: 0, sniffRecover: 0, sniffWindup: 0, sniffPhase: 0, sniffFacing: -1,
     snifferState: 'stalk', dynamiteVariant: false };
   const player = { x: 100, y: 590, w: 42, h: 80 };
@@ -65,7 +67,10 @@ test('Sniffer melee attacks animate, deal damage and emit dedicated audiovisual 
   assert.equal(enemy.sniffVariant, 'lungeClaw');
   assert.equal(enemy.snifferState, 'windup');
   assert.ok(fx.some(item => item.kind === 'snifferTell'));
-  runtime.updateSniffer(enemy, { dt: .33, player, hidden: false, sameLevel: true, damageCooldown: 0,
+  runtime.updateSniffer(enemy, { dt: .80, player, hidden: false, sameLevel: true, damageCooldown: 0,
+    state: { notice: '' }, visualFx: fx });
+  assert.equal(damage, 0, 'the Sniffer must not strike before its full 0.82-second lunge tell');
+  runtime.updateSniffer(enemy, { dt: .03, player, hidden: false, sameLevel: true, damageCooldown: 0,
     state: { notice: '' }, visualFx: fx });
   assert.equal(damage, 1);
   assert.ok(fx.some(item => item.kind === 'snifferSlash'));
@@ -116,7 +121,7 @@ test('Sniffer renderer changes its pose between stalking and claw wind-up and sh
       set() { return true; }
     });
     const renderer = createEnemyRenderer({ ctx, game, enemyTypes });
-    renderer.drawSoldier({ type: 13, x: 130, y: 590, w: 122, h: 170, floorY: 590, hit: 0, stun: 0,
+    renderer.drawSoldier({ type: 13, x: 130, y: 590, w: 98, h: 136, floorY: 590, hit: 0, stun: 0,
       sniffPhase: .8, sniffFacing: -1, snifferState, sniffVariant: 'lungeClaw',
       dynamiteVariant: true, dynamiteFusing: snifferState === 'windup' });
     return calls;

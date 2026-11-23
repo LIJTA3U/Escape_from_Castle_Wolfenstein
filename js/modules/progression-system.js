@@ -1,0 +1,113 @@
+/** Persistent achievements and per-run distance reward milestones. */
+export const PROGRESSION_STORAGE_KEY = 'escape-from-castle-wolfenstein.progress.v1';
+
+export const DISTANCE_MILESTONES = Object.freeze([
+  Object.freeze({ distance: 500, id: 'first_mile', title: 'ПЕРВЫЙ РУБЕЖ', points: 150, reward: 'ammo', rewardLabel: 'боеприпасы' }),
+  Object.freeze({ distance: 1000, id: 'deep_push', title: 'ГЛУБОКИЙ ПРОРЫВ', points: 250, reward: 'armor', rewardLabel: 'броня +15' }),
+  Object.freeze({ distance: 1500, id: 'long_march', title: 'ДЛИННЫЙ МАРШ', points: 400, reward: 'health', rewardLabel: 'здоровье +1' }),
+  Object.freeze({ distance: 2500, id: 'black_sun_route', title: 'МАРШРУТ ЧЁРНОГО СОЛНЦА', points: 700, reward: 'grenade', rewardLabel: 'граната +1' }),
+  Object.freeze({ distance: 4000, id: 'beyond_the_front', title: 'ЗА ЛИНИЕЙ ФРОНТА', points: 1200, reward: 'supply', rewardLabel: 'комплект снабжения' })
+]);
+
+export const ACHIEVEMENT_DEFINITIONS = Object.freeze([
+  Object.freeze({ id: 'first_headshot', title: 'МЕТКИЙ СТРЕЛОК', description: 'Попасть противнику точно в голову', action: 'headshot' }),
+  Object.freeze({ id: 'sniffer_hunter', title: 'ОХОТНИК НА НЮХАЧА', description: 'Уничтожить Нюхача', action: 'sniffer_kill' }),
+  Object.freeze({ id: 'uber_slayer', title: 'ПАЛАЧ ТИТАНОВ', description: 'Уничтожить Убермутанта', action: 'uber_kill' }),
+  Object.freeze({ id: 'relic_seeker', title: 'ОХОТНИК ЗА РЕЛИКВИЯМИ', description: 'Найти редкую реликвию на верхнем маршруте или в здании', action: 'rare_relic' }),
+  Object.freeze({ id: 'high_ground', title: 'ВЫСОТА — МОЯ', description: 'Впервые приземлиться на верхнюю платформу', action: 'platform_landing' }),
+  ...DISTANCE_MILESTONES.map(milestone => Object.freeze({
+    id: milestone.id, title: milestone.title, description: `Достичь дистанции ${milestone.distance} м`, distance: milestone.distance
+  }))
+]);
+
+const ACTION_ACHIEVEMENTS = Object.freeze(Object.fromEntries(
+  ACHIEVEMENT_DEFINITIONS.filter(item => item.action).map(item => [item.action, item.id])
+));
+
+function resolveStorage(storage) {
+  if (storage !== undefined) return storage;
+  try { return globalThis.localStorage; } catch { return null; }
+}
+
+export function createProgressionSystem(storage, now = () => new Date()) {
+  const store = resolveStorage(storage);
+  const runClaimed = new Set();
+
+  function readState() {
+    try {
+      const parsed = JSON.parse(store?.getItem(PROGRESSION_STORAGE_KEY) || '{}');
+      const unlocked = parsed?.unlocked && typeof parsed.unlocked === 'object' && !Array.isArray(parsed.unlocked)
+        ? parsed.unlocked : {};
+      return {
+        unlocked: Object.fromEntries(Object.entries(unlocked)
+          .filter(([id, date]) => ACHIEVEMENT_DEFINITIONS.some(item => item.id === id) && typeof date === 'string')),
+        furthestDistance: Math.max(0, Math.floor(Number(parsed?.furthestDistance) || 0))
+      };
+    } catch {
+      return { unlocked: {}, furthestDistance: 0 };
+    }
+  }
+
+  function writeState(state) {
+    try { store?.setItem(PROGRESSION_STORAGE_KEY, JSON.stringify(state)); } catch { /* Storage may be disabled or full. */ }
+  }
+
+  function unlock(id) {
+    if (!ACHIEVEMENT_DEFINITIONS.some(item => item.id === id)) return null;
+    const state = readState();
+    if (state.unlocked[id]) return null;
+    const date = now().toISOString();
+    state.unlocked[id] = date;
+    writeState(state);
+    const definition = ACHIEVEMENT_DEFINITIONS.find(item => item.id === id);
+    return { ...definition, unlocked: true, date };
+  }
+
+  function recordAction(action) {
+    const achievementId = ACTION_ACHIEVEMENTS[action];
+    return achievementId ? unlock(achievementId) : null;
+  }
+
+  function updateDistance(distance) {
+    const currentDistance = Math.max(0, Math.floor(Number(distance) || 0));
+    const state = readState();
+    if (currentDistance > state.furthestDistance) {
+      state.furthestDistance = currentDistance;
+      writeState(state);
+    }
+    const reached = [];
+    for (const milestone of DISTANCE_MILESTONES) {
+      if (currentDistance < milestone.distance || runClaimed.has(milestone.distance)) continue;
+      runClaimed.add(milestone.distance);
+      const achievement = unlock(milestone.id);
+      reached.push({ ...milestone, achievementUnlocked: !!achievement });
+    }
+    return reached;
+  }
+
+  function getAchievements() {
+    const state = readState();
+    return ACHIEVEMENT_DEFINITIONS.map(item => ({
+      ...item,
+      unlocked: !!state.unlocked[item.id],
+      date: state.unlocked[item.id] || null
+    }));
+  }
+
+  function getProgress() {
+    const state = readState();
+    return { furthestDistance: state.furthestDistance, unlockedCount: Object.keys(state.unlocked).length,
+      totalAchievements: ACHIEVEMENT_DEFINITIONS.length };
+  }
+
+  function reset() {
+    runClaimed.clear();
+  }
+
+  function clear() {
+    runClaimed.clear();
+    try { store?.removeItem(PROGRESSION_STORAGE_KEY); } catch { /* Storage may be unavailable. */ }
+  }
+
+  return Object.freeze({ recordAction, updateDistance, getAchievements, getProgress, reset, clear });
+}

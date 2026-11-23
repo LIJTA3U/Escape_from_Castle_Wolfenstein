@@ -63,16 +63,18 @@ export function getEnemyHitboxes(e) {
     },
     hunter: { body: { x: x - 2, y: y - h + 54, w: w + 4, h: h - 54 }, head: { x: x - 10, y: y - h - 8, w: w + 20, h: Math.max(86, h * 0.70) } },
     turret: { body: { x: x + w * 0.08, y: y - h + 8, w: w * 0.84, h: h - 8 }, head: (() => {
-      // Keep the critical region attached to the animated optical core. The gun
-      // assembly rotates, bobs and recoils independently from the fixed base.
+      // Turret headshots cover the complete moving upper receiver and optical
+      // housing, not only the tiny lens. The fixed pedestal remains a body hit.
+      const heavy = e.type === 6;
       const angle = Math.max(-0.6, Math.min(0.6, Number(e.turretAimAngle) || 0));
-      const pivotY = y - (e.type === 6 ? 58 : 51);
-      const opticX = x + w * 0.5 + Math.sin(angle) * 8;
-      const opticY = pivotY - Math.cos(angle) * 8 + (Number(e.turretBob) || 0) +
-        Math.max(0, Number(e.turretRecoil) || 0) * (e.type === 6 ? 11 : 8);
-      // A slightly generous lens/armour critical zone fixes missed headshots
-      // while preserving the upper optic as a distinct weak point.
-      return { x: opticX - 16, y: opticY - 15, w: 32, h: 30 };
+      const pivotY = y - (heavy ? 58 : 51);
+      const recoilY = Math.max(0, Number(e.turretRecoil) || 0) * (heavy ? 11 : 8);
+      const opticX = x + w * 0.5 + Math.sin(angle) * 7;
+      const opticY = pivotY - Math.cos(angle) * 8 + (Number(e.turretBob) || 0) + recoilY;
+      const headWidth = heavy ? 94 : 82;
+      const headHeight = heavy ? 76 : 74;
+      return { x: opticX - headWidth * 0.5, y: opticY - (heavy ? 47 : 45),
+        w: headWidth, h: headHeight };
     })() },
     shield: { body: { x: x + w * 0.17, y: y - 111 * (e.shieldVisualScale ?? .8), w: w * 0.66, h: 104 * (e.shieldVisualScale ?? .8) },
       head: { x: x + w * 0.29, y: y - 158 * (e.shieldVisualScale ?? .8), w: w * 0.42, h: 54 * (e.shieldVisualScale ?? .8) } },

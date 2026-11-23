@@ -8,10 +8,14 @@ import { createPlayerProjectileSystem } from './modules/player-projectile-system
 import { createGameLifecycle } from './modules/game-lifecycle.js';
 import { createWeaponAudio } from './modules/weapon-audio.js';
 import { createGameState } from './modules/game-state.js';
+import { createRecordSystem } from './modules/record-system.js';
+import { createProgressionSystem, DISTANCE_MILESTONES } from './modules/progression-system.js';
 import { createGameLoop } from './modules/game-loop.js';
 import { createEnemySpawnSystem } from './modules/enemy-spawn.js';
 import { createEnemyDeathSystem } from './modules/enemy-death.js';
 import { createEnemyRewardSystem } from './modules/enemy-rewards.js';
+import { createNoDamageKillStreakSystem } from './modules/no-damage-kill-streak.js';
+import { isMeleeTargetReachable } from './modules/melee-targeting.js';
 import { createBuildingPopulationSystem } from './modules/building-population.js';
 import { createBuildingLootSystem } from './modules/building-loot.js';
 import { createEnvironmentSpawnSystem } from './modules/environment-spawn.js';
@@ -99,6 +103,7 @@ let player=createPlayerState({x:PLAYER_X,y:GROUND}),weaponIndex=0,attackCooldown
 const PANZER_BLAST_RADIUS=146;
 const initialWeaponReloads=index=>(index===1||index===6)?2:((index===4||index===5)?0:4);
 const weapons=GAME_WEAPONS.map((definition,index)=>createWeaponRuntime(definition,{reloads:initialWeaponReloads(index)}));
+const progressionSystem = createProgressionSystem();
 const enemyTypes=GAME_ENEMY_TYPES;
 const gameState = createGameState({
   state: { get: () => state, set: value => state = value },
@@ -141,7 +146,7 @@ const gameState = createGameState({
   notice: { get: () => notice, set: value => { notice = value; noticeTimer = value ? 3.5 : 0; } },
 });
 
-function reset(){worldSpawnSystem?.resetSpawning?.();dogPerceptionSystem?.clear?.();resetRandomStreams(runSeedManager.beginRun());player=createPlayerState({x:PLAYER_X,y:GROUND});distance=0;score=0;worldSpeed=0;worldOffset=0;runCharge=0;spawnTimer=1.2;coverTimer=2.5;healthNext=520;nextBuildingDistance=520;buildingSerial=1;flash=0;shake=0;enemies=[];covers=[];obstacles=[];pickups=[];bullets=[];enemyBullets=[];hazards=[];particles=[];muzzleFlashes=[];visualFx=[];drops=[];buildings=[];unlocked=[true,false,false,false,false,false,false];weaponIndex=0;mouseAim=null;mouseAimActive=false;Object.keys(keys).forEach(key=>delete keys[key]);inputCommands?.releaseAll?.();weapons.forEach((weapon,index)=>resetWeaponRuntime(weapon,GAME_WEAPONS[index],{reloads:initialWeaponReloads(index)}));attackCooldown=meleeCooldown=damageCooldown=0;gameClock=0;hudTimer=0;notice='';noticeTimer=0;updateHud()}
+function reset(){worldSpawnSystem?.resetSpawning?.();dogPerceptionSystem?.clear?.();progressionSystem.reset();noDamageKillStreak.reset();resetRandomStreams(runSeedManager.beginRun());player=createPlayerState({x:PLAYER_X,y:GROUND});distance=0;score=0;worldSpeed=0;worldOffset=0;runCharge=0;spawnTimer=1.2;coverTimer=2.5;healthNext=520;nextBuildingDistance=520;buildingSerial=1;flash=0;shake=0;enemies=[];covers=[];obstacles=[];pickups=[];bullets=[];enemyBullets=[];hazards=[];particles=[];muzzleFlashes=[];visualFx=[];drops=[];buildings=[];unlocked=[true,false,false,false,false,false,false];weaponIndex=0;mouseAim=null;mouseAimActive=false;Object.keys(keys).forEach(key=>delete keys[key]);inputCommands?.releaseAll?.();weapons.forEach((weapon,index)=>resetWeaponRuntime(weapon,GAME_WEAPONS[index],{reloads:initialWeaponReloads(index)}));attackCooldown=meleeCooldown=damageCooldown=0;gameClock=0;hudTimer=0;notice='';noticeTimer=0;updateHud()}
 const audioSystem=createAudioSystem(()=>soundOn);
 function ensureAudio(){audio=audioSystem.ensure()}
 function tone(freq=220,duration=.08,type='square',vol=.035){audioSystem.tone(freq,duration,type==='metal'?'square':type,vol)}
@@ -166,12 +171,14 @@ function playerBox(){return getPlayerCombatBox(player,player.peekState||{active:
 function playerRenderX(){return getPlayerRenderPose(player,GROUND).x}
 function addParticles(x,y,color,n=8){const cap=180;if(particles.length>cap)particles.splice(0,particles.length-cap);for(let i=0;i<Math.min(n,cap-particles.length);i++)particles.push({x,y,vx:visualRand(-3,3),vy:visualRand(-4,1),life:visualRand(.25,.65),max:.65,color,size:visualRand(2,5)})}
 
+const noDamageKillStreak = createNoDamageKillStreakSystem();
 const enemySpawnSystem = createEnemySpawnSystem({game:gameState, enemyTypes, width:W, ground:GROUND, random, rand});
 const chooseEnemyType = enemySpawnSystem.chooseEnemyType;
 const spawnEnemy = enemySpawnSystem.spawnEnemy;
-const enemyRewardSystem = createEnemyRewardSystem({game:gameState, enemyTypes, rand, random, addParticles,
+const enemyRewardSystem = createEnemyRewardSystem({game:gameState, enemyTypes, rand, random, addParticles, noDamageKillStreak,
  playGoldSound:sfxGold, playUberDeathSound:()=>sweepTone(240,42,.65,'sawtooth',.07),
- onDynamiteDeath:enemy=>{const cx=enemy.x+enemy.w*.5,fy=enemy.floorY??GROUND;visualFx.push({kind:'snifferExplosion',x:cx,y:fy-42,life:.62,max:.62});addParticles(cx,fy-38,'#ffb45f',24);addParticles(cx,fy-38,'#8c9b72',13);sweepTone(180,38,.34,'sawtooth',.065);if(Math.abs(player.y-fy)<68&&Math.abs((player.x+player.w*.5)-cx)<112&&damageCooldown<=0)hurt();if(explosionSystem)explosionSystem.applyBlast({x:cx,y:fy-40},{radius:128,floorY:fy,maxFloorDelta:58,maxDamage:3,minDamage:1,particleColor:'#b4a078',particleCount:5});gameState.shake=Math.max(gameState.shake,3.5);}});
+ onDynamiteDeath:enemy=>{const cx=enemy.x+enemy.w*.5,fy=enemy.floorY??GROUND;visualFx.push({kind:'snifferExplosion',x:cx,y:fy-42,life:.62,max:.62});addParticles(cx,fy-38,'#ffb45f',24);addParticles(cx,fy-38,'#8c9b72',13);sweepTone(180,38,.34,'sawtooth',.065);if(Math.abs(player.y-fy)<68&&Math.abs((player.x+player.w*.5)-cx)<112&&damageCooldown<=0)hurt();if(explosionSystem)explosionSystem.applyBlast({x:cx,y:fy-40},{radius:128,floorY:fy,maxFloorDelta:58,maxDamage:3,minDamage:1,particleColor:'#b4a078',particleCount:5});gameState.shake=Math.max(gameState.shake,3.5);},
+ onEnemyKilled:enemy=>{if(enemy.type===13)trackAchievement('sniffer_kill');else if(enemy.type===11)trackAchievement('uber_kill');}});
 const enemyDeathSystem = createEnemyDeathSystem({awardDeathRewards:enemyRewardSystem.awardDeathRewards});
 const killEnemy = enemyDeathSystem.killEnemy;
 const damageEnemy = enemyDeathSystem.damageEnemy;
@@ -181,10 +188,16 @@ const spawnBuilding = buildingPopulation.spawnBuilding;
 const buildingLoot = createBuildingLootSystem({game:gameState,ground:GROUND,random,sfxDoor,addParticles,onNoise:event=>dogPerceptionSystem?.emitNoise(event)});
 const interactDoor = buildingLoot.interactDoor;
 // Browser-console developer API. Stable names and numeric IDs are documented in README.md.
+const recordSystem = createRecordSystem();
+function trackAchievement(action){
+ const unlockedAchievement=progressionSystem.recordAction(action);
+ if(unlockedAchievement){notice=`ДОСТИЖЕНИЕ: ${unlockedAchievement.title}`;noticeTimer=4.5;tone(880,.11,'triangle',.04);}
+ return unlockedAchievement;
+}
 window.WolfGame=window.WolfGame||{};
 const DEBUG_ENEMY_NAMES={wehrmacht:0,infantry:0,assault:1,scout:2,grenadier:3,hunter:4,turret:5,lightturret:5,heavyturret:6,robot:5,heavyrobot:6,dog:7,ss:8,looper:9,geist:10,uber:11,ubermutant:11,shield:12,shieldbearer:12,shieldedwehrmacht:12,schwerer:12,sniffer:13,sniff:13,blutschleicher:13,gemein:13,nuchach:13,'нюхач':13};
 const DEBUG_WEAPON_NAMES={pistol:0,luger:0,mp40:1,machinegun:1,shotgun:2,rifle:3,panzerfaust:4,rail:5,railcannon:5,tesla:6};
-const DEBUG_BUILDING_NAMES={barracks:0,factory:1,industrial:1,industrial_block:1,checkpoint:2,fieldpost:2,field_post:2,chapel:3,gothic:3,gothic_chapel:3,crypt:4,command:4,command_crypt:4,radio_bunker:5,radiobunker:5,black_sun_keep:6,gothic_keep:6,castlevania_keep:6,castlevania:6};
+const DEBUG_BUILDING_NAMES={barracks:0,factory:1,industrial:1,industrial_block:1,checkpoint:2,fieldpost:2,field_post:2,chapel:3,gothic:3,gothic_chapel:3,crypt:4,command:4,command_crypt:4,radio_bunker:5,radiobunker:5,iron_foundry:7,foundry:7,tesla_lab:8,teslalab:8,black_sun_keep:6,gothic_keep:6,castlevania_keep:6,castlevania:6};
 window.WolfGame.spawnEnemy=function(kind='wehrmacht',xOffset=90,options={}){
  options=options||{};const key=String(kind).toLowerCase().replace(/[ _-]/g,'');const type=typeof kind==='number'?kind:(DEBUG_ENEMY_NAMES[key]??-1);
  if(!Number.isInteger(type)||type<0||type>=enemyTypes.length)throw new Error('Unknown enemy type: '+kind);
@@ -194,14 +207,21 @@ window.WolfGame.spawnEnemy=function(kind='wehrmacht',xOffset=90,options={}){
  return e;
 };
 window.WolfGame.spawnWeapon=function(kind='shotgun',xOffset=95){if(!Number.isFinite(xOffset))throw new TypeError('weapon spawn offset must be finite');const key=String(kind).toLowerCase().replace(/[ _-]/g,'');const index=typeof kind==='number'?kind:(DEBUG_WEAPON_NAMES[key]??weapons.findIndex(w=>w.name.toLowerCase().replace(/[ _-]/g,'').includes(key)));if(!Number.isInteger(index)||index<0||index>=weapons.length)throw new Error('Unknown weapon: '+kind);const item={x:W+xOffset,y:GROUND-75,w:30,h:30,kind:'weapon',weapon:index,bob:0};pickups.push(item);return item;};
-window.WolfGame.spawnPickup=function(kind='health',xOffset=90,options={}){options=options||{};if(!Number.isFinite(xOffset))throw new TypeError('pickup spawn offset must be finite');const allowed=new Set(['health','ammo','armor','grenade','gold','gold_idol','gold_watch','gold_reliquary','gold_crown','gold_black_sun']);if(!allowed.has(String(kind)))throw new Error('Unknown pickup: '+kind);const floor=getBuildingFloorY(GROUND,Math.max(0,Math.min(2,Math.floor(Number(options.floor)||0))));const item={x:W+xOffset,y:floor-(Number.isFinite(options.height)?options.height:64),w:30,h:30,kind,value:options.value,bob:0};pickups.push(item);return item;};
-window.WolfGame.spawnObstacle=function(kind='clockwork_lift',xOffset=90){const allowed=['clockwork_lift','fortress_lift','vertical_platform','bonus_platform','sandbag','shell_crater'];if(!allowed.includes(String(kind)))throw new Error('Unknown obstacle type: '+kind);if(!Number.isFinite(xOffset))throw new TypeError('obstacle offset must be finite');const ok=spawnObstacle(xOffset,String(kind));if(!ok)throw new Error('Obstacle placement is blocked');return gameState.obstacles.at(-1)||null;};
-window.WolfGame.spawnBuilding=function(kind=null,xOffset=220){const key=String(kind??'').toLowerCase().replace(/[ -]/g,'_');const type=kind==null?null:(typeof kind==='number'?kind:(DEBUG_BUILDING_NAMES[key]??-1));if(type!==null&&(!Number.isInteger(type)||type<0||type>6))throw new Error('Unknown building type: '+kind);return buildingPopulation.spawnBuilding(type,xOffset);};
+window.WolfGame.spawnPickup=function(kind='health',xOffset=90,options={}){options=options||{};if(!Number.isFinite(xOffset))throw new TypeError('pickup spawn offset must be finite');const allowed=new Set(['health','ammo','ammo_belt','armor','grenade','gold','gold_idol','gold_watch','gold_reliquary','gold_crown','gold_black_sun']);if(!allowed.has(String(kind)))throw new Error('Unknown pickup: '+kind);const floor=getBuildingFloorY(GROUND,Math.max(0,Math.min(2,Math.floor(Number(options.floor)||0))));const item={x:W+xOffset,y:floor-(Number.isFinite(options.height)?options.height:64),w:30,h:30,kind,value:options.value,bob:0};pickups.push(item);return item;};
+window.WolfGame.spawnObstacle=function(kind='clockwork_lift',xOffset=90){const allowed=['clockwork_lift','fortress_lift','vertical_platform','bonus_platform','gothic_step','sandbag','shell_crater'];if(!allowed.includes(String(kind)))throw new Error('Unknown obstacle type: '+kind);if(!Number.isFinite(xOffset))throw new TypeError('obstacle offset must be finite');const ok=spawnObstacle(xOffset,String(kind));if(!ok)throw new Error('Obstacle placement is blocked');return gameState.obstacles.at(-1)||null;};
+window.WolfGame.spawnBuilding=function(kind=null,xOffset=220){const key=String(kind??'').toLowerCase().replace(/[ -]/g,'_');const type=kind==null?null:(typeof kind==='number'?kind:(DEBUG_BUILDING_NAMES[key]??-1));if(type!==null&&(!Number.isInteger(type)||type<0||type>8))throw new Error('Unknown building type: '+kind);return buildingPopulation.spawnBuilding(type,xOffset);};
 window.WolfGame.setSeed=function(seed){activeSeed=runSeedManager.pin(seed);resetRandomStreams(activeSeed);startGame();return activeSeed;};
 window.WolfGame.getSeed=()=>activeSeed;
+window.WolfGame.getRecords=()=>recordSystem.getRecords();
+window.WolfGame.getBestRecord=()=>recordSystem.getBest();
+window.WolfGame.getKillStreak=()=>noDamageKillStreak.getState();
+window.WolfGame.clearRecords=()=>recordSystem.clear();
+window.WolfGame.getAchievements=()=>progressionSystem.getAchievements();
+window.WolfGame.getProgress=()=>progressionSystem.getProgress();
+window.WolfGame.clearProgression=()=>progressionSystem.clear();
 window.WolfGame.getRandomState=()=>gameplayRandomSystem.getState();
-window.WolfGame.list=function(){return {enemies:enemyTypes.map((e,i)=>({id:i,name:e.name||e.kind})),weapons:weapons.map((w,i)=>({id:i,name:w.name})),buildings:['barracks','factory','checkpoint','gothic_chapel','command_crypt','radio_bunker','black_sun_keep'],pickups:['health','ammo','armor','grenade','gold','gold_idol','gold_watch','gold_reliquary','gold_crown','gold_black_sun']};};
-window.WolfGame.help=()=>({spawnEnemy:"WolfGame.spawnEnemy('sniffer'|'нюхач'|'blutschleicher'|'gemein', 90) | WolfGame.spawnEnemy('lightturret'|'heavyturret', 90) | WolfGame.spawnEnemy('hunter'|'shield'|'ss', 90)",spawnWeapon:"WolfGame.spawnWeapon('tesla', 95)",spawnPickup:"WolfGame.spawnPickup('gold_black_sun', 90, {floor:2, value:1320}) | WolfGame.spawnPickup('gold_crown', 90, {floor:2, value:980})",spawnBuilding:"WolfGame.spawnBuilding('black_sun_keep'|'castlevania_keep', 220) | WolfGame.spawnBuilding('radio_bunker'|'gothic_chapel'|'command_crypt', 220)",spawnObstacle:"WolfGame.spawnObstacle('clockwork_lift', 90) | WolfGame.spawnObstacle('fortress_lift'|'vertical_platform'|'bonus_platform', 90)",floors:"WolfGame.spawnPickup('health', 90, {floor:0|1|2})",seed:"WolfGame.setSeed(12345); WolfGame.getSeed()",list:"WolfGame.list()"});
+window.WolfGame.list=function(){return {enemies:enemyTypes.map((e,i)=>({id:i,name:e.name||e.kind})),weapons:weapons.map((w,i)=>({id:i,name:w.name})),buildings:['barracks','factory','checkpoint','gothic_chapel','command_crypt','radio_bunker','black_sun_keep','iron_foundry','tesla_lab'],obstacles:['clockwork_lift','fortress_lift','vertical_platform','bonus_platform','gothic_step','sandbag','shell_crater'],pickups:['health','ammo','ammo_belt','armor','grenade','gold','gold_idol','gold_watch','gold_reliquary','gold_crown','gold_black_sun']};};
+window.WolfGame.help=()=>({spawnEnemy:"WolfGame.spawnEnemy('sniffer'|'нюхач'|'blutschleicher'|'gemein', 90) | WolfGame.spawnEnemy('lightturret'|'heavyturret', 90) | WolfGame.spawnEnemy('hunter'|'shield'|'ss', 90)",spawnWeapon:"WolfGame.spawnWeapon('tesla', 95)",spawnPickup:"WolfGame.spawnPickup('ammo_belt', 90) | WolfGame.spawnPickup('gold_black_sun', 90, {floor:2, value:1320}) | WolfGame.spawnPickup('gold_crown', 90, {floor:2, value:980})",spawnBuilding:"WolfGame.spawnBuilding('black_sun_keep'|'castlevania_keep', 220) | WolfGame.spawnBuilding('radio_bunker'|'iron_foundry'|'tesla_lab'|'gothic_chapel'|'command_crypt', 220)",spawnObstacle:"WolfGame.spawnObstacle('gothic_step', 90) | WolfGame.spawnObstacle('clockwork_lift'|'fortress_lift'|'vertical_platform'|'bonus_platform'|'sandbag'|'shell_crater', 90)",floors:"WolfGame.spawnPickup('health', 90, {floor:0|1|2})",seed:"WolfGame.setSeed(12345); WolfGame.getSeed()",records:"WolfGame.getRecords(); WolfGame.getBestRecord(); WolfGame.clearRecords()",progression:"WolfGame.getAchievements(); WolfGame.getProgress(); WolfGame.clearProgression()",list:"WolfGame.list()"});
 
 function tryClimb(){
  if(player.climbTargetY!==null||player.stairBuildingId)return;
@@ -252,7 +272,8 @@ function updateStairTraversal(dt=0){
 }
 
 const buildingUpdateSystem = createBuildingUpdateSystem({
- game: gameState, ground: GROUND, width: W, playerBox, getBuildingFloorY, updateStairTraversal, addParticles
+ game: gameState, ground: GROUND, width: W, playerBox, getBuildingFloorY, updateStairTraversal, addParticles,
+ onPlatformLand: obstacle=>{if(obstacle?.type!=='bypass_route')trackAchievement('platform_landing');}
 });
 
 const environmentSpawnSystem = createEnvironmentSpawnSystem({ game: gameState, width: W, ground: GROUND, random, rand,
@@ -309,7 +330,7 @@ const playerProjectileSystem = createPlayerProjectileSystem({
  damageEnemy, detonatePanzerRocket, canRailPenetrateWorldImpact,
  registerRailObstaclePenetration, filterRailHitsBeforeImpact, registerRailEnemyHit,
  railDamage: RAIL_CANNON_DAMAGE, addParticles, visualRandom: visualRand, random,
- onHeadshot: () => sfxHeadshot(),
+ onHeadshot: () => { sfxHeadshot(); trackAchievement('headshot'); },
  onShieldRicochet: ({ x, y, returnedToPlayer, angle }) => {
   visualFx.push({ kind: 'shieldImpact', x, y, angle, returnedToPlayer, life: .34, max: .34 });
   sweepTone(returnedToPlayer ? 620 : 470, returnedToPlayer ? 150 : 210, .14, 'triangle', .042);
@@ -349,7 +370,8 @@ const playerUpdateSystem = createPlayerUpdateSystem({
 });
 const pickupSystem = createPickupSystem({
   game: gameState, rectHit, applyAmmoPickup, collectWeaponPickup,
-  playGoldSound: sfxGold, addParticles, tone
+  playGoldSound: sfxGold, addParticles, tone,
+  onPickupCollected:pickup=>{if(['gold','gold_idol','gold_watch','gold_reliquary','gold_crown','gold_black_sun'].includes(pickup.kind))trackAchievement('rare_relic');}
 });
 // Pass the live validated state view directly. A hand-built object with both
 // shorthand values and same-named setters shadows its values with setter-only
@@ -407,7 +429,26 @@ const worldUpdateSystem = createWorldUpdateSystem({systems:{
  effects:updateEffects,
  hud:updateHudPhase
 }});
-function updateWorld(dt){worldUpdateSystem.update(dt)}
+function updateWorld(dt){
+ worldUpdateSystem.update(dt);
+ if(state!=='playing')return;
+ const reachedMilestones=progressionSystem.updateDistance(distance);
+ for(const milestone of reachedMilestones){
+  score+=milestone.points;
+  if(milestone.reward==='ammo')applyAmmoPickup(weapons[weaponIndex]);
+  else if(milestone.reward==='armor')player.armor=Math.min(player.maxArmor,player.armor+15);
+  else if(milestone.reward==='health')player.hp=Math.min(player.maxHp,player.hp+1);
+  else if(milestone.reward==='grenade')player.grenades=Math.min(2,player.grenades+1);
+  else if(milestone.reward==='supply'){
+   player.armor=Math.min(player.maxArmor,player.armor+10);
+   player.hp=Math.min(player.maxHp,player.hp+1);
+   player.grenades=Math.min(2,player.grenades+1);
+   applyAmmoPickup(weapons[weaponIndex]);
+  }
+  notice=`РУБЕЖ ${milestone.distance} М · +${milestone.points} · ${milestone.rewardLabel.toUpperCase()}`;
+  noticeTimer=4.5;tone(660,.12,'triangle',.04);
+ }
+}
 
 function launchEnemyAttack(e){
  const targetBox=playerBox();const attack=createEnemyAttackProjectiles(e,targetBox.x+targetBox.w*.5,GROUND,rand,targetBox.y+targetBox.h*.5);
@@ -452,13 +493,14 @@ function detonateBarrel(o){
 function hurt(){
   const result=applyPlayerDamage(player,{cooldown:damageCooldown,cooldownDuration:1.1,invulnerabilityDuration:1.2,armorDamage:25});
   if(!result.applied)return;
+  noDamageKillStreak.reset();
   damageCooldown=result.cooldown;
   if(result.armorAbsorbed)notice='БРОНЯ ПОГЛОТИЛА УРОН';noticeTimer=3.5;
   flash=.24;shake=8;
   if(navigator.vibrate)navigator.vibrate(18);
   tone(78,.25,'sawtooth',.08);
   addParticles(player.x+20,player.y-45,'#e36f65',12);
-  if(result.defeated){gameLifecycle.gameOver();showOverlay('gameover')}
+  if(result.defeated){recordSystem.save(score,distance);gameLifecycle.gameOver();showOverlay('gameover')}
 }
 function getAimAngle(){
  if(keys.aimUp)return -Math.PI/2;
@@ -500,7 +542,7 @@ function melee(){
  if(state!=='playing'||meleeCooldown>0)return;
  meleeCooldown=.58;player.meleeAnim=.34;player.meleeCooldownAnim=.34;tone(125,.08,'square',.035);
  const reach=player.facing===1?player.x+player.w:player.x-105;
- const playerFloor=getBuildingFloorY(GROUND,player.floorIndex||0);const light=obstacles.find(o=>o.type==='searchlight'&&!o.dead&&Math.abs((o.x+o.w*.5)-(player.x+player.w*.5))<112&&Math.abs((GROUND-o.h)-playerFloor)<220);if(light){light.dead=true;score+=35;notice='ПРОЖЕКТОР РАЗБИТ УДАРОМ';noticeTimer=3.5;addParticles(light.x+light.w*.5,GROUND-light.h+24,'#ffcf78',22);visualFx.push({kind:'blast',x:light.x+light.w*.5,y:GROUND-light.h+24,life:.42,max:.42,radius:54});tone(82,.18,'sawtooth',.05);sweepTone(260,65,.2,'triangle',.025);return;}let target=enemies.find(e=>!e.dead&&Math.abs((e.floorY??GROUND)-playerFloor)<55&&(player.facing===1?e.x>player.x+12&&e.x<reach+75:e.x<player.x-8&&e.x+e.w>reach-20));
+ const playerFloor=getBuildingFloorY(GROUND,player.floorIndex||0);const light=obstacles.find(o=>o.type==='searchlight'&&!o.dead&&Math.abs((o.x+o.w*.5)-(player.x+player.w*.5))<112&&Math.abs((GROUND-o.h)-playerFloor)<220);if(light){light.dead=true;score+=35;notice='ПРОЖЕКТОР РАЗБИТ УДАРОМ';noticeTimer=3.5;addParticles(light.x+light.w*.5,GROUND-light.h+24,'#ffcf78',22);visualFx.push({kind:'blast',x:light.x+light.w*.5,y:GROUND-light.h+24,life:.42,max:.42,radius:54});tone(82,.18,'sawtooth',.05);sweepTone(260,65,.2,'triangle',.025);return;}let target=enemies.find(e=>!e.dead&&(player.facing===1?e.x>player.x+12&&e.x<reach+75:e.x<player.x-8&&e.x+e.w>reach-20)&&isMeleeTargetReachable({player,enemy:e,playerFloor,facing:player.facing,segmentBlockedByWorld}));
  if(target){if(target.type===12){const sourceX=player.x+player.w*.5;const front=isShieldFrontSource(target,sourceX);if(front){target.shieldFlash=.28;const facing=Math.sign(target.lookDir||-1);const impactX=target.x+target.w*.5+facing*34,impactY=target.y-54;visualFx.push({kind:'shieldImpact',x:impactX,y:impactY,angle:facing>0?0:Math.PI,returnedToPlayer:false,life:.3,max:.3});addParticles(impactX,impactY,'#fff0ad',9);addParticles(impactX,impactY,'#9ba9a5',5);tone(510,.075,'square',.04);notice='УДАР ОТСКОЧИЛ ОТ ЩИТА · ОБОЙДИТЕ СЗАДИ';}else{damageEnemy(target,2,'melee');target.hit=.22;target.stun=.28;addParticles(target.x+target.w*.5,target.y-55,'#d6d8c7',10);notice='ЩИТОНОСЕЦ ПОЛУЧИЛ УДАР СО СПИНЫ';tone(92,.09,'sawtooth',.035);}noticeTimer=3.5;return;}if(target.type===11){const side=Math.sign((player.x+player.w*.5)-(target.x+target.w*.5))||1,back=side!==Math.sign(target.lookDir||1);damageEnemy(target,back?2:1,'melee');target.hit=.22;target.stun=back?0:.18;notice=back?'УДАР В СПИНУ UBERMUTANT · ДВОЙНОЙ УРОН':'УДАР ПО UBERMUTANT';noticeTimer=3.5;addParticles(target.x+target.w*.5,target.y-82,back?'#ffd27a':'#b8a58a',back?12:7);if(back)visualFx.push({kind:'uberBackstab',x:target.x+target.w*.5,y:target.y-90,life:.3,max:.3});return;}if(target.type===7){const latched=target.dogState==='latched';damageEnemy(target,latched?2:1,'melee');target.stun=latched?.95:.55;target.dogState='recover';target.dogRecover=.9;target.dogLatch=0;target.dogWindup=0;target.x+=player.facing*82;target.y=target.floorY??GROUND;target.hit=.3;score+=5;notice=latched?'ОВЧАРКА ОТБРОШЕНА · ДВОЙНОЙ УРОН':'ОВЧАРКА ОТБРОШЕНА УДАРОМ';noticeTimer=3.5;addParticles(target.x+30,target.y-30,'#c5a77b',14);tone(92,.12,'sawtooth',.045);return;}if(target.type<3){killEnemy(target,'melee');}else{target.stun=1.25;target.aim=0;target.attackPending=false;target.charging=false;target.diving=false;notice=target.type===7?'ОВЧАРКА ОГЛУШЕНА · 1,25 СЕК':'ВРАГ ОГЛУШЁН · 1,25 СЕК';noticeTimer=3.5;addParticles(target.x+20,target.y-45,'#d1bd77',8)}}
 }
 
@@ -540,10 +582,10 @@ const worldRenderer = createWorldRenderer({ ctx, game: gameState, world: worldRe
 function draw(){ worldRenderer.render(); }
 
 function showOverlay(kind){const el=$('overlay'),panel=$('menuPanel');el.classList.remove('hidden');panel.className='panel '+kind+'Panel';if(kind==='start'){panel.innerHTML=`
-  <div class="menuTopline"><span>CLASSIFIED FIELD DOSSIER</span><span class="menuSerial">1944&nbsp; // &nbsp;EUROPEAN THEATRE&nbsp; // &nbsp;FIELD BUILD 4.11</span></div>
+  <div class="menuTopline"><span>CLASSIFIED FIELD DOSSIER</span><span class="menuSerial">1944&nbsp; // &nbsp;EUROPEAN THEATRE&nbsp; // &nbsp;FIELD BUILD 4.16</span></div>
   <div class="menuHeading"><div class="menuEmblem" aria-hidden="true"><span>W</span></div><div class="menuTitleGroup"><div class="kicker">OPERATION WOLFENSTEIN&nbsp; · &nbsp;TOP SECRET</div><h1 class="logo">Escape from <span>Castle</span><em>Wolfenstein</em></h1></div></div>
   <div class="subtitle">Б.Дж. Бласковиц пробивается через укрепления, готические здания и лаборатории Чёрного Солнца. Исследуй этажи, собирай оружие и реликвии, используй лестницы и укрытия. Следи за индикаторами атак: противники предупреждают о сильных ударах, а бойцы СС могут координироваться и атаковать укрытия.</div>
-  <div class="menuMeta"><span>ИССЛЕДОВАНИЕ</span><i></i><span>БОЙ</span><i></i><span>ВЫЖИВАНИЕ</span><i></i><span>BUILD 4.11</span></div>
+  <div class="menuMeta"><span>ИССЛЕДОВАНИЕ</span><i></i><span>БОЙ</span><i></i><span>ВЫЖИВАНИЕ</span><i></i><span>BUILD 4.16</span></div>
   <div class="menuFeatures" aria-label="Ключевые возможности">
    <div class="menuFeature"><b>НОВЫЙ ПРОТИВНИК</b><strong>НЮХАЧ</strong><span>Низкая стойка, когти и предупреждение перед атакой</span></div>
    <div class="menuFeature"><b>ЭЛИТНЫЙ ОТРЯД</b><strong>БОЙЦЫ СС</strong><span>Подавление огнём, фланговый манёвр и граната против укрытий</span></div>
@@ -561,11 +603,22 @@ function showOverlay(kind){const el=$('overlay'),panel=$('menuPanel');el.classLi
    <div><span class="key">R</span> перезарядка</div><div><span class="key">G</span> граната</div>
    <div><span class="key">ESC</span> пауза</div><div><span class="key">T</span> рестарт</div>
   </div>
-  <div class="actions"><button id="startBtn">НАЧАТЬ ПРОРЫВ</button><button class="secondary" id="soundBtn">ЗВУК: ${soundOn?'ВКЛ':'ВЫКЛ'}</button></div>
+  <div class="actions"><button id="startBtn">НАЧАТЬ ПРОРЫВ</button><button class="secondary" id="recordsBtn">ТАБЛИЦА РЕКОРДОВ</button><button class="secondary" id="soundBtn">ЗВУК: ${soundOn?'ВКЛ':'ВЫКЛ'}</button></div>
   <div class="note">Тактика СС: заметив игрока в укрытии, командир начинает 8-секундную подготовку противотанковой гранаты; напарник пытается обойти укрытие, пока остальные ведут прикрывающий огонь. Консоль разработчика: <code>WolfGame.help()</code> — справка, <code>WolfGame.list()</code> — список команд и объектов.</div>`;bindMenu()}
- if(kind==='gameover'){panel.innerHTML=`<div class="kicker">SIGNAL LOST / RUN TERMINATED</div><h1 class="logo">MISSION <span>FAILED</span></h1><div class="subtitle">Бласковиц пал в секторе. Но маршрут бесконечен — попробуй ещё раз.</div><div class="rule"></div><div class="controls"><div><b>ДИСТАНЦИЯ</b> ${Math.floor(distance)} м</div><div><b>СЧЁТ</b> ${Math.floor(score)}</div></div><div class="actions"><button id="startBtn">ПОВТОРИТЬ ЗАБЕГ</button><button class="secondary" id="menuBtn">В МЕНЮ</button></div>`;$('startBtn').onclick=startGame;$('menuBtn').onclick=()=>{gameLifecycle.toMenu();showOverlay('start')}}
+ if(kind==='records'){
+  const records=recordSystem.getRecords();
+  const achievements=progressionSystem.getAchievements();
+  const progress=progressionSystem.getProgress();
+  const nextMilestone=DISTANCE_MILESTONES.find(item=>item.distance>progress.furthestDistance);
+  const milestoneHint=nextMilestone?`Следующий рубеж: ${nextMilestone.distance.toLocaleString('ru-RU')} м — ${nextMilestone.rewardLabel} и ${nextMilestone.points} очков.`:'Все дистанционные рубежи пройдены.';
+  const recordRows=records.map((record,index)=>`<div class="recordRow"><b>#${index+1}</b><span>${record.score.toLocaleString('ru-RU')} очк.</span><span>${record.distance.toLocaleString('ru-RU')} м</span><small>${record.date?new Date(record.date).toLocaleDateString('ru-RU'):''}</small></div>`).join('');
+  const achievementRows=achievements.map(item=>`<div class="achievementRow ${item.unlocked?'unlocked':'locked'}"><b>${item.unlocked?'★':'◇'} ${item.title}</b><span>${item.description}</span></div>`).join('');
+  panel.innerHTML=`<div class="menuTopline"><span>PLAYER ARCHIVE / RECORDS</span><span class="menuSerial">FIELD BUILD 4.16</span></div><div class="kicker">PERSONAL COMBAT ARCHIVE</div><h1 class="logo">ТАБЛИЦА <span>РЕКОРДОВ</span></h1><div class="subtitle">Лучшие забеги и личные достижения сохраняются в этом браузере. Открыто достижений: ${progress.unlockedCount}/${progress.totalAchievements} · Дальняя дистанция: ${progress.furthestDistance.toLocaleString('ru-RU')} м. ${milestoneHint}</div><div class="rule"></div><div class="sectionCaption">ЛУЧШИЕ ЗАБЕГИ <span> / </span> ТОП 10</div><div class="recordList">${recordRows||'<div class="emptyState">Рекордов пока нет. Заверши первый забег, чтобы попасть в таблицу.</div>'}</div><div class="sectionCaption" style="margin-top:18px">ДОСТИЖЕНИЯ <span> / </span> ${progress.unlockedCount} ИЗ ${progress.totalAchievements}</div><div class="achievementList">${achievementRows}</div><div class="actions"><button class="secondary" id="backMenuBtn">В ГЛАВНОЕ МЕНЮ</button></div>`;
+  $('backMenuBtn').onclick=()=>showOverlay('start');
+ }
+ if(kind==='gameover'){const records=recordSystem.getRecords();const recordRows=records.slice(0,5).map((r,i)=>`<div><b>#${i+1}</b> ${r.score.toLocaleString('ru-RU')} очк. · ${r.distance.toLocaleString('ru-RU')} м <small>${r.date?new Date(r.date).toLocaleDateString('ru-RU'):''}</small></div>`).join('');panel.innerHTML=`<div class="kicker">SIGNAL LOST / RUN TERMINATED</div><h1 class="logo">MISSION <span>FAILED</span></h1><div class="subtitle">Бласковиц пал в секторе. Но маршрут бесконечен — попробуй ещё раз.</div><div class="rule"></div><div class="controls"><div><b>ДИСТАНЦИЯ</b> ${Math.floor(distance)} м</div><div><b>СЧЁТ</b> ${Math.floor(score)}</div><div><b>ЛУЧШИЙ РЕЗУЛЬТАТ</b> ${records[0]?.score?.toLocaleString('ru-RU')||0}</div></div><div class="sectionCaption">ТАБЛИЦА РЕКОРДОВ · ТОП 5</div><div class="controls">${recordRows||'<div>Пока нет рекордов</div>'}</div><div class="actions"><button id="startBtn">ПОВТОРИТЬ ЗАБЕГ</button><button class="secondary" id="menuBtn">В МЕНЮ</button></div>`;$('startBtn').onclick=startGame;$('menuBtn').onclick=()=>{gameLifecycle.toMenu();showOverlay('start')}}
  if(kind==='paused'){panel.innerHTML=`<div class="menuTopline"><span>FIELD DOSSIER / PAUSED</span><span class="menuSerial">OPERATION WOLFENSTEIN</span></div><div class="kicker">COMBAT STATUS · ${Math.floor(distance)} M · SCORE ${Math.floor(score)}</div><h1 class="logo">ПАУ<span>ЗА</span></h1><div class="subtitle">Прорыв приостановлен. Проверь управление и выбери дальнейшее действие.</div><div class="rule"></div><div class="sectionCaption">УПРАВЛЕНИЕ <span> / </span> ОСНОВНЫЕ ДЕЙСТВИЯ</div><div class="controls"><div><span class="key">→ / D</span> движение вперёд</div><div><span class="key">← / A</span> движение назад</div><div><span class="key">SPACE</span> прыжок / перепрыгнуть собаку</div><div><span class="key">SHIFT</span> спринт</div><div><span class="key">S / ↓</span> присесть · <span class="key">C</span> выглянуть из укрытия</div><div><span class="key">J / K / ЛКМ</span> стрелять</div><div><span class="key">F / V</span> удар ближнего боя</div><div><span class="key">G</span> бросить гранату</div><div><span class="key">R</span> перезарядка</div><div><span class="key">Q</span> сменить оружие · <span class="key">1–7 / NUMPAD 1–7</span> выбрать слот</div><div><span class="key">E</span> открыть / закрыть дверь</div><div><span class="key">X</span> выбросить пустое оружие</div></div><div class="sectionCaption" style="margin-top:18px">ЗДАНИЯ <span> / </span> ЛЕСТНИЦЫ</div><div class="controls"><div><span class="key">W</span> начать подъём по лестнице</div><div><span class="key">Z</span> быстрый спуск с верхнего этажа</div><div><span class="key">КНОПКА</span> «ЛЕСТНИЦА» — начать переход</div><div><span class="key">КНОПКА</span> «СПУСК ВНИЗ» — спуститься (вертикальный переход)</div></div><div class="sectionCaption" style="margin-top:18px">СОСТОЯНИЕ СНАРЯЖЕНИЯ</div><div class="controls"><div><b>Здоровье:</b> ${player.hp}/${player.maxHp}</div><div><b>Броня:</b> ${Math.round(player.armor)}</div><div><b>Гранаты:</b> ${player.grenades}/2</div><div><b>Оружие:</b> ${weapons[weaponIndex].name}</div></div><div class="actions"><button id="resumeBtn">ПРОДОЛЖИТЬ</button><button class="secondary" id="restartBtn">НАЧАТЬ ЗАНОВО</button><button class="secondary" id="menuBtn">ГЛАВНОЕ МЕНЮ</button><button class="secondary" id="pauseSoundBtn">ЗВУК: ${soundOn?'ВКЛ':'ВЫКЛ'}</button></div><div class="note">Совет: хедшоты наносят двойной урон. Прожекторы могут выдать твоё местоположение врагам. Ubermutant опасен на дистанции и в ближнем бою.</div>`;$('resumeBtn').onclick=()=>{gameLifecycle.resume();el.classList.add('hidden')};$('restartBtn').onclick=startGame;$('menuBtn').onclick=()=>{gameLifecycle.toMenu();showOverlay('start')};$('pauseSoundBtn').onclick=()=>{soundOn=!soundOn;$('pauseSoundBtn').textContent='ЗВУК: '+(soundOn?'ВКЛ':'ВЫКЛ')}}}
-function bindMenu(){$('startBtn').onclick=startGame;$('soundBtn').onclick=()=>{soundOn=!soundOn;$('soundBtn').textContent='ЗВУК: '+(soundOn?'ВКЛ':'ВЫКЛ')}}
+function bindMenu(){$('startBtn').onclick=startGame;$('recordsBtn').onclick=()=>showOverlay('records');$('soundBtn').onclick=()=>{soundOn=!soundOn;$('soundBtn').textContent='ЗВУК: '+(soundOn?'ВКЛ':'ВЫКЛ')}}
 function startGame(){if(window.matchMedia&&window.matchMedia('(pointer:coarse)').matches&&screen.orientation&&screen.orientation.lock){screen.orientation.lock('landscape').catch(()=>{});}gameLifecycle.startNewGame();$('overlay').classList.add('hidden');ensureAudio();draw()}
 function togglePause(){if(state==='playing'){keys.fire=false;if(gameLifecycle.pause())showOverlay('paused')}else if(state==='paused'){gameLifecycle.resume();$('overlay').classList.add('hidden')}}
 const inputCommands = createInputCommandBus({keys,handlers:{

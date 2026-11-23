@@ -1,7 +1,7 @@
 /** Item motion, overlap detection and collection effects. Rewards are unchanged. */
 export function createPickupSystem({
   game, rectHit, applyAmmoPickup, collectWeaponPickup,
-  playGoldSound = () => {}, addParticles = () => {}, tone = () => {}
+  playGoldSound = () => {}, addParticles = () => {}, tone = () => {}, onPickupCollected = () => {}
 } = {}) {
   if (!game || typeof game !== 'object' || !game.player || !Array.isArray(game.pickups)) {
     throw new TypeError('pickup system requires game state');
@@ -66,24 +66,31 @@ export function createPickupSystem({
         playGoldSound();
         addParticles(pickup.x + 15, pickup.y + 15, '#f5d47b', 12);
         collected = true;
-      } else {
+      } else if (pickup.kind === 'ammo' || pickup.kind === 'ammo_belt') {
         const currentWeapon = unlocked[game.weaponIndex] && !player.weaponThrown
           ? weapons[game.weaponIndex] : null;
         if (currentWeapon) {
-          const result = applyAmmoPickup(currentWeapon);
-          if (result && result.added > 0) {
-            game.notice = game.weaponIndex === 4
-              ? 'PANZERFAUST · +1 РАКЕТА'
-              : result.reserve
-                ? 'ЗАПАС ОБОЙМ +' + result.added
-                : 'БОЕПРИПАСЫ +' + result.added;
-            tone(480, .12, 'sine', .05);
+          const belt = pickup.kind === 'ammo_belt';
+          const applications = belt ? 2 : 1;
+          let added = 0, reserve = false;
+          for (let index = 0; index < applications; index += 1) {
+            const result = applyAmmoPickup(currentWeapon);
+            added += Math.max(0, Number(result?.added) || 0);
+            reserve = reserve || Boolean(result?.reserve);
+          }
+          if (added > 0) {
+            game.notice = belt
+              ? (reserve ? 'ПАТРОННАЯ ЛЕНТА · +' + added + ' ОБОЙМЫ' : 'ПАТРОННАЯ ЛЕНТА · +' + added + ' ПАТРОНОВ')
+              : game.weaponIndex === 4
+                ? 'PANZERFAUST · +1 РАКЕТА'
+                : reserve ? 'ЗАПАС ОБОЙМ +' + added : 'БОЕПРИПАСЫ +' + added;
+            tone(belt ? 560 : 480, .12, 'sine', .05);
             collected = true;
           }
         }
       }
       // Keep unusable pickups in the world so the player can collect them later.
-      if (collected) pickup.gone = true;
+      if (collected) { onPickupCollected(pickup); pickup.gone = true; }
     }
 
     game.pickups = game.pickups.filter(pickup => !pickup.gone);

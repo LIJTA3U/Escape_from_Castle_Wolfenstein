@@ -1,4 +1,4 @@
-import { chooseHunterMeleeVariant, chooseSnifferAttack } from './enemy-attack-system.js';
+import { chooseHunterMeleeVariant, chooseSnifferAttack, getSSRangedWindup, SS_ATTACK_WINDUP, SNIFFER_ATTACK_WINDUP } from './enemy-attack-system.js';
 
 /** Runtime attack decisions and attack-state transitions for enemy archetypes. */
 export function createEnemyAttackRuntime({
@@ -204,52 +204,97 @@ export function createEnemyAttackRuntime({
     const playerCenter = player.x + player.w * .5;
     const center = enemy.x + enemy.w * .5;
     const dx = playerCenter - center;
-    enemy.sniffPhase = (enemy.sniffPhase || 0) + dt * (enemy.snifferState === 'charge' ? 12 : 4.2);
-    enemy.sniffCooldown = Math.max(0, (enemy.sniffCooldown || 0) - dt);
-    const wasWindingUp = (enemy.sniffWindup || 0) > 0 || enemy.snifferState === 'windup';
-    enemy.sniffWindup = Math.max(0, (enemy.sniffWindup || 0) - dt);
-    enemy.sniffRecover = Math.max(0, (enemy.sniffRecover || 0) - dt);
-    enemy.sniffFacing = Math.sign(dx) || enemy.sniffFacing || -1;
-    if (!sameLevel || hidden) { enemy.snifferState = 'sniff'; enemy.sniffWindup = 0; return; }
     const gap = Math.abs(dx);
+    const direction = Math.sign(dx) || enemy.sniffFacing || -1;
+    const wasWindingUp = (enemy.sniffWindup || 0) > 0 || enemy.snifferState === 'windup';
+
+    enemy.sniffPhase = (enemy.sniffPhase || 0) + dt * (enemy.snifferState === 'charge' ? 18 : 13);
+    enemy.sniffCooldown = Math.max(0, (enemy.sniffCooldown || 0) - dt);
+    enemy.sniffRecover = Math.max(0, (enemy.sniffRecover || 0) - dt);
+    enemy.sniffFacing = direction;
+    enemy.sniffCrouch = Math.max(0, (enemy.sniffCrouch || 0) - dt * 2.6);
+
+    if (!sameLevel || hidden) {
+      enemy.snifferState = 'sniff';
+      enemy.quadrupedRun = false;
+      enemy.sniffWindup = 0;
+      enemy.sniffCrouch = 0;
+      enemy.y = floorY;
+      return;
+    }
+
     if (wasWindingUp) {
+      const total = enemy.sniffVariant === 'lungeClaw' ? SNIFFER_ATTACK_WINDUP.lungeClaw : SNIFFER_ATTACK_WINDUP.rake;
       enemy.snifferState = 'windup';
+      enemy.sniffWindup = Math.max(0, (enemy.sniffWindup || 0) - dt);
+      const progress = Math.max(0, Math.min(1, 1 - enemy.sniffWindup / total));
+      // The shoulder cage drops and the forelimbs brace on the ground throughout the tell.
+      enemy.sniffCrouch = Math.max(enemy.sniffCrouch, Math.min(1, progress * 1.35));
+      const currentGap = Math.abs(playerCenter - (enemy.x + enemy.w * .5));
+      const braceRange = enemy.sniffVariant === 'lungeClaw' ? 88 : 74;
+      if (currentGap > braceRange) {
+        enemy.x += direction * Math.min(48 * dt, Math.max(0, currentGap - braceRange));
+      }
       if (enemy.sniffWindup <= .001) {
-        const range = enemy.sniffVariant === 'lungeClaw' ? 104 : 82;
-        if (gap < range && damageCooldown <= 0) {
+        const impactGap = Math.abs(playerCenter - (enemy.x + enemy.w * .5));
+        const range = enemy.sniffVariant === 'lungeClaw' ? 118 : 98;
+        if (impactGap < range && damageCooldown <= 0) {
           hurt();
-          const dir = Math.sign(dx) || 1;
           if (enemy.sniffVariant === 'lungeClaw') {
-            player.knockbackVelocity = dir * 460; player.knockbackTime = .16;
+            player.knockbackVelocity = direction * 460;
+            player.knockbackTime = .16;
             state.notice = 'НЮХАЧ ВПИЛСЯ КОГТЯМИ';
-          } else state.notice = 'НЮХАЧ РАЗОРВАЛ КОГТЯМИ';
+          } else {
+            state.notice = 'НЮХАЧ РАЗОРВАЛ КОГТЯМИ';
+          }
           addParticles(playerCenter, player.y - 36, '#91a37a', 12);
         } else {
           state.notice = 'НЮХАЧ ПРОМАХНУЛСЯ';
           addParticles(center, floorY - 24, '#777e6c', 7);
         }
-        visualFx.push({ kind: 'snifferSlash', x: center + enemy.sniffFacing * 35, y: floorY - 54, facing: enemy.sniffFacing, attack: enemy.sniffVariant, life: .28, max: .28 });
+        visualFx.push({ kind: 'snifferSlash', x: center + direction * 35, y: floorY - 54,
+          facing: direction, attack: enemy.sniffVariant, life: .32, max: .32 });
         tone(enemy.sniffVariant === 'lungeClaw' ? 74 : 106, .11, 'sawtooth', .035);
-        enemy.sniffRecover = .38; enemy.sniffCooldown = enemy.sniffVariant === 'lungeClaw' ? 1.55 : 1.15;
-        enemy.snifferState = 'recover'; enemy.sniffVariant = null;
+        enemy.sniffRecover = .48;
+        enemy.sniffCooldown = enemy.sniffVariant === 'lungeClaw' ? 1.7 : 1.3;
+        enemy.snifferState = 'recover';
+        enemy.sniffVariant = null;
+        enemy.sniffCrouch = .85;
       }
-    } else if (gap < 84 && enemy.sniffCooldown <= 0 && enemy.sniffRecover <= 0) {
+    } else if (enemy.sniffRecover > 0) {
+      enemy.snifferState = 'recover';
+      enemy.quadrupedRun = false;
+      enemy.y = floorY;
+      enemy.sniffCrouch = Math.max(enemy.sniffCrouch, enemy.sniffRecover / .48 * .75);
+    } else if (gap < 142 && enemy.sniffCooldown <= 0) {
       enemy.sniffVariant = chooseSnifferAttack(random);
-      enemy.sniffWindup = enemy.sniffVariant === 'lungeClaw' ? .32 : .24;
-      enemy.snifferState = 'windup'; enemy.attackPhase = (enemy.attackPhase || 0) + Math.PI * .5;
-      visualFx.push({ kind: 'snifferTell', x: center, y: floorY - 64, life: .2, max: .2 });
-      tone(170, .055, 'triangle', .018);
+      enemy.sniffWindup = enemy.sniffVariant === 'lungeClaw'
+        ? SNIFFER_ATTACK_WINDUP.lungeClaw : SNIFFER_ATTACK_WINDUP.rake;
+      enemy.snifferState = 'windup';
+      enemy.quadrupedRun = false;
+      enemy.sniffCrouch = .08;
+      enemy.attackPhase = (enemy.attackPhase || 0) + Math.PI * .5;
+      visualFx.push({ kind: 'snifferTell', x: center, y: floorY - 64, life: .55, max: .55 });
+      state.notice = 'НЮХАЧ ОПУСКАЕТ КОРПУС · ГОТОВИТ ВЫПАД';
+      tone(170, .075, 'triangle', .024);
     } else {
+      // The Sniffer never rises into a bipedal run: it gallops low on both hands
+      // and hind legs, accelerating as it closes the gap to the player.
       enemy.snifferState = gap < 220 ? 'stalk' : 'charge';
-      if (gap > 62 && gap < 520) {
-        const speed = enemy.snifferState === 'charge' ? 152 : 88;
-        enemy.x += Math.sign(dx) * speed * dt;
-        enemy.y = floorY - Math.abs(Math.sin(enemy.sniffPhase)) * (enemy.snifferState === 'charge' ? 9 : 3);
-      } else enemy.y = floorY;
+      if (gap > 62 && gap < 760) {
+        const speed = enemy.snifferState === 'charge' ? 278 : 188;
+        const step = Math.min(speed * dt, Math.max(0, gap - 76));
+        enemy.x += direction * step;
+      }
+      const gait = Math.abs(Math.sin(enemy.sniffPhase * 1.6));
+      enemy.y = floorY - gait * (enemy.snifferState === 'charge' ? 7 : 4);
+      enemy.quadrupedRun = true;
     }
+
     if (enemy.dynamiteVariant && enemy.hp <= 1 && !enemy.dynamiteFusing) {
-      enemy.dynamiteFusing = true; enemy.dynamiteFuse = .38;
-      visualFx.push({ kind: 'snifferFuse', x: center, y: floorY - 70, life: .38, max: .38 });
+      enemy.dynamiteFusing = true;
+      enemy.dynamiteFuse = .38;
+      visualFx.push({ kind: 'snifferFuse', x: enemy.x + enemy.w * .5, y: floorY - 70, life: .38, max: .38 });
       tone(720, .04, 'square', .03);
     }
     if (enemy.dynamiteFusing) enemy.dynamiteFuse = Math.max(0, enemy.dynamiteFuse - dt);
@@ -322,7 +367,7 @@ export function createEnemyAttackRuntime({
       enemy.aim = 0; enemy.attackPending = false;
       const verticalBlock = covers.some(cover => cover.x < Math.max(enemy.x, player.x) + Math.min(enemy.w, player.w) &&
         cover.x + cover.w > Math.min(enemy.x, player.x) && cover.h > 42) ||
-        obstacles.some(obstacle => obstacle.type !== 'bypass_route' && obstacle.type !== 'bonus_platform' &&
+        obstacles.some(obstacle => obstacle.type !== 'bypass_route' && obstacle.type !== 'bonus_platform' && obstacle.type !== 'gothic_step' &&
           obstacle.x < Math.max(enemy.x, player.x) + Math.min(enemy.w, player.w) &&
           obstacle.x + obstacle.w > Math.min(enemy.x, player.x) && obstacle.h > 48);
       if (visible && !verticalBlock && gap > 76) {
@@ -384,7 +429,7 @@ export function createEnemyAttackRuntime({
       }
     } else if (visible && enemy.stun <= 0 && !(enemy.type === 4 && Math.abs(dx) < 112)) {
       enemy.aim += dt;
-      const aimTime = enemy.type === 11 ? 3.5 : enemy.type === 12 ? 1.05 : enemy.type === 10 ? 1.9 : enemy.type === 8 ? (enemy.ssSuppressing ? .78 : 1.45) :
+      const aimTime = enemy.type === 11 ? 3.5 : enemy.type === 12 ? 1.05 : enemy.type === 10 ? 1.9 : enemy.type === 8 ? getSSRangedWindup(enemy) :
         enemy.type === 6 ? 1.7 : enemy.type === 3 ? 1.7 : enemy.type === 1 ? 1.0 : 3;
       if (enemy.aim >= aimTime && enemy.fireCooldown <= 0 && !(enemy.type === 12 && enemy.shieldTurning)) {
         enemy.facingPlayer = true;
@@ -409,8 +454,8 @@ export function createEnemyAttackRuntime({
       enemy.knifeCooldown = Math.max(0, (enemy.knifeCooldown || 0) - dt);
       if (enemy.knifeCooldown <= 0) {
         enemy.knifeWindup = (enemy.knifeWindup || 0) + dt;
-        enemy.knifeSwing = Math.min(1, enemy.knifeWindup / .18);
-        if (enemy.knifeWindup >= .18) {
+        enemy.knifeSwing = Math.min(1, enemy.knifeWindup / SS_ATTACK_WINDUP.knife);
+        if (enemy.knifeWindup >= SS_ATTACK_WINDUP.knife) {
           tone(360, .045, 'sawtooth', .035);
           visualFx.push({ kind: 'knifeArc', x: enemy.x + enemy.w * .5, y: enemy.y - 54, life: .2, max: .2 });
           if (damageCooldown <= 0 && Math.abs(dx) < 72) {

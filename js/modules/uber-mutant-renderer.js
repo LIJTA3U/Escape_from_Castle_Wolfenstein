@@ -7,11 +7,16 @@ export function drawUberMutantSprite(ctx,e,gameClock){
  ctx.fillStyle='#171a1a';ctx.fillRect(x+10,y-17,37,15);ctx.fillRect(x+68,y-17,36,15);
  ctx.fillStyle='#4b3525';ctx.fillRect(x+15+step,y-55,31,42);ctx.fillRect(x+68-step,y-55,31,42);
  ctx.fillStyle='#80603c';ctx.fillRect(x+12+step,y-51,38,17);ctx.fillRect(x+66-step,y-51,38,17);
- // Massive hunched body with layered leather plates and straps.
+ // Heavy brown Wehrmacht-style field jacket, leather webbing and reinforced shoulder plates.
  ctx.fillStyle='#35271e';ctx.beginPath();ctx.moveTo(x+13,y-126);ctx.lineTo(x+31,y-146);ctx.lineTo(x+80,y-146);ctx.lineTo(x+101,y-124);ctx.lineTo(x+108,y-66);ctx.lineTo(x+87,y-47);ctx.lineTo(x+24,y-47);ctx.lineTo(x+5,y-69);ctx.closePath();ctx.fill();
  ctx.fillStyle='#795738';ctx.beginPath();ctx.moveTo(x+19,y-123);ctx.lineTo(x+36,y-139);ctx.lineTo(x+76,y-139);ctx.lineTo(x+96,y-119);ctx.lineTo(x+92,y-70);ctx.lineTo(x+76,y-57);ctx.lineTo(x+31,y-57);ctx.lineTo(x+15,y-73);ctx.closePath();ctx.fill();
  ctx.fillStyle='#a47b4b';ctx.fillRect(x+23,y-119,15,43);ctx.fillRect(x+77,y-119,13,41);ctx.strokeStyle='#c49b66';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x+20,y-116);ctx.lineTo(x+39,y-98);ctx.lineTo(x+31,y-68);ctx.moveTo(x+92,y-115);ctx.lineTo(x+74,y-96);ctx.lineTo(x+85,y-68);ctx.stroke();
  ctx.fillStyle='#d1b27a';for(const [rx,ry] of [[22,-116],[92,-115],[29,-78],[85,-78],[40,-133],[76,-133]]){ctx.beginPath();ctx.arc(x+rx,y+ry,2.4,0,Math.PI*2);ctx.fill();}
+ // Broad jacket lapels, ribbed shoulder pads, sewn seams and ammunition pouches.
+ ctx.fillStyle='#4c3728';ctx.beginPath();ctx.moveTo(x+28,y-136);ctx.lineTo(x+47,y-122);ctx.lineTo(x+39,y-106);ctx.lineTo(x+18,y-121);ctx.closePath();ctx.fill();ctx.beginPath();ctx.moveTo(x+80,y-136);ctx.lineTo(x+65,y-122);ctx.lineTo(x+75,y-106);ctx.lineTo(x+97,y-121);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#9b7549';ctx.fillRect(x+12,y-125,20,9);ctx.fillRect(x+82,y-125,20,9);ctx.strokeStyle='#c5a06a';ctx.lineWidth=2;ctx.strokeRect(x+12,y-125,20,9);ctx.strokeRect(x+82,y-125,20,9);
+ ctx.fillStyle='#342820';ctx.fillRect(x+13,y-89,21,19);ctx.fillRect(x+83,y-89,21,19);ctx.fillStyle='#8f6b45';ctx.fillRect(x+15,y-87,17,13);ctx.fillRect(x+85,y-87,17,13);ctx.fillStyle='#d4b77c';ctx.fillRect(x+20,y-84,7,2);ctx.fillRect(x+90,y-84,7,2);
+ ctx.strokeStyle='#c59b65';ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(x+29,y-128);ctx.lineTo(x+43,y-105);ctx.lineTo(x+37,y-77);ctx.moveTo(x+83,y-128);ctx.lineTo(x+69,y-105);ctx.lineTo(x+75,y-77);ctx.stroke();
  // Four separate articulated arms. Upper pair carries the knives; lower pair braces the torso.
 ctx.strokeStyle='#8a6440';
 ctx.lineWidth=15;
@@ -83,78 +88,32 @@ ctx.fill();
  ctx.fillStyle='#182326';ctx.beginPath();ctx.arc(x+56,y-97,23,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#a7b5ad';ctx.lineWidth=3;ctx.stroke();ctx.fillStyle='#176b68';ctx.beginPath();ctx.arc(x+56,y-97,17,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#79d2c1';ctx.lineWidth=2;ctx.stroke();
  for(let i=0;i<6;i++){const a=i*Math.PI/3+gameClock*2.2;ctx.fillStyle='#0d1719';ctx.beginPath();ctx.arc(x+56+Math.cos(a)*10,y-97+Math.sin(a)*10,4,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#c0c9bd';ctx.lineWidth=1;ctx.stroke();}
  ctx.fillStyle='#20282b';ctx.fillRect(x+46,y-73,20,16);ctx.fillStyle='#9aa9a1';ctx.fillRect(x+50,y-70,12,3);
- // Dark swept-back hair crest and side locks, matching the classic pixel-art Ubermutant silhouette.
- // Короткая зачёсанная назад причёска
-ctx.fillStyle='#171819';
-
-ctx.beginPath();
-
-ctx.moveTo(x+34,y-179);
-ctx.quadraticCurveTo(x+32,y-193,x+47,y-195);
-ctx.quadraticCurveTo(x+65,y-198,x+78,y-188);
-ctx.lineTo(x+80,y-179);
-ctx.lineTo(x+70,y-182);
-
-ctx.quadraticCurveTo(
- x+55,y-188,
- x+39,y-181
-);
-
-ctx.closePath();
-ctx.fill();
-
-// Блики волос
-ctx.fillStyle='#34302a';
-
-ctx.beginPath();
-
-ctx.moveTo(x+39,y-188);
-ctx.quadraticCurveTo(x+56,y-196,x+73,y-187);
-ctx.quadraticCurveTo(x+61,y-190,x+49,y-185);
-
-ctx.closePath();
-ctx.fill();
-
-// Боковые пряди
-ctx.fillStyle='#171819';
-
-ctx.fillRect(x+31,y-177,7,12);
-ctx.fillRect(x+76,y-178,6,11);
-
-ctx.strokeStyle='#51463a';
-ctx.lineWidth=1.5;
-
-ctx.beginPath();
-ctx.moveTo(x+45,y-190);
-ctx.quadraticCurveTo(x+59,y-194,x+72,y-187);
-ctx.stroke();
- // Ubermutant's exposed, unnaturally pale face: heavy brow, sunken eyes,
- // broad cheek plates, a broken nose bridge and a split, tooth-lined snarl.
- ctx.fillStyle='#aeb0a1';ctx.beginPath();ctx.moveTo(x+34,y-179);ctx.lineTo(x+39,y-185);ctx.lineTo(x+74,y-184);ctx.lineTo(x+81,y-175);ctx.lineTo(x+78,y-148);ctx.lineTo(x+68,y-139);ctx.lineTo(x+48,y-139);ctx.lineTo(x+36,y-147);ctx.closePath();ctx.fill();
- ctx.fillStyle='#e3e1d1';ctx.beginPath();ctx.moveTo(x+38,y-178);ctx.lineTo(x+44,y-181);ctx.lineTo(x+71,y-180);ctx.lineTo(x+77,y-171);ctx.lineTo(x+73,y-151);ctx.lineTo(x+66,y-144);ctx.lineTo(x+48,y-145);ctx.lineTo(x+41,y-152);ctx.closePath();ctx.fill();
- // Deep asymmetrical orbital cavities under a pronounced, ridged brow.
- ctx.fillStyle='#202724';ctx.beginPath();ctx.moveTo(x+39,y-169);ctx.lineTo(x+45,y-174);ctx.lineTo(x+57,y-171);ctx.lineTo(x+56,y-162);ctx.lineTo(x+47,y-160);ctx.closePath();ctx.fill();
- ctx.beginPath();ctx.moveTo(x+60,y-171);ctx.lineTo(x+71,y-176);ctx.lineTo(x+77,y-168);ctx.lineTo(x+72,y-160);ctx.lineTo(x+62,y-161);ctx.closePath();ctx.fill();
- ctx.fillStyle='#4bd5d0';ctx.beginPath();ctx.ellipse(x+49,y-166,4.2,2.3,-.1,0,Math.PI*2);ctx.ellipse(x+68,y-167,4.1,2.3,.12,0,Math.PI*2);ctx.fill();
- ctx.fillStyle='#ecffff';ctx.fillRect(x+48,y-167,2,2);ctx.fillRect(x+67,y-168,2,2);
- ctx.strokeStyle='#74796f';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x+36,y-175);ctx.lineTo(x+48,y-178);ctx.lineTo(x+58,y-174);ctx.moveTo(x+60,y-174);ctx.lineTo(x+70,y-179);ctx.lineTo(x+79,y-174);ctx.stroke();
- // Fractured nasal bridge and flared nostrils.
- ctx.fillStyle='#b4b3a5';ctx.beginPath();ctx.moveTo(x+57,y-164);ctx.lineTo(x+53,y-153);ctx.lineTo(x+58,y-149);ctx.lineTo(x+65,y-153);ctx.lineTo(x+62,y-164);ctx.closePath();ctx.fill();
- ctx.fillStyle='#33332f';ctx.beginPath();ctx.ellipse(x+55,y-151,2.4,1.7,0,0,Math.PI*2);ctx.ellipse(x+63,y-151,2.2,1.6,0,0,Math.PI*2);ctx.fill();
- // Cheekbones and scarred jaw plates.
- ctx.fillStyle='#c5c2b1';ctx.beginPath();ctx.moveTo(x+39,y-159);ctx.lineTo(x+49,y-157);ctx.lineTo(x+47,y-148);ctx.lineTo(x+39,y-151);ctx.closePath();ctx.fill();
- ctx.beginPath();ctx.moveTo(x+69,y-158);ctx.lineTo(x+78,y-162);ctx.lineTo(x+76,y-151);ctx.lineTo(x+69,y-148);ctx.closePath();ctx.fill();
- ctx.strokeStyle='#8a4c42';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+42,y-157);ctx.lineTo(x+47,y-153);ctx.lineTo(x+44,y-148);ctx.moveTo(x+73,y-159);ctx.lineTo(x+70,y-153);ctx.lineTo(x+76,y-149);ctx.stroke();
- // Torn red mouth, dark split jaw, individual uneven teeth and exposed gumline.
- ctx.fillStyle='#4a2422';ctx.beginPath();ctx.moveTo(x+46,y-146);ctx.lineTo(x+54,y-149);ctx.lineTo(x+64,y-147);ctx.lineTo(x+73,y-150);ctx.lineTo(x+72,y-142);ctx.lineTo(x+62,y-139);ctx.lineTo(x+51,y-140);ctx.closePath();ctx.fill();
- ctx.fillStyle='#9a312c';ctx.beginPath();ctx.moveTo(x+48,y-146);ctx.lineTo(x+58,y-147);ctx.lineTo(x+71,y-146);ctx.lineTo(x+69,y-143);ctx.lineTo(x+60,y-142);ctx.lineTo(x+51,y-143);ctx.closePath();ctx.fill();
- ctx.fillStyle='#eee6d3';for(const [tx,tw,ty] of [[50,3,-146],[55,3,-146],[60,4,-146],[66,3,-147],[53,3,-142],[60,3,-142],[66,3,-143]])ctx.fillRect(x+tx,y+ty,tw,4);
- ctx.strokeStyle='#252a27';ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(x+49,y-139);ctx.lineTo(x+59,y-137);ctx.lineTo(x+70,y-140);ctx.stroke();
- // Veins, staples, old surgical seams and a metallic cranial fixture.
- ctx.strokeStyle='#8e5247';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(x+41,y-173);ctx.lineTo(x+44,y-166);ctx.lineTo(x+40,y-160);ctx.moveTo(x+76,y-174);ctx.lineTo(x+72,y-168);ctx.lineTo(x+77,y-162);ctx.stroke();
- ctx.strokeStyle='#777d75';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x+45,y-157);ctx.lineTo(x+51,y-154);ctx.lineTo(x+50,y-150);ctx.moveTo(x+70,y-157);ctx.lineTo(x+66,y-153);ctx.lineTo(x+68,y-149);ctx.stroke();
- ctx.fillStyle='#b4b09e';for(const [sx,sy] of [[38,-176],[77,-179],[41,-148],[74,-146]]){ctx.beginPath();ctx.arc(x+sx,y+sy,1.7,0,Math.PI*2);ctx.fill();}
- ctx.fillStyle='#555b54';ctx.fillRect(x+33,y-184,49,5);ctx.fillStyle='#c4c5b8';ctx.fillRect(x+42,y-188,31,3);ctx.strokeStyle='#889086';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x+36,y-181);ctx.lineTo(x+39,y-178);ctx.moveTo(x+78,y-181);ctx.lineTo(x+75,y-177);ctx.stroke();
+ // Classic Wolfenstein 3D Ubermutant head: oversized pale square face and a clearly visible swept-back black coiffure.
+ // The hairstyle projects above and behind the skull so it remains legible at normal gameplay scale.
+ ctx.fillStyle='#101314';ctx.beginPath();ctx.moveTo(x+29,y-180);ctx.lineTo(x+31,y-199);ctx.lineTo(x+43,y-207);ctx.lineTo(x+57,y-204);ctx.lineTo(x+70,y-211);ctx.lineTo(x+83,y-203);ctx.lineTo(x+89,y-190);ctx.lineTo(x+84,y-175);ctx.lineTo(x+34,y-175);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#242522';ctx.beginPath();ctx.moveTo(x+34,y-193);ctx.lineTo(x+44,y-208);ctx.lineTo(x+57,y-205);ctx.lineTo(x+68,y-213);ctx.lineTo(x+82,y-205);ctx.lineTo(x+86,y-193);ctx.lineTo(x+74,y-198);ctx.lineTo(x+61,y-194);ctx.lineTo(x+47,y-197);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#49443a';ctx.beginPath();ctx.moveTo(x+40,y-199);ctx.quadraticCurveTo(x+54,y-211,x+69,y-205);ctx.quadraticCurveTo(x+80,y-210,x+83,y-201);ctx.strokeStyle='#49443a';ctx.lineWidth=3;ctx.stroke();
+ ctx.strokeStyle='#77705f';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(x+42,y-199);ctx.quadraticCurveTo(x+53,y-205,x+67,y-201);ctx.moveTo(x+51,y-195);ctx.quadraticCurveTo(x+67,y-202,x+80,y-197);ctx.stroke();
+ // Square skull, blocky ears and broad jawline.
+ ctx.fillStyle='#8f846e';ctx.fillRect(x+29,y-181,59,44);ctx.fillStyle='#c3b69d';ctx.fillRect(x+33,y-183,51,43);ctx.fillStyle='#d8ceb8';ctx.fillRect(x+38,y-180,42,36);ctx.fillRect(x+42,y-146,34,5);
+ ctx.fillStyle='#897e69';ctx.fillRect(x+29,y-173,7,24);ctx.fillRect(x+82,y-174,7,24);ctx.fillStyle='#a99d83';ctx.fillRect(x+35,y-144,48,5);
+ // Heavy brow ridge and shadowed eyes, deliberately human rather than glowing or monstrous.
+ ctx.fillStyle='#342b24';ctx.beginPath();ctx.moveTo(x+37,y-169);ctx.lineTo(x+55,y-174);ctx.lineTo(x+57,y-168);ctx.lineTo(x+39,y-165);ctx.closePath();ctx.fill();ctx.beginPath();ctx.moveTo(x+62,y-174);ctx.lineTo(x+80,y-169);ctx.lineTo(x+78,y-165);ctx.lineTo(x+61,y-168);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#f0e0c4';ctx.fillRect(x+42,y-166,11,4);ctx.fillRect(x+65,y-166,11,4);ctx.fillStyle='#252522';ctx.fillRect(x+47,y-166,4,5);ctx.fillRect(x+68,y-166,4,5);ctx.fillStyle='#796d5b';ctx.fillRect(x+42,y-161,12,3);ctx.fillRect(x+65,y-161,12,3);
+ // Wide bridge, squared nose and compressed mouth beneath the brow.
+ ctx.fillStyle='#a99c83';ctx.fillRect(x+55,y-163,10,14);ctx.fillStyle='#d0c1a5';ctx.fillRect(x+57,y-163,5,10);ctx.fillStyle='#8d806a';ctx.fillRect(x+52,y-151,16,4);ctx.fillStyle='#3d3028';ctx.fillRect(x+47,y-146,28,3);ctx.fillStyle='#e4d5bb';ctx.fillRect(x+52,y-145,18,2);ctx.fillStyle='#796b58';ctx.fillRect(x+55,y-139,13,2);
+ // Foreground side-swept quiff: a high black crest and a distinct fringe remain
+ // visible even when the sprite is reduced to normal gameplay scale.
+ ctx.fillStyle='#080b0d';ctx.beginPath();ctx.moveTo(x+30,y-181);ctx.lineTo(x+31,y-198);ctx.lineTo(x+42,y-213);ctx.lineTo(x+57,y-216);ctx.lineTo(x+67,y-210);ctx.lineTo(x+82,y-215);ctx.lineTo(x+94,y-200);ctx.lineTo(x+91,y-185);ctx.lineTo(x+78,y-190);ctx.lineTo(x+65,y-187);ctx.lineTo(x+53,y-191);ctx.lineTo(x+40,y-185);ctx.closePath();ctx.fill();
+ ctx.strokeStyle='#70624c';ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(x+37,y-198);ctx.quadraticCurveTo(x+53,y-215,x+68,y-207);ctx.quadraticCurveTo(x+80,y-214,x+89,y-199);ctx.stroke();
+ ctx.strokeStyle='#403a30';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+42,y-190);ctx.quadraticCurveTo(x+56,y-198,x+72,y-192);ctx.stroke();
+ // Dark sideburns frame the broad jaw.
+ ctx.fillStyle='#0d1113';ctx.fillRect(x+29,y-183,7,23);ctx.fillRect(x+82,y-183,7,23);ctx.fillStyle='#514737';ctx.fillRect(x+34,y-183,4,15);ctx.fillRect(x+80,y-183,4,15);
+ // Raised leather collar, chest straps, brass buttons and unit tabs complete the uniform.
+ ctx.fillStyle='#34271f';ctx.beginPath();ctx.moveTo(x+35,y-139);ctx.lineTo(x+50,y-126);ctx.lineTo(x+44,y-115);ctx.lineTo(x+31,y-128);ctx.closePath();ctx.fill();ctx.beginPath();ctx.moveTo(x+78,y-139);ctx.lineTo(x+64,y-126);ctx.lineTo(x+71,y-115);ctx.lineTo(x+84,y-128);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#a14b3c';ctx.fillRect(x+25,y-119,8,7);ctx.fillRect(x+81,y-119,8,7);ctx.fillStyle='#d1b27a';ctx.fillRect(x+27,y-117,4,3);ctx.fillRect(x+83,y-117,4,3);
+ ctx.fillStyle='#29251f';ctx.fillRect(x+24,y-61,64,8);ctx.fillStyle='#9c7848';ctx.fillRect(x+47,y-63,18,12);ctx.fillStyle='#d1b27a';ctx.strokeStyle='#d1b27a';ctx.lineWidth=1.5;ctx.strokeRect(x+49,y-61,14,8);ctx.fillRect(x+55,y-59,3,4);
+ ctx.fillStyle='#5b4130';ctx.fillRect(x+18,y-75,18,9);ctx.fillRect(x+78,y-75,18,9);ctx.fillStyle='#b58a54';ctx.fillRect(x+23,y-73,8,2);ctx.fillRect(x+83,y-73,8,2);
  if(e.uberOverheadTimer>0){
   const progress=1-e.uberOverheadTimer/.46;
   const swing=progress<.48?progress/.48:1-(progress-.48)/.52;

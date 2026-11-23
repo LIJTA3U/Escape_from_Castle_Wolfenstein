@@ -163,8 +163,21 @@ function drawHeldWeapon(x,y,offsetY=0){
 }
 
 function drawMuzzleFlash(f){
- const k=Math.max(0,f.life/f.max),palette=[['#fff2c7','#f5c36b'],['#d6fff0','#57dfb4'],['#f3fbff','#79b9f3'],['#fff0ff','#bd8df0'],['#f8ffff','#69e8f4'],['#eaffff','#65dff6']][f.weapon];
- ctx.save();ctx.translate(f.x,f.y);ctx.rotate(f.angle);ctx.globalAlpha=k;const len=[12,17,24,20,34,30,23][f.weapon],wid=[5,8,13,8,15,5,12][f.weapon];ctx.fillStyle=palette[1];ctx.beginPath();ctx.moveTo(0,-wid*.35);ctx.lineTo(len*.55,-wid);ctx.lineTo(len,0);ctx.lineTo(len*.55,wid);ctx.lineTo(0,wid*.35);ctx.closePath();ctx.fill();ctx.fillStyle=palette[0];ctx.fillRect(0,-wid*.22,len*.62,wid*.44);if(f.weapon===4||f.weapon===6){ctx.strokeStyle=f.weapon===6?'#91f4ff':'#b8fbff';ctx.lineWidth=3;ctx.beginPath();ctx.arc(len*.35,0,wid*1.2,-1.1,1.1);ctx.stroke();}ctx.restore();
+ // Tesla is weapon index 6; keep a complete palette entry for every weapon and
+ // guard against malformed/legacy flash events so one cosmetic effect cannot
+ // stop the whole render loop.
+ const weapon=Number.isInteger(f?.weapon)?Math.max(0,Math.min(6,f.weapon)):0;
+ const palettes=[['#fff2c7','#f5c36b'],['#d6fff0','#57dfb4'],['#f3fbff','#79b9f3'],
+  ['#fff0ff','#bd8df0'],['#f8ffff','#69e8f4'],['#eaffff','#65dff6'],['#eaffff','#57dff7']];
+ const lengths=[12,17,24,20,34,30,23],widths=[5,8,13,8,15,5,12];
+ const palette=palettes[weapon]||palettes[0],len=lengths[weapon]||12,wid=widths[weapon]||5;
+ const life=Number.isFinite(f?.life)?f.life:0,max=Number.isFinite(f?.max)&&f.max>0?f.max:1;
+ const k=Math.max(0,Math.min(1,life/max));
+ ctx.save();ctx.translate(Number(f?.x)||0,Number(f?.y)||0);ctx.rotate(Number(f?.angle)||0);ctx.globalAlpha=k;
+ ctx.fillStyle=palette[1];ctx.beginPath();ctx.moveTo(0,-wid*.35);ctx.lineTo(len*.55,-wid);ctx.lineTo(len,0);ctx.lineTo(len*.55,wid);ctx.lineTo(0,wid*.35);ctx.closePath();ctx.fill();
+ ctx.fillStyle=palette[0];ctx.fillRect(0,-wid*.22,len*.62,wid*.44);
+ if(weapon===4||weapon===6){ctx.strokeStyle=weapon===6?'#91f4ff':'#b8fbff';ctx.lineWidth=3;ctx.beginPath();ctx.arc(len*.35,0,wid*1.2,-1.1,1.1);ctx.stroke();}
+ ctx.restore();
 }
 
 function drawProjectile(b){

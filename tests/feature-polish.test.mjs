@@ -125,12 +125,16 @@ test('Wehrmacht infantry, assault and scout render visibly different weapon silh
   assert.equal(new Set(signatures).size, 3, 'Kar98k, MP40 and scoped G43 must not share one generic weapon drawing');
 });
 
-test('Ubermutant face and atmosphere pass render added scar, eye, fog and particle details', async () => {
+test('Ubermutant uses a redesigned human face and swept-back hair while atmosphere FX remain layered', async () => {
   const { drawUberMutantSprite } = await import('../js/modules/uber-mutant-renderer.js');
   const face = canvasRecorder();
   drawUberMutantSprite(face.ctx, { x: 100, y: GROUND, runPhase: 1 }, 1.2);
   assert.ok(face.calls.filter(([name]) => name === 'lineTo').length > 20);
   assert.ok(face.calls.filter(([name]) => name === 'arc').length >= 10);
+  assert.ok(face.calls.some(([name, x, y]) => name === 'lineTo'
+    && x === 170 && y === GROUND - 211), 'the swept-back hair must form a prominent silhouette above the forehead');
+  assert.ok(face.calls.some(([name, x, y, w, h]) => name === 'fillRect'
+    && x === 133 && y === GROUND - 183 && w === 51 && h === 43), 'the face must be a broad, square, pale human shape');
 
   const { createEffectsRenderer } = await import('../js/modules/effects-renderer.js');
   const atmosphere = canvasRecorder();

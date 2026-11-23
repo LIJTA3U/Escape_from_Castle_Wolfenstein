@@ -1,4 +1,5 @@
 /** Canvas-only renderer. It reads the live game view and owns no gameplay state. */
+import { getSSRangedWindup, SS_ATTACK_WINDUP, SNIFFER_ATTACK_WINDUP } from './enemy-attack-system.js';
 
 export const GEIST_BASE_RENDER_SCALE = 0.25;
 export const GEIST_RENDER_SCALE = GEIST_BASE_RENDER_SCALE * 1.5;
@@ -77,12 +78,25 @@ export function createEnemyRenderer({ ctx: canvasContext, game, enemyTypes, widt
 
 function drawAttackIndicator(e){
  const ssGrenadeTell=e.type===8&&(e.ssCoverGrenadeTimer||0)>0;
- if(e.dead||e.stun>0||(!ssGrenadeTell&&!e.attackPending&&e.aim<=.04&&!e.charging&&!(e.type===7&&['windup','leap','latched'].includes(e.dogState))&&!(e.type===13&&(e.sniffWindup||0)>0)))return;
- const total=ssGrenadeTell?8:e.type===7?.34:e.type===11?3.5:e.type===12?1.05:e.type===10?1.9:e.type===8?1.45:e.type===13?(e.sniffVariant==='lungeClaw'?.32:.24):(e.type===6||e.type===3)?1.7:e.type===9?.62:e.type===1?1:3.0;
- const progress=ssGrenadeTell?Math.max(0,Math.min(1,1-e.ssCoverGrenadeTimer/8)):e.type===13?Math.max(0,Math.min(1,1-(e.sniffWindup||0)/(e.sniffVariant==='lungeClaw'?.32:.24))):e.type===7?Math.max(0,Math.min(1,e.dogState==='windup'?1-e.dogWindup/.34:e.dogState==='leap'?1:e.dogState==='latched'?1:0)):e.type===4&&e.meleeWindup>0?Math.max(0,Math.min(1,1-e.meleeWindup/.34)):e.charging?Math.max(0,Math.min(1,1-e.chargeTimer/.62)):(e.attackPending?1:Math.max(0,Math.min(1,e.aim/total)));
+ const ssKnifeTell=e.type===8&&!ssGrenadeTell&&(e.knifeWindup||0)>0;
+ const hasDogTell=e.type===7&&['windup','leap','latched'].includes(e.dogState);
+ const hasSnifferTell=e.type===13&&(e.sniffWindup||0)>0;
+ if(e.dead||e.stun>0||(!ssGrenadeTell&&!ssKnifeTell&&!e.attackPending&&e.aim<=.04&&!e.charging&&!hasDogTell&&!hasSnifferTell))return;
+ const snifferTotal=e.sniffVariant==='lungeClaw'?SNIFFER_ATTACK_WINDUP.lungeClaw:SNIFFER_ATTACK_WINDUP.rake;
+ const total=ssGrenadeTell?SS_ATTACK_WINDUP.coverGrenade:ssKnifeTell?SS_ATTACK_WINDUP.knife:e.type===7?.34:e.type===11?3.5:e.type===12?1.05:e.type===10?1.9:e.type===8?getSSRangedWindup(e):e.type===13?snifferTotal:(e.type===6||e.type===3)?1.7:e.type===9?.62:e.type===1?1:3.0;
+ const progress=ssGrenadeTell?Math.max(0,Math.min(1,1-e.ssCoverGrenadeTimer/SS_ATTACK_WINDUP.coverGrenade))
+  :ssKnifeTell?Math.max(0,Math.min(1,(e.knifeWindup||0)/SS_ATTACK_WINDUP.knife))
+  :e.type===13?Math.max(0,Math.min(1,1-(e.sniffWindup||0)/snifferTotal))
+  :e.type===7?Math.max(0,Math.min(1,e.dogState==='windup'?1-e.dogWindup/.34:e.dogState==='leap'?1:e.dogState==='latched'?1:0))
+  :e.type===4&&e.meleeWindup>0?Math.max(0,Math.min(1,1-e.meleeWindup/.34))
+  :e.charging?Math.max(0,Math.min(1,1-e.chargeTimer/.62))
+  :(e.attackPending?1:Math.max(0,Math.min(1,e.aim/total)));
  const x=e.x+e.w*.5-24,y=e.y-e.h-(e.type===11?72:e.type===13?27:19);
- ctx.save();ctx.fillStyle='#171d20';ctx.fillRect(x,y,48,7);ctx.fillStyle=ssGrenadeTell?'#e9a34a':(e.attackPending||e.charging||e.type===13)?'#ff795f':'#f2ce78';ctx.fillRect(x+1,y+1,46*progress,5);ctx.strokeStyle='#e9d6a4';ctx.lineWidth=1;ctx.strokeRect(x,y,48,7);
+ ctx.save();ctx.fillStyle='#171d20';ctx.fillRect(x,y,48,7);
+ ctx.fillStyle=ssGrenadeTell?'#e9a34a':ssKnifeTell?'#df6658':(e.attackPending||e.charging||e.type===13)?'#ff795f':'#f2ce78';
+ ctx.fillRect(x+1,y+1,46*progress,5);ctx.strokeStyle='#e9d6a4';ctx.lineWidth=1;ctx.strokeRect(x,y,48,7);
  if(ssGrenadeTell){ctx.fillStyle='#ffd17c';ctx.font='bold 8px Consolas';ctx.textAlign='center';ctx.fillText(`Pz.GRANATE ${e.ssCoverGrenadeTimer.toFixed(1)}s`,x+24,y-4);}
+ else if(ssKnifeTell){ctx.fillStyle='#ffc0a7';ctx.font='bold 8px Consolas';ctx.textAlign='center';ctx.fillText('SS-KNIFE',x+24,y-4);}
  ctx.restore();
 }
 
@@ -357,33 +371,38 @@ function drawWehrmachtWeapon(type,x,y){
 
 
 function drawSniffer(e){
- const x=e.x,y=e.y,w=e.w||122,phase=e.sniffPhase||0,state=e.snifferState||'sniff';
- const facing=(e.sniffFacing??-1)<0?-1:1,run=state==='charge',wind=state==='windup',recover=state==='recover';
+ const x=e.x+(e.w-122)*.5,y=e.y,w=122,phase=e.sniffPhase||0,state=e.snifferState||'sniff';
+ const facing=(e.sniffFacing??-1)<0?-1:1,run=!!e.quadrupedRun||state==='charge'||state==='stalk',wind=state==='windup',recover=state==='recover';
+ const crouch=Math.max(0,Math.min(1,Number(e.sniffCrouch)||0));
  const attack=e.sniffVariant;
- const bob=Math.sin(phase*(run?2.1:1.15))*(run?4.2:1.25);
- const stride=Math.sin(phase*(run?2.8:1.35));
- const windProgress=wind?Math.max(0,Math.min(1,1-(e.sniffWindup||0)/(attack==='lungeClaw'?.32:.24))):0;
+ const bob=Math.sin(phase*(run?4.8:1.15))*(run?3.1:1.1);
+ const stride=Math.sin(phase*(run?4.8:1.35));
+ const windTotal=attack==='lungeClaw'?SNIFFER_ATTACK_WINDUP.lungeClaw:SNIFFER_ATTACK_WINDUP.rake;
+ const windProgress=wind?Math.max(0,Math.min(1,1-(e.sniffWindup||0)/windTotal)):0;
  const rake=wind&&attack==='rake'?windProgress:0;
  const lunge=wind&&attack==='lungeClaw'?windProgress:0;
- const leadHandX=x+12+(run?stride*5:0)+(lunge?25:0)-(rake?8:0);
- const rearHandX=x+106-(run?stride*5:0)+(rake?18:0);
+ const leadHandX=x+12+(run?stride*22:0)+(lunge?25:0)-(rake?8:0);
+ const rearHandX=x+106-(run?stride*22:0)+(rake?18:0);
  const shoulderLift=run?Math.abs(stride)*3:recover?-2:0;
  ctx.save();
- ctx.translate(x+w*.5,0);ctx.scale(facing,1);ctx.translate(-(x+w*.5),0);ctx.translate(0,bob);
+ ctx.translate(e.x+e.w*.5,y);ctx.scale(.8,run ? 0.69 : 0.8);ctx.translate(-(x+61),-y);
+ ctx.translate(x+w*.5,0);ctx.scale(facing,1);ctx.translate(-(x+w*.5),0);ctx.translate(0,bob+(run?5:0));
  if(e.hit>0)ctx.globalAlpha=.66;
  // Knees and long, folded legs: the creature travels almost on all fours.
- ctx.fillStyle='#22282a';ctx.beginPath();ctx.moveTo(x+42,y-52);ctx.lineTo(x+59,y-48);ctx.lineTo(x+77+stride*4,y-25);ctx.lineTo(x+103+stride*5,y-10);ctx.lineTo(x+89+stride*4,y-3);ctx.lineTo(x+68,y-12);ctx.lineTo(x+54,y-31);ctx.closePath();ctx.fill();
- ctx.beginPath();ctx.moveTo(x+28,y-49);ctx.lineTo(x+48,y-47);ctx.lineTo(x+52-stride*4,y-26);ctx.lineTo(x+73-stride*5,y-10);ctx.lineTo(x+60-stride*5,y-3);ctx.lineTo(x+39,y-12);ctx.lineTo(x+27,y-30);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#22282a';ctx.beginPath();ctx.moveTo(x+42,y-52);ctx.lineTo(x+59,y-48);ctx.lineTo(x+77+stride*10,y-27+Math.max(0,-stride)*8);ctx.lineTo(x+103+stride*12,y-10+Math.max(0,-stride)*5);ctx.lineTo(x+89+stride*4,y-3);ctx.lineTo(x+68,y-12);ctx.lineTo(x+54,y-31);ctx.closePath();ctx.fill();
+ ctx.beginPath();ctx.moveTo(x+28,y-49);ctx.lineTo(x+48,y-47);ctx.lineTo(x+52-stride*10,y-27+Math.max(0,stride)*8);ctx.lineTo(x+73-stride*12,y-10+Math.max(0,stride)*5);ctx.lineTo(x+60-stride*5,y-3);ctx.lineTo(x+39,y-12);ctx.lineTo(x+27,y-30);ctx.closePath();ctx.fill();
  const flesh=ctx.createLinearGradient(x+28,y-62,x+105,y-5);flesh.addColorStop(0,'#c0c5bd');flesh.addColorStop(.28,'#858d8b');flesh.addColorStop(.62,'#586163');flesh.addColorStop(1,'#333b3e');
- ctx.fillStyle=flesh;ctx.beginPath();ctx.ellipse(x+88+stride*4,y-13,22,8,-.12,0,Math.PI*2);ctx.ellipse(x+61-stride*5,y-12,20,8,.08,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle=flesh;ctx.beginPath();ctx.ellipse(x+88+stride*8,y-13,22,8,-.12,0,Math.PI*2);ctx.ellipse(x+61-stride*8,y-12,20,8,.08,0,Math.PI*2);ctx.fill();
  // Wide, claw-footed toes and dark nails, matching the oversized hands.
- for(const [fx,fy,sgn] of [[x+91+stride*4,y-11,1],[x+64-stride*5,y-10,-1]]){
+ for(const [fx,fy,sgn] of [[x+91+stride*8,y-11,1],[x+64-stride*8,y-10,-1]]){
   ctx.strokeStyle='#9fa8a2';ctx.lineWidth=5;ctx.lineCap='round';ctx.beginPath();
   for(let t=0;t<4;t++){const tx=fx+(t-1.5)*5;ctx.moveTo(fx,fy);ctx.lineTo(tx+sgn*4,fy+4+(t%2));}
   ctx.stroke();ctx.strokeStyle='#24292a';ctx.lineWidth=2.2;ctx.beginPath();
   for(let t=0;t<4;t++){const tx=fx+(t-1.5)*5;ctx.moveTo(tx+sgn*3,fy+3);ctx.lineTo(tx+sgn*9,fy+7);}
   ctx.stroke();
  }
+ // During the attack tell the torso and mask sink toward the floor while the four limbs brace.
+ ctx.save();ctx.translate(0,crouch*18);
  // Hunched, heavily muscled torso with a raised scapula and deep rib shadows.
  ctx.fillStyle='#3b4344';ctx.beginPath();ctx.moveTo(x+30,y-83);ctx.quadraticCurveTo(x+28,y-114,x+55,y-124-shoulderLift);ctx.quadraticCurveTo(x+90,y-132-shoulderLift,x+105,y-103);ctx.lineTo(x+97,y-65);ctx.quadraticCurveTo(x+75,y-44,x+43,y-52);ctx.closePath();ctx.fill();
  const torso=ctx.createLinearGradient(x+28,y-118,x+96,y-54);torso.addColorStop(0,'#c1c7c0');torso.addColorStop(.25,'#949c99');torso.addColorStop(.62,'#626d70');torso.addColorStop(1,'#343d40');ctx.fillStyle=torso;
@@ -412,11 +431,11 @@ function drawSniffer(e){
  for(const [bx,by] of [[x+36,y-108],[x+92,y-108],[x+48,y-70],[x+86,y-71]]){ctx.fillStyle='#b8b6a6';ctx.beginPath();ctx.arc(bx,by,2.5,0,Math.PI*2);ctx.fill();}
  // Thick, elongated arms reach down to the floor; the leading limb changes pose during the attack tell.
  ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='#6c7777';ctx.lineWidth=19;ctx.beginPath();
- ctx.moveTo(x+37,y-100-shoulderLift);ctx.lineTo(x+23+(leadHandX-(x+12))*.25,y-70);ctx.lineTo(leadHandX+7,y-35+ (lunge?-5:0));
- ctx.moveTo(x+91,y-99-shoulderLift);ctx.lineTo(x+102+(rearHandX-(x+106))*.3,y-66);ctx.lineTo(rearHandX,y-34+(rake?-7:0));ctx.stroke();
- ctx.strokeStyle='#b8c0b8';ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(x+34,y-96-shoulderLift);ctx.lineTo(x+24+(leadHandX-(x+12))*.25,y-70);ctx.lineTo(leadHandX+7,y-35+(lunge?-5:0));ctx.moveTo(x+90,y-96-shoulderLift);ctx.lineTo(x+101+(rearHandX-(x+106))*.3,y-66);ctx.lineTo(rearHandX,y-34+(rake?-7:0));ctx.stroke();
+ ctx.moveTo(x+37,y-100-shoulderLift);ctx.lineTo(x+23+(leadHandX-(x+12))*.25,y-64+(run?5:0));ctx.lineTo(leadHandX+7,y-29+ (lunge?-5:0));
+ ctx.moveTo(x+91,y-99-shoulderLift);ctx.lineTo(x+102+(rearHandX-(x+106))*.3,y-62+(run?5:0));ctx.lineTo(rearHandX,y-28+(rake?-7:0));ctx.stroke();
+ ctx.strokeStyle='#b8c0b8';ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(x+34,y-96-shoulderLift);ctx.lineTo(x+24+(leadHandX-(x+12))*.25,y-64+(run?5:0));ctx.lineTo(leadHandX+7,y-29+(lunge?-5:0));ctx.moveTo(x+90,y-96-shoulderLift);ctx.lineTo(x+101+(rearHandX-(x+106))*.3,y-62+(run?5:0));ctx.lineTo(rearHandX,y-28+(rake?-7:0));ctx.stroke();
  // Giant palms, knuckles and long, dark hooked claws.
- for(const [hx,hy,side] of [[leadHandX,y-31+(lunge?-5:0),-1],[rearHandX,y-30+(rake?-7:0),1]]){
+ for(const [hx,hy,side] of [[leadHandX,y-25+(lunge?-5:0),-1],[rearHandX,y-24+(rake?-7:0),1]]){
   ctx.fillStyle='#939e9c';ctx.beginPath();ctx.ellipse(hx,hy,14,11,-.18*side,0,Math.PI*2);ctx.fill();
   ctx.fillStyle='#687477';for(let k=0;k<4;k++){ctx.beginPath();ctx.arc(hx-9+k*6,hy-4+(k%2),3.7,0,Math.PI*2);ctx.fill();}
   ctx.strokeStyle='#20292b';ctx.lineWidth=3;ctx.lineCap='round';ctx.beginPath();
@@ -434,17 +453,21 @@ function drawSniffer(e){
  // Rows of circular perforations on the steel face plate.
  ctx.fillStyle='#0a1013';for(let row=0;row<3;row++)for(let col=0;col<5;col++){const hx=x+55+col*6.3+(row%2)*1.5,hy=y-160+row*7.3;ctx.beginPath();ctx.arc(hx,hy,1.65,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#aeb8b5';ctx.lineWidth=.6;ctx.stroke();}
  ctx.fillStyle='#aab4b0';for(const [hx,hy] of [[x+49,y-159],[x+89,y-158],[x+52,y-139],[x+85,y-137]]){ctx.beginPath();ctx.arc(hx,hy,2.1,0,Math.PI*2);ctx.fill();}
- // Dark eye slots are recessed under the brow; the mouth is a wide open red-black snarl.
- ctx.fillStyle='#090e10';ctx.beginPath();ctx.ellipse(x+59,y-135,7,3,-.12,0,Math.PI*2);ctx.ellipse(x+78,y-134,7,3,.12,0,Math.PI*2);ctx.fill();
- ctx.fillStyle='#242c2e';ctx.beginPath();ctx.moveTo(x+57,y-129);ctx.quadraticCurveTo(x+69,y-140,x+84,y-129);ctx.lineTo(x+81,y-108);ctx.quadraticCurveTo(x+70,y-102,x+59,y-111);ctx.closePath();ctx.fill();
- ctx.fillStyle='#07090a';ctx.beginPath();ctx.ellipse(x+70,y-119,12,11,-.06,0,Math.PI*2);ctx.fill();
- ctx.fillStyle='#682c31';ctx.beginPath();ctx.ellipse(x+70,y-118,9.5,7.4,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#b94f50';ctx.fillRect(x+62,y-124,15,3);ctx.fillRect(x+64,y-112,12,2);
- ctx.fillStyle='#e1d6c2';ctx.beginPath();for(let tooth=0;tooth<5;tooth++){const tx=x+62+tooth*3.5;ctx.moveTo(tx,y-125);ctx.lineTo(tx+1.7,y-119);ctx.lineTo(tx+3.2,y-125);}ctx.fill();
- ctx.beginPath();for(let tooth=0;tooth<4;tooth++){const tx=x+64+tooth*3.5;ctx.moveTo(tx,y-111);ctx.lineTo(tx+1.7,y-117);ctx.lineTo(tx+3.2,y-111);}ctx.fill();
+ // The original Sniffer's face is concealed by a fitted steel respirator, not an exposed monster snarl.
+ ctx.fillStyle='#090f12';ctx.beginPath();ctx.ellipse(x+59,y-135,7,3,-.12,0,Math.PI*2);ctx.ellipse(x+78,y-134,7,3,.12,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#10191d';ctx.beginPath();ctx.moveTo(x+55,y-130);ctx.lineTo(x+84,y-129);ctx.lineTo(x+86,y-111);ctx.lineTo(x+77,y-104);ctx.lineTo(x+62,y-106);ctx.lineTo(x+54,y-115);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#657176';ctx.beginPath();ctx.moveTo(x+57,y-128);ctx.lineTo(x+82,y-127);ctx.lineTo(x+81,y-113);ctx.lineTo(x+75,y-108);ctx.lineTo(x+64,y-110);ctx.lineTo(x+58,y-117);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#202c31';ctx.fillRect(x+61,y-125,17,4);ctx.fillRect(x+64,y-118,12,4);
+ ctx.fillStyle='#11191d';ctx.fillRect(x+65,y-113,10,4);ctx.fillStyle='#aab4b0';ctx.fillRect(x+67,y-112,6,2);
+ // Twin filter canisters and ribbed breathing hoses sit below the mask cheeks.
+ for(const side of [-1,1]){const cx=x+70+side*18;ctx.fillStyle='#131c20';ctx.fillRect(cx-4,y-126,8,18);ctx.fillStyle='#738087';ctx.fillRect(cx-3,y-124,6,12);ctx.fillStyle='#202a2f';ctx.fillRect(cx-4,y-111,8,5);ctx.fillStyle='#aeb8b3';ctx.fillRect(cx-2,y-123,2,8);}
+ ctx.strokeStyle='#252e32';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x+54,y-119);ctx.quadraticCurveTo(x+48,y-108,x+57,y-101);ctx.moveTo(x+86,y-119);ctx.quadraticCurveTo(x+94,y-108,x+84,y-101);ctx.stroke();
+ ctx.strokeStyle='#aab4b0';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x+59,y-123);ctx.lineTo(x+80,y-123);ctx.moveTo(x+63,y-115);ctx.lineTo(x+77,y-115);ctx.stroke();
  ctx.strokeStyle='#171e21';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x+55,y-127);ctx.lineTo(x+59,y-111);ctx.moveTo(x+83,y-127);ctx.lineTo(x+82,y-111);ctx.stroke();
  // The dynamite carrier is a strapped-on pack, never a floating accessory.
  if(e.dynamiteVariant){ctx.fillStyle='#20272a';ctx.fillRect(x+20,y-110,16,34);ctx.strokeStyle='#a69570';ctx.lineWidth=2;ctx.strokeRect(x+20,y-110,16,34);ctx.fillStyle='#8e3c31';for(let q=0;q<3;q++)ctx.fillRect(x+22+q*4.3,y-106,3,26);ctx.strokeStyle='#d7c28a';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(x+26,y-108);ctx.lineTo(x+18,y-120);ctx.stroke();if(e.dynamiteFusing){ctx.fillStyle='#ffd16b';ctx.shadowColor='#ff8138';ctx.shadowBlur=12;ctx.beginPath();ctx.arc(x+18,y-121,3+Math.sin(gameClock*36),0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;}}
- if(run){ctx.save();ctx.globalAlpha=.25;ctx.strokeStyle='#aab7ad';ctx.lineWidth=2;ctx.beginPath();for(let q=0;q<3;q++){ctx.moveTo(x+43,y-105+q*8);ctx.lineTo(x+24-stride*7,y-80+q*9);ctx.lineTo(x+5-stride*10,y-65+q*10);}ctx.stroke();ctx.restore();}
+ ctx.restore();
+ if(run){ctx.save();ctx.globalAlpha=.32;ctx.strokeStyle='#aab7ad';ctx.lineWidth=2;ctx.beginPath();for(let q=0;q<3;q++){ctx.moveTo(x+43,y-105+q*8);ctx.lineTo(x+24-stride*13,y-70+q*9);ctx.lineTo(x+5-stride*19,y-58+q*10);}ctx.stroke();ctx.restore();}
  if(wind){ctx.strokeStyle='#e1d7c1';ctx.lineWidth=2;ctx.globalAlpha=.65;ctx.beginPath();ctx.arc(x+61,y-54,54,-1.22,.55);ctx.stroke();ctx.globalAlpha=1;}
  ctx.restore();
 }

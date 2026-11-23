@@ -157,12 +157,12 @@ test('Sniffer renderer draws the hunched, long-armed model and four moving shado
   const { ctx, calls } = canvasSpy();
   const game = makeGame({ x: 0, y: GROUND, w: 42, h: 80 }, []);
   const enemyRenderer = createEnemyRenderer({ ctx, game, enemyTypes });
-  enemyRenderer.drawSoldier({ type: 13, x: 100, y: GROUND, w: 122, h: 170, sniffPhase: 1.4,
+  enemyRenderer.drawSoldier({ type: 13, x: 100, y: GROUND, w: 98, h: 136, sniffPhase: 1.4,
     sniffFacing: -1, snifferState: 'windup', sniffWindup: .2, sniffVariant: 'lungeClaw', stun: 0, hit: 0 });
   assert.ok(calls.filter(([name]) => name === 'ellipse').length >= 8, 'large shoulder/hand/foot anatomy should render');
   assert.ok(calls.filter(([name]) => name === 'createLinearGradient').length >= 3, 'flesh and mask need layered shading');
   const world = createWorldRendererSystems({ ctx, game, width: 1280, height: 720, ground: GROUND });
-  world.drawSnifferShadow(100, GROUND, 122, 0, 1.4, 'charge', .54);
+  world.drawSnifferShadow(100, GROUND, 98, 0, 1.4, 'charge', .54);
   assert.equal(calls.filter(([name]) => name === 'createRadialGradient').length, 4,
     'dynamic shadow should have separate torso, hands and feet lobes');
 });
@@ -206,7 +206,7 @@ test('document branding and start menu use the exact product name and current fi
   const css = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
   assert.match(html, /<title>Escape from Castle Wolfenstein<\/title>/);
   assert.match(html, /aria-label="Escape from Castle Wolfenstein"/);
-  assert.match(html, /FIELD BUILD 4\.11/);
+  assert.match(html, /FIELD BUILD 4\.16/);
   assert.match(html, /menuFeatures/);
   assert.match(html, /Командир подавляет огнём/);
   assert.match(game, /<h1 class="logo">Escape from <span>Castle<\/span><em>Wolfenstein<\/em><\/h1>/);

@@ -1,5 +1,13 @@
 // Pure projectile factory for enemy attacks. Side effects (audio, particles, state changes)
 // stay in game.js so this module does not depend on the live renderer/game globals.
+
+export const SS_ATTACK_WINDUP = Object.freeze({ ranged: 2.8, suppressing: 2.25, knife: 0.18, coverGrenade: 8 });
+export const SNIFFER_ATTACK_WINDUP = Object.freeze({ rake: 0.68, lungeClaw: 0.82 });
+
+/** Keep the SS rifle tell synchronized with its actual ranged fire threshold. */
+export function getSSRangedWindup(enemy) {
+  return enemy?.ssSuppressing ? SS_ATTACK_WINDUP.suppressing : SS_ATTACK_WINDUP.ranged;
+}
 export function createEnemyAttackProjectiles(enemy, playerCenterX, groundY, random, playerCenterY = null) {
   const dir = playerCenterX < enemy.x + enemy.w * 0.5 ? -1 : 1;
   const x = dir < 0 ? enemy.x - 10 : enemy.x + enemy.w + 10;

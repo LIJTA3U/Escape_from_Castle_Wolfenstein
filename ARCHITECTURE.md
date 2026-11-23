@@ -248,3 +248,33 @@ AI не вычисляет урон и не выдаёт награды. Runtime
 - `hud-system.js` has a rocket-specific Panzerfaust label and shows `НЕТ РАКЕТ` at zero. `enemy-renderer.js` bridges the Shield soldier's pelvis and thigh plates.
 - `index.html` exposes the exact document title `Escape from Castle Wolfenstein`; `index.html`, `js/game.js` and `styles.css` provide matching static/dynamic menu layout and control instructions.
 - `tests/stage411-polish-and-ss-tactics.test.mjs` covers rocket HUD, SS grenade timing/damage, squad roles, Sniffer renderer/shadow, interior roof margin/Canvas transform and Shield soldier leg/torso continuity.
+
+
+## Stage 4.16 — Tesla rendering, random weapon drops and ammo belt
+
+- `weapon-renderer.js` has a complete muzzle-flash palette for weapon slot 6 (Tesla) and bounds/validity guards for the flash event.
+- `environment-spawn.js` chooses every still-locked weapon from a weighted drop table; Tesla participates from the beginning at a low weight rather than using a guaranteed 1800 m unlock path.
+- Generic supply roll probabilities allocate 34% to ordinary ammo and 2.5% to `ammo_belt`. `pickup-system.js` applies the ammo refill twice for the belt; `environment-renderer.js` draws a dedicated belt silhouette.
+- Developer pickup allowlists and public `WolfGame.list()`/`help()` expose `ammo_belt`.
+
+## Stage 4.15 — Combat score streaks and world corrections
+
+- `building-generation.js` expands the validated archetype registry to IDs `0..8`. `tesla_lab` is a separate single-storey blueprint with its own rooms, ground-floor exterior doors, chest anchor and electrical decor. `building-population.js` includes IDs 2/5/7/8 in the shared three-guard single-storey rules and guarantees one mutant. `building-renderer.js` owns the laboratory's roof coils, insulated windows and capacitor banks.
+- `validateBuildingBlueprint()` continues to reject every `outer` door whose `floor !== 0`; regression coverage iterates over all nine archetypes and explicitly checks the third-floor Citadel doors.
+- `environment-spawn.js` creates grouped `vertical_platform` staircases with stable shared IDs and linked loot. `world-spawn-system.js` skips lift animation for staircase treads so their step heights remain fixed.
+- `no-damage-kill-streak.js` counts enemy kills since the last actually applied player damage and exposes the current multiplier. `enemy-rewards.js` applies the multiplier to the enemy score reward; the damage callback in `game.js` resets the streak only when damage is actually applied. Threshold sequence: 3/5/10/15/20/25 kills => ×1.05/×1.10/×1.15/×1.20/×1.25/×1.30, then +0.05 every five kills.
+- `melee-targeting.js` rejects a melee target if the body/floor checks fail or any of three horizontal strike segments is blocked by the world collision system. This includes closed building doors; an open door removes that obstruction.
+- `environment-spawn.js` selects all still-locked weapons from the weighted random drop pool; Tesla is included with a low rarity weight and no distance threshold.
+- `enemy-attack-runtime.js` keeps the Sniffer in a `charge`/`stalk` quadruped gait while pursuing and transitions to `windup`/`recover` for its crouched attack. `enemy-renderer.js` uses a compressed run silhouette, animated fore/hind limbs, low body bob and a separate wind-up tell.
+- `environment-renderer.js` draws each gold reward as an individual artifact silhouette without a square tile. `uber-mutant-renderer.js` raises contrast on the swept-back hair crest while retaining the classic broad face, brown military clothing and chest rotary gun.
+- Regression coverage is grouped in `tests/stage415-world-combat-and-rewards.test.mjs`; all relevant gameplay modules continue to be assembled from the `game.js` composition root.
+
+## Stage 4.14 — Вертикальная добыча, поведение Нюхача и прогрессия
+
+- `environment-spawn.js` присваивает верхним платформам стабильный `platformId` и создаёт привязанный pickup: обычные боеприпасы либо редкие золотые реликвии. `world-spawn-system.js` сохраняет вертикальный offset добычи при движении `fortress_lift`/`clockwork_lift`; при удалении/сборе pickup проходит обычный lifecycle. Для части `gothic_step` генерируется `bypass_route`, которая обрабатывается как отдельная наклонная геометрия обхода. `building-update-system.js` сообщает о реальном приземлении на платформу и пересечении обхода через callbacks.
+- `enemy-attack-runtime.js` ведёт Нюхача через фазы `charge`/`stalk`, `windup`, `rake`/`lungeClaw` и `recovery`. В фазе преследования он ускоренно движется к игроку на четвереньках; подготовка выбирается по общей конфигурации `SNIFFER_ATTACK_WINDUP`. Во время wind-up логика понижает позу корпуса, а `enemy-renderer.js` рисует согнутый каркас, движение конечностей и тот же временной индикатор, используя те же значения задержки.
+- `combat-hitboxes.js` строит верхний критический прямоугольник light/heavy turret на уровне ствольной коробки/оптики, а не только узкого центра прицела. Смещение учитывает поворот, отдачу и покачивание; верхняя зона классифицируется до основного hitbox корпуса, чтобы перекрывающиеся пиксели давали headshot.
+- `progression-system.js` хранит 10 достижений и максимальную достигнутую дистанцию под отдельным ключом `localStorage`. Действия headshot, убийство Нюхача/Убермутанта, подбор редкой реликвии и посадка на верхнюю платформу передаются через callbacks из combat, enemy rewards, pickup и building update. Дистанционные пороги 500/1000/1500/2500/4000 м выдаются один раз за забег и включают score + ресурсную награду. Система допускает недоступное/заполненное browser storage без падения игрового цикла.
+- `record-system.js` по-прежнему хранит локальный top-10 и лучший результат отдельно от достижений. `game.js` объединяет оба store и добавляет экран `records` к главному overlay router: список забегов, дата, очки, дистанция, статус достижений и подсказка к ближайшему рубежу. Стартовое меню открывает этот экран и предоставляет возврат без сброса профиля.
+- `environment-renderer.js` отображает ammo pickup как армейский ящик с несколькими латунными патронами и контрастной маркировкой `AMMO`. README содержит полный перечень игровых механик и актуальное управление; `CHANGELOG.md` фиксирует Stage 4.14.
+- Регрессионные проверки Stage 4.14 находятся в `tests/stage414-progression-sniffer-turret.test.mjs`; проверки прежнего таймера/базового поведения Нюхача дополнены в `tests/stage49-expansion.test.mjs`, проверки платформ — в `tests/stage412-enemy-visuals-and-castlevania-step.test.mjs`.

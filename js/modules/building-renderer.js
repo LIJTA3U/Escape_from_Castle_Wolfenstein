@@ -239,6 +239,58 @@ function drawBuildingDecor(b){
 function drawBuilding(b){
  const x=b.x,w=b.w,top=b.top,upper=b.floorYs[1]??GROUND,ladderX=x+b.ladderOffset;if(x>W+180||x+w<-40)return;ctx.save();
  if(b.singleStorey){
+  if(b.buildingType===8){
+   // Tesla Laboratory: armoured test station with roof coils, insulated glass and capacitor banks.
+   ctx.fillStyle='#101d24';ctx.fillRect(x+8,top+35,w-16,GROUND-top-35);
+   ctx.fillStyle='#303f45';ctx.beginPath();ctx.moveTo(x-12,top+47);ctx.lineTo(x+34,top+12);ctx.lineTo(x+w-34,top+12);ctx.lineTo(x+w+12,top+47);ctx.lineTo(x+w+8,GROUND-5);ctx.lineTo(x-8,GROUND-5);ctx.closePath();ctx.fill();
+   ctx.fillStyle='#84918b';ctx.fillRect(x+28,top+26,w-56,7);ctx.fillStyle='#172a32';ctx.fillRect(x+38,top+39,w-76,GROUND-top-48);
+   // Insulated roof rails and blue-white power conduit.
+   ctx.strokeStyle='#a8b4a9';ctx.lineWidth=4;for(let q=0;q<8;q++){const rx=x+70+q*112;ctx.beginPath();ctx.moveTo(rx,top+38);ctx.lineTo(rx,GROUND-10);ctx.stroke();}
+   ctx.strokeStyle='#4ab8c2';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x+52,top+52);ctx.lineTo(x+52,GROUND-34);ctx.lineTo(x+w-52,GROUND-34);ctx.lineTo(x+w-52,top+52);ctx.stroke();
+   // Three roof-mounted Tesla coils make the laboratory recognisable from a distance.
+   for(const [cx,scale] of [[x+170,.78],[x+470,1],[x+770,.78]]){
+    ctx.save();ctx.translate(cx,top+12);ctx.scale(scale,scale);
+    ctx.fillStyle='#121e24';ctx.fillRect(-28,-8,56,15);ctx.fillStyle='#788a88';ctx.fillRect(-18,-52,36,45);
+    ctx.strokeStyle='#c69a58';ctx.lineWidth=5;for(let q=0;q<4;q++){ctx.beginPath();ctx.ellipse(0,-42+q*9,24-q*2,7-q*.5,0,0,Math.PI*2);ctx.stroke();}
+    ctx.fillStyle='#5de5e2';ctx.shadowColor='#43e2ee';ctx.shadowBlur=18;ctx.beginPath();ctx.arc(0,-61,8,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
+    ctx.strokeStyle='rgba(112,232,238,.9)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-2,-65);ctx.lineTo(-15,-81);ctx.lineTo(-7,-92);ctx.moveTo(3,-64);ctx.lineTo(17,-82);ctx.lineTo(10,-94);ctx.stroke();ctx.restore();
+   }
+   // Shielded observation windows and warning bands.
+   for(const wx of [x+85,x+370,x+675]){ctx.fillStyle='#071319';ctx.fillRect(wx,top+80,104,42);ctx.fillStyle='#405960';ctx.fillRect(wx-5,top+74,114,6);ctx.fillStyle='rgba(69,206,217,.38)';ctx.fillRect(wx+7,top+88,90,27);ctx.strokeStyle='#83d9d7';ctx.lineWidth=2;ctx.strokeRect(wx+7,top+88,90,27);ctx.strokeStyle='#b59a67';ctx.lineWidth=2;for(let q=0;q<5;q++){ctx.beginPath();ctx.moveTo(wx+12+q*20,top+90);ctx.lineTo(wx+12+q*20,top+113);ctx.stroke();}}
+   // Large capacitor banks, insulated cables and a control console.
+   for(const [bx,by] of [[x+75,GROUND-100],[x+670,GROUND-110]]){ctx.fillStyle='#24343a';ctx.fillRect(bx,by,150,82);ctx.fillStyle='#778782';ctx.fillRect(bx,by,150,8);for(let q=0;q<5;q++){ctx.fillStyle='#0d171d';ctx.fillRect(bx+12+q*27,by+17,18,52);ctx.strokeStyle='#b58c55';ctx.lineWidth=2;ctx.strokeRect(bx+12+q*27,by+17,18,52);ctx.fillStyle='#4bd5d9';ctx.fillRect(bx+16+q*27,by+23,10,3);}}
+   ctx.fillStyle='#364950';ctx.fillRect(x+370,GROUND-86,190,12);ctx.fillRect(x+383,GROUND-74,12,51);ctx.fillRect(x+535,GROUND-74,12,51);ctx.fillStyle='#0e1a20';ctx.fillRect(x+397,GROUND-126,138,38);ctx.strokeStyle='#7fdde0';ctx.lineWidth=2;ctx.strokeRect(x+397,GROUND-126,138,38);ctx.fillStyle='#4bd8da';ctx.fillRect(x+409,GROUND-115,112,4);ctx.fillRect(x+409,GROUND-104,76,4);ctx.fillStyle='#d2ad67';ctx.font='bold 10px Consolas';ctx.textAlign='center';ctx.fillText('TESLA / HIGH VOLTAGE TEST FACILITY',x+w*.5,top+7);
+   ctx.fillStyle='#c39c55';ctx.fillRect(x+18,GROUND-22,w-36,5);ctx.fillStyle='#19262c';for(let q=0;q<19;q++)ctx.fillRect(x+25+q*47,GROUND-22,23,5);
+   for(const lx of [x+300,x+620,x+875]){ctx.fillStyle='#18272e';ctx.fillRect(lx-9,top+53,18,24);ctx.fillStyle='#54dce1';ctx.shadowColor='#54dce1';ctx.shadowBlur=9;ctx.beginPath();ctx.arc(lx,top+72,5,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;}
+   for(const d of b.doors)drawBarracksDoor(x+d.x-(d.width??BUILDING_DOOR_WIDTH)*.5,GROUND,d.outer?'SEALED ENTRY':'TEST CHAMBER',d.open,d);
+   drawBuildingDecor(b);drawTreasureChests(b);ctx.restore();return;
+  }
+  if(b.buildingType===7){
+   // Iron Foundry: one-storey rail-side fabrication depot with a furnace bay and freight doors.
+   ctx.fillStyle='#171f22';ctx.fillRect(x+8,top+34,w-16,GROUND-top-34);
+   ctx.fillStyle='#394448';ctx.beginPath();ctx.moveTo(x-12,top+46);ctx.lineTo(x+24,top+17);ctx.lineTo(x+w-26,top+17);ctx.lineTo(x+w+12,top+46);ctx.lineTo(x+w+8,GROUND-5);ctx.lineTo(x-8,GROUND-5);ctx.closePath();ctx.fill();
+   ctx.fillStyle='#65706d';ctx.fillRect(x+24,top+27,w-48,8);ctx.fillStyle='#222d31';ctx.fillRect(x+34,top+39,w-68,GROUND-top-49);
+   // Heavy roof trusses and corrugated steel skin.
+   ctx.strokeStyle='#92958a';ctx.lineWidth=4;for(let q=0;q<9;q++){const rx=x+42+q*101;ctx.beginPath();ctx.moveTo(rx,top+38);ctx.lineTo(rx,GROUND-10);ctx.stroke();}
+   ctx.strokeStyle='#53605e';ctx.lineWidth=2;for(let q=0;q<18;q++){const rx=x+24+q*48;ctx.beginPath();ctx.moveTo(rx,top+19);ctx.lineTo(rx+22,top+26);ctx.stroke();}
+   // Smokestack and furnace exhaust, the foundry's signature silhouette.
+   ctx.fillStyle='#20292d';ctx.fillRect(x+710,top-58,68,91);ctx.fillStyle='#59645e';ctx.fillRect(x+704,top-64,80,10);ctx.fillStyle='#293338';ctx.fillRect(x+722,top-48,44,18);ctx.fillStyle='#a64f32';ctx.globalAlpha=.72;ctx.fillRect(x+728,top-42,32,6);ctx.globalAlpha=1;
+   ctx.fillStyle='rgba(126,91,65,.18)';ctx.beginPath();ctx.ellipse(x+745,top-78,33,13,-.2,0,Math.PI*2);ctx.fill();
+   // Furnace door and orange-hot grate at left.
+   ctx.fillStyle='#11191c';ctx.fillRect(x+62,GROUND-143,132,119);ctx.fillStyle='#64706a';ctx.fillRect(x+55,GROUND-151,146,9);ctx.fillStyle='#2b3435';ctx.fillRect(x+75,GROUND-130,106,96);ctx.strokeStyle='#a77b4a';ctx.lineWidth=5;ctx.strokeRect(x+75,GROUND-130,106,96);
+   ctx.fillStyle='#bf6335';ctx.fillRect(x+88,GROUND-119,80,72);ctx.fillStyle='#efaa51';ctx.globalAlpha=.72;ctx.fillRect(x+96,GROUND-111,64,58);ctx.globalAlpha=1;ctx.fillStyle='#f4d17e';ctx.fillRect(x+103,GROUND-102,50,39);
+   // Tool racks, armour crates and freight roller shutter.
+   ctx.fillStyle='#2d3d40';ctx.fillRect(x+270,GROUND-116,125,95);ctx.fillStyle='#81908a';ctx.fillRect(x+278,GROUND-108,109,7);ctx.strokeStyle='#9c7e51';ctx.lineWidth=3;for(let q=0;q<4;q++){ctx.beginPath();ctx.moveTo(x+289+q*27,GROUND-99);ctx.lineTo(x+289+q*27,GROUND-27);ctx.stroke();}
+   ctx.fillStyle='#39474a';ctx.fillRect(x+635,GROUND-157,210,132);ctx.fillStyle='#74817b';ctx.fillRect(x+635,GROUND-157,210,10);ctx.strokeStyle='#9ba39a';ctx.lineWidth=2;for(let q=0;q<9;q++){ctx.beginPath();ctx.moveTo(x+642,GROUND-140+q*13);ctx.lineTo(x+838,GROUND-140+q*13);ctx.stroke();}
+   ctx.fillStyle='#bd8549';ctx.fillRect(x+652,GROUND-130,175,7);ctx.fillStyle='#20292d';ctx.fillRect(x+660,GROUND-123,160,7);
+   // Warning stripes, foundry label and warm inspection lamps.
+   ctx.fillStyle='#c49b4b';ctx.fillRect(x+18,GROUND-24,w-36,5);ctx.fillStyle='#252e30';for(let q=0;q<18;q++)ctx.fillRect(x+28+q*48,GROUND-24,22,5);
+   ctx.fillStyle='#d0ad69';ctx.font='bold 10px Consolas';ctx.textAlign='center';ctx.fillText('EISENWERK / ARMOURED FREIGHT DEPOT',x+w*.5,top+10);
+   for(const lx of [x+238,x+486,x+852]){ctx.fillStyle='#1d292d';ctx.fillRect(lx-8,top+54,16,22);ctx.fillStyle='#efa957';ctx.globalAlpha=.8;ctx.beginPath();ctx.arc(lx,top+72,5,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;}
+   for(const d of b.doors)drawBarracksDoor(x+d.x-(d.width??BUILDING_DOOR_WIDTH)*.5,GROUND,d.outer?'FREIGHT ENTRY':'ARMOURY',d.open,d);
+   drawBuildingDecor(b);drawTreasureChests(b);
+   ctx.restore();return;
+  }
   if(b.buildingType===5){
    // Distinct radio-relay bunker: poured-concrete shell, blast shutters and a rooftop antenna dish.
    ctx.fillStyle='#172126';ctx.fillRect(x+8,top+34,w-16,GROUND-top-34);

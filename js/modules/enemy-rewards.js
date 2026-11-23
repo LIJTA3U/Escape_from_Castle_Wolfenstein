@@ -9,7 +9,9 @@ export function createEnemyRewardSystem({
   addParticles,
   playGoldSound,
   playUberDeathSound,
-  onDynamiteDeath = () => {}
+  onDynamiteDeath = () => {},
+  onEnemyKilled = () => {},
+  noDamageKillStreak = null
 } = {}) {
   if (!game || !Array.isArray(enemyTypes)) {
     throw new TypeError('Enemy reward system requires game state and enemy definitions');
@@ -22,7 +24,12 @@ export function createEnemyRewardSystem({
   function awardDeathRewards(enemy) {
     if (!enemy || !Number.isInteger(enemy.type) || !enemyTypes[enemy.type]) return false;
 
-    game.score += enemy.type === 13 ? (enemy.dynamiteVariant ? 38 : 28) : enemy.type === 7 ? 22 : enemy.type === 9 ? 42 : enemy.type >= 5 ? 35 : enemy.type >= 3 ? 25 : 15;
+    const baseKillScore = enemy.type === 13 ? (enemy.dynamiteVariant ? 38 : 28) : enemy.type === 7 ? 22 : enemy.type === 9 ? 42 : enemy.type >= 5 ? 35 : enemy.type >= 3 ? 25 : 15;
+    const streak = noDamageKillStreak?.registerKill?.() || { kills: 0, multiplier: 1, milestone: false };
+    game.score += Math.round(baseKillScore * streak.multiplier);
+    if (streak.milestone) {
+      game.notice = `СЕРИЯ БЕЗ УРОНА: ${streak.kills} УБИЙСТВА · ×${streak.multiplier.toFixed(2)}`;
+    }
     particles(enemy.x + enemy.w * 0.5, (enemy.floorY ?? 590) - enemy.h * 0.5, enemyTypes[enemy.type].color, 12);
 
     if (enemy.type === 13 && enemy.dynamiteVariant && !enemy.dynamiteExplosionProcessed) {
@@ -47,9 +54,9 @@ export function createEnemyRewardSystem({
       } else if (roll < 0.21 && !game.pickups.some(pickup => Math.abs(pickup.x - enemy.x) < 95)) {
         const available = Array.isArray(game.unlocked)
           ? game.unlocked.map((owned, index) => ({ owned, index }))
-            .filter(item => item.index < 6 && !item.owned).map(item => item.index)
+            .filter(item => item.index < (Number(game.distance) >= 1800 ? 7 : 6) && !item.owned).map(item => item.index)
           : [];
-        const weaponPool = available.length ? available : [0, 1, 2, 3, 4, 5];
+        const weaponPool = available.length ? available : [0, 1, 2, 3, 4, 5].concat(Number(game.distance) >= 1800 && !game.unlocked?.[6] ? [6] : []);
         game.pickups.push({
           x: enemy.x,
           y: (enemy.floorY ?? 590) - randomRange(48, 105),
@@ -88,6 +95,7 @@ export function createEnemyRewardSystem({
       game.notice = 'UBERMUTANT УНИЧТОЖЕН · ЖИЗНЬ + БРОНЯ';
     }
 
+    onEnemyKilled(enemy);
     return true;
   }
 

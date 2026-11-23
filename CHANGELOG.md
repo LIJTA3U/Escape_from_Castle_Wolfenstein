@@ -1,5 +1,43 @@
 # CHANGELOG
 
+## Stage 4.16 — Tesla rendering, random weapon drops and ammo belt
+
+- Исправлена ошибка `Cannot read properties of undefined (reading '1')` в отрисовке вспышки Tesla: добавлена палитра для слота 6 и защита на некорректных событиях вспышки.
+- Tesla Gun теперь участвует в общем случайном взвешенном пуле оружия без гарантированного порога 1800 м.
+- Добавлен редкий предмет `ammo_belt` с шансом 2,5% против 34% у обычных патронов; пополняет боезапас дважды и имеет отдельную Canvas-иконку.
+- Обновлены консольные allowlist, `WolfGame.list()`/`help()`, README, архитектура и тесты.
+
+## Stage 4.15 — Combat streaks, Tesla Laboratory and gameplay fixes
+
+- Устранены внешние выходы на верхних этажах; третьи этажи содержат только внутренние двери/переходы.
+- Нюхач использует выраженный низкий четвероногий галоп; перед когтевой атакой опускает плечевой каркас и заполняет собственный индикатор.
+- Вертикальные платформы могут появляться группами из нескольких неподвижных ступеней, с общим ID и тайником на верхней площадке.
+- Добавлена серия убийств без урона: 3/5/10/15/20/25 убийств дают множители ×1.05/×1.10/×1.15/×1.20/×1.25/×1.30, далее +0.05 каждые пять убийств. Получение урона сбрасывает серию.
+- Золотые награды получили отдельные предметные силуэты и больше не рисуются в жёлтом квадрате.
+- Убермутанту усилен контраст зачёсанных назад волос; лицо и коричневая военная форма стилизованы под Wolfenstein 3D, сохранена грудная шестиствольная пушка.
+- Исправлено рукопашное попадание через закрытые двери: проверяются три линии удара с блокировкой стенами и дверями.
+- Добавлена отдельная одноэтажная `tesla_lab` с уникальным высоковольтным дизайном и общим трёхместным гарнизоном с гарантированным мутантом.
+- В Stage 4.15 временно было добавлено гарантированное появление Tesla Gun после 1800 м; в Stage 4.16 эта схема заменена редким случайным выпадением.
+- Обновлены `README.md`, `ARCHITECTURE.md`, меню и консольный список зданий. Добавлены регрессионные проверки Stage 4.15.
+
+## Stage 4.14 — Vertical caches, Sniffer pursuit and player progression
+
+- Верхние платформы теперь получают тайники с боеприпасами и редкими реликвиями; лут движущихся лифтов следует за настилом. Для части `gothic_step` генерируется наклонный обходной маршрут `bypass_route`.
+- Нюхач преследует игрока четвероногим бегом; перед когтевым ударом показывает отдельный индикатор, опускает корпус и выдерживает wind-up 0,68/0,82 с в зависимости от атаки.
+- Хедшот-зоны турелей расширены до верхнего блока ствольной коробки/оптики и учитывают наведение, покачивание и отдачу.
+- В стартовое меню добавлен отдельный экран «ТАБЛИЦА РЕКОРДОВ» с топ-10 забегов и всеми достижениями; экран подсказывает ближайший ещё не достигнутый дистанционный рубеж.
+- Добавлены 5 достижений за особые действия и 5 дистанционных достижений. На рубежах 500/1000/1500/2500/4000 м игрок получает очки и боевые ресурсы. Рекорды и достижения хранятся локально в `localStorage`.
+- Иконка патронов заменена на маркированный армейский ящик с видимыми латунными патронами. README расширен полным справочником механик Stage 4.14; обновлены архитектурная документация, QA и changelog.
+- Добавлены регрессионные тесты для прогрессии, Нюхача, турельных хедшотов, тайников, лифтовой добычи и экрана рекордов.
+
+## Stage 4.13 — SS timing, gothic platform naming and persistent records
+
+- Увеличено предупреждение СС перед обычным выстрелом до 2,8 с, перед подавляющим огнём — до 2,25 с; HUD-индикатор и боевой runtime используют единые значения.
+- Платформа `castlevania_step` переименована в `gothic_step` во всех игровых системах, консольном API, тестах и документации.
+- Добавлена локальная система рекордов: лучший результат и таблица топ-10 сохраняются в `localStorage` браузера после завершения забега; результаты сортируются по очкам, затем по дистанции.
+- На экране поражения показывается лучший результат и топ-5. В `WolfGame` добавлены `getRecords()`, `getBestRecord()` и `clearRecords()`.
+- Добавлены тесты таймеров СС, сохранения/сортировки рекордов и обработки недоступного хранилища.
+
 ## Stage 4.2 — Advanced Dog Intelligence (foundation)
 
 - Добавлен `dog-ai.js` с патрулированием, отдыхом и памятью последней замеченной позиции.
@@ -130,3 +168,13 @@ Stage 4.2 является базовой машиной состояний/па
 - Updated document title to the exact product name `Escape from Castle Wolfenstein`; polished both static and dynamic start menus with a field-dossier layout, feature cards and a clearer controls grid.
 - Fixed empty Panzerfaust HUD formatting (`НЕТ РАКЕТ` at zero) and reinforced the Shield soldier pelvis/thigh overlap to visually connect the legs to the torso.
 - QA: **174/174 tests pass**; syntax and runtime-import checks pass. Browser playtest remains unconfirmed.
+
+
+## Stage 4.12 — Enemy visual rebuild, synchronized SS tells and gothic step platform
+
+- Reduced Sniffer world dimensions from 122×170 to 98×136 (exactly 80%). The sprite is rendered at 0.8 scale around its floor anchor so the smaller model and hitbox remain aligned. Replaced the exposed open snarl with a steel respirator, twin filters and breathing hoses while retaining the crouched quadrupedal anatomy, clawed limbs and restraint frame from the Wolfenstein (2009) reference direction.
+- Rebuilt the Ubermutant head as a broad, pale, square human face with short swept-back black hair, heavy brows and a compact jaw. Removed the previous skull-like facial plates, glowing cyan eyes, torn mouth, teeth, scar lines and surgical fixtures; the four-arm silhouette and chest chaingun remain intact.
+- Unified SS ranged wind-up timings in `enemy-attack-system.js`: 1.45 s normal, 0.78 s suppressing fire, 0.18 s knife wind-up and 8 s cover-grenade warning. Runtime and attack indicator now read the same values, preventing early-looking attacks; knife preparation has its own visible tell.
+- Added the static `gothic_step` platform: 146×28 world units, 154 px above the ground, iron-reinforced gothic masonry with a small Black Sun power cell. Integrated generation, rendering, landing/support checks, collision exclusions and the developer console API. It may spawn after 650 m and can be created with `WolfGame.spawnObstacle('gothic_step', 90)`.
+- Expanded `WolfGame.list()` with obstacle types and updated `WolfGame.help()` / README console examples.
+- Stage 4.12 QA: **182/182 tests pass**; `npm run check` passes for 75 JavaScript files / 74 runtime modules. Browser playtest is not claimed.

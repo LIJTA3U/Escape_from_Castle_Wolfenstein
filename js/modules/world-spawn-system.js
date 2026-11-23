@@ -46,10 +46,19 @@ export function createWorldSpawnSystem({ getState, random, rand, spawnEncounter,
     updateObstacleAnimation(dt, obstacles) {
       for (const obstacle of obstacles) {
         if (obstacle.type === 'vertical_platform' || obstacle.type === 'fortress_lift' || obstacle.type === 'clockwork_lift') {
+          if (obstacle.staircase) {
+            obstacle.previousPlatformY = obstacle.platformY;
+            continue;
+          }
           obstacle.previousPlatformY = obstacle.platformY;
           obstacle.phase += dt * (obstacle.platformSpeed || .82);
           obstacle.platformY = obstacle.platformBaseY -
             (0.5 + 0.5 * Math.sin(obstacle.phase)) * (obstacle.platformTravel || 116);
+          if (obstacle.id) {
+            for (const pickup of getState().pickups || []) {
+              if (pickup.platformId === obstacle.id) pickup.y = obstacle.platformY - 34;
+            }
+          }
         } else {
           obstacle.phase += dt * 2.6;
           if (obstacle.type === 'electric') obstacle.active = Math.sin(obstacle.phase) > -.18;

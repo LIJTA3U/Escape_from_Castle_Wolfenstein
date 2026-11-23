@@ -8,7 +8,8 @@ export function createBuildingUpdateSystem({
   playerBox,
   getBuildingFloorY,
   updateStairTraversal,
-  addParticles = () => {}
+  addParticles = () => {},
+  onPlatformLand = () => {}
 } = {}) {
   if (!game || typeof playerBox !== 'function' || typeof getBuildingFloorY !== 'function' ||
       typeof updateStairTraversal !== 'function') {
@@ -78,6 +79,7 @@ export function createBuildingUpdateSystem({
     const bypass = obstacles.find(obstacle => obstacle.type === 'bypass_route' &&
       obstacle.x < player.x + player.w && obstacle.x + obstacle.w > player.x);
     if (bypass && !player.stairBuildingId && !( !player.onGround && player.vy < 0 )) {
+      if (player.bypassRouteId !== bypass.id) onPlatformLand(bypass);
       const along = player.x + player.w * 0.5 - bypass.x;
       const ramp = 118;
       const span = bypass.w;
@@ -111,6 +113,7 @@ export function createBuildingUpdateSystem({
     if (player.climbTargetY === null && !player.stairBuildingId && !player.onGround && player.vy >= 0) {
       let landing = ground;
       let landingPlatformId = null;
+      let landingObstacle = null;
       for (const building of buildings) {
         if (player.x + player.w > building.x + 24 && player.x < building.x + building.w - 24) {
           for (const floorY of building.floorYs || []) {
@@ -119,11 +122,12 @@ export function createBuildingUpdateSystem({
         }
       }
       for (const obstacle of obstacles) {
-        if ((obstacle.type === 'bonus_platform' || obstacle.type === 'vertical_platform' || obstacle.type === 'fortress_lift' || obstacle.type === 'clockwork_lift') &&
+        if ((obstacle.type === 'bonus_platform' || obstacle.type === 'gothic_step' || obstacle.type === 'vertical_platform' || obstacle.type === 'fortress_lift' || obstacle.type === 'clockwork_lift') &&
             player.x + player.w > obstacle.x + 8 && player.x < obstacle.x + obstacle.w - 8 &&
             previousPlayerY <= obstacle.platformY && player.y >= obstacle.platformY &&
             obstacle.platformY < landing) {
           landing = obstacle.platformY;
+          landingObstacle = obstacle;
           landingPlatformId = (obstacle.type === 'vertical_platform' || obstacle.type === 'fortress_lift' || obstacle.type === 'clockwork_lift') ? obstacle.id : null;
         }
       }
@@ -133,12 +137,13 @@ export function createBuildingUpdateSystem({
         player.onGround = true;
         player.floorIndex = Math.max(0, Math.round((ground - landing) / BUILDING_FLOOR_SPACING));
         player.verticalPlatformId = landingPlatformId;
+        if (landingObstacle) onPlatformLand(landingObstacle);
         addParticles(player.x + 20, player.y - 3, '#c3b58e', 5);
       }
     } else if (player.climbTargetY === null && !player.stairBuildingId && player.onGround && player.y < ground - 10) {
       const supported = buildings.some(building => player.x + player.w > building.x + 24 &&
         player.x < building.x + building.w - 24 && (building.floorYs || []).some(floorY => Math.abs(player.y - floorY) < 3)) ||
-        obstacles.some(obstacle => (obstacle.type === 'bonus_platform' || obstacle.type === 'bypass_route' || obstacle.type === 'vertical_platform' || obstacle.type === 'fortress_lift' || obstacle.type === 'clockwork_lift') &&
+        obstacles.some(obstacle => (obstacle.type === 'bonus_platform' || obstacle.type === 'gothic_step' || obstacle.type === 'bypass_route' || obstacle.type === 'vertical_platform' || obstacle.type === 'fortress_lift' || obstacle.type === 'clockwork_lift') &&
           player.x + player.w > obstacle.x + 8 && player.x < obstacle.x + obstacle.w - 8 &&
           Math.abs(player.y - obstacle.platformY) < 3) || player.stairBuildingId !== null ||
         player.bypassRouteId !== null || !!player.verticalPlatformId;

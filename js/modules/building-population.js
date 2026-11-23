@@ -11,9 +11,9 @@ export function createBuildingPopulationSystem({
   function spawnBuilding(forcedType = null, xOffset = 220) {
     if (!Number.isFinite(xOffset)) throw new TypeError('building spawn offset must be finite');
     const buildingType = forcedType == null ? chooseBuildingType(random) : Number(forcedType);
-    if (!Number.isInteger(buildingType) || buildingType < 0 || buildingType > 6) throw new RangeError('unknown building archetype: ' + forcedType);
+    if (!Number.isInteger(buildingType) || buildingType < 0 || buildingType > 8) throw new RangeError('unknown building archetype: ' + forcedType);
     const id = game.buildingSerial++;
-    const single = buildingType === 2 || buildingType === 5;
+    const single = buildingType === 2 || buildingType === 5 || buildingType === 7 || buildingType === 8;
     const x = width + xOffset;
     const building = createBuildingBlueprint(id, x, buildingType, ground, random);
     const w = building.w;
@@ -52,7 +52,11 @@ export function createBuildingPopulationSystem({
       game.pickups.push({ x: x + 220, y: ground - 45, w: 28, h: 28, kind: 'ammo', bob: rand(0, 6), buildingId: id });
       game.notice = buildingType === 5
         ? 'РАДИОБУНКЕР · ДО 3 ЗАЩИТНИКОВ · МУТАНТЫ ОБНАРУЖЕНЫ'
-        : 'ОДНОЭТАЖНЫЙ БЛОК · ДО 3 ЗАЩИТНИКОВ · МУТАНТЫ ОБНАРУЖЕНЫ';
+        : buildingType === 7
+          ? 'ЖЕЛЕЗОЛИТЕЙНЫЙ ЦЕХ · ДО 3 ЗАЩИТНИКОВ · МУТАНТЫ ОБНАРУЖЕНЫ'
+          : buildingType === 8
+            ? 'ЛАБОРАТОРИЯ ТЕСЛА · ДО 3 ЗАЩИТНИКОВ · МУТАНТЫ ОБНАРУЖЕНЫ'
+            : 'ОДНОЭТАЖНЫЙ БЛОК · ДО 3 ЗАЩИТНИКОВ · МУТАНТЫ ОБНАРУЖЕНЫ';
     } else {
       const total = buildingType === 1 ? 6 : 5;
       const humanCount = total - 1;
