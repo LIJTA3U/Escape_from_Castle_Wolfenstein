@@ -66,15 +66,34 @@ export function getEnemyHitboxes(e) {
     },
     hunter: { body: { x: x - 2, y: y - 104 + bob, w: w + 20, h: 104 - bob }, head: { x: x + 20, y: y - 133 + bob, w: 38, h: 37 } },
     turret: { body: { x: x + w * 0.08, y: y - h + 8, w: w * 0.84, h: h - 8 }, head: (() => {
+<<<<<<< HEAD
       // Only the small sensor above the guns is a critical point; barrels and receiver are body hits.
+=======
+      // The complete upper receiver, optic housing and exposed weapon assembly
+      // are a readable critical zone; the lower mounting pedestal remains body.
+>>>>>>> b6a4d645ddea68c43903f47bf56d353654cf033e
       const heavy = e.type === 6;
       const angle = Math.max(-0.6, Math.min(0.6, Number(e.turretAimAngle) || 0));
+      const facing = Math.sign(e.turretFacing ?? -1) || -1;
       const pivotY = y - (heavy ? 58 : 51);
       const recoilY = Math.max(0, Number(e.turretRecoil) || 0) * (heavy ? 11 : 8);
+<<<<<<< HEAD
       const sensorOffset = heavy ? 49 : 31;
       const sensorX = x + w * 0.5 + Math.sin(angle) * sensorOffset;
       const sensorY = pivotY - Math.cos(angle) * sensorOffset + (Number(e.turretBob) || 0) + recoilY;
       return { x: sensorX - 6, y: sensorY - 6, w: 12, h: 12 };
+=======
+      const opticX = x + w * 0.5 + facing * Math.sin(facing * angle) * 8;
+      const opticY = pivotY - Math.cos(angle) * 8 + (Number(e.turretBob) || 0) + recoilY;
+      const receiverWidth = Math.max(w + 8, heavy ? 104 : 88);
+      const receiverHeight = Math.max(74, heavy ? 78 : 76);
+      return {
+        x: Math.min(x + w * .5 - receiverWidth * .5, opticX - 8),
+        y: Math.min(y - h + 2, opticY - receiverHeight * .58),
+        w: receiverWidth,
+        h: receiverHeight
+      };
+>>>>>>> b6a4d645ddea68c43903f47bf56d353654cf033e
     })() },
     shield: { body: { x: x + w * 0.17, y: y - 111 * (e.shieldVisualScale ?? .8), w: w * 0.66, h: 104 * (e.shieldVisualScale ?? .8) },
       head: { x: x + w * 0.29, y: y - 158 * (e.shieldVisualScale ?? .8), w: w * 0.42, h: 54 * (e.shieldVisualScale ?? .8) } },
