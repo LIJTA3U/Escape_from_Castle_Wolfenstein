@@ -67,9 +67,9 @@ test('Iron Foundry is a distinct one-storey building with the shared three-guard
 
 
 test('developer console registers Tesla Laboratory and accepts archetype 8', async () => {
-  const source = await readFile(new URL('../js/game.js', import.meta.url), 'utf8');
-  assert.match(source, /tesla_lab:8/);
-  assert.match(source, /type>8/);
+  const source = await readFile(new URL('../js/modules/developer-console.js', import.meta.url), 'utf8');
+  assert.match(source, /tesla_lab\s*:\s*8/);
+  assert.match(source, /type\s*>\s*8/);
   assert.match(source, /'tesla_lab'/);
   assert.match(source, /tesla_lab'\|'gothic_chapel/);
 });

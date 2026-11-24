@@ -40,7 +40,16 @@ export function createEnemyProjectileSystem({
         continue;
       }
 
-      const f = dt * 60, impactFloor = b.floorY ?? ground;
+      const f = dt * 60;
+      let impactFloor = b.floorY ?? ground;
+      if (b.type === 'playergrenade' && b.supportPlatformId != null) {
+        const support = game.obstacles?.find(obstacle => obstacle.id === b.supportPlatformId && !obstacle.dead);
+        const overlapsSupport = support && b.x + (b.r || 8) > support.x + 4 &&
+          b.x - (b.r || 8) < support.x + support.w - 4;
+        impactFloor = overlapsSupport && Number.isFinite(support.platformY)
+          ? support.platformY : (b.fallbackFloorY ?? ground);
+        b.floorY = impactFloor;
+      }
       if (b.type === 'ssATGrenade') {
         b.fuse -= dt;
         advanceProjectile(b, dt);
@@ -79,14 +88,22 @@ export function createEnemyProjectileSystem({
         continue;
       }
       if (b.type === 'playergrenade') {
-        // Player-thrown grenades bounce and damage enemies, but never collide with their owner.
-        b.fuse -= dt; advanceProjectile(b, dt);
-        if (b.y >= impactFloor - 10) {
-          b.y = impactFloor - 10; b.bounces = (b.bounces || 0) + 1;
-          b.vy = -Math.abs(b.vy) * .38; b.vx *= .72;
+        // Player-thrown grenades bounce on the actual support surface, not the
+        // nominal building storey. The support ID follows a moving lift during flight.
+        b.fuse -= dt;
+        advanceProjectile(b, dt);
+        if (b.y >= impactFloor - 10 && b.vy >= 0) {
+          b.y = impactFloor - 10;
+          b.touchedGround = true;
+          b.bounces = (b.bounces || 0) + 1;
+          b.vy = -Math.abs(b.vy) * .38;
+          b.vx *= .72;
           if (Math.abs(b.vy) < 2.2) { b.vy = 0; b.vx *= .84; }
         }
         if (b.fuse <= 0 || b.life <= 0) {
+          // Once it has contacted a surface, finish the short bounce at floor
+          // level so the timed explosion cannot visually hang in mid-air.
+          if (b.touchedGround) b.y = impactFloor - 10;
           b.dead = true;
           const blastRadius = 142;
           onExplosion({ x: b.x, y: b.y, floorY: impactFloor, radius: 900, kind: 'grenade-explosion' });

@@ -169,6 +169,12 @@ export function createBuildingBlueprint(id, x, buildingType, ground, random = Ma
       : { offset: 164, start: 92, end: 236 };
   // Keep the service ladder in its own wall bay, clear of the outer exit door.
   const ladderOffset = type === 6 ? width - 118 : type === 3 ? width - 158 : type === 4 ? width - 172 : width - 158;
+  const stairLinks = singleStorey ? [] : type === 6
+    ? [
+      { fromFloor: 0, toFloor: 1, fromX: stair.start, toX: stair.end },
+      { fromFloor: 1, toFloor: 2, fromX: 620, toX: 764 }
+    ]
+    : [{ fromFloor: 0, toFloor: 1, fromX: stair.start, toX: stair.end }];
   const lowerDividers = type === 3 ? [260, 525] : type === 4 ? [320, 685] : type === 7 ? [294, 604] : type === 8 ? [301, 627] : [286, 566];
   const upperDividers = type === 3 ? [390] : type === 4 ? [472] : [type === 1 ? 470 : 410];
 
@@ -192,7 +198,7 @@ export function createBuildingBlueprint(id, x, buildingType, ground, random = Ma
     floorYs,
     storeys,
     top: getBuildingTopY(ground, singleStorey ? 0 : storeys - 1),
-    stairLinks: storeys > 2 ? [{ fromFloor: 0, toFloor: 1, fromX: 512, toX: 585 }, { fromFloor: 1, toFloor: 2, fromX: 618, toX: 680 }] : null,
+    stairLinks,
     stairOffset: stair.offset,
     stairStart: stair.start,
     stairEnd: stair.end,
@@ -226,6 +232,13 @@ export function createBuildingBlueprint(id, x, buildingType, ground, random = Ma
   };
 
   blueprint.interiorLayout = createInteriorLayout(blueprint);
+  // Exterior glass belongs to the narrow vertical end-walls highlighted on
+  // the façade, not to the decorative room-interior window coordinates.
+  const outerWall = blueprint.geometry?.outerWall ?? 28;
+  blueprint.exteriorWindowAnchors = blueprint.floorYs.flatMap((_floorY, floor) => [
+    { floor, side: 'left', center: outerWall * 0.5, width: Math.max(18, outerWall - 6), height: 92, index: 0 },
+    { floor, side: 'right', center: blueprint.w - outerWall * 0.5, width: Math.max(18, outerWall - 6), height: 92, index: 1 }
+  ]);
 
   const validation = validateBuildingBlueprint(blueprint);
   if (!validation.valid) {
@@ -253,6 +266,8 @@ export function validateBuildingBlueprint(blueprint) {
   const finite = value => Number.isFinite(value);
   const near = (a, b) => finite(a) && Math.abs(a - b) < 1e-7;
   const { w, x, top, floorYs, geometry } = blueprint;
+  const floorCount = Array.isArray(floorYs) ? floorYs.length : 0;
+  const validFloor = floor => Number.isInteger(floor) && floor >= 0 && floor < floorCount;
 
   if (!finite(x) || !finite(w) || w <= 0 || !finite(top)) errors.push('building bounds must be finite and positive');
   const expectedStoreys = blueprint.storeys || (blueprint.singleStorey ? 1 : 2);
@@ -275,12 +290,20 @@ export function validateBuildingBlueprint(blueprint) {
       if (!finite(blueprint[key]) || blueprint[key] < 0 || blueprint[key] > w) errors.push(`${key} is outside the building`);
     }
     if (!(blueprint.stairStart < blueprint.stairEnd)) errors.push('stair span is inverted');
+    const stairLinks = blueprint.stairLinks || [];
+    if (stairLinks.length !== floorYs.length - 1) errors.push('stair links must connect every adjacent storey');
+    for (const link of stairLinks) {
+      if (!validFloor(link.fromFloor) || !validFloor(link.toFloor) ||
+          Math.abs(link.toFloor - link.fromFloor) !== 1 ||
+          !finite(link.fromX) || !finite(link.toX) ||
+          link.fromX < 0 || link.fromX > w || link.toX < 0 || link.toX > w) {
+        errors.push('stair link has invalid floors or local coordinates');
+      }
+    }
   } else if (blueprint.singleStorey && (geometry?.floorHeight !== null || geometry?.upperStoreyClearance !== null)) {
     errors.push('single-storey building must not expose upper-floor geometry');
   }
 
-  const floorCount = Array.isArray(floorYs) ? floorYs.length : 0;
-  const validFloor = floor => Number.isInteger(floor) && floor >= 0 && floor < floorCount;
   for (const room of blueprint.rooms || []) {
     if (!validFloor(room.floor) || !finite(room.x0) || !finite(room.x1) || room.x0 < 0 || room.x1 > w || room.x1 <= room.x0) {
       errors.push(`room ${room.name ?? '?'} has invalid bounds or floor`);

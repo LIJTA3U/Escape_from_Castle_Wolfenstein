@@ -8,7 +8,9 @@ export function createPlayerProjectileImpactSystem({
   detonatePanzerRocket,
   detonateBarrel,
   addParticles,
-  tone
+  tone,
+  damageTeslaGenerator = () => false,
+  damageExteriorWindow = () => false
 }) {
   if (!game || typeof detonatePanzerRocket !== 'function' ||
       typeof detonateBarrel !== 'function' || typeof addParticles !== 'function' ||
@@ -30,12 +32,22 @@ export function createPlayerProjectileImpactSystem({
         game.notice = 'ПРОЖЕКТОР УНИЧТОЖЕН';
       }
       if (object?.type === 'barrel' && !object.dead) object.dead = true;
+      if (object?.type === 'tesla_generator' && !object.dead) {
+        damageTeslaGenerator(object, projectile, { suppressEnemyBlast: true });
+      }
+      if (object?.type === 'exterior_window' && !object.dead) {
+        damageExteriorWindow(object, projectile, impact);
+      }
       detonatePanzerRocket(projectile);
       return true;
     }
 
     projectile.life = 0;
-    if (object?.type === 'searchlight' && !object.dead) {
+    if (object?.type === 'tesla_generator' && !object.dead) {
+      damageTeslaGenerator(object, projectile);
+    } else if (object?.type === 'exterior_window' && !object.dead) {
+      damageExteriorWindow(object, projectile, impact);
+    } else if (object?.type === 'searchlight' && !object.dead) {
       object.hp = (object.hp ?? 2) - 1;
       addParticles(impact.x, impact.y, '#ffe7a0', 10);
       game.visualFx.push({ kind: 'searchlightSpark', x: impact.x, y: impact.y, life: .28, max: .28 });

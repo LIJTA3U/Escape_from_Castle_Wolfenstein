@@ -2,7 +2,7 @@ import { getEnemyShieldHitbox, rectanglesIntersect } from './combat-hitboxes.js'
 import { isShieldFrontProjectile, SHIELD_SOLDIER_TYPE } from './shield-soldier.js';
 
 /** Rail Cannon penetration rules shared by the game loop and focused unit tests. */
-export const RAIL_CANNON_DAMAGE = 6;
+export const RAIL_CANNON_DAMAGE = 7;
 export const RAIL_CANNON_MAX_ENEMIES = 3;
 export const RAIL_CANNON_MAX_OBSTACLES = 1;
 
@@ -11,6 +11,7 @@ export function canRailPenetrateWorldImpact(impact, projectile) {
   if (!impact || projectile?.kind !== 'rail') return false;
   if ((projectile.railObstaclePenetrations ?? 0) <= 0 || !impact.object) return false;
   if (impact.kind !== 'cover' && impact.kind !== 'obstacle') return false;
+  if (impact.object.type === 'tesla_generator' || impact.object.type === 'secret_exit' || impact.object.type === 'exterior_window') return false;
   return !(projectile.railPiercedObjects || []).includes(impact.object);
 }
 

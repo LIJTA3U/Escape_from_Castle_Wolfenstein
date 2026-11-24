@@ -86,12 +86,13 @@ export function getPeekState(player, covers, requested = false) {
   };
 }
 
-export function isCoveredFromEnemy(player, covers, enemyX, { peeking = false, groundY = 590 } = {}) {
+export function isCoveredFromEnemy(player, covers, enemyX, { peeking = false, groundY = 590, ignoreCover = null } = {}) {
   if (!player || !Array.isArray(covers) || peeking) return false;
   const center = player.x + player.w * 0.5;
   const target = Number(enemyX);
   if (!Number.isFinite(target)) return false;
   return covers.some(cover => {
+    if (cover === ignoreCover) return false;
     const bounds = getCoverBounds(cover, groundY);
     if (!bounds) return false;
     const containsPlayer = center >= bounds.x - 8 && center <= bounds.right + 8;
@@ -118,6 +119,10 @@ export function resolveActorCoverCollision(actor, covers, {
   for (const cover of covers) {
     if (cover?.blocksActors === false) continue;
     const bounds = getCoverBounds(cover, groundY);
+    // A planner-controlled vault may pass over low cover only while the
+    // actor's feet are physically above the cover top; all grounded contact
+    // continues through the legacy collision resolver.
+    if (actor.flankPlan?.active && actor.flankPlan.cover === cover) continue;
     if (!bounds || actor.x >= bounds.right || actor.x + width <= bounds.x) continue;
     const center = actor.x + width * 0.5;
     let side = center < bounds.x + bounds.w * 0.5 ? -1 : 1;

@@ -17,10 +17,11 @@ export const WORLD_UPDATE_ORDER = Object.freeze([
   'playerProjectiles',
   'enemyProjectiles',
   'effects',
+  'progression',
   'hud'
 ]);
 
-export function createWorldUpdateSystem({ systems } = {}) {
+export function createWorldUpdateSystem({ systems, profiler = null } = {}) {
   if (!systems || typeof systems !== 'object') {
     throw new TypeError('WorldUpdateSystem requires named update systems');
   }
@@ -49,7 +50,15 @@ export function createWorldUpdateSystem({ systems } = {}) {
     updating = true;
     const frame = { dt, frameId: frameCount + 1 };
     try {
-      for (const updatePhase of updatePhases) updatePhase(frame);
+      for (let index = 0; index < updatePhases.length; index += 1) {
+        const phase = updatePhases[index];
+        const name = WORLD_UPDATE_ORDER[index];
+        if (profiler?.enabled && typeof profiler.measure === 'function') {
+          profiler.measure(`simulation.${name}`, () => phase(frame));
+        } else {
+          phase(frame);
+        }
+      }
       frameCount += 1;
       return true;
     } finally {

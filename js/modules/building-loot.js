@@ -1,3 +1,4 @@
+import { findPickupPlacement } from './pickup-placement.js';
 import { BUILDING_FLOOR_SPACING } from './building-geometry.js';
 /** Chest loot and door interaction rules; no DOM access is performed here. */
 export function createBuildingLootSystem({
@@ -11,10 +12,32 @@ export function createBuildingLootSystem({
     if (!building || !chest || chest.opened) return false;
     chest.opened = true;
     const roll = random();
-    const kind = roll < 0.30 ? 'ammo' : roll < 0.50 ? 'health' : roll < 0.68 ? 'armor' : roll < 0.82 ? 'grenade' : roll < .94 ? 'gold' : roll < .98 ? 'gold_crown' : 'gold_black_sun';
+    const topFloorIndex = Math.max(0, (building.floorYs?.length || 1) - 1);
+    // Secret files are reserved for elevated top floors; ground-only buildings
+    // and lower floors can never roll them. Their 1.2% chance becomes ammo there.
+    const mayContainDocuments = topFloorIndex > 0 && chest.floor === topFloorIndex;
+    const kind = mayContainDocuments && roll < .012 ? 'secret_documents'
+      : roll < 0.30 ? 'ammo'
+        : roll < 0.50 ? 'health'
+          : roll < 0.68 ? 'armor'
+            : roll < 0.82 ? 'grenade'
+              : roll < .94 ? 'gold'
+                : roll < .98 ? 'gold_crown' : 'gold_black_sun';
     const floorY = building.floorYs?.[chest.floor] ?? ground;
-    game.pickups.push({ x: building.x + chest.x - 14, y: floorY - 48, w: 28, h: 28,
-      kind, value: kind === 'gold_black_sun' ? 1320 : kind === 'gold_crown' ? 980 : kind === 'gold' ? 180 : undefined, bob: 0, buildingId: building.id });
+    let loot = findPickupPlacement({ x: building.x + chest.x - 14, y: floorY - 48, w: 28, h: 28,
+      kind, value: kind === 'secret_documents' ? 6000
+        : kind === 'gold_black_sun' ? 1320 : kind === 'gold_crown' ? 980 : kind === 'gold' ? 180 : undefined,
+      bob: 0, buildingId: building.id, floorIndex: chest.floor }, { obstacles: game.obstacles, covers: game.covers, ground,
+        searchRadius: 120, searchStep: 12 });
+    if (kind === 'secret_documents') {
+      const room = building.rooms?.find(candidate => candidate.floor === topFloorIndex);
+      const insideTopFloorRoom = room && loot
+        && loot.x >= building.x + room.x0
+        && loot.x + loot.w <= building.x + room.x1
+        && loot.y + loot.h <= floorY;
+      if (!insideTopFloorRoom) loot = null;
+    }
+    if (loot) game.pickups.push(loot);
     sfxDoor();
     onNoise({ x: building.x + chest.x, y: floorY - 20, floorY, radius: 280, kind: 'metallic', life: 1.4 });
     addParticles(building.x + chest.x, floorY - 20, '#e3bf78', 12);

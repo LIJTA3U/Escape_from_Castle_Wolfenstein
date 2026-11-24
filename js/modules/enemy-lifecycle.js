@@ -1,3 +1,5 @@
+import { getPlayerLogicalFloorY } from './player-floor-utils.js';
+
 /** Off-screen enemy retention so room encounters remain alive while the player explores. */
 export function isPlayerInsideEnemyBuilding(enemy, player, playerBox, buildings = [], ground = 590) {
   if (!enemy?.buildingId || !player) return false;
@@ -8,8 +10,7 @@ export function isPlayerInsideEnemyBuilding(enemy, player, playerBox, buildings 
   const box = playerBox || { x: player.x || 0, w: player.w || 0 };
   const centerX = box.x + box.w * 0.5;
   if (centerX < building.x + 18 || centerX > building.x + building.w - 18) return false;
-  const playerFloorY = Number.isFinite(player.climbTargetY) ? player.climbTargetY
-    : Number.isFinite(player.y) ? player.y : ground;
+  const playerFloorY = getPlayerLogicalFloorY(player, ground);
   const enemyFloorY = Number.isFinite(enemy.floorY) ? enemy.floorY
     : building.floorYs?.[Math.max(0, Math.min((building.floorYs?.length || 1) - 1, Number.isInteger(enemy.floorIndex) ? enemy.floorIndex : 0))] ?? ground;
   return Math.abs(playerFloorY - enemyFloorY) <= 86;

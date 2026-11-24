@@ -1,3 +1,5 @@
+import { formatRocketAmmo } from './ammo-format.js';
+
 /** Pure HUD presentation model; DOM writes are kept in the browser entry point. */
 export function buildHudSnapshot({
   distance = 0,
@@ -37,8 +39,7 @@ export function buildHudSnapshot({
     weapon: weapon?.name || '—',
     weaponColor: weapon?.color || '#fff',
     ammo: (weapon?.kind === 'rocket' || weaponIndex === 4 || /PANZERFAUST/i.test(weapon?.name || ''))
-      ? (Math.max(0, Math.floor(Number(weapon?.ammo) || 0)) > 0
-        ? `${Math.max(0, Math.floor(Number(weapon?.ammo) || 0))} / ${Math.max(1, Math.floor(Number(weapon?.maxAmmo) || Number(weapon?.mag) || 2))} РАКЕТЫ` : 'НЕТ РАКЕТ')
+      ? formatRocketAmmo(weapon?.ammo)
       : weapon?.kind === 'rail'
         ? `${Math.max(0, Math.floor(Number(weapon?.ammo) || 0))} / ${Math.max(1, Math.floor(Number(weapon?.maxAmmo) || 4))} ВЫСТРЕЛА`
         : `${weapon?.ammo ?? 0} / ${weapon?.reloads === 0 ? '—' : (weapon?.reloads ?? 0)}`, 

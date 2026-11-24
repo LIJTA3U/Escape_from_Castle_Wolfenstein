@@ -1,3 +1,5 @@
+import { isPickupPlacementClear } from './pickup-placement.js';
+
 /** Runtime population for road-side cover, hazards, set pieces and pickups. */
 export function createEnvironmentSpawnSystem({
   game, width = 1280, ground = 590, random = Math.random,
@@ -16,6 +18,13 @@ export function createEnvironmentSpawnSystem({
     if (game.covers.some(overlaps)) return false;
     return !game.obstacles.some(o => (o.type === 'searchlight' || o.type === 'signal_mast')
       && x < o.x + o.w + 118 && x + w > o.x - 118);
+  }
+
+  function addPickupSafely(pickup) {
+    if (!isPickupPlacementClear(pickup, { obstacles: game.obstacles, covers: game.covers,
+      ground, allowSupportPlatformId: pickup.platformId ?? null })) return false;
+    game.pickups.push(pickup);
+    return true;
   }
 
   function spawnCover(offset = rand(20, 130)) {
@@ -51,6 +60,10 @@ export function createEnvironmentSpawnSystem({
     }
     const [w, h] = getObstacleDimensions(type), spawnAt = width + offset;
     if (!spawnAreaClear(spawnAt, w, (type === 'searchlight' || type === 'signal_mast') ? 28 : 8)) return false;
+    if (type === 'searchlight' || type === 'signal_mast') {
+      const routeLeft = spawnAt - 245, routeRight = spawnAt + w + 245;
+      if (game.pickups.some(item => item.x < routeRight && item.x + item.w > routeLeft)) return false;
+    }
     const phase = rand(0, Math.PI * 2);
     // A subset of vertical-platform encounters spawns as an ascending staircase.
     // Each tread is a separate collision surface with its own attached cache.
@@ -72,7 +85,7 @@ export function createEnvironmentSpawnSystem({
         if (index === count - 1 || random() < 0.42) {
           const roll = random();
           const kind = roll < 0.12 ? 'gold_black_sun' : roll < 0.24 ? 'gold_reliquary' : 'ammo';
-          game.pickups.push({ x: step.x + Math.max(8, Math.min(w - 38, Math.floor(w * 0.52))),
+          addPickupSafely({ x: step.x + Math.max(8, Math.min(w - 38, Math.floor(w * 0.52))),
             y: stepY - 34, w: 30, h: 30, kind,
             value: kind === 'gold_black_sun' ? 1320 : kind === 'gold_reliquary' ? 760 : undefined,
             bob: rand(0, 6), platformId: step.id, elevated: true, secretCache: true });
@@ -111,11 +124,11 @@ export function createEnvironmentSpawnSystem({
       const roll = random();
       const kind = roll < 0.12 ? 'gold_black_sun' : roll < 0.25 ? 'gold_reliquary' : 'ammo';
       const pickupX = spawnAt + Math.max(8, Math.min(w - 38, Math.floor(w * (0.42 + random() * 0.16))));
-      game.pickups.push({ x: pickupX, y: platformY - 34, w: 30, h: 30, kind,
+      addPickupSafely({ x: pickupX, y: platformY - 34, w: 30, h: 30, kind,
         value: kind === 'gold_black_sun' ? 1320 : kind === 'gold_reliquary' ? 760 : undefined,
         bob: rand(0, 6), platformId: placedObstacle.id || null, elevated: true });
       if (type === 'gothic_step' && kind === 'ammo' && random() < 0.28) {
-        game.pickups.push({ x: spawnAt + Math.max(8, w - 42), y: platformY - 34, w: 30, h: 30,
+        addPickupSafely({ x: spawnAt + Math.max(8, w - 42), y: platformY - 34, w: 30, h: 30,
           kind: 'ammo', bob: rand(0, 6), platformId: placedObstacle.id || null, elevated: true });
       }
     }
@@ -151,25 +164,20 @@ export function createEnvironmentSpawnSystem({
   }
 
   function spawnPickup(forcedKind = null) {
+    // Secret documents are exclusively building loot; roadside spawning is
+    // forbidden even when a caller supplies a forced kind.
+    if (forcedKind === 'secret_documents') return false;
     const roll = random(), unlockedCount = game.unlocked.filter(Boolean).length;
-    // The belt is a rare supply pickup: ordinary ammunition remains much more
-    // common (34% vs 2.5% of generic supply rolls).
+    // Keep the former document probability in the health-supply share so the
+    // road encounter table retains its total pickup frequency.
     const kind = forcedKind || (roll < 0.14 ? 'health' : roll < 0.48 ? 'ammo' : roll < 0.505 ? 'ammo_belt'
       : roll < 0.635 ? 'armor' : roll < (0.885 + Math.max(0, 4 - unlockedCount) * 0.035) ? 'weapon' : 'grenade');
     const x = width + 80;
-    if (game.pickups.some(p => Math.abs((p.x + p.w * 0.5) - (x + 15)) < 105)
-      || game.obstacles.some(o => {
-        // The bypass route reserves the full auxiliary structure footprint.
-        // Treat it as blocked for loot too, not just for obstacle spawning.
-        const protectedRoute = o.type === 'bypass_route'
-          && (o.linkedType === 'searchlight' || o.linkedType === 'signal_mast');
-        return protectedRoute
-          ? x < o.x + o.w && x + 30 > o.x
-          : o.type !== 'bypass_route' && x < o.x + o.w + 35 && x + 30 > o.x - 35;
-      })) return false;
+    if (game.pickups.some(p => Math.abs((p.x + p.w * 0.5) - (x + 15)) < 105)) return false;
     if (kind !== 'weapon') {
-      game.pickups.push({ x, y: ground - rand(48, 112), w: 30, h: 30, kind, bob: rand(0, 6) });
-      return true;
+      const item = { x, y: ground - rand(48, 112), w: 30, h: 30, kind,
+        value: kind === 'secret_documents' ? 6000 : undefined, bob: rand(0, 6) };
+      return addPickupSafely(item);
     }
     // Every still-locked weapon, including the unique Tesla Gun, can be rolled
     // at any distance. Rarity weights keep Tesla uncommon without a fixed unlock
@@ -187,10 +195,9 @@ export function createEnvironmentSpawnSystem({
       ticket -= entry.weight;
       if (ticket < 0) { weapon = entry.index; break; }
     }
-    game.pickups.push({ x, y: ground - rand(48, 112), w: 30, h: 30, kind: 'weapon', weapon, bob: rand(0, 6),
-      unique: weapon === 6 });
-    return true;
+    return addPickupSafely({ x, y: ground - rand(48, 112), w: 30, h: 30,
+      kind: 'weapon', weapon, bob: rand(0, 6), unique: weapon === 6 });
   }
 
-  return Object.freeze({ spawnAreaClear, spawnCover, spawnObstacle, spawnEncounter, spawnPickup });
+  return Object.freeze({ spawnAreaClear, addPickupSafely, spawnCover, spawnObstacle, spawnEncounter, spawnPickup });
 }

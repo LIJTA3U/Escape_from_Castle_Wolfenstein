@@ -1,6 +1,7 @@
 import { drawRoofGargoyle } from './building-roof-renderer.js';
 import { BUILDING_DOOR_HEIGHT, BUILDING_DOOR_WIDTH } from './building-geometry.js';
 import { getInteriorWindowAnchors } from './building-interior-layout.js';
+import { getStairFlightTreads } from './stair-geometry.js';
 export { getInteriorWindowAnchors } from './building-interior-layout.js';
 
 
@@ -344,9 +345,11 @@ function drawBuilding(b){
   for(let level=0;level<3;level++){const fy=floors[level],ceiling=level===2?top+22:floors[level+1]+15;ctx.fillStyle=level===2?'#1b2028':'#22252e';ctx.fillRect(x+28,ceiling,w-56,Math.max(20,fy-ceiling));for(let q=0;q<5;q++){const px=x+72+q*220;ctx.fillStyle='#6a5b52';ctx.fillRect(px,ceiling,8,fy-ceiling-9);ctx.fillStyle='#b49a6b';ctx.fillRect(px-2,ceiling+17,12,4);}}
   // Pointed lancet windows and cold red/cyan glass at every level.
   for(let level=0;level<3;level++){const fy=floors[level],wy=level===2?top+49:floors[level+1]+37;for(const px of [x+120,x+480,x+850,x+w-150]){ctx.fillStyle='#0b141c';ctx.beginPath();ctx.moveTo(px,fy-21);ctx.lineTo(px,wy+17);ctx.quadraticCurveTo(px+24,wy-23,px+48,wy+17);ctx.lineTo(px+48,fy-21);ctx.closePath();ctx.fill();ctx.fillStyle='#604050';ctx.fillRect(px+6,wy+22,13,fy-wy-44);ctx.fillStyle='#397080';ctx.fillRect(px+24,wy+22,17,fy-wy-44);ctx.strokeStyle='#b29b73';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(px+24,wy+3);ctx.lineTo(px+24,fy-21);ctx.moveTo(px+4,fy-44);ctx.lineTo(px+44,fy-44);ctx.stroke();}}
-  // Two playable stair flights between adjacent floors, offset to form a spiral route.
-  const flights=[{from:f0,to:f1,x0:x+440,x1:x+584},{from:f1,to:f2,x0:x+620,x1:x+764}];
-  for(const flight of flights){const steps=12;for(let q=0;q<steps;q++){const t=q/steps,px=flight.x0+(flight.x1-flight.x0)*t,py=flight.from-(flight.from-flight.to)*t;ctx.fillStyle=q%2?'#68615d':'#94816a';ctx.fillRect(px,py,14,8);ctx.fillStyle='#332e31';ctx.fillRect(px,py+8,14,3);}}
+  // Render the same stair-link endpoints used by player and enemy traversal.
+  for(const link of (b.stairLinks||[])){
+   const treads=getStairFlightTreads({worldX:x,link,floorYs:floors,steps:12,treadHeight:8,minimumWidth:14});
+   for(let q=0;q<treads.length;q++){const tread=treads[q];ctx.fillStyle=q%2?'#68615d':'#94816a';ctx.fillRect(tread.x,tread.y,tread.width,tread.height);ctx.fillStyle='#332e31';ctx.fillRect(tread.x,tread.y+8,tread.width,3);}
+  }
   // Iron lift shaft and ladder keep the vertical route visible behind occupants.
   const ladderX=x+b.ladderOffset;ctx.fillStyle='#343b3e';ctx.fillRect(ladderX-19,top+24,38,f0-top-24);ctx.strokeStyle='#c0ab7d';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(ladderX-10,top+20);ctx.lineTo(ladderX-10,f0-3);ctx.moveTo(ladderX+10,top+20);ctx.lineTo(ladderX+10,f0-3);ctx.stroke();ctx.lineWidth=2;for(let yy=top+28;yy<f0-4;yy+=17){ctx.beginPath();ctx.moveTo(ladderX-10,yy);ctx.lineTo(ladderX+10,yy);ctx.stroke();}
   ctx.fillStyle='#c8a46a';ctx.font='bold 12px Consolas';ctx.textAlign='center';ctx.fillText('SCHWARZE SONNE  ·  FESTUNG',x+w*.5,top+18);
@@ -380,7 +383,11 @@ function drawBuilding(b){
  ctx.fillStyle='#5a6262';ctx.fillRect(x+26,upper,w-52,12);ctx.fillStyle='#858b80';ctx.fillRect(x+32,upper,w-64,3);ctx.fillStyle='#293238';ctx.fillRect(x+30,upper+12,w-60,5);
  ctx.fillStyle='#424e52';for(let px=x+60;px<x+w-40;px+=92){ctx.fillRect(px,top+28,9,upper-top-28);ctx.fillRect(px,upper+18,9,GROUND-upper-18);}
  // Stairs rise from the ground floor to the upper gallery; the ladder is a second route.
- ctx.fillStyle='#737b76';const stairSteps=Math.max(1,Math.ceil((GROUND-upper)/16)),stairRise=(GROUND-upper)/stairSteps,stairRun=144/stairSteps;for(let i=0;i<stairSteps;i++){const sx=x+92+i*stairRun,sy=GROUND-10-(i+1)*stairRise;ctx.fillRect(sx,sy,stairRun+4,8);ctx.fillStyle=i%2?'#505c60':'#838a80';ctx.fillRect(sx,sy+7,stairRun+4,3);}
+ const groundStair=b.stairLinks?.find(link=>link.fromFloor===0&&link.toFloor===1);
+ if(groundStair){
+  const stairTreads=getStairFlightTreads({worldX:x,link:groundStair,floorYs:b.floorYs,steps:Math.max(1,Math.ceil((GROUND-upper)/16)),treadHeight:8,minimumWidth:12});
+  for(let i=0;i<stairTreads.length;i++){const tread=stairTreads[i];ctx.fillStyle='#737b76';ctx.fillRect(tread.x,tread.y,tread.width,tread.height);ctx.fillStyle=i%2?'#505c60':'#838a80';ctx.fillRect(tread.x,tread.y+7,tread.width,3);}
+ }
  // Room partitions: visible masonry separators, one exterior entry and separate doors inside each floor.
  for(const local of (b.lowerDividers||[])){const dx=x+local;ctx.fillStyle='#465257';ctx.fillRect(dx-5,upper+17,10,GROUND-upper-96);ctx.fillStyle='#87918a';ctx.fillRect(dx-7,upper+17,14,4);ctx.fillStyle='#333e42';ctx.fillRect(dx-7,GROUND-7,14,7);}
  for(const local of (b.upperDividers||[])){const dividerX=x+local;ctx.fillStyle='#465257';ctx.fillRect(dividerX-5,top+18,10,Math.max(18,upper-top-94));ctx.fillStyle='#87918a';ctx.fillRect(dividerX-7,top+18,14,4);}

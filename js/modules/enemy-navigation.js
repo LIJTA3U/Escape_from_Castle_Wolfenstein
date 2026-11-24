@@ -1,6 +1,9 @@
+import { BUILDING_EDGE_MARGIN } from './building-geometry.js';
+import { interpolateStairFlight } from './stair-geometry.js';
 /** Room-aware patrol, investigation, doors and inter-floor enemy navigation. */
 const INVESTIGATORS = new Set([0, 1, 2, 8, 12]);
 const DOG_ATTACK_STATES = new Set(['windup', 'leap', 'latched', 'recover']);
+const BUILDING_GRAPH_CACHE = new WeakMap();
 
 export function advanceEnemyInvestigation(enemy, { dt, sameLevel, visible, playerX }) {
   if (!(enemy.investigateTimer > 0)) return;
@@ -21,6 +24,12 @@ export function advanceEnemyInvestigation(enemy, { dt, sameLevel, visible, playe
 export function advanceEnemyNavigation(enemy, {
   dt, sameLevel, visible, playerX
 } = {}) {
+  // While the flank planner owns a finite cover maneuver, generic pursuit and
+  // investigation must not keep steering into the same solid object.
+  if (enemy?.flankPlan?.active || enemy?.flankHoldCover) {
+    enemy.walkBlend = enemy.flankPlan?.phase === 'approach' ? (enemy.walkBlend || 0) : 0;
+    return;
+  }
   advanceEnemyInvestigation(enemy, { dt, sameLevel, visible, playerX });
   // Actors inside a building use its room/door graph below; a horizontal chase
   // here would push them through masonry before the route planner can intervene.
@@ -56,8 +65,12 @@ function nearestRoomIndex(rooms, x) {
 function nodeId(floor, roomIndex) { return `${floor}:${roomIndex}`; }
 
 /** Build a tiny deterministic graph from blueprint rooms, doorways and the stair run. */
-export function createBuildingNavigationGraph(building) {
+export function createBuildingNavigationGraph(building, { rebuild = false } = {}) {
   if (!building || !Array.isArray(building.rooms)) return { nodes: [], edges: new Map() };
+  if (!rebuild) {
+    const cached = BUILDING_GRAPH_CACHE.get(building);
+    if (cached) return cached;
+  }
   const nodes = building.rooms.map((room, index) => ({
     id: nodeId(room.floor, index), roomIndex: index, floor: room.floor, room
   }));
@@ -87,6 +100,23 @@ export function createBuildingNavigationGraph(building) {
     }
   }
 
+  // Exterior portals are explicit graph exits. Keep them virtual so the public
+  // room-node count remains a count of actual rooms, not navigation boundaries.
+  for (const door of building.doors || []) {
+    if (!door.outer || door.floor !== 0) continue;
+    const side = door.x < building.w * 0.5 ? 'left' : 'right';
+    const floorRooms = nodes.filter(node => node.floor === door.floor);
+    const room = floorRooms[nearestRoomIndex(floorRooms.map(node => node.room), door.x)];
+    if (!room) continue;
+    const exteriorId = `outside:${door.floor}:${side}`;
+    if (!edges.has(exteriorId)) edges.set(exteriorId, []);
+    const exterior = { id: exteriorId, floor: 0, exterior: true };
+    const portalEdge = { kind: 'door', door, localX: door.x, floor: door.floor, outer: true, side };
+    // A left-side outside node lies left of its room; a right-side node lies right.
+    if (side === 'left') connect(exterior, room, portalEdge);
+    else connect(room, exterior, portalEdge);
+  }
+
   // Some single-storey interiors (checkpoint and relay bunker) are open halls:
   // their room records divide AI spawn zones, not sealed rooms. Link adjacent
   // spans directly when their gap is too small to contain a real doorway.
@@ -106,8 +136,8 @@ export function createBuildingNavigationGraph(building) {
   if (!building.singleStorey && building.floorYs?.length > 1) {
     const links = building.stairLinks?.length ? building.stairLinks : [{
       fromFloor: 0, toFloor: 1,
-      fromX: building.stairEnd ?? building.stairOffset ?? building.w * .5,
-      toX: building.stairStart ?? building.stairOffset ?? building.w * .5
+      fromX: building.stairStart ?? building.stairOffset ?? building.w * .5,
+      toX: building.stairEnd ?? building.stairOffset ?? building.w * .5
     }];
     for (const link of links) {
       const fromRooms = nodes.filter(node => node.floor === link.fromFloor);
@@ -118,7 +148,15 @@ export function createBuildingNavigationGraph(building) {
         fromFloor: link.fromFloor, toFloor: link.toFloor });
     }
   }
-  return { nodes, edges };
+  const graph = { nodes, edges };
+  BUILDING_GRAPH_CACHE.set(building, graph);
+  return graph;
+}
+
+/** Call after structural edits to rooms, doors or stair links; door.open is live. */
+export function invalidateBuildingNavigationGraph(building) {
+  if (building && typeof building === 'object') return BUILDING_GRAPH_CACHE.delete(building);
+  return false;
 }
 
 function findPath(graph, startId, goalId) {
@@ -145,16 +183,16 @@ function findPath(graph, startId, goalId) {
   return path.reverse();
 }
 
-function ease(value) { return value * value * (3 - 2 * value); }
-
 function updateStairTransition(enemy, building, dt, ground) {
   const transition = enemy.buildingNavTransition;
   if (!transition) return false;
   transition.time = Math.min(transition.duration, transition.time + dt);
   const progress = transition.time / transition.duration;
-  const eased = ease(progress);
-  enemy.x = building.x + transition.fromX + (transition.toX - transition.fromX) * eased - enemy.w * .5;
-  enemy.floorY = transition.fromY + (transition.toY - transition.fromY) * eased;
+  const point = interpolateStairFlight(
+    transition.fromX, transition.toX, transition.fromY, transition.toY, progress
+  );
+  enemy.x = building.x + point.x - enemy.w * .5;
+  enemy.floorY = point.y;
   enemy.y = enemy.floorY;
   enemy.navFloor = progress < .5 ? transition.fromFloor : transition.toFloor;
   enemy.floorIndex = enemy.navFloor;
@@ -195,7 +233,15 @@ export function advanceEnemyBuildingNavigation(enemy, {
   const floorYs = building.floorYs || [ground, ground - 145];
   const nearestFloor = y => floorYs.reduce((best, value, index) => Math.abs(value - y) < Math.abs(floorYs[best] - y) ? index : best, 0);
   const actorFloor = Number.isInteger(enemy.floorIndex) ? Math.max(0, Math.min(floorYs.length - 1, enemy.floorIndex)) : nearestFloor(enemy.floorY ?? ground);
-  const targetFloor = Number.isInteger(player.floorIndex) ? Math.max(0, Math.min(floorYs.length - 1, player.floorIndex)) : nearestFloor(targetY);
+  let targetFloor = Number.isInteger(player.floorIndex) ? Math.max(0, Math.min(floorYs.length - 1, player.floorIndex)) : nearestFloor(targetY);
+  const targetLocalX = targetX - building.x;
+  const outerDoors = (building.doors || []).filter(door => door.outer && door.floor === 0);
+  const leftExit = outerDoors.find(door => door.x < building.w * 0.5);
+  const rightExit = outerDoors.find(door => door.x >= building.w * 0.5);
+  let outsideSide = null;
+  if (leftExit && targetLocalX < leftExit.x) outsideSide = 'left';
+  else if (rightExit && targetLocalX > rightExit.x) outsideSide = 'right';
+  if (outsideSide) targetFloor = 0;
   // Once a dog reaches a closed portal, remember which side it belongs to.
   // Room selection is based on proximity and could otherwise switch to the
   // adjacent room while the dog stands in the doorway gap, bypassing the edge.
@@ -214,15 +260,15 @@ export function advanceEnemyBuildingNavigation(enemy, {
   }
   const actorRooms = building.rooms.filter(room => room.floor === actorFloor);
   const targetRooms = building.rooms.filter(room => room.floor === targetFloor);
-  if (!actorRooms.length || !targetRooms.length) return false;
+  if (!actorRooms.length || (!targetRooms.length && !outsideSide)) return false;
   const actorLocalX = actorCenter - building.x;
-  const targetLocalX = targetX - building.x;
   const currentNode = actorRooms[nearestRoomIndex(actorRooms, actorLocalX)];
-  const targetNode = targetRooms[nearestRoomIndex(targetRooms, targetLocalX)];
-  if (!currentNode || !targetNode) return false;
+  const targetNode = outsideSide ? null : targetRooms[nearestRoomIndex(targetRooms, targetLocalX)];
+  if (!currentNode || (!targetNode && !outsideSide)) return false;
 
   const currentId = nodeId(actorFloor, building.rooms.indexOf(currentNode));
-  const targetId = nodeId(targetFloor, building.rooms.indexOf(targetNode));
+  const targetId = outsideSide ? `outside:0:${outsideSide}`
+    : nodeId(targetFloor, building.rooms.indexOf(targetNode));
   const graph = createBuildingNavigationGraph(building);
   const path = findPath(graph, currentId, targetId);
   if (path === null) return false;
@@ -256,24 +302,26 @@ export function advanceEnemyBuildingNavigation(enemy, {
     const portalX = building.x + edge.localX;
     const direction = edge.reverse ? -1 : 1;
     const center = enemy.x + enemy.w * .5;
-    const passed = (center - portalX) * direction >= 31;
-    if (passed) {
-      enemy.doorOpenTimer = 0;
-      return true;
-    }
-    if (Math.abs(center - portalX) > 25) {
-      moveToward(portalX);
-      enemy.doorOpenTimer = 0;
-      return true;
-    }
     if (!edge.door.open) {
-      // Dogs may paw at a door but are not capable of operating its handle.
-      // Keep them on the near side instead of repeatedly walking into the panel.
+      // Dogs can approach a portal but do not operate handles. Humanoid enemies
+      // open both interior and exterior doors after a short, readable interaction.
       if (dog) {
-        enemy.buildingNavBlockedDoor = edge.door;
-        enemy.buildingNavBlockedDirection = direction;
+        const approachDistance = edge.outer ? 52 : 25;
+        const approachX = portalX - direction * approachDistance;
+        if (Math.abs(center - portalX) > approachDistance + 1) moveToward(approachX);
+        else {
+          enemy.buildingNavBlockedDoor = edge.door;
+          enemy.buildingNavBlockedDirection = direction;
+          enemy.doorOpenTimer = 0;
+          enemy.walkBlend = Math.max(0, (enemy.walkBlend || 0) - dt * 3);
+        }
+        return true;
+      }
+      const approachDistance = edge.outer ? 52 : 25;
+      const approachX = portalX - direction * approachDistance;
+      if (Math.abs(center - portalX) > approachDistance + 1) {
+        moveToward(approachX);
         enemy.doorOpenTimer = 0;
-        enemy.walkBlend = Math.max(0, (enemy.walkBlend || 0) - dt * 3);
         return true;
       }
       enemy.doorOpenTimer = (enemy.doorOpenTimer || 0) + dt;
@@ -285,7 +333,31 @@ export function advanceEnemyBuildingNavigation(enemy, {
       }
       return true;
     }
-    moveToward(portalX + direction * 54);
+
+    enemy.doorOpenTimer = 0;
+    if (edge.outer) {
+      // Release the actor from its home-building clamp at the inner edge of the
+      // portal. Normal world AI takes over on the following tick and walks it out.
+      const buildingMargin = BUILDING_EDGE_MARGIN;
+      const exitBoundaryCenter = direction < 0
+        ? building.x + buildingMargin + enemy.w * .5
+        : building.x + building.w - buildingMargin - enemy.w * .5;
+      const reachedBoundary = direction < 0
+        ? center <= exitBoundaryCenter + 1
+        : center >= exitBoundaryCenter - 1;
+      if (reachedBoundary) {
+        enemy.buildingId = null;
+        enemy.buildingNavExitSide = edge.side || (direction < 0 ? 'left' : 'right');
+        enemy.walkBlend = Math.max(0, (enemy.walkBlend || 0) - dt * 2);
+        return true;
+      }
+      moveToward(exitBoundaryCenter);
+      return true;
+    }
+
+    const exitX = portalX + direction * 54;
+    if (Math.abs(center - portalX) > 54) moveToward(exitX);
+    else moveToward(exitX);
     return true;
   }
 

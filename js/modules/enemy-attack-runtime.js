@@ -1,4 +1,5 @@
 import { chooseHunterMeleeVariant, chooseSnifferAttack, getSSRangedWindup, SS_ATTACK_WINDUP, SNIFFER_ATTACK_WINDUP } from './enemy-attack-system.js';
+import { isEnemyOnPlayerFloor } from './player-floor-utils.js';
 
 /** Runtime attack decisions and attack-state transitions for enemy archetypes. */
 export function createEnemyAttackRuntime({
@@ -10,6 +11,7 @@ export function createEnemyAttackRuntime({
   launchEnemyAttack,
   segmentBlockedByWorld,
   playerBox,
+  ground = 590,
   random = Math.random
 } = {}) {
   const required = { hurt, addParticles, tone, sweepTone, sfxTesla, launchEnemyAttack,
@@ -42,6 +44,19 @@ export function createEnemyAttackRuntime({
       enemy.dogState = enemy.dogAlerted ? 'approach' : 'patrol';
     }
 
+    // An already-started leap must not become a way to attack through newly
+    // entered cover or across floors. Abort before moving/damaging this tick.
+    if (enemy.stun <= 0 && ['leap', 'latched'].includes(enemy.dogState) && (!canAttack || !sameLevel)) {
+      enemy.dogState = 'recover';
+      enemy.dogRecover = Math.max(enemy.dogRecover || 0, .52);
+      enemy.dogLatch = 0;
+      enemy.dogWindup = 0;
+      enemy.dogLeap = 0;
+      enemy.dogLeapTargetX = null;
+      enemy.aim = 0;
+      enemy.y = floorY;
+    }
+
     if (enemy.stun <= 0 && enemy.dogState === 'leap') {
       enemy.dogLeap += dt;
       const t = Math.min(1, enemy.dogLeap / .26);
@@ -56,7 +71,7 @@ export function createEnemyAttackRuntime({
           enemy.x = player.x + player.w + 28; enemy.y = floorY;
           state.notice = 'ВЫ ПЕРЕПРЫГНУЛИ ОВЧАРКУ!';
           addParticles(enemy.x, enemy.y - 28, '#c5a77b', 8);
-        } else if (playerStillInRange && sameLevel) {
+        } else if (playerStillInRange && sameLevel && canAttack) {
           enemy.dogState = 'latched'; enemy.dogLatch = 2.0; enemy.dogBite = .12;
           enemy.biteAnim = .28; enemy.y = floorY; enemy.x = player.x + player.w - 18;
           state.notice = 'ОВЧАРКА ВЦЕПИЛАСЬ · F — ОТБРОСИТЬ';
@@ -72,7 +87,7 @@ export function createEnemyAttackRuntime({
       enemy.dogRecover = .48;
       enemy.dogLatch = 0;
       enemy.aim = 0;
-    } else if (enemy.stun <= 0 && enemy.dogState === 'latched' && sameLevel) {
+    } else if (enemy.stun <= 0 && enemy.dogState === 'latched' && sameLevel && canAttack) {
       enemy.x = player.x + player.w - 18;
       enemy.y = floorY;
       enemy.dogLatch -= dt; enemy.dogBite -= dt; enemy.aim = 1;
@@ -147,12 +162,12 @@ export function createEnemyAttackRuntime({
     else enemy.y = floorY + Math.sin(enemy.runPhase || 0) * 1.1;
   }
 
-  function updateHunter(enemy, { dt, player, hidden, damageCooldown, state }) {
+  function updateHunter(enemy, { dt, player, hidden, sameLevel, damageCooldown, state }) {
     if (!enemy || enemy.dead || enemy.type !== 4 || enemy.stun > 0 || hidden) return;
     const distance = Math.abs(enemy.x - player.x);
-    const sameLevel = Math.abs((enemy.floorY ?? 590) - player.y) < 66;
+    const onSameLevel = typeof sameLevel === 'boolean' ? sameLevel : isEnemyOnPlayerFloor(enemy, player, ground, 66);
     enemy.meleeAnim = Math.max(0, (enemy.meleeAnim || 0) - dt);
-    if (distance < 106 && sameLevel) {
+    if (distance < 106 && onSameLevel) {
       enemy.meleeCooldown = Math.max(0, (enemy.meleeCooldown || 0) - dt);
       if (enemy.meleeWindup > 0) {
         enemy.meleeWindup -= dt;
@@ -303,12 +318,12 @@ export function createEnemyAttackRuntime({
     if (enemy.dynamiteFusing) enemy.dynamiteFuse = Math.max(0, enemy.dynamiteFuse - dt);
   }
 
-  function updateLooper(enemy, { dt, player, hidden, damageCooldown, enemyBullets, state }) {
+  function updateLooper(enemy, { dt, player, hidden, sameLevel, damageCooldown, enemyBullets, state }) {
     if (enemy.type !== 9 || enemy.dead || enemy.stun > 0) return;
     enemy.leapCooldown -= dt;
     enemy.teslaCooldown -= dt;
     const gap = enemy.x - player.x;
-    const sameLevel = Math.abs((enemy.floorY ?? 590) - player.y) < 62;
+    const onSameLevel = typeof sameLevel === 'boolean' ? sameLevel : isEnemyOnPlayerFloor(enemy, player, ground, 62);
     if (enemy.charging) {
       enemy.chargeTimer -= dt;
       if (enemy.chargeTimer <= 0) {
@@ -319,12 +334,12 @@ export function createEnemyAttackRuntime({
         sfxTesla();
         addParticles(enemy.x + enemy.w * .5, enemy.y - 8, '#7ceaff', 16);
       }
-    } else if (!enemy.leaping && sameLevel && !hidden && gap > 56 && gap < 205 && enemy.teslaCooldown <= 0) {
+    } else if (!enemy.leaping && onSameLevel && !hidden && gap > 56 && gap < 205 && enemy.teslaCooldown <= 0) {
       enemy.charging = true; enemy.chargeTimer = .62; enemy.aim = .01;
       state.notice = 'ЛОПЕР ЗАРЯЖАЕТ ТЕСЛА-ДИСК';
     }
     if (enemy.charging) enemy.aim = Math.max(.01, 1 - enemy.chargeTimer / .62);
-    if (!enemy.charging && !enemy.leaping && sameLevel && !hidden && gap > 205 && gap < 390 && enemy.leapCooldown <= 0) {
+    if (!enemy.charging && !enemy.leaping && onSameLevel && !hidden && gap > 205 && gap < 390 && enemy.leapCooldown <= 0) {
       enemy.leaping = true; enemy.leapTime = 0; enemy.aim = 0; sfxTesla();
     }
     if (enemy.leaping) {
@@ -333,7 +348,7 @@ export function createEnemyAttackRuntime({
       enemy.x -= 205 * dt;
       enemy.y = (enemy.floorY ?? 590) - Math.sin(t * Math.PI) * 150;
       if (t >= 1) {
-        if (Math.abs(enemy.x - player.x) < 112 && sameLevel && !hidden && damageCooldown <= 0) {
+        if (Math.abs(enemy.x - player.x) < 112 && onSameLevel && !hidden && damageCooldown <= 0) {
           hurt(); addParticles(player.x + 20, player.y - 20, '#a7f0ee', 12);
         } else if (Math.abs(enemy.x - player.x) < 145) {
           state.meleeCooldown = Math.max(state.meleeCooldown, .2);
@@ -355,6 +370,7 @@ export function createEnemyAttackRuntime({
     const visible = sameLevel && !hidden && gap < 760;
     if (enemy.lookDir == null) enemy.lookDir = dx > 0 ? -1 : 1;
     enemy.uberKnifeCooldown = Math.max(0, (enemy.uberKnifeCooldown || 0) - dt);
+    enemy.uberMeleeCooldown = Math.max(0, (enemy.uberMeleeCooldown || 0) - dt);
     enemy.runPhase = (enemy.runPhase || 0) + dt * 2.2;
     if (!enemy.uberRage && enemy.hp <= Math.max(5, enemy.maxHp * .28)) {
       enemy.uberRage = true; enemy.aim = 0; enemy.attackPending = false;
@@ -370,7 +386,7 @@ export function createEnemyAttackRuntime({
       enemy.aim = 0; enemy.attackPending = false;
       const verticalBlock = covers.some(cover => cover.x < Math.max(enemy.x, player.x) + Math.min(enemy.w, player.w) &&
         cover.x + cover.w > Math.min(enemy.x, player.x) && cover.h > 42) ||
-        obstacles.some(obstacle => obstacle.type !== 'bypass_route' && obstacle.type !== 'bonus_platform' && obstacle.type !== 'gothic_step' &&
+        obstacles.some(obstacle => obstacle.type !== 'bypass_route' && obstacle.type !== 'bonus_platform' && obstacle.type !== 'gothic_step' && obstacle.type !== 'secret_exit' &&
           obstacle.x < Math.max(enemy.x, player.x) + Math.min(enemy.w, player.w) &&
           obstacle.x + obstacle.w > Math.min(enemy.x, player.x) && obstacle.h > 48);
       if (visible && !verticalBlock && gap > 76) {
@@ -398,9 +414,55 @@ export function createEnemyAttackRuntime({
       enemy.aim = Math.max(0, enemy.aim - dt * .8);
     }
 
-    // The overhead cleaver attack has a wind-up, visible swing and a timed hit frame.
+    // Grounded dual-knife combo: raise both blades, cross-cut, then recover.
+    // It is separate from the anti-air overhead stab so the boss has a readable
+    // close-range attack even when Blazkowicz stays on the ground.
+    enemy.uberMeleeDuration = Math.max(.5, Number(enemy.uberMeleeDuration) || .76);
+    enemy.uberMeleeTimer = Math.max(0, (enemy.uberMeleeTimer || 0) - dt);
+    if (visible && player.onGround && gap < 154 && enemy.uberMeleeCooldown <= 0 &&
+        enemy.uberMeleeTimer <= 0 && enemy.uberOverheadTimer <= 0) {
+      enemy.lookDir = dx > 0 ? -1 : 1;
+      enemy.uberMeleeTimer = enemy.uberMeleeDuration;
+      enemy.uberMeleeHit = false;
+      enemy.uberMeleeCooldown = 1.42;
+      enemy.aim = 0;
+      enemy.attackPending = false;
+      visualFx.push({ kind: 'uberKnifeTell', x: enemy.x + enemy.w * .5, y: enemy.y - 132,
+        facing: enemy.lookDir, life: .24, max: .24 });
+      sweepTone(300, 170, .13, 'sawtooth', .035);
+      state.notice = 'УБЕРМУТАНТ ПОДНИМАЕТ ОБА НОЖА';
+    }
+    if (enemy.uberMeleeTimer > 0) {
+      enemy.aim = 0;
+      enemy.attackPending = false;
+      const progress = 1 - enemy.uberMeleeTimer / enemy.uberMeleeDuration;
+      if (!enemy.uberMeleeHit && progress >= .48) {
+        enemy.uberMeleeHit = true;
+        const currentPlayerBox = playerBox();
+        const playerCenterX = currentPlayerBox.x + currentPlayerBox.w * .5;
+        const mutantCenterX = enemy.x + enemy.w * .5;
+        const playerCenterY = currentPlayerBox.y + currentPlayerBox.h * .5;
+        const blocked = segmentBlockedByWorld(mutantCenterX, enemy.y - 96,
+          playerCenterX, playerCenterY, enemy.floorY ?? ground);
+        visualFx.push({ kind: 'uberKnifeCross', x: playerCenterX, y: player.y - 45,
+          facing: enemy.lookDir || 1, life: .3, max: .3 });
+        addParticles(playerCenterX, player.y - 45, '#c94a55', 12);
+        sweepTone(510, 105, .2, 'sawtooth', .052);
+        tone(84, .12, 'square', .035);
+        if (!isCurrentlyHidden() && !blocked && sameLevel && player.onGround &&
+            Math.abs(playerCenterX - mutantCenterX) < 158 && damageCooldown <= 0) {
+          hurt();
+          state.notice = 'УБЕРМУТАНТ РАССЁК ВАС ДВУМЯ НОЖАМИ';
+        } else {
+          state.notice = 'УБЕРМУТАНТ ПРОМАХНУЛСЯ НОЖАМИ';
+        }
+      }
+    }
+
+    // The overhead cleaver attack is reserved for airborne players.
     enemy.uberOverheadTimer = Math.max(0, (enemy.uberOverheadTimer || 0) - dt);
-    if (!hidden && !player.onGround && sameLevel && gap < 116 && enemy.uberKnifeCooldown <= 0 && enemy.uberOverheadTimer <= 0) {
+    if (!hidden && !player.onGround && sameLevel && gap < 116 && enemy.uberKnifeCooldown <= 0 &&
+        enemy.uberOverheadTimer <= 0 && enemy.uberMeleeTimer <= 0) {
       enemy.uberKnifeCooldown = 1.05;
       enemy.uberOverheadTimer = .46;
       enemy.uberOverheadHit = false;

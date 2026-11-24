@@ -1,3 +1,5 @@
+import { formatRocketAmmo } from './ammo-format.js';
+
 /** Item motion, overlap detection and collection effects. Rewards are unchanged. */
 export function createPickupSystem({
   game, rectHit, applyAmmoPickup, collectWeaponPickup,
@@ -58,13 +60,18 @@ export function createPickupSystem({
           tone(560, .12, 'square', .05);
           collected = true;
         }
-      } else if (pickup.kind === 'gold' || pickup.kind === 'gold_idol' || pickup.kind === 'gold_watch' || pickup.kind === 'gold_reliquary' || pickup.kind === 'gold_crown' || pickup.kind === 'gold_black_sun') {
+      } else if (pickup.kind === 'gold' || pickup.kind === 'gold_idol' || pickup.kind === 'gold_watch' || pickup.kind === 'gold_reliquary' || pickup.kind === 'gold_crown' || pickup.kind === 'gold_black_sun' || pickup.kind === 'secret_documents') {
         game.score += pickup.value || 200;
         game.notice = (pickup.kind === 'gold_idol' ? 'ЗОЛОТОЙ ИДОЛ'
-          : pickup.kind === 'gold_watch' ? 'ЗОЛОТЫЕ ЧАСЫ' : pickup.kind === 'gold_reliquary' ? 'ЗОЛОТАЯ РЕЛИКВИЯ' : pickup.kind === 'gold_crown' ? 'ЗОЛОТАЯ КОРОНА' : pickup.kind === 'gold_black_sun' ? 'ЗНАК ЧЁРНОГО СОЛНЦА' : 'ЗОЛОТО')
+          : pickup.kind === 'gold_watch' ? 'ЗОЛОТЫЕ ЧАСЫ'
+            : pickup.kind === 'gold_reliquary' ? 'ЗОЛОТАЯ РЕЛИКВИЯ'
+              : pickup.kind === 'gold_crown' ? 'ЗОЛОТАЯ КОРОНА'
+                : pickup.kind === 'gold_black_sun' ? 'ЗНАК ЧЁРНОГО СОЛНЦА'
+                  : pickup.kind === 'secret_documents' ? 'СЕКРЕТНЫЕ ДОКУМЕНТЫ' : 'ЗОЛОТО')
           + ' +' + (pickup.value || 200) + ' ОЧКОВ';
         playGoldSound();
-        addParticles(pickup.x + 15, pickup.y + 15, '#f5d47b', 12);
+        addParticles(pickup.x + 15, pickup.y + 15,
+          pickup.kind === 'secret_documents' ? '#9de8f4' : '#f5d47b', 16);
         collected = true;
       } else if (pickup.kind === 'ammo' || pickup.kind === 'ammo_belt') {
         const currentWeapon = unlocked[game.weaponIndex] && !player.weaponThrown
@@ -82,7 +89,7 @@ export function createPickupSystem({
             game.notice = belt
               ? (reserve ? 'ПАТРОННАЯ ЛЕНТА · +' + added + ' ОБОЙМЫ' : 'ПАТРОННАЯ ЛЕНТА · +' + added + ' ПАТРОНОВ')
               : game.weaponIndex === 4
-                ? 'PANZERFAUST · +1 РАКЕТА'
+                ? 'PANZERFAUST · +' + formatRocketAmmo(added)
                 : reserve ? 'ЗАПАС ОБОЙМ +' + added : 'БОЕПРИПАСЫ +' + added;
             tone(belt ? 560 : 480, .12, 'sine', .05);
             collected = true;

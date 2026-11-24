@@ -16,13 +16,64 @@ export function createBuildingUpdateSystem({
     throw new TypeError('Building update system requires game state and traversal/geometry callbacks');
   }
 
-  function update({ dt, scroll, previousPlayerY } = {}) {
+  function update(frame = {}) {
+    let { dt, scroll, previousPlayerY } = frame;
     if (!Number.isFinite(dt) || dt < 0 || !Number.isFinite(scroll) || !Number.isFinite(previousPlayerY)) {
       throw new RangeError('Building update requires finite dt, scroll and previousPlayerY');
     }
     const player = game.player;
     const buildings = game.buildings;
     const obstacles = game.obstacles;
+
+    // Resolve a closed-door collision before committing any world scroll. The
+    // player, background, buildings and all other actors must share one scroll
+    // result; undoing only the building made the rest of the world drift.
+    const proposedScroll = scroll;
+    if (Math.abs(proposedScroll) > 1e-6) {
+      const box = playerBox();
+      const playerRight = box.x + box.w;
+      const playerBottom = box.y + box.h;
+      let blockingDoor = null;
+      const overlapWidth = (left, right) =>
+        Math.max(0, Math.min(playerRight, right) - Math.max(box.x, left));
+      for (const building of buildings) {
+        for (const door of building.doors || []) {
+          if (door.open || door.floor !== player.floorIndex) continue;
+          const floorY = building.floorYs?.[door.floor] ?? getBuildingFloorY(ground, door.floor);
+          if (Math.abs(player.y - floorY) >= 52 || playerBottom < floorY - (door.height ?? 102) ||
+              box.y > floorY + 8) continue;
+          const doorWidth = door.width ?? BUILDING_DOOR_WIDTH;
+          const left = building.x + door.x - doorWidth * 0.5;
+          const movedLeft = left - proposedScroll;
+          const sweptLeft = Math.min(left, movedLeft);
+          const sweptRight = Math.max(left + doorWidth, movedLeft + doorWidth);
+          const playerCenter = box.x + box.w * 0.5;
+          const doorCenter = left + doorWidth * 0.5;
+          const doorIsAhead = proposedScroll > 0
+            ? doorCenter >= playerCenter - 0.01
+            : doorCenter <= playerCenter + 0.01;
+          // Test the whole movement segment. Endpoint-only overlap checks can
+          // miss a door that crosses the player in one fast frame, or let an
+          // already-contacting door slide through once overlap starts shrinking.
+          if (doorIsAhead && overlapWidth(sweptLeft, sweptRight) > 0.01) {
+            blockingDoor = door;
+            break;
+          }
+        }
+        if (blockingDoor) break;
+      }
+      if (blockingDoor) {
+        scroll = 0;
+        frame.scroll = 0;
+        game.worldSpeed = 0;
+        game.worldOffset -= proposedScroll * 0.075;
+        if (proposedScroll > 0) {
+          game.distance = Math.max(0, game.distance - proposedScroll * 0.075);
+          game.score = Math.max(0, game.score - proposedScroll * 0.11);
+        }
+        game.notice = 'ДВЕРЬ ЗАКРЫТА · НАЖМИ E';
+      }
+    }
 
     // A moving lift carries a standing player with its top surface. Jumping
     // clears the attachment in PlayerUpdateSystem before this phase executes.
@@ -42,18 +93,6 @@ export function createBuildingUpdateSystem({
 
     for (const building of buildings) {
       building.x -= scroll;
-      for (const door of building.doors || []) {
-        if (door.open || door.floor !== player.floorIndex) continue;
-        const doorWidth = door.width ?? BUILDING_DOOR_WIDTH;
-        const doorX = building.x + door.x - doorWidth * 0.5;
-        const box = playerBox();
-        if (doorX < box.x + box.w && doorX + doorWidth > box.x &&
-            Math.abs(player.y - (building.floorYs?.[door.floor] ?? getBuildingFloorY(ground, door.floor))) < 52) {
-          building.x += scroll;
-          game.worldSpeed = 0;
-          game.notice = 'ДВЕРЬ ЗАКРЫТА · НАЖМИ E';
-        }
-      }
     }
 
     // Keep the player attached to the ladder while climbing; scrolling must not

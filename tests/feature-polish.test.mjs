@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { classifyEnemyHit, getEnemyHitboxes } from '../js/modules/combat-hitboxes.js';
-import { createStairTravel, advanceStairTraversal, advanceLadderTraversal } from '../js/modules/player-controller.js';
+import { createStairTravel, advanceLadderTraversal } from '../js/modules/player-controller.js';
 import { createBuildingUpdateSystem } from '../js/modules/building-update-system.js';
 import { isPlayerInsideEnemyBuilding, updateEnemyOffscreenLifecycle } from '../js/modules/enemy-lifecycle.js';
 import { getObstacleDimensions } from '../js/modules/world-generation.js';
@@ -21,35 +21,35 @@ function canvasRecorder() {
   return { ctx, calls };
 }
 
-test('light and heavy turret critical hitboxes follow the moving optic through aim and recoil', () => {
+test('light and heavy turret critical zones follow the tiny sensor above the barrels', () => {
   for (const type of [5, 6]) {
-    const enemy = { type, x: 310, y: GROUND, w: type === 5 ? 100 : 118, h: type === 5 ? 92 : 110,
+    const heavy = type === 6;
+    const enemy = { type, x: 310, y: GROUND, w: heavy ? 118 : 100, h: heavy ? 110 : 92,
       turretAimAngle: 0, turretBob: 0, turretRecoil: 0 };
     for (const angle of [-.42, -.2, 0, .23, .42]) {
       enemy.turretAimAngle = angle;
       enemy.turretBob = Math.sin(angle * 10) * .8;
       enemy.turretRecoil = angle > .2 ? .15 : 0;
-      const pivotY = enemy.y - (type === 6 ? 58 : 51);
-      const optic = { x: enemy.x + enemy.w * .5 + Math.sin(angle) * 8 - 2,
-        y: pivotY - Math.cos(angle) * 8 + enemy.turretBob + enemy.turretRecoil * (type === 6 ? 11 : 8) - 2,
+      const sensorOffset = heavy ? 49 : 31;
+      const pivotY = enemy.y - (heavy ? 58 : 51);
+      const sensor = { x: enemy.x + enemy.w * .5 + Math.sin(angle) * sensorOffset - 2,
+        y: pivotY - Math.cos(angle) * sensorOffset + enemy.turretBob + enemy.turretRecoil * (heavy ? 11 : 8) - 2,
         w: 4, h: 4 };
-      assert.equal(classifyEnemyHit(optic, enemy), 'head', `type ${type} optic at angle ${angle} is a headshot`);
+      assert.equal(classifyEnemyHit(sensor, enemy), 'head', `type ${type} sensor at angle ${angle} is a headshot`);
+      const head = getEnemyHitboxes(enemy).head;
+      assert.ok(head.w <= 14 && head.h <= 14, 'critical sensor area stays compact');
     }
-    const outside = getEnemyHitboxes(enemy).head;
-    assert.ok(outside.w >= 30 && outside.h >= 28);
+    const barrel = { x: enemy.x + enemy.w * .5 - 30 - 2, y: enemy.y - 66, w: 4, h: 4 };
+    assert.equal(classifyEnemyHit(barrel, enemy), 'body', 'gun barrels are ordinary body hits, never critical hits');
   }
 });
 
-test('stairs and ladders keep the player within horizontal screen bounds', () => {
-  const player = { x: 880, y: 480, w: 44, h: 80, floorIndex: 1, onGround: true, vy: 0 };
-  const building = { id: 9, x: 850, stairStart: 330, stairEnd: 420, floorYs: [GROUND, 480] };
+test('stair traversal refuses off-screen geometry and ladder movement stays inside viewport', () => {
+  const player = { x: 560, y: 480, w: 44, h: 80, floorIndex: 1, onGround: true, vy: 0 };
+  const building = { id: 9, x: 400, stairStart: 330, stairEnd: 420, floorYs: [GROUND, 480] };
   const travel = createStairTravel(player, building, GROUND, 1.05, 640, 12);
-  assert.ok(travel.fromX <= 584 && travel.fromX >= 12);
-  assert.ok(travel.toX <= 584 && travel.toX >= 12);
-  player.stairBuildingId = 9;
-  player.stairTravel = travel;
-  for (let i = 0; i < 80; i++) advanceStairTraversal(player, building, .025, GROUND, 640, 12);
-  assert.ok(player.x >= 12 && player.x + player.w <= 628);
+  assert.equal(travel, null, 'a route whose landing is outside the viewport must not be clamped onto fake geometry');
+  assert.ok(player.x >= 12 && player.x + player.w <= 628, 'the player remains at the visible position');
 
   const ladderPlayer = { x: 900, w: 44, y: 470, floorIndex: 1, climbTargetY: GROUND,
     climbStartY: 470, climbBuildingId: 9, onGround: false, vy: 0 };

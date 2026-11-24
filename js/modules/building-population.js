@@ -1,3 +1,5 @@
+import { createExteriorWindowObjects } from './exterior-window-system.js';
+
 /** Building garrison and guaranteed item placement, preserving the v12 tables. */
 export function createBuildingPopulationSystem({
   game, width = 1280, ground = 590, random = Math.random,
@@ -9,6 +11,7 @@ export function createBuildingPopulationSystem({
   }
 
   function spawnBuilding(forcedType = null, xOffset = 220) {
+    game.obstacles ||= [];
     if (!Number.isFinite(xOffset)) throw new TypeError('building spawn offset must be finite');
     const buildingType = forcedType == null ? chooseBuildingType(random) : Number(forcedType);
     if (!Number.isInteger(buildingType) || buildingType < 0 || buildingType > 8) throw new RangeError('unknown building archetype: ' + forcedType);
@@ -19,6 +22,9 @@ export function createBuildingPopulationSystem({
     const w = building.w;
     const floorYs = building.floorYs;
     game.buildings.push(building);
+    // Street-facing breakable glass is a world obstacle, independent of the
+    // existing decorative windows rendered inside each room.
+    game.obstacles.push(...createExteriorWindowObjects(building));
     let spawned = 0;
 
     if (buildingType === 6) {
@@ -48,6 +54,14 @@ export function createBuildingPopulationSystem({
       for (let i = 0; i < 3; i++) {
         const enemy = spawnEnemy(0, types[i], { x: x + slots[i], floorY: ground, buildingId: id, ignoreCap: true });
         if (enemy) { enemy.garrison = true; spawned++; }
+      }
+      if (buildingType === 8) {
+        game.obstacles ||= [];
+        for (const [index, offset] of [170, 470, 770].entries()) {
+          game.obstacles.push({ id: `tesla-generator-${id}-${index + 1}`, type: 'tesla_generator',
+            x: x + offset - 35, y: ground, w: 70, h: 112, hp: 8, maxHp: 8,
+            phase: rand(0, Math.PI * 2), buildingId: id, floorY: ground, dead: false });
+        }
       }
       game.pickups.push({ x: x + 220, y: ground - 45, w: 28, h: 28, kind: 'ammo', bob: rand(0, 6), buildingId: id });
       game.notice = buildingType === 5

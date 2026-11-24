@@ -48,7 +48,7 @@ test('progression persists special-action achievements and distance rewards betw
   nextSession.clear();
   assert.equal(nextSession.getProgress().unlockedCount,0);
   assert.equal(nextSession.getProgress().furthestDistance,0);
-  assert.equal(ACHIEVEMENT_DEFINITIONS.length, DISTANCE_MILESTONES.length+10);
+  assert.equal(ACHIEVEMENT_DEFINITIONS.length, DISTANCE_MILESTONES.length+12);
 });
 
 test('Sniffer charges toward the player on all fours and lowers its torso through the full attack warning',()=>{
@@ -72,13 +72,15 @@ test('Sniffer charges toward the player on all fours and lowers its torso throug
   assert.ok(enemy.sniffWindup>0,'the warning remains active until its full duration expires');
 });
 
-test('turret headshot zone covers the upper receiver instead of requiring a lens-pixel hit',()=>{
+test('turret critical zone is limited to the small sensor above the gun',()=>{
   for(const type of [5,6]){
     const enemy={type,x:100,y:590,w:type===6?120:84,h:type===6?108:90,turretAimAngle:.2,turretRecoil:.1,turretBob:1};
     const {head}=getEnemyHitboxes(enemy);
-    assert.ok(head.w>=82&&head.h>=74);
-    const upperReceiverShot={x:head.x+8,y:head.y+head.h*.55,w:4,h:4};
-    assert.equal(classifyEnemyHit(upperReceiverShot,enemy),'head');
+    assert.ok(head.w<=14&&head.h<=14);
+    const sensor={x:head.x+2,y:head.y+2,w:4,h:4};
+    assert.equal(classifyEnemyHit(sensor,enemy),'head');
+    const barrel={x:enemy.x+enemy.w*.5-30,y:enemy.y-64,w:4,h:4};
+    assert.equal(classifyEnemyHit(barrel,enemy),'body');
   }
 });
 
@@ -101,13 +103,14 @@ test('moving upper platform caches remain attached to the lift deck',()=>{
 
 test('menu exposes a standalone records screen and its progression API',async()=>{
   const {readFile}=await import('node:fs/promises');
-  const source=await readFile(new URL('../js/game.js',import.meta.url),'utf8');
-  assert.match(source,/id="recordsBtn"/);
-  assert.match(source,/kind==='records'/);
-  assert.match(source,/ТАБЛИЦА <span>РЕКОРДОВ<\/span>/);
-  assert.match(source,/Следующий рубеж:/);
-  assert.match(source,/WolfGame\.getAchievements/);
-  assert.match(source,/WolfGame\.getProgress/);
+  const menu=await readFile(new URL('../js/modules/menu-controller.js',import.meta.url),'utf8');
+  const game=await readFile(new URL('../js/modules/developer-console.js',import.meta.url),'utf8');
+  assert.match(menu,/id="recordsBtn"/);
+  assert.match(menu,/kind === 'records'/);
+  assert.match(menu,/ТАБЛИЦА <span>РЕКОРДОВ<\/span>/);
+  assert.match(menu,/Следующий рубеж:/);
+  assert.match(game,/WolfGame\.getAchievements/);
+  assert.match(game,/WolfGame\.getProgress/);
 });
 
 test('gothic bypass route is a traversable sloped alternative to jumping onto the platform',async()=>{

@@ -61,6 +61,7 @@ export function createWorldSpawnSystem({ getState, random, rand, spawnEncounter,
           }
         } else {
           obstacle.phase += dt * 2.6;
+          if (obstacle.hitFlash > 0) obstacle.hitFlash = Math.max(0, obstacle.hitFlash - dt * 3.2);
           if (obstacle.type === 'electric') obstacle.active = Math.sin(obstacle.phase) > -.18;
           else if (obstacle.type === 'flame') obstacle.active = Math.sin(obstacle.phase * 1.25) > .12;
         }

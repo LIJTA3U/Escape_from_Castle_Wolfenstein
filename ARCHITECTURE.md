@@ -1,10 +1,57 @@
+## Stage 4.2.4 — planner recovery, façade geometry and bootstrap split
+
+- `enemy-flank-planner.js` now caps hops at 96 px and uses short `takeoff → vault → landing` timings. `yield` prevents actor/player overlap; `recover` retreats to a safe side, descends with swept body collision and returns to `flankHoldCover` if no path exists. Source/target points shift with the current cover bounds so world scrolling cannot leave stale waypoints behind.
+- `enemy-navigation.js` treats a missing `flankPlan` as a normal state while honoring `flankHoldCover`; generic pursuit does not steer a planner-controlled enemy into the obstacle. `cover-system.js` skips only the cover owned by the active plan, while all other cover collision remains enabled.
+- Turret sensor art is mounted to the upper receiver using the same local pivot/rotation/bob/recoil transform as the weapon assembly. `combat-hitboxes.js` keeps the critical box centered on this sensor.
+- `environment-spawn.js` rejects `secret_documents`; `building-loot.js` checks that document loot lies within a top-floor room. `developer-console.js` validates the building ID, top-floor index and room bounds for manual document spawning.
+- `building-generation.js` defines exterior windows on the narrow left/right wall strips. `exterior-window-system.js` records a persistent local wall aperture on break; `world-collision.js` subtracts only that aperture from the opaque wall, even after short-lived glass fragments are removed.
+- `enemy-renderer.js` widens the Looper's asymmetrical snarling mouth with gum, irregular teeth and a defined lower jaw. The head ellipse, silhouette, body anchors and Tesla disk remain fixed.
+- `developer-console.js` owns `window.WolfGame`; `game.js` now wires the module using dependency injection. No domain runtime depends on the global console object. `game.js` is 28,659 bytes, down from 37,479 bytes in Stage 4.2.3.
+
+## Stage 4.2.3 — tactical cover traversal and façade windows
+
+- `enemy-flank-planner.js` owns the finite ground-infantry cover manoeuvre. Its states are `approach`, `takeoff`, `vault`, `landing` and `yield`; it validates body-sized swept segments with the `isWorldBlocked` callback before advancing. The planner never disables collision globally: it skips only the cover owned by the active plan while the planner validates its own swept segments; the cover system continues to resolve every other collision.
+- `enemy-navigation.js` suspends generic investigation/pursuit while `flankPlan.active` or `flankHoldCover` is present. A successful landing sets `flankClearedCover` for that enemy so `enemy-perception.js` ignores the single cover it has crossed; the mark clears after the player leaves that cover. A failed/blocked route holds the actor outside the obstacle rather than repeatedly applying pursuit velocity into it.
+- Player-safety handling compares the enemy's full actor box to the current player box on every proposed movement segment. When the player stands into the flight corridor, the planner tries a short vertical dodge only if the existing world-collision callback confirms headroom; otherwise it yields in place until a route is safe. It does not teleport or bypass walls, floors, doors or unrelated covers.
+- Scope is intentionally limited to normal ground infantry `0–3` and shield soldier `12`. War dogs (`7`), SS command/squad AI (`8`), Hunter (`4`), Looper (`9`), Geist (`10`), Ubermutant (`11`) and Sniffer (`13`) retain their dedicated movement/attack logic.
+- `building-generation.js` authors `exteriorWindowAnchors` separately from interior decor. `building-population.js` places `exterior_window` obstacles from those anchors; `exterior-window-system.js` owns HP, crack/shatter effects and +25 score; `environment-renderer.js` draws the framed glass; `world-collision.js` treats intact panes as projectile blockers; `player-projectile-impact.js` forwards hits; `environment-update-system.js` retains the short-lived break effect before cleanup. They are not player-hazard or actor-collision surfaces.
+- The starting `secret_exit` remains a decorative obstacle and is now `210 × 280 px`. Its renderer uses the obstacle's top coordinate and ground threshold; the collision policy continues to ignore the decorative exit.
+- The Looper renderer keeps the same path coordinates, body envelope and Tesla disk radii. Palette colors now follow the RTCW visual reference: weathered grey-brown flesh, lighter beige exposed arms, cold blue-grey steel armour and cyan electrical light; facial wrinkle/cheek detail is drawn inside the original envelope.
+
+## Stage 4.2.2 — generator and combat extension
+
+- `tesla-generator-system.js` owns generator HP, destruction scoring, achievement unlocks, radial enemy damage and player self-damage. Generator instances share `game.obstacles`, so scrolling, projectile tracing and existing update ownership stay consistent.
+- Tesla Gun hits a generator only when it is the first visible target on its firing line; it does not skip a nearer enemy or ignore a world blocker.
+- The starting secret exit is a decorative obstacle flagged `decorative`; environment collision skips it and projectile/visibility tracing explicitly ignores its type.
+- Turret headshot geometry follows the rendered top sensor (12×12 px), while the broad turret body handles hits on the receiver and barrels.
+
 # Архитектура проекта
 
 ## Общая схема
 
-`index.html` загружает `js/game.js`. Этот модуль является composition root: создаёт игровые системы, передаёт им явные зависимости и связывает их с интерфейсом и главным циклом. Сами системы находятся в `js/modules/` и не импортируют `game.js`.
+`index.html` загружает `js/game.js` и `js/game-bootstrap.js`. `game.js` экспортирует `bootstrapGame()` и собирает доменные игровые системы; `game-bootstrap.js` отвечает за запуск после готовности DOM. Четыре runtime-модуля в `js/modules/` разделяют жизненный цикл/цикл игры (`game-runtime.js`), рендер (`render-runtime.js`), звук (`audio-runtime.js`) и ввод (`input-runtime.js`); пятый файл `js/game-bootstrap.js` служит браузерным entrypoint. Системы не импортируют `game.js`; runtime-модули получают зависимости через параметры фабрик.
 
 Основное состояние игры по-прежнему совместимо с действующей моделью `gameState`. Рефакторинг разделяет владение правилами и обновлением, но не вводит новый формат сохранений и не меняет структуру игровых сущностей без необходимости.
+
+
+## Runtime ownership и интеграция — Stage 4.20
+
+- `game-bootstrap.js` — тонкий браузерный entrypoint: ожидает `DOMContentLoaded`, берёт зарегистрированный `window.bootstrapWolfGame` и запускает его. `game.js` регистрирует экспорт `bootstrapGame()` и не выполняет запуск до импорта entrypoint.
+- `game-runtime.js` собирает `simulation`, `game-loop`, `game-lifecycle`, `run-session` и `menu-controller`; отдаёт единый `dispose()` и регистрирует его в `WolfGame`.
+- `render-runtime.js` соединяет world/enemy/weapon/player/environment/building/effects renderers, не дублируя геометрию отрисовки.
+- `audio-runtime.js` владеет Web Audio initialisation, синтезом тонов и игровым звуковым набором.
+- `input-runtime.js` собирает keyboard/mouse/touch bindings, viewport controller и симметричную очистку event listeners.
+- `pickup-placement.js` предоставляет единый 2D-контракт `isPickupPlacementClear()`/`findPickupPlacement()` для сундуков, генератора мира и выпадения лута. Он учитывает препятствия, укрытия и объём обходных настилов.
+- `dog-perception.js` хранит короткоживущие шумовые события и затухающий след запаха. Выстрел игрока отправляет событие `gunfire`; укрытия/стены ослабляют слух и запах, но запах не обрывается полностью.
+- `enemy-attack-runtime.js` отменяет активные leap/latch собаки, когда `canAttack` становится false или этаж перестаёт совпадать; `enemy-update-system.js` разрешает столкновение собаки с укрытием до AI-движения.
+
+## Навигация зданий и геометрия лестниц — Stage 4.18
+
+- `building-generation.js` формирует `stairLinks`: каждая запись описывает переход между двумя соседними этажами и локальные X-координаты нижней/верхней площадок. Для Чёрной цитадели описаны оба перехода (`0 → 1` и `1 → 2`); валидатор проверяет этажи и границы координат.
+- `building-renderer.js`, `player-controller.js`, `player-traversal-system.js` и `enemy-navigation.js` читают один контракт `stairLinks`. `stair-geometry.js` предоставляет общую линейную интерполяцию актёров и размещение визуальных ступеней по центру того же пролёта. Отрисовка и движение больше не используют разные направления или независимые координаты.
+- `enemy-navigation.js` добавляет виртуальные вершины `outside:0:left/right` в таблицу рёбер навигационного графа. Они не увеличивают публичное число комнатных узлов. Гуманоиды могут открыть наружную дверь; собаки сохраняют ограничение на взаимодействие с ручками.
+- `player-traversal-system.js` активирует марш только вблизи соответствующей площадки, как при подъёме, так и при спуске. `createStairTravel()` отклоняет маршрут, если его конец лежит за видимой областью, вместо геометрически неверного clamp к краю экрана.
+- `BUILDING_EDGE_MARGIN` в `building-geometry.js` — общий предел движения гарнизона внутри здания и точка передачи врага обычному миру после выхода. `building-update-system.js` сначала проверяет swept-траекторию закрытой двери и только затем фиксирует общий scroll. Если дверь блокирует игрока, фаза обнуляет `frame.scroll` до перемещения зданий и откатывает величины, уже начисленные в `player-update-system.js`.
 
 ## Цикл и обновление мира — Stage 3.2
 

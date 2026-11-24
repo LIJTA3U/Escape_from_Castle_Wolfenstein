@@ -41,19 +41,23 @@ function makeGame(player, enemies = [], covers = []) {
   };
 }
 
-test('Panzerfaust HUD never formats an empty rocket launcher as 0 / 2', () => {
+test('Panzerfaust HUD shows the live rocket count with correct Russian plural forms', () => {
   const player = { hp: 5, maxHp: 5, armor: 0, grenades: 0, sprintEnergy: 1 };
   for (const weaponIndex of [4, 2]) {
     const snapshot = buildHudSnapshot({ player, weaponIndex, weapon: {
-      name: 'PANZERFAUST', kind: 'rocket', ammo: 0, mag: 2, reloads: 0
+      name: 'PANZERFAUST', kind: 'rocket', ammo: 0, mag: 2, maxAmmo: 4, reloads: 0
     } });
     assert.equal(snapshot.ammo, 'НЕТ РАКЕТ');
     assert.doesNotMatch(snapshot.ammo, /0\s*\/\s*2/);
   }
   const loaded = buildHudSnapshot({ player, weaponIndex: 4, weapon: {
-    name: 'PANZERFAUST', kind: 'rocket', ammo: 1, mag: 2, reloads: 0
+    name: 'PANZERFAUST', kind: 'rocket', ammo: 1, mag: 2, maxAmmo: 4, reloads: 0
   } });
-  assert.equal(loaded.ammo, '1 / 2 РАКЕТЫ');
+  assert.equal(loaded.ammo, '1 РАКЕТА');
+  const two = buildHudSnapshot({ player, weaponIndex: 4, weapon: { name: 'PANZERFAUST', kind: 'rocket', ammo: 2, mag: 2, maxAmmo: 4 } });
+  const four = buildHudSnapshot({ player, weaponIndex: 4, weapon: { name: 'PANZERFAUST', kind: 'rocket', ammo: 4, mag: 2, maxAmmo: 4 } });
+  assert.equal(two.ammo, '2 РАКЕТЫ');
+  assert.equal(four.ammo, '4 РАКЕТЫ');
 });
 
 test('SS commander starts a full eight-second anti-cover grenade warning after spotting the player', () => {
@@ -202,14 +206,14 @@ test('Shield soldier pelvis and upper-thigh drawings overlap the leg tops', () =
 
 test('document branding and start menu use the exact product name and current field briefing', async () => {
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
-  const game = await readFile(new URL('../js/game.js', import.meta.url), 'utf8');
+  const menu = await readFile(new URL('../js/modules/menu-controller.js', import.meta.url), 'utf8');
   const css = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
   assert.match(html, /<title>Escape from Castle Wolfenstein<\/title>/);
   assert.match(html, /aria-label="Escape from Castle Wolfenstein"/);
-  assert.match(html, /FIELD BUILD 4\.17/);
+  assert.match(html, /FIELD BUILD 4\.2\.3/);
   assert.match(html, /menuFeatures/);
   assert.match(html, /Командир подавляет огнём/);
-  assert.match(game, /<h1 class="logo">Escape from <span>Castle<\/span><em>Wolfenstein<\/em><\/h1>/);
-  assert.match(game, /8-секундную подготовку/);
+  assert.match(menu, /<h1 class="logo">Escape from <span>Castle<\/span><em>Wolfenstein<\/em><\/h1>/);
+  assert.match(menu, /8-секундную подготовку/);
   assert.match(css, /\.menuFeatures/);
 });

@@ -46,7 +46,7 @@ export function createPlayerProjectiles({
       angle: shotAngle,
       w: Math.abs(Math.cos(shotAngle)) * wide + Math.abs(Math.sin(shotAngle)) * thick,
       h: Math.abs(Math.sin(shotAngle)) * wide + Math.abs(Math.cos(shotAngle)) * thick,
-      damage: weaponIndex === 5 ? 6 : weapon.damage,
+      damage: weaponIndex === 5 ? 7 : weapon.damage,
       color: weapon.color,
       life: weaponIndex === 4 ? 1.3 : weaponIndex === 5 ? 1.7 : 1.5,
       type: weaponIndex,

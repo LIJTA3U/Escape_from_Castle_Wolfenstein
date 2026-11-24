@@ -11,7 +11,7 @@ export function createPlayerProjectileSystem({
   advanceProjectile, sweptRect, traceWorldImpact, resolveWorldImpact,
   getRailEnemyHits, classifyEnemyHit, damageEnemy, detonatePanzerRocket,
   canRailPenetrateWorldImpact, registerRailObstaclePenetration,
-  filterRailHitsBeforeImpact, registerRailEnemyHit, railDamage = 6,
+  filterRailHitsBeforeImpact, registerRailEnemyHit, railDamage = 7,
   addParticles, onHeadshot = () => {}, onShieldRicochet = () => {}, visualRandom = Math.random, random = Math.random
 } = {}) {
   const required = {

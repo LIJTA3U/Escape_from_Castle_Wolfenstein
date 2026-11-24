@@ -1,3 +1,5 @@
+import { formatRocketAmmo } from './ammo-format.js';
+
 /**
  * Player-owned movement, physics and timers for one simulation step.
  * Sprint recovery runs before movement; action timers run after movement so the
@@ -127,7 +129,7 @@ export function createPlayerUpdateSystem({
     if (player.panzerLoadTimer > 0) {
       player.panzerLoadTimer = Math.max(0, player.panzerLoadTimer - dt);
       if (player.panzerLoadTimer === 0 && game.weaponIndex === 4) {
-        game.notice = 'PANZERFAUST ГОТОВ · ' + game.weapons[4].ammo + ' РАКЕТА';
+        game.notice = 'PANZERFAUST ГОТОВ · ' + formatRocketAmmo(game.weapons[4].ammo);
       }
     }
 

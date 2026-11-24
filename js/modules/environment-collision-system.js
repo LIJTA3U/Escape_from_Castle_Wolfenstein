@@ -13,10 +13,12 @@ export function createEnvironmentCollisionSystem({ game, ground = 590, rectHit, 
     const player = game.player;
     const obstacles = game.obstacles;
     for (const obstacle of obstacles) {
-      if (player.floorIndex === 1 || obstacle.type === 'bonus_platform' || obstacle.type === 'gothic_step' || obstacle.type === 'bypass_route' || obstacle.type === 'vertical_platform' || obstacle.type === 'fortress_lift' || obstacle.type === 'clockwork_lift') continue;
+      if (obstacle.decorative || obstacle.type === 'exterior_window' || obstacle.type === 'tesla_generator' || player.floorIndex === 1 || obstacle.type === 'bonus_platform' || obstacle.type === 'gothic_step' || obstacle.type === 'bypass_route' || obstacle.type === 'vertical_platform' || obstacle.type === 'fortress_lift' || obstacle.type === 'clockwork_lift') continue;
       const box = obstacle.type === 'overhang'
         ? { x: obstacle.x, y: ground - 148, w: obstacle.w, h: 54 }
-        : { x: obstacle.x, y: ground - obstacle.h, w: obstacle.w, h: obstacle.h };
+        : obstacle.type === 'exterior_window'
+          ? { x: obstacle.x, y: obstacle.y, w: obstacle.w, h: obstacle.h }
+          : { x: obstacle.x, y: ground - obstacle.h, w: obstacle.w, h: obstacle.h };
       if (!rectHit(playerBox, box)) continue;
       if (obstacle.type === 'barrel') {
         detonateBarrel(obstacle);
@@ -35,14 +37,16 @@ export function createEnvironmentCollisionSystem({ game, ground = 590, rectHit, 
         }
       } else if (game.damageCooldown <= 0) {
         hurt();
-        obstacle.x += obstacle.type === 'flame' ? 40 : 95;
+        // Collision applies damage to the player only. Obstacles are world geometry;
+        // moving them here caused barrels, hazards and cover to slide forward.
+        obstacle.contactFlash = Math.max(obstacle.contactFlash || 0, .12);
       }
     }
 
     let write = 0;
     for (let read = 0; read < obstacles.length; read += 1) {
       const obstacle = obstacles[read];
-      if (!obstacle.dead) obstacles[write++] = obstacle;
+      if (!obstacle.dead || (obstacle.type === 'exterior_window' && obstacle.deadTimer > 0)) obstacles[write++] = obstacle;
     }
     obstacles.length = write;
   }

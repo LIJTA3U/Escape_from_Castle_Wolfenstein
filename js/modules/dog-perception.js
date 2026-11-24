@@ -1,10 +1,10 @@
 /** Lightweight canine senses: short-lived sound events and a fading player scent trail. */
 export const DOG_SENSE_CONFIG = Object.freeze({
-  scentInterval: 0.28,
+  scentInterval: 0.18,
   scentLifetime: 11,
-  scentDetectionRange: 270,
-  scentTrailLimit: 72,
-  soundLifetime: 2.4,
+  scentDetectionRange: 350,
+  scentTrailLimit: 96,
+  soundLifetime: 3.2,
   hearingFloorTolerance: 72
 });
 
@@ -43,7 +43,7 @@ export function createDogPerceptionSystem({ config = DOG_SENSE_CONFIG } = {}) {
       const x = player.x + player.w * 0.5;
       const y = player.y - 8;
       const last = scentTrail[scentTrail.length - 1];
-      if (!last || Math.hypot(last.x - x, last.y - y) > 18 || last.floorY !== floorY) {
+      if (!last || Math.hypot(last.x - x, last.y - y) > 12 || last.floorY !== floorY) {
         scentTrail.push({ x, y, floorY, life: config.scentLifetime, maxLife: config.scentLifetime });
         if (scentTrail.length > config.scentTrailLimit) scentTrail.shift();
       } else {
@@ -77,7 +77,11 @@ export function createDogPerceptionSystem({ config = DOG_SENSE_CONFIG } = {}) {
       const point = scentTrail[i];
       if (Math.abs(point.floorY - floorY) > config.hearingFloorTolerance) continue;
       const distance = Math.hypot(point.x - x, point.y - y);
-      const strength = (1 - distance / config.scentDetectionRange) * (point.life / point.maxLife);
+      const blocked = isWorldBlocked(x, y, point.x, point.y, floorY);
+      // Smell bends around cover and walls: unlike sight, obstruction attenuates it
+      // instead of erasing the trace completely.
+      const strength = (1 - distance / config.scentDetectionRange)
+        * (point.life / point.maxLife) * (blocked ? 0.72 : 1);
       if (distance <= config.scentDetectionRange && strength > bestScent) {
         bestScent = strength;
         scent = { x: point.x, y: point.y, strength };

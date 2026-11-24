@@ -124,7 +124,7 @@ test('vertical stone cover blocks enemy movement and projectiles without becomin
 test('dog headshots follow the visible muzzle and skull, with back, torso and legs remaining body hits', () => {
   const hunter = { type: 4, x: 100, y: 590, w: 62, h: 91 };
   assert.ok(specialHeadHitbox(hunter).x > hunter.x);
-  assert.equal(specialHeadHitbox(hunter).y, hunter.y - hunter.h - 3);
+  assert.equal(specialHeadHitbox(hunter).y, hunter.y - 133, 'Hunter critical zone follows its rendered skull');
 
   const shotAt = (x, y) => ({ x, y, w: 4, h: 4 });
   for (const facing of [-1, 1]) {
@@ -290,7 +290,7 @@ test('HUD snapshot shows independent two-rocket ammunition and cover exposure st
     weapon: { name: 'PANZERFAUST', color: '#d38a45', ammo: 1, reloads: 0 },
     weaponIndex: 4, hidden: false
   });
-  assert.equal(hud.ammo, '1 / 2 РАКЕТЫ');
+  assert.equal(hud.ammo, '1 РАКЕТА');
   assert.equal(hud.mode, 'PEEKING');
   assert.equal(hud.weapon, 'PANZERFAUST');
   assert.equal(hud.distance, '0012 m');

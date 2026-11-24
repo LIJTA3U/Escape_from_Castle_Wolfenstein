@@ -11,7 +11,10 @@ export function specialHeadHitbox(e) {
       h: 40
     };
   }
-  if (e.type === 4) return { x: e.x + e.w * 0.17, y: e.y - e.h - 3, w: e.w * 0.66, h: Math.max(48, e.h * 0.43) }; // hunter: arms excluded
+  if (e.type === 4) {
+    // The Hunter's skull is a compact central shape; the broad shoulders stay body hits.
+    return { x: e.x + 20, y: e.y - 133, w: 38, h: 37 };
+  }
   if (e.type === 13) {
     const facing = (e.sniffFacing ?? -1) < 0 ? -1 : 1;
     const center = e.x + e.w * .5;
@@ -61,20 +64,17 @@ export function getEnemyHitboxes(e) {
       // Arms, shoulders, plated torso and legs remain body hits, never head hits.
       body: { x: x - 39, y: y - 90 + bob, w: 121, h: 90 }
     },
-    hunter: { body: { x: x - 2, y: y - h + 54, w: w + 4, h: h - 54 }, head: { x: x - 10, y: y - h - 8, w: w + 20, h: Math.max(86, h * 0.70) } },
+    hunter: { body: { x: x - 2, y: y - 104 + bob, w: w + 20, h: 104 - bob }, head: { x: x + 20, y: y - 133 + bob, w: 38, h: 37 } },
     turret: { body: { x: x + w * 0.08, y: y - h + 8, w: w * 0.84, h: h - 8 }, head: (() => {
-      // Turret headshots cover the complete moving upper receiver and optical
-      // housing, not only the tiny lens. The fixed pedestal remains a body hit.
+      // Only the small sensor above the guns is a critical point; barrels and receiver are body hits.
       const heavy = e.type === 6;
       const angle = Math.max(-0.6, Math.min(0.6, Number(e.turretAimAngle) || 0));
       const pivotY = y - (heavy ? 58 : 51);
       const recoilY = Math.max(0, Number(e.turretRecoil) || 0) * (heavy ? 11 : 8);
-      const opticX = x + w * 0.5 + Math.sin(angle) * 7;
-      const opticY = pivotY - Math.cos(angle) * 8 + (Number(e.turretBob) || 0) + recoilY;
-      const headWidth = heavy ? 94 : 82;
-      const headHeight = heavy ? 76 : 74;
-      return { x: opticX - headWidth * 0.5, y: opticY - (heavy ? 47 : 45),
-        w: headWidth, h: headHeight };
+      const sensorOffset = heavy ? 49 : 31;
+      const sensorX = x + w * 0.5 + Math.sin(angle) * sensorOffset;
+      const sensorY = pivotY - Math.cos(angle) * sensorOffset + (Number(e.turretBob) || 0) + recoilY;
+      return { x: sensorX - 6, y: sensorY - 6, w: 12, h: 12 };
     })() },
     shield: { body: { x: x + w * 0.17, y: y - 111 * (e.shieldVisualScale ?? .8), w: w * 0.66, h: 104 * (e.shieldVisualScale ?? .8) },
       head: { x: x + w * 0.29, y: y - 158 * (e.shieldVisualScale ?? .8), w: w * 0.42, h: 54 * (e.shieldVisualScale ?? .8) } },
@@ -107,7 +107,16 @@ export function classifyEnemyHit(projectileRect, enemy) {
   const { body, head } = getEnemyHitboxes(enemy);
   if (!projectileRect || !body || !head) return null;
   const intersects = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
-  if (intersects(projectileRect, head)) return 'head';
+  if (intersects(projectileRect, head)) {
+    if (enemy.type !== 4) return 'head';
+    const shotX = projectileRect.x + projectileRect.w * 0.5;
+    const shotY = projectileRect.y + projectileRect.h * 0.5;
+    const headCenterX = enemy.x + 39;
+    const headCenterY = enemy.y - 114.5;
+    const nx = (shotX - headCenterX) / 19;
+    const ny = (shotY - headCenterY) / 19;
+    if (nx * nx + ny * ny <= 1) return 'head';
+  }
   if (intersects(projectileRect, body)) return 'body';
   return null;
 }

@@ -20,7 +20,7 @@ export function createWorldRenderer({ ctx, game, world, buildings, player, weapo
       effects.drawSignalEffects();
       for (const building of currentBuildings) buildings.drawBuilding(building);
       // Height-aware contact shadows preserve the existing depth cues for actors and scenery.
-      for (const obstacle of obstacles) if (obstacle.x > -100 && obstacle.x < W + 100) world.drawDynamicShadow(obstacle.x, GROUND, obstacle.w, obstacle.h * .12, .2);
+      for (const obstacle of obstacles) if (obstacle.type !== 'exterior_window' && obstacle.x > -100 && obstacle.x < W + 100) world.drawDynamicShadow(obstacle.x, GROUND, obstacle.w, obstacle.h * .12, .2);
       for (const cover of covers) if (cover.x > -100 && cover.x < W + 100) world.drawDynamicShadow(cover.x, GROUND, cover.w, cover.h * .15, .22);
       for (const enemy of currentEnemies) if (enemy.x > -120 && enemy.x < W + 120) {
         const baseY = enemy.type === 10 ? enemy.y + 38 : (enemy.floorY ?? GROUND);

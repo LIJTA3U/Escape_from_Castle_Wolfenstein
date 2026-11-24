@@ -252,6 +252,16 @@ function drawMachine(e){
    ctx.fillStyle='#202b30';ctx.fillRect(-31,2,18,12);ctx.fillStyle='#8d9b96';for(let i=0;i<3;i++)ctx.fillRect(-28+i*5,4,2,8);
    ctx.fillStyle='#313e42';ctx.beginPath();ctx.arc(18,15,8,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#9fa99b';ctx.lineWidth=2;ctx.stroke();
  }
+ // The only critical marker is the small exposed sensor above the cannon assembly.
+ const sensorY=heavy?-49:-31;
+ const sensorMountY=heavy?-38:-23;
+ // A solid insulated stalk physically seats the optic into the upper receiver.
+ ctx.strokeStyle='#1e2b2f';ctx.lineWidth=6;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(0,sensorY+4);ctx.lineTo(0,sensorMountY);ctx.stroke();
+ ctx.strokeStyle='#9aa49b';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(-1,sensorY+5);ctx.lineTo(-1,sensorMountY);ctx.stroke();
+ ctx.fillStyle='#182326';ctx.beginPath();ctx.roundRect(-5,sensorY-4,10,8,2);ctx.fill();
+ ctx.fillStyle=heavy?'#80e8ef':'#ed9b62';ctx.shadowColor=heavy?'#74e7f4':'#ff9b62';ctx.shadowBlur=7;
+ ctx.beginPath();ctx.arc(0,sensorY,2.8,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
+ ctx.strokeStyle='#b8b5a0';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(-4,sensorY-4);ctx.lineTo(4,sensorY-4);ctx.stroke();
  // Charging arcs on the heavy turret are part of its wind-up animation.
  if(heavy&&charge>.02){ctx.globalAlpha=.45+.35*Math.sin(gameClock*24);ctx.strokeStyle='#8beeff';ctx.lineWidth=2;for(let i=0;i<4;i++){const a=gameClock*7+i*Math.PI/2;ctx.beginPath();ctx.arc(0,-8,19+i*3,a,a+.62);ctx.stroke();}ctx.globalAlpha=1;}
  // Muzzle flash lives on the gun axis and reacts to recoil.
@@ -534,32 +544,81 @@ function drawSoldier(e){
  ctx.restore();drawAttackIndicator(e);drawStunBadge(e);
 }
 
+const LOPER_PALETTE = Object.freeze({
+ bodyShadow: '#303733', flesh: '#777b70', fleshLight: '#9a9d8e', fleshHighlight: '#bbbba8',
+ ribShadow: '#343b36', seam: '#a9aa98', neckShadow: '#42483f', face: '#929284', brow: '#454b43',
+ eyeSocket: '#151a17', eyeGlint: '#c7a56c', nose: '#77796d', mouth: '#111512', gum: '#756057', teeth: '#d0c4a7', jaw: '#62665a', faceSeam: '#3d433b',
+ armor: '#202c33', armorLight: '#4a5a61', rivet: '#87918e', armorEdge: '#718087',
+ arm: '#858879', armHighlight: '#b1b29e', wrist: '#25333a', wristMetal: '#929f9d', hand: '#858677', handHighlight: '#b3b09a',
+ discShadow: '#101a20', discEdge: '#34464e', discPanel: '#1c3039', discRim: '#91aeb7', coil: '#5f9eae',
+ electric: '#76d8ff', fastener: '#a8b9b9'
+});
+
 function drawLooper(e){
  const x=e.x,y=e.y,phase=e.attackPhase||0,jump=Math.max(0,(e.floorY??GROUND)-e.y),pulse=.5+.5*Math.sin(phase*8),reach=Math.sin(phase*11)*3;
  ctx.save();ctx.translate(x+e.w*.5,0);ctx.scale(-1,1);ctx.translate(-(x+e.w*.5),0);
- // No legs: the trunk ends in a bolted Tesla generator plate, the creature moves on its arms.
+ // RtCW-inspired necroborg: desaturated grey-olive tissue, cold blue-steel armour and the original Tesla disc.
+ // Every silhouette path and anchor remains at the Main/Stage 4.2.1 coordinates.
  const crouch=e.charging?13:0,bodyY=y-46-jump+crouch;
- ctx.fillStyle='#382b28';ctx.beginPath();ctx.moveTo(x+12,bodyY-22);ctx.quadraticCurveTo(x+20,bodyY-51,x+48,bodyY-48);ctx.quadraticCurveTo(x+76,bodyY-42,x+76,bodyY-9);ctx.lineTo(x+62,bodyY+7);ctx.lineTo(x+24,bodyY+6);ctx.closePath();ctx.fill();
- ctx.fillStyle='#8c594b';ctx.beginPath();ctx.moveTo(x+20,bodyY-22);ctx.quadraticCurveTo(x+27,bodyY-49,x+49,bodyY-43);ctx.lineTo(x+64,bodyY-19);ctx.lineTo(x+58,bodyY+2);ctx.lineTo(x+26,bodyY+1);ctx.closePath();ctx.fill();
- // Ragged skin panels, sutures and exposed bio-mechanical ribs.
- ctx.strokeStyle='#d18b69';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x+30,bodyY-30);ctx.lineTo(x+43,bodyY-18);ctx.lineTo(x+38,bodyY-3);ctx.moveTo(x+52,bodyY-34);ctx.lineTo(x+58,bodyY-19);ctx.lineTo(x+52,bodyY-5);ctx.stroke();
- ctx.strokeStyle='#2c2726';ctx.lineWidth=2;for(let i=0;i<4;i++){ctx.beginPath();ctx.moveTo(x+33+i*7,bodyY-15);ctx.lineTo(x+29+i*7,bodyY-3);ctx.stroke();}
- // Hunched neck and skull-like mask, with one continuous neck joining the torso.
- ctx.fillStyle='#75493e';ctx.beginPath();ctx.moveTo(x+35,bodyY-37);ctx.lineTo(x+37,bodyY-57);ctx.lineTo(x+53,bodyY-61);ctx.lineTo(x+64,bodyY-48);ctx.lineTo(x+60,bodyY-32);ctx.closePath();ctx.fill();
- ctx.fillStyle='#b7a68c';ctx.beginPath();ctx.ellipse(x+52,bodyY-57,18,16,-.18,0,Math.PI*2);ctx.fill();
- ctx.fillStyle='#292f2d';ctx.beginPath();ctx.moveTo(x+34,bodyY-59);ctx.lineTo(x+38,bodyY-73);ctx.lineTo(x+58,bodyY-75);ctx.lineTo(x+68,bodyY-62);ctx.lineTo(x+61,bodyY-54);ctx.closePath();ctx.fill();
- ctx.fillStyle='#e3bd73';ctx.globalAlpha=.8+.2*pulse;ctx.fillRect(x+42,bodyY-63,7,4);ctx.fillRect(x+57,bodyY-63,6,4);ctx.globalAlpha=1;
- ctx.fillStyle='#273033';ctx.fillRect(x+43,bodyY-48,19,9);ctx.strokeStyle='#81928a';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x+54,bodyY-41,7,-.4,2.9);ctx.stroke();
- // Long forearms support the whole creature; both hands have knuckles and hooked fingers.
- ctx.strokeStyle='#6c554c';ctx.lineWidth=13;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();ctx.moveTo(x+22,bodyY-29);ctx.lineTo(x+12+reach,bodyY-4);ctx.lineTo(x+19+reach,bodyY+18);ctx.moveTo(x+68,bodyY-28);ctx.lineTo(x+81-reach,bodyY-5);ctx.lineTo(x+74-reach,bodyY+17);ctx.stroke();
- ctx.strokeStyle='#b77a60';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(x+20,bodyY-27);ctx.lineTo(x+14+reach,bodyY-5);ctx.lineTo(x+20+reach,bodyY+12);ctx.moveTo(x+67,bodyY-26);ctx.lineTo(x+78-reach,bodyY-5);ctx.lineTo(x+73-reach,bodyY+11);ctx.stroke();
- for(const handX of [x+20+reach,x+74-reach]){ctx.fillStyle='#8d5a49';ctx.beginPath();ctx.ellipse(handX,bodyY+17,10,7,0,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#d1a07b';ctx.lineWidth=2;for(let f=0;f<3;f++){ctx.beginPath();ctx.moveTo(handX-5+f*5,bodyY+19);ctx.lineTo(handX-8+f*5,bodyY+27);ctx.stroke();}}
- // Amputated lower-body terminates in an unmistakable half-spherical Tesla plate.
- const discY=bodyY+10;ctx.fillStyle='#1c282c';ctx.beginPath();ctx.ellipse(x+47,discY+12,33,18,0,0,Math.PI);ctx.fill();ctx.fillStyle='#647f81';ctx.beginPath();ctx.ellipse(x+47,discY+10,31,16,0,Math.PI,Math.PI*2);ctx.fill();ctx.fillStyle='#26383e';ctx.beginPath();ctx.ellipse(x+47,discY+10,24,10,0,0,Math.PI*2);ctx.fill();
- ctx.strokeStyle='#b5d6d1';ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(x+47,discY+10,20,7,0,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#71e5f0';ctx.globalAlpha=.55+.42*pulse;ctx.beginPath();ctx.arc(x+47,discY+10,8+2*pulse,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;
- ctx.fillStyle='#a6b7ab';for(let i=0;i<8;i++){const a=i*Math.PI/4;ctx.beginPath();ctx.arc(x+47+Math.cos(a)*25,discY+10+Math.sin(a)*10,2.3,0,Math.PI*2);ctx.fill();}
+ ctx.fillStyle=LOPER_PALETTE.bodyShadow;ctx.beginPath();ctx.moveTo(x+12,bodyY-22);ctx.quadraticCurveTo(x+20,bodyY-51,x+48,bodyY-48);ctx.quadraticCurveTo(x+76,bodyY-42,x+76,bodyY-9);ctx.lineTo(x+62,bodyY+7);ctx.lineTo(x+24,bodyY+6);ctx.closePath();ctx.fill();
+ ctx.fillStyle=LOPER_PALETTE.flesh;ctx.beginPath();ctx.moveTo(x+20,bodyY-22);ctx.quadraticCurveTo(x+27,bodyY-49,x+49,bodyY-43);ctx.lineTo(x+64,bodyY-19);ctx.lineTo(x+58,bodyY+2);ctx.lineTo(x+26,bodyY+1);ctx.closePath();ctx.fill();
+ // Mottled tissue, dark bruising, ribs and stitched seams add texture without widening the torso.
+ ctx.fillStyle=LOPER_PALETTE.fleshLight;ctx.globalAlpha=.68;ctx.beginPath();ctx.ellipse(x+37,bodyY-27,8,13,-.35,0,Math.PI*2);ctx.ellipse(x+57,bodyY-13,6,10,.3,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;
+ ctx.strokeStyle=LOPER_PALETTE.fleshHighlight;ctx.lineWidth=2.2;ctx.beginPath();ctx.moveTo(x+30,bodyY-30);ctx.lineTo(x+43,bodyY-18);ctx.lineTo(x+38,bodyY-3);ctx.moveTo(x+52,bodyY-34);ctx.lineTo(x+58,bodyY-19);ctx.lineTo(x+52,bodyY-5);ctx.stroke();
+ ctx.strokeStyle=LOPER_PALETTE.ribShadow;ctx.lineWidth=2;for(let i=0;i<4;i++){ctx.beginPath();ctx.moveTo(x+33+i*7,bodyY-15);ctx.lineTo(x+29+i*7,bodyY-3);ctx.stroke();}
+ ctx.strokeStyle=LOPER_PALETTE.seam;ctx.lineWidth=1.2;for(let i=0;i<5;i++){const sx=x+25+i*8;ctx.beginPath();ctx.moveTo(sx,bodyY-36+(i%2)*3);ctx.lineTo(sx+3,bodyY-32+(i%2)*4);ctx.stroke();}
+ // Hunched neck and exposed face; no modern gas-mask plate, only hollow sockets and a grimacing jaw.
+ ctx.fillStyle=LOPER_PALETTE.neckShadow;ctx.beginPath();ctx.moveTo(x+35,bodyY-37);ctx.lineTo(x+37,bodyY-57);ctx.lineTo(x+53,bodyY-61);ctx.lineTo(x+64,bodyY-48);ctx.lineTo(x+60,bodyY-32);ctx.closePath();ctx.fill();
+ ctx.fillStyle=LOPER_PALETTE.face;ctx.beginPath();ctx.ellipse(x+52,bodyY-57,18,16,-.18,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle=LOPER_PALETTE.brow;ctx.beginPath();ctx.moveTo(x+34,bodyY-59);ctx.lineTo(x+38,bodyY-73);ctx.lineTo(x+58,bodyY-75);ctx.lineTo(x+68,bodyY-62);ctx.lineTo(x+61,bodyY-54);ctx.closePath();ctx.fill();
+ // Deep, uneven eye sockets beneath a heavy, tired brow. The eyes are small
+ // and recessed, avoiding the previous bright, startled cartoon expression.
+ ctx.fillStyle=LOPER_PALETTE.eyeSocket;ctx.beginPath();ctx.moveTo(x+38,bodyY-64);ctx.lineTo(x+45,bodyY-67);ctx.lineTo(x+51,bodyY-63);ctx.lineTo(x+49,bodyY-58);ctx.lineTo(x+40,bodyY-58);ctx.closePath();ctx.fill();
+ ctx.beginPath();ctx.moveTo(x+55,bodyY-64);ctx.lineTo(x+62,bodyY-66);ctx.lineTo(x+66,bodyY-61);ctx.lineTo(x+64,bodyY-57);ctx.lineTo(x+55,bodyY-58);ctx.closePath();ctx.fill();
+ ctx.fillStyle=LOPER_PALETTE.eyeGlint;ctx.globalAlpha=.36+.12*pulse;ctx.fillRect(x+44,bodyY-62,2.2,1.4);ctx.fillRect(x+60,bodyY-61,1.8,1.4);ctx.globalAlpha=1;
+ // Long, flattened nose with dark nostrils and hollow cheek planes.
+ ctx.fillStyle=LOPER_PALETTE.nose;ctx.beginPath();ctx.moveTo(x+50,bodyY-62);ctx.lineTo(x+48,bodyY-50);ctx.lineTo(x+51,bodyY-47);ctx.lineTo(x+58,bodyY-49);ctx.lineTo(x+58,bodyY-54);ctx.closePath();ctx.fill();
+ ctx.fillStyle=LOPER_PALETTE.faceSeam;ctx.beginPath();ctx.ellipse(x+50,bodyY-48,2,1.1,-.2,0,Math.PI*2);ctx.ellipse(x+57,bodyY-49,2,1.1,.2,0,Math.PI*2);ctx.fill();
+ ctx.strokeStyle=LOPER_PALETTE.faceSeam;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+40,bodyY-55);ctx.lineTo(x+35,bodyY-49);ctx.lineTo(x+42,bodyY-46);ctx.moveTo(x+65,bodyY-55);ctx.lineTo(x+68,bodyY-50);ctx.lineTo(x+62,bodyY-46);ctx.stroke();
+ // RtCW-like feral grimace: the upper lip is pulled back, exposing a broad,
+ // irregular row of worn teeth. The dark cavity and heavy lower jaw keep it
+ // feral rather than a neat cartoon smile; every mark stays inside the face.
+ ctx.fillStyle=LOPER_PALETTE.jaw;ctx.beginPath();ctx.moveTo(x+41,bodyY-48);ctx.lineTo(x+46,bodyY-43);ctx.quadraticCurveTo(x+55,bodyY-39,x+65,bodyY-45);ctx.lineTo(x+67,bodyY-50);ctx.lineTo(x+61,bodyY-54);ctx.closePath();ctx.fill();
+ ctx.fillStyle=LOPER_PALETTE.mouth;ctx.beginPath();ctx.moveTo(x+40,bodyY-48);ctx.quadraticCurveTo(x+52,bodyY-53,x+66,bodyY-48);ctx.lineTo(x+64,bodyY-43);ctx.quadraticCurveTo(x+53,bodyY-40,x+43,bodyY-43);ctx.closePath();ctx.fill();
+ ctx.fillStyle=LOPER_PALETTE.gum;ctx.beginPath();ctx.moveTo(x+42,bodyY-48);ctx.quadraticCurveTo(x+53,bodyY-51,x+65,bodyY-47);ctx.lineTo(x+64,bodyY-45);ctx.quadraticCurveTo(x+53,bodyY-48,x+43,bodyY-45);ctx.closePath();ctx.fill();
+ ctx.fillStyle=LOPER_PALETTE.teeth;ctx.beginPath();
+ ctx.moveTo(x+43,bodyY-47);ctx.lineTo(x+47,bodyY-48);ctx.lineTo(x+49,bodyY-44);ctx.lineTo(x+46,bodyY-43);ctx.closePath();
+ ctx.moveTo(x+49,bodyY-48);ctx.lineTo(x+53,bodyY-49);ctx.lineTo(x+55,bodyY-44);ctx.lineTo(x+51,bodyY-44);ctx.closePath();
+ ctx.moveTo(x+55,bodyY-48);ctx.lineTo(x+59,bodyY-48);ctx.lineTo(x+60,bodyY-44);ctx.lineTo(x+56,bodyY-44);ctx.closePath();
+ ctx.moveTo(x+61,bodyY-47);ctx.lineTo(x+65,bodyY-46);ctx.lineTo(x+63,bodyY-42);ctx.lineTo(x+60,bodyY-43);ctx.closePath();ctx.fill();
+ ctx.fillStyle=LOPER_PALETTE.teeth;ctx.beginPath();ctx.moveTo(x+47,bodyY-42);ctx.lineTo(x+50,bodyY-41);ctx.lineTo(x+51,bodyY-43);ctx.lineTo(x+48,bodyY-44);ctx.closePath();ctx.fill();
+ ctx.strokeStyle=LOPER_PALETTE.faceSeam;ctx.lineWidth=1.7;ctx.beginPath();ctx.moveTo(x+39,bodyY-48);ctx.lineTo(x+34,bodyY-44);ctx.moveTo(x+66,bodyY-48);ctx.lineTo(x+70,bodyY-44);ctx.moveTo(x+44,bodyY-39);ctx.quadraticCurveTo(x+54,bodyY-35,x+64,bodyY-40);ctx.moveTo(x+37,bodyY-67);ctx.lineTo(x+46,bodyY-69);ctx.moveTo(x+55,bodyY-68);ctx.lineTo(x+66,bodyY-65);ctx.moveTo(x+47,bodyY-72);ctx.lineTo(x+45,bodyY-68);ctx.moveTo(x+59,bodyY-72);ctx.lineTo(x+61,bodyY-68);ctx.stroke();
+ ctx.strokeStyle=LOPER_PALETTE.fleshHighlight;ctx.lineWidth=.9;ctx.globalAlpha=.48;ctx.beginPath();ctx.moveTo(x+38,bodyY-54);ctx.lineTo(x+43,bodyY-51);ctx.moveTo(x+64,bodyY-54);ctx.lineTo(x+60,bodyY-51);ctx.moveTo(x+47,bodyY-72);ctx.lineTo(x+44,bodyY-68);ctx.moveTo(x+60,bodyY-71);ctx.lineTo(x+63,bodyY-67);ctx.stroke();ctx.globalAlpha=1;
+ // Corroded shoulder plates sit inside the original body/arm envelope.
+ ctx.fillStyle=LOPER_PALETTE.armor;ctx.beginPath();ctx.moveTo(x+14,bodyY-34);ctx.lineTo(x+20,bodyY-42);ctx.lineTo(x+34,bodyY-38);ctx.lineTo(x+36,bodyY-27);ctx.lineTo(x+22,bodyY-23);ctx.closePath();ctx.fill();
+ ctx.fillStyle=LOPER_PALETTE.armorLight;ctx.beginPath();ctx.moveTo(x+16,bodyY-34);ctx.lineTo(x+22,bodyY-39);ctx.lineTo(x+31,bodyY-36);ctx.lineTo(x+32,bodyY-30);ctx.lineTo(x+21,bodyY-27);ctx.closePath();ctx.fill();
+ ctx.fillStyle=LOPER_PALETTE.armor;ctx.beginPath();ctx.moveTo(x+62,bodyY-37);ctx.lineTo(x+70,bodyY-42);ctx.lineTo(x+76,bodyY-34);ctx.lineTo(x+73,bodyY-23);ctx.lineTo(x+62,bodyY-25);ctx.closePath();ctx.fill();
+ ctx.fillStyle=LOPER_PALETTE.rivet;for(const [rx,ry] of [[21,bodyY-34],[29,bodyY-31],[68,bodyY-34],[72,bodyY-29]]){ctx.beginPath();ctx.arc(x+rx,ry,1.5,0,Math.PI*2);ctx.fill();}
+ ctx.strokeStyle=LOPER_PALETTE.armorEdge;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x+22,bodyY-37);ctx.lineTo(x+29,bodyY-34);ctx.moveTo(x+66,bodyY-37);ctx.lineTo(x+71,bodyY-32);ctx.moveTo(x+19,bodyY-31);ctx.lineTo(x+26,bodyY-29);ctx.moveTo(x+64,bodyY-31);ctx.lineTo(x+70,bodyY-28);ctx.stroke();
+ ctx.strokeStyle='#17242a';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(x+23,bodyY-35);ctx.lineTo(x+27,bodyY-32);ctx.moveTo(x+67,bodyY-35);ctx.lineTo(x+70,bodyY-31);ctx.stroke();
+ // Long forearms retain the exact arm reach; add dark steel wrist cuffs and surface scoring.
+ ctx.strokeStyle=LOPER_PALETTE.arm;ctx.lineWidth=13;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();ctx.moveTo(x+22,bodyY-29);ctx.lineTo(x+12+reach,bodyY-4);ctx.lineTo(x+19+reach,bodyY+18);ctx.moveTo(x+68,bodyY-28);ctx.lineTo(x+81-reach,bodyY-5);ctx.lineTo(x+74-reach,bodyY+17);ctx.stroke();
+ ctx.strokeStyle=LOPER_PALETTE.armHighlight;ctx.lineWidth=3.5;ctx.beginPath();ctx.moveTo(x+20,bodyY-27);ctx.lineTo(x+14+reach,bodyY-5);ctx.lineTo(x+20+reach,bodyY+12);ctx.moveTo(x+67,bodyY-26);ctx.lineTo(x+78-reach,bodyY-5);ctx.lineTo(x+73-reach,bodyY+11);ctx.stroke();
+ for(const wristX of [x+14+reach,x+78-reach]){ctx.strokeStyle=LOPER_PALETTE.wrist;ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(wristX-4,bodyY+4);ctx.lineTo(wristX+4,bodyY+9);ctx.stroke();ctx.fillStyle=LOPER_PALETTE.wristMetal;ctx.beginPath();ctx.arc(wristX,bodyY+7,2,0,Math.PI*2);ctx.fill();}
+ for(const handX of [x+20+reach,x+74-reach]){ctx.fillStyle=LOPER_PALETTE.hand;ctx.beginPath();ctx.ellipse(handX,bodyY+17,10,7,0,0,Math.PI*2);ctx.fill();ctx.strokeStyle=LOPER_PALETTE.handHighlight;ctx.lineWidth=1.7;for(let f=0;f<3;f++){ctx.beginPath();ctx.moveTo(handX-5+f*5,bodyY+19);ctx.lineTo(handX-8+f*5,bodyY+27);ctx.stroke();}}
+ // Keep the original lower Tesla plate's exact center, radii and silhouette; only its materials change.
+ const discY=bodyY+10;ctx.fillStyle=LOPER_PALETTE.discShadow;ctx.beginPath();ctx.ellipse(x+47,discY+12,33,18,0,0,Math.PI);ctx.fill();
+ ctx.fillStyle=LOPER_PALETTE.discEdge;ctx.beginPath();ctx.ellipse(x+47,discY+10,31,16,0,Math.PI,Math.PI*2);ctx.fill();
+ ctx.fillStyle=LOPER_PALETTE.discPanel;ctx.beginPath();ctx.ellipse(x+47,discY+10,24,10,0,0,Math.PI*2);ctx.fill();
+ ctx.strokeStyle=LOPER_PALETTE.discRim;ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(x+47,discY+10,20,7,0,0,Math.PI*2);ctx.stroke();
+ ctx.strokeStyle=LOPER_PALETTE.coil;ctx.lineWidth=1.6;for(let coil=0;coil<4;coil++){const cx=x+32+coil*10;ctx.beginPath();ctx.ellipse(cx,discY+10,3,5,0,0,Math.PI*2);ctx.stroke();}
+ ctx.strokeStyle='#bdd0cc';ctx.lineWidth=.8;ctx.globalAlpha=.52;ctx.beginPath();ctx.ellipse(x+47,discY+10,14,4,0,0,Math.PI*2);ctx.moveTo(x+36,discY+10);ctx.lineTo(x+40,discY+6);ctx.moveTo(x+54,discY+14);ctx.lineTo(x+59,discY+10);ctx.stroke();ctx.globalAlpha=1;
+ ctx.fillStyle=LOPER_PALETTE.electric;ctx.globalAlpha=.5+.42*pulse;ctx.beginPath();ctx.arc(x+47,discY+10,8+2*pulse,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;
+ ctx.fillStyle=LOPER_PALETTE.fastener;for(let i=0;i<8;i++){const a=i*Math.PI/4;ctx.beginPath();ctx.arc(x+47+Math.cos(a)*25,discY+10+Math.sin(a)*10,2.3,0,Math.PI*2);ctx.fill();}
+ // Small wear marks on the face and armour add definition without expanding the silhouette.
+ ctx.strokeStyle='#c0c0ac';ctx.lineWidth=.8;ctx.globalAlpha=.55;ctx.beginPath();ctx.moveTo(x+28,bodyY-25);ctx.lineTo(x+34,bodyY-22);ctx.moveTo(x+59,bodyY-25);ctx.lineTo(x+65,bodyY-28);ctx.stroke();ctx.globalAlpha=1;
  // Charge telegraph: electric filaments crawl over the plate before ground discharge.
- if(e.charging){ctx.strokeStyle='#bafcff';ctx.lineWidth=2;ctx.globalAlpha=.7+.3*pulse;for(let i=0;i<5;i++){const sx=x+25+i*11;ctx.beginPath();ctx.moveTo(sx,discY+8);ctx.lineTo(sx+rand(-7,7),discY+20+rand(3,12));ctx.lineTo(sx+rand(-12,12),GROUND-2);ctx.stroke();}ctx.globalAlpha=1;}
+ if(e.charging){ctx.strokeStyle='#c3faff';ctx.lineWidth=2;ctx.globalAlpha=.7+.3*pulse;for(let i=0;i<5;i++){const sx=x+25+i*11;ctx.beginPath();ctx.moveTo(sx,discY+8);ctx.lineTo(sx+rand(-7,7),discY+20+rand(3,12));ctx.lineTo(sx+rand(-12,12),GROUND-2);ctx.stroke();}ctx.globalAlpha=1;}
  ctx.restore();
 }
 

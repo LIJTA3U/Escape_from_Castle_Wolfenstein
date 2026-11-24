@@ -28,9 +28,10 @@ test('legacy robot slots are now stationary turret archetypes with scaled collis
   for (const enemy of [light, heavy]) {
     const zones = getEnemyHitboxes(enemy);
     assert.ok(zones.body && zones.head);
-    const optic = { x: enemy.x + enemy.w * 0.5 - 3,
-      y: enemy.y - (enemy.type === 6 ? 66 : 59) - 3, w: 6, h: 6 };
-    assert.equal(classifyEnemyHit(optic, enemy), 'head', 'optic core must match the critical hitbox');
+    const heavy = enemy.type === 6, offset = heavy ? 49 : 31;
+    const sensor = { x: enemy.x + enemy.w * 0.5 - 3,
+      y: enemy.y - (heavy ? 58 : 51) - offset - 3, w: 6, h: 6 };
+    assert.equal(classifyEnemyHit(sensor, enemy), 'head', 'small sensor above the gun must match the critical hitbox');
   }
 });
 

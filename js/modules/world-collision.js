@@ -44,7 +44,12 @@ export function createWorldCollisionSystem({ game, ground = 590, pointBlockedByC
             && y >= (building.floorYs?.[door.floor] ?? ground - BUILDING_FLOOR_SPACING * door.floor) - (door.height ?? BUILDING_DOOR_HEIGHT)
             && y <= (building.floorYs?.[door.floor] ?? ground - BUILDING_FLOOR_SPACING * door.floor) + 5
             && Math.abs(x - (building.x + door.x)) <= (door.width ?? BUILDING_DOOR_WIDTH) + 18);
-          if (!inOpenOuterDoor) return true;
+          const inBrokenExteriorWindow = (building.brokenExteriorWindows || []).some(opening => {
+            const openingX = building.x + (Number(opening.localX) || 0);
+            return x + halfWidth >= openingX && x - halfWidth <= openingX + opening.w
+              && y + halfHeight >= opening.y && y - halfHeight <= opening.y + opening.h;
+          });
+          if (!inOpenOuterDoor && !inBrokenExteriorWindow) return true;
         }
       }
       if (upper != null) {
@@ -85,9 +90,10 @@ export function createWorldCollisionSystem({ game, ground = 590, pointBlockedByC
           && right >= c.x && left <= c.x + c.w && bottom >= ground - c.h && top <= ground) || null };
       }
       const obstacle = game.obstacles.find(o => {
-        if (o === excludeObstacle || ignored.has(o) || o.dead || ['bypass_route', 'bonus_platform', 'gothic_step', 'vertical_platform', 'fortress_lift', 'clockwork_lift'].includes(o.type)) return false;
+        if (o === excludeObstacle || ignored.has(o) || o.dead || ['bypass_route', 'bonus_platform', 'gothic_step', 'vertical_platform', 'fortress_lift', 'clockwork_lift', 'secret_exit'].includes(o.type)) return false;
         const bounds = o.type === 'overhang' ? { x: o.x, y: ground - 148, w: o.w, h: 54 }
-          : { x: o.x, y: ground - o.h, w: o.w, h: o.h };
+          : o.type === 'exterior_window' ? { x: o.x, y: o.y, w: o.w, h: o.h }
+            : { x: o.x, y: ground - o.h, w: o.w, h: o.h };
         return right >= bounds.x && left <= bounds.x + bounds.w && bottom >= bounds.y && top <= bounds.y + bounds.h;
       });
       if (obstacle) return { x, y, kind: 'obstacle', object: obstacle };
@@ -97,8 +103,8 @@ export function createWorldCollisionSystem({ game, ground = 590, pointBlockedByC
     return null;
   }
 
-  const segmentBlockedByWorld = (x1, y1, x2, y2, floorY, excludeObstacle = null) =>
-    !!traceWorldImpact(x1, y1, x2, y2, floorY, 0, 0, excludeObstacle);
+  const segmentBlockedByWorld = (x1, y1, x2, y2, floorY, excludeObstacle = null, ignoredObjects = null, halfWidth = 0, halfHeight = 0) =>
+    !!traceWorldImpact(x1, y1, x2, y2, floorY, halfWidth, halfHeight, excludeObstacle, ignoredObjects);
 
   return Object.freeze({ pointBlockedByClosedDoor, segmentBlockedByClosedDoor,
     pointBlockedByBuildingGeometry, traceWorldImpact, segmentBlockedByWorld });
