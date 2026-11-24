@@ -1,4 +1,4 @@
-import { BUILDING_FLOOR_SPACING } from './building-geometry.js';
+import { getPlayerLogicalFloorY } from './player-floor-utils.js';
 /** Player detection and last-known-position acquisition for every enemy archetype. */
 const INVESTIGATORS = new Set([0, 1, 2, 8, 12]);
 
@@ -53,7 +53,7 @@ export function scanSearchlights({
     if (obstacle.type !== 'searchlight' || obstacle.dead) continue;
     const pose = getPose(obstacle, clock, ground);
     const target = getPlayerTarget();
-    const playerFloor = game.player.climbTargetY != null || game.player.stairBuildingId ? game.player.y : ground - Math.max(0, Number(game.player.floorIndex) || 0) * BUILDING_FLOOR_SPACING;
+    const playerFloor = getPlayerLogicalFloorY(game.player, ground);
     const inBeam = pointInSearchlight(target, pose, range, Math.PI / 2)
       && !isWorldBlocked(pose.x, pose.y, target.x, target.y, playerFloor, obstacle);
     if (!inBeam) continue;
@@ -62,7 +62,7 @@ export function scanSearchlights({
     obstacle.detectCooldown = 0.65;
     obstacle.lastDetection = { x: target.x, y: target.y, time: clock };
     for (const enemy of game.enemies) {
-      if (enemy.dead || Math.abs((enemy.floorY ?? ground) - game.player.y) > 90) continue;
+      if (enemy.dead || Math.abs((enemy.floorY ?? ground) - playerFloor) > 90) continue;
       enemy.alerted = true;
       enemy.facingPlayer = true;
       enemy.investigateX = target.x;

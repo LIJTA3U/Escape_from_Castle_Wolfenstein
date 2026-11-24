@@ -9,6 +9,8 @@ export function createGameLoop({
   requestFrame = callback => requestAnimationFrame(callback),
   cancelFrame = id => cancelAnimationFrame(id),
   now = () => performance.now(),
+  onFrameTiming = null,
+  shouldMeasureFrameTiming = () => true,
   documentRef = typeof document === 'undefined' ? null : document
 } = {}) {
   if (typeof update !== 'function' || typeof render !== 'function') {
@@ -29,15 +31,20 @@ export function createGameLoop({
   const resetClock = () => { previousTime = null; accumulator = 0; };
   const tick = timestamp => {
     if (!running || suspended) return;
+    const timingEnabled = typeof onFrameTiming === 'function' && shouldMeasureFrameTiming() === true;
+    const frameStart = timingEnabled ? now() : 0;
     const current = Number.isFinite(timestamp) ? timestamp : now();
     const rawDelta = previousTime === null ? 0 : Math.max(0, (current - previousTime) / 1000);
     previousTime = current;
     accumulator += Math.min(rawDelta, maxFrameDelta);
 
+    let updateDurationMs = 0;
+    let steps = 0;
     if (shouldUpdate()) {
-      let steps = 0;
       while (accumulator >= step && steps < maxSubSteps) {
+        const updateStart = timingEnabled ? now() : 0;
         update(step);
+        if (timingEnabled) updateDurationMs += Math.max(0, now() - updateStart);
         accumulator -= step;
         steps += 1;
         simulatedTime += step;
@@ -48,7 +55,13 @@ export function createGameLoop({
       accumulator = 0;
     }
 
+    const renderStart = timingEnabled ? now() : 0;
     render({ alpha: Math.max(0, Math.min(1, accumulator / step)), delta: Math.min(rawDelta, maxFrameDelta) });
+    if (timingEnabled) {
+      const end = now();
+      onFrameTiming({ updateMs: updateDurationMs, renderMs: Math.max(0, end - renderStart),
+        frameMs: Math.max(0, end - frameStart), steps, frameCount: frameCount + 1 });
+    }
     frameCount += 1;
     frameId = requestFrame(tick);
   };

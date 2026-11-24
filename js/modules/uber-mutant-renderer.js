@@ -1,5 +1,5 @@
 export function drawUberMutantSprite(ctx,e,gameClock){
- // Jaguar Wolfenstein 3D-inspired pixel silhouette: hulking brown mutant, pale square face,
+ // Spear of Destiny (MS-DOS) Ubermutant-inspired silhouette: hulking brown mutant, pale square face,
  // four cleaver arms and a six-port chest chaingun. Animation cycles between stance and gait.
  const x=e.x,y=e.y,p=e.runPhase||0,step=Math.sin(p*3.1)*5,arm=e.uberRage?Math.sin(gameClock*17)*8:Math.sin(p*2)*3;
  ctx.save();ctx.imageSmoothingEnabled=false;
@@ -88,20 +88,21 @@ ctx.fill();
  ctx.fillStyle='#182326';ctx.beginPath();ctx.arc(x+56,y-97,23,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#a7b5ad';ctx.lineWidth=3;ctx.stroke();ctx.fillStyle='#176b68';ctx.beginPath();ctx.arc(x+56,y-97,17,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#79d2c1';ctx.lineWidth=2;ctx.stroke();
  for(let i=0;i<6;i++){const a=i*Math.PI/3+gameClock*2.2;ctx.fillStyle='#0d1719';ctx.beginPath();ctx.arc(x+56+Math.cos(a)*10,y-97+Math.sin(a)*10,4,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#c0c9bd';ctx.lineWidth=1;ctx.stroke();}
  ctx.fillStyle='#20282b';ctx.fillRect(x+46,y-73,20,16);ctx.fillStyle='#9aa9a1';ctx.fillRect(x+50,y-70,12,3);
- // Classic Wolfenstein 3D Ubermutant head: oversized pale square face and a clearly visible swept-back black coiffure.
- // The hairstyle projects above and behind the skull so it remains legible at normal gameplay scale.
+ // DOS-style Ubermutant head: pale square skin, cyan eyes, heavy angry brows and a wide open snarl.
+ // Keep the face deliberately hard-edged, like the original low-resolution sprite.
  ctx.fillStyle='#101314';ctx.beginPath();ctx.moveTo(x+29,y-180);ctx.lineTo(x+31,y-199);ctx.lineTo(x+43,y-207);ctx.lineTo(x+57,y-204);ctx.lineTo(x+70,y-211);ctx.lineTo(x+83,y-203);ctx.lineTo(x+89,y-190);ctx.lineTo(x+84,y-175);ctx.lineTo(x+34,y-175);ctx.closePath();ctx.fill();
  ctx.fillStyle='#242522';ctx.beginPath();ctx.moveTo(x+34,y-193);ctx.lineTo(x+44,y-208);ctx.lineTo(x+57,y-205);ctx.lineTo(x+68,y-213);ctx.lineTo(x+82,y-205);ctx.lineTo(x+86,y-193);ctx.lineTo(x+74,y-198);ctx.lineTo(x+61,y-194);ctx.lineTo(x+47,y-197);ctx.closePath();ctx.fill();
  ctx.fillStyle='#49443a';ctx.beginPath();ctx.moveTo(x+40,y-199);ctx.quadraticCurveTo(x+54,y-211,x+69,y-205);ctx.quadraticCurveTo(x+80,y-210,x+83,y-201);ctx.strokeStyle='#49443a';ctx.lineWidth=3;ctx.stroke();
  ctx.strokeStyle='#77705f';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(x+42,y-199);ctx.quadraticCurveTo(x+53,y-205,x+67,y-201);ctx.moveTo(x+51,y-195);ctx.quadraticCurveTo(x+67,y-202,x+80,y-197);ctx.stroke();
- // Square skull, blocky ears and broad jawline.
- ctx.fillStyle='#8f846e';ctx.fillRect(x+29,y-181,59,44);ctx.fillStyle='#c3b69d';ctx.fillRect(x+33,y-183,51,43);ctx.fillStyle='#d8ceb8';ctx.fillRect(x+38,y-180,42,36);ctx.fillRect(x+42,y-146,34,5);
- ctx.fillStyle='#897e69';ctx.fillRect(x+29,y-173,7,24);ctx.fillRect(x+82,y-174,7,24);ctx.fillStyle='#a99d83';ctx.fillRect(x+35,y-144,48,5);
- // Heavy brow ridge and shadowed eyes, deliberately human rather than glowing or monstrous.
- ctx.fillStyle='#342b24';ctx.beginPath();ctx.moveTo(x+37,y-169);ctx.lineTo(x+55,y-174);ctx.lineTo(x+57,y-168);ctx.lineTo(x+39,y-165);ctx.closePath();ctx.fill();ctx.beginPath();ctx.moveTo(x+62,y-174);ctx.lineTo(x+80,y-169);ctx.lineTo(x+78,y-165);ctx.lineTo(x+61,y-168);ctx.closePath();ctx.fill();
- ctx.fillStyle='#f0e0c4';ctx.fillRect(x+42,y-166,11,4);ctx.fillRect(x+65,y-166,11,4);ctx.fillStyle='#252522';ctx.fillRect(x+47,y-166,4,5);ctx.fillRect(x+68,y-166,4,5);ctx.fillStyle='#796d5b';ctx.fillRect(x+42,y-161,12,3);ctx.fillRect(x+65,y-161,12,3);
- // Wide bridge, squared nose and compressed mouth beneath the brow.
- ctx.fillStyle='#a99c83';ctx.fillRect(x+55,y-163,10,14);ctx.fillStyle='#d0c1a5';ctx.fillRect(x+57,y-163,5,10);ctx.fillStyle='#8d806a';ctx.fillRect(x+52,y-151,16,4);ctx.fillStyle='#3d3028';ctx.fillRect(x+47,y-146,28,3);ctx.fillStyle='#e4d5bb';ctx.fillRect(x+52,y-145,18,2);ctx.fillStyle='#796b58';ctx.fillRect(x+55,y-139,13,2);
+ // Pale, almost ivory-grey skin with cool shadow planes and a square jaw.
+ ctx.fillStyle='#68777b';ctx.fillRect(x+29,y-181,59,44);ctx.fillStyle='#c2c9c6';ctx.fillRect(x+33,y-183,51,43);ctx.fillStyle='#e0e2dc';ctx.fillRect(x+38,y-180,42,36);ctx.fillRect(x+42,y-146,34,5);
+ ctx.fillStyle='#8b9798';ctx.fillRect(x+29,y-173,7,24);ctx.fillRect(x+82,y-174,7,24);ctx.fillStyle='#aeb8b5';ctx.fillRect(x+35,y-144,48,5);
+ // The brows slope down toward the nose: this gives him the unmistakable hostile scowl.
+ ctx.fillStyle='#25282a';ctx.beginPath();ctx.moveTo(x+37,y-177);ctx.lineTo(x+56,y-170);ctx.lineTo(x+57,y-166);ctx.lineTo(x+39,y-171);ctx.closePath();ctx.fill();ctx.beginPath();ctx.moveTo(x+61,y-166);ctx.lineTo(x+62,y-170);ctx.lineTo(x+80,y-177);ctx.lineTo(x+78,y-171);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#d8f2ef';ctx.fillRect(x+42,y-168,12,6);ctx.fillRect(x+65,y-168,12,6);ctx.fillStyle='#35c6d5';ctx.fillRect(x+45,y-168,7,5);ctx.fillRect(x+67,y-168,7,5);ctx.fillStyle='#07171c';ctx.fillRect(x+49,y-168,3,5);ctx.fillRect(x+69,y-168,3,5);ctx.fillStyle='#58696a';ctx.fillRect(x+42,y-161,13,3);ctx.fillRect(x+65,y-161,13,3);
+ // Broad, squared nose and a large open mouth with a visible upper row of teeth.
+ ctx.fillStyle='#849193';ctx.fillRect(x+55,y-163,10,14);ctx.fillStyle='#e1e5df';ctx.fillRect(x+57,y-163,5,10);ctx.fillStyle='#626f70';ctx.fillRect(x+52,y-151,16,4);ctx.fillStyle='#172126';ctx.beginPath();ctx.moveTo(x+45,y-148);ctx.lineTo(x+77,y-149);ctx.lineTo(x+75,y-137);ctx.lineTo(x+50,y-136);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#f2f0df';ctx.fillRect(x+49,y-147,24,3);ctx.fillRect(x+52,y-144,3,3);ctx.fillRect(x+58,y-144,3,3);ctx.fillRect(x+64,y-144,3,3);ctx.fillRect(x+70,y-144,3,3);ctx.fillStyle='#8b3434';ctx.fillRect(x+54,y-139,17,2);ctx.fillStyle='#526164';ctx.fillRect(x+53,y-134,19,2);
  // Foreground side-swept quiff: a high black crest and a distinct fringe remain
  // visible even when the sprite is reduced to normal gameplay scale.
  ctx.fillStyle='#080b0d';ctx.beginPath();ctx.moveTo(x+30,y-181);ctx.lineTo(x+31,y-198);ctx.lineTo(x+42,y-213);ctx.lineTo(x+57,y-216);ctx.lineTo(x+67,y-210);ctx.lineTo(x+82,y-215);ctx.lineTo(x+94,y-200);ctx.lineTo(x+91,y-185);ctx.lineTo(x+78,y-190);ctx.lineTo(x+65,y-187);ctx.lineTo(x+53,y-191);ctx.lineTo(x+40,y-185);ctx.closePath();ctx.fill();

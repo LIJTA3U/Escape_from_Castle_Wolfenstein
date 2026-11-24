@@ -1,4 +1,5 @@
 import { chooseHunterMeleeVariant, chooseSnifferAttack, getSSRangedWindup, SS_ATTACK_WINDUP, SNIFFER_ATTACK_WINDUP } from './enemy-attack-system.js';
+import { isEnemyOnPlayerFloor } from './player-floor-utils.js';
 
 /** Runtime attack decisions and attack-state transitions for enemy archetypes. */
 export function createEnemyAttackRuntime({
@@ -10,6 +11,7 @@ export function createEnemyAttackRuntime({
   launchEnemyAttack,
   segmentBlockedByWorld,
   playerBox,
+  ground = 590,
   random = Math.random
 } = {}) {
   const required = { hurt, addParticles, tone, sweepTone, sfxTesla, launchEnemyAttack,
@@ -147,12 +149,12 @@ export function createEnemyAttackRuntime({
     else enemy.y = floorY + Math.sin(enemy.runPhase || 0) * 1.1;
   }
 
-  function updateHunter(enemy, { dt, player, hidden, damageCooldown, state }) {
+  function updateHunter(enemy, { dt, player, hidden, sameLevel, damageCooldown, state }) {
     if (!enemy || enemy.dead || enemy.type !== 4 || enemy.stun > 0 || hidden) return;
     const distance = Math.abs(enemy.x - player.x);
-    const sameLevel = Math.abs((enemy.floorY ?? 590) - player.y) < 66;
+    const onSameLevel = typeof sameLevel === 'boolean' ? sameLevel : isEnemyOnPlayerFloor(enemy, player, ground, 66);
     enemy.meleeAnim = Math.max(0, (enemy.meleeAnim || 0) - dt);
-    if (distance < 106 && sameLevel) {
+    if (distance < 106 && onSameLevel) {
       enemy.meleeCooldown = Math.max(0, (enemy.meleeCooldown || 0) - dt);
       if (enemy.meleeWindup > 0) {
         enemy.meleeWindup -= dt;
@@ -303,12 +305,12 @@ export function createEnemyAttackRuntime({
     if (enemy.dynamiteFusing) enemy.dynamiteFuse = Math.max(0, enemy.dynamiteFuse - dt);
   }
 
-  function updateLooper(enemy, { dt, player, hidden, damageCooldown, enemyBullets, state }) {
+  function updateLooper(enemy, { dt, player, hidden, sameLevel, damageCooldown, enemyBullets, state }) {
     if (enemy.type !== 9 || enemy.dead || enemy.stun > 0) return;
     enemy.leapCooldown -= dt;
     enemy.teslaCooldown -= dt;
     const gap = enemy.x - player.x;
-    const sameLevel = Math.abs((enemy.floorY ?? 590) - player.y) < 62;
+    const onSameLevel = typeof sameLevel === 'boolean' ? sameLevel : isEnemyOnPlayerFloor(enemy, player, ground, 62);
     if (enemy.charging) {
       enemy.chargeTimer -= dt;
       if (enemy.chargeTimer <= 0) {
@@ -319,12 +321,12 @@ export function createEnemyAttackRuntime({
         sfxTesla();
         addParticles(enemy.x + enemy.w * .5, enemy.y - 8, '#7ceaff', 16);
       }
-    } else if (!enemy.leaping && sameLevel && !hidden && gap > 56 && gap < 205 && enemy.teslaCooldown <= 0) {
+    } else if (!enemy.leaping && onSameLevel && !hidden && gap > 56 && gap < 205 && enemy.teslaCooldown <= 0) {
       enemy.charging = true; enemy.chargeTimer = .62; enemy.aim = .01;
       state.notice = 'ЛОПЕР ЗАРЯЖАЕТ ТЕСЛА-ДИСК';
     }
     if (enemy.charging) enemy.aim = Math.max(.01, 1 - enemy.chargeTimer / .62);
-    if (!enemy.charging && !enemy.leaping && sameLevel && !hidden && gap > 205 && gap < 390 && enemy.leapCooldown <= 0) {
+    if (!enemy.charging && !enemy.leaping && onSameLevel && !hidden && gap > 205 && gap < 390 && enemy.leapCooldown <= 0) {
       enemy.leaping = true; enemy.leapTime = 0; enemy.aim = 0; sfxTesla();
     }
     if (enemy.leaping) {
@@ -333,7 +335,7 @@ export function createEnemyAttackRuntime({
       enemy.x -= 205 * dt;
       enemy.y = (enemy.floorY ?? 590) - Math.sin(t * Math.PI) * 150;
       if (t >= 1) {
-        if (Math.abs(enemy.x - player.x) < 112 && sameLevel && !hidden && damageCooldown <= 0) {
+        if (Math.abs(enemy.x - player.x) < 112 && onSameLevel && !hidden && damageCooldown <= 0) {
           hurt(); addParticles(player.x + 20, player.y - 20, '#a7f0ee', 12);
         } else if (Math.abs(enemy.x - player.x) < 145) {
           state.meleeCooldown = Math.max(state.meleeCooldown, .2);

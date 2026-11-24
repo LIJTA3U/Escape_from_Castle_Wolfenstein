@@ -1,6 +1,7 @@
 /** Room-aware patrol, investigation, doors and inter-floor enemy navigation. */
 const INVESTIGATORS = new Set([0, 1, 2, 8, 12]);
 const DOG_ATTACK_STATES = new Set(['windup', 'leap', 'latched', 'recover']);
+const BUILDING_GRAPH_CACHE = new WeakMap();
 
 export function advanceEnemyInvestigation(enemy, { dt, sameLevel, visible, playerX }) {
   if (!(enemy.investigateTimer > 0)) return;
@@ -56,8 +57,12 @@ function nearestRoomIndex(rooms, x) {
 function nodeId(floor, roomIndex) { return `${floor}:${roomIndex}`; }
 
 /** Build a tiny deterministic graph from blueprint rooms, doorways and the stair run. */
-export function createBuildingNavigationGraph(building) {
+export function createBuildingNavigationGraph(building, { rebuild = false } = {}) {
   if (!building || !Array.isArray(building.rooms)) return { nodes: [], edges: new Map() };
+  if (!rebuild) {
+    const cached = BUILDING_GRAPH_CACHE.get(building);
+    if (cached) return cached;
+  }
   const nodes = building.rooms.map((room, index) => ({
     id: nodeId(room.floor, index), roomIndex: index, floor: room.floor, room
   }));
@@ -118,7 +123,15 @@ export function createBuildingNavigationGraph(building) {
         fromFloor: link.fromFloor, toFloor: link.toFloor });
     }
   }
-  return { nodes, edges };
+  const graph = { nodes, edges };
+  BUILDING_GRAPH_CACHE.set(building, graph);
+  return graph;
+}
+
+/** Call after structural edits to rooms, doors or stair links; door.open is live. */
+export function invalidateBuildingNavigationGraph(building) {
+  if (building && typeof building === 'object') return BUILDING_GRAPH_CACHE.delete(building);
+  return false;
 }
 
 function findPath(graph, startId, goalId) {

@@ -11,11 +11,11 @@ export function createEnemyAISystem({ enemyTypes, ground = 590, hiddenBy } = {})
     throw new TypeError('Enemy AI requires enemy definitions and a concealment resolver');
   }
 
-  function update(enemy, { dt, player, playerBox, buildings } = {}) {
+  function update(enemy, { dt, player, playerBox, buildings, hidden: hiddenOverride } = {}) {
     if (!enemy || !player || !playerBox || !Array.isArray(buildings) || !Number.isFinite(dt) || dt < 0) {
       throw new TypeError('Enemy AI update requires enemy, player, player box, buildings and dt');
     }
-    const hidden = !!hiddenBy(enemy, playerBox);
+    const hidden = typeof hiddenOverride === 'boolean' ? hiddenOverride : !!hiddenBy(enemy, playerBox);
     const range = enemyTypes[enemy.type]?.range || 760;
     const targeting = getEnemyTargeting(enemy, playerBox, player, ground, hidden, range);
     const awareness = evaluateEnemyAwareness(enemy, {

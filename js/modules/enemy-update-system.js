@@ -5,6 +5,7 @@ import { updateShieldFacing } from './shield-soldier.js';
 import { isPlayerInsideEnemyBuilding, updateEnemyOffscreenLifecycle } from './enemy-lifecycle.js';
 import { findPlayerCover, isCoveredFromEnemy } from './cover-system.js';
 import { assignSSSquadRoles, getSSFlankTargetX } from './ss-squad-system.js';
+import { getPlayerLogicalFloorY, isEnemyOnPlayerFloor } from './player-floor-utils.js';
 
 /** Per-enemy simulation coordinator; decisions and attack rules live in dedicated systems. */
 export function createEnemyUpdateSystem({
@@ -56,11 +57,17 @@ export function createEnemyUpdateSystem({
     const visualFx = game.visualFx;
     const state = { meleeCooldown: game.meleeCooldown, notice: game.notice };
     const damageCooldown = game.damageCooldown;
-    const hiddenByEnemy = enemy => hiddenBy(enemy, pb);
-    dogPerceptionSystem?.update(dt, player, { scroll, floorY: player.climbTargetY != null || player.stairBuildingId || (player.floorIndex || 0) > 0 ? player.y : ground });
+    const hiddenCache = new Map();
+    const hiddenByEnemy = enemy => {
+      if (!hiddenCache.has(enemy)) hiddenCache.set(enemy, !!hiddenBy(enemy, pb));
+      return hiddenCache.get(enemy);
+    };
+    const playerFloorY = getPlayerLogicalFloorY(player, ground);
+    dogPerceptionSystem?.update(dt, player, { scroll, floorY: playerFloorY });
     const ssRoles = assignSSSquadRoles(enemies);
     const dogRoles = dogPackSystem.coordinate(enemies, player, {
-      canSee: enemy => Math.abs((enemy.floorY ?? ground) - player.y) < 72 &&
+      ground,
+      canSee: enemy => isEnemyOnPlayerFloor(enemy, player, ground, 72) &&
         Math.abs((enemy.x + enemy.w * 0.5) - (player.x + player.w * 0.5)) < DOG_AI_CONFIG.sightRange &&
         !hiddenByEnemy(enemy)
     });
@@ -104,12 +111,14 @@ export function createEnemyUpdateSystem({
       }
 
       advanceEnemyStatus(enemy, dt);
+      // Enemy has been scrolled/moved for this tick; refresh any pack prepass concealment.
+      hiddenCache.delete(enemy);
       let ai = null;
       if (enemy.type === 7) {
         clampToBuilding(enemy, buildings, ground);
         const dogMovementStartX = enemy.x;
         const dogMovementFloor = enemy.floorY ?? ground;
-        ai = aiSystem.update(enemy, { dt, player, playerBox: pb, buildings });
+        ai = aiSystem.update(enemy, { dt, player, playerBox: pb, buildings, hidden: hiddenByEnemy(enemy) });
         const visibleToDog = ai.sameLevel && !ai.hidden && Math.abs(ai.dx) < DOG_AI_CONFIG.sightRange;
         const scrollDelta = enemy.buildingId ? scroll : (enemy.stun <= 0 ? scroll * .82 : 0);
         const dogRoom = enemy.buildingId
@@ -147,21 +156,25 @@ export function createEnemyUpdateSystem({
         }
       }
       const hiddenBeforeDecision = hiddenByEnemy(enemy);
+      if (!ai && (enemy.type === 4 || enemy.type === 9 || enemy.type === 13)) {
+        // These archetypes need floor-aware targeting before their bespoke attack
+        // runtime. Reuse this decision below rather than calculating AI twice.
+        ai = aiSystem.update(enemy, { dt, player, playerBox: pb, buildings, hidden: hiddenBeforeDecision });
+      }
       if (enemy.type === 4) {
         attackRuntime.updateHunter(enemy, {
-          dt, player, hidden: hiddenBeforeDecision, damageCooldown, state
+          dt, player, hidden: ai.hidden, sameLevel: ai.sameLevel, damageCooldown, state
         });
       }
       if (enemy.type === 13) {
-        const snifferAI = aiSystem.update(enemy, { dt, player, playerBox: pb, buildings });
         attackRuntime.updateSniffer(enemy, {
-          dt, player, hidden: hiddenBeforeDecision || snifferAI.hidden, sameLevel: snifferAI.sameLevel,
+          dt, player, hidden: hiddenBeforeDecision || ai.hidden, sameLevel: ai.sameLevel,
           damageCooldown, state, visualFx
         });
       }
       if (enemy.type === 9) {
         attackRuntime.updateLooper(enemy, {
-          dt, player, hidden: hiddenBeforeDecision, damageCooldown, enemyBullets, state
+          dt, player, hidden: ai.hidden, sameLevel: ai.sameLevel, damageCooldown, enemyBullets, state
         });
       }
 
@@ -198,6 +211,7 @@ export function createEnemyUpdateSystem({
         playDoorSound: () => game.playDoorSound?.()
       });
       clampToBuilding(enemy, buildings, ground);
+      hiddenCache.delete(enemy);
 
       if (enemy.type === 12) updateShieldFacing(enemy, pb.x + pb.w * 0.5, dt);
       if (enemy.type === 5 || enemy.type === 6) {
