@@ -1,3 +1,5 @@
+import { interpolateStairFlight } from './stair-geometry.js';
+
 /** Pure player traversal helpers. No DOM, canvas, or game-global dependencies. */
 export function createStairTravel(player, building, groundY, duration = 1.05, screenWidth = 1280, margin = 16, direction = 0) {
   if (!player || !building || !Number.isFinite(groundY)) return null;
@@ -14,7 +16,6 @@ export function createStairTravel(player, building, groundY, duration = 1.05, sc
   const from = floorYs[fromFloor];
   const to = floorYs[toFloor];
   const maxX = Math.max(margin, (Number(screenWidth) || 1280) - (Number(player.w) || 0) - margin);
-  const clampX = value => Math.max(margin, Math.min(maxX, value));
   const link = (building.stairLinks || []).find(item =>
     (item.fromFloor === fromFloor && item.toFloor === toFloor) ||
     (item.fromFloor === toFloor && item.toFloor === fromFloor));
@@ -23,12 +24,18 @@ export function createStairTravel(player, building, groundY, duration = 1.05, sc
     fromLocalX = link.fromFloor === fromFloor ? link.fromX : link.toX;
     toLocalX = link.fromFloor === toFloor ? link.fromX : link.toX;
   } else {
-    fromLocalX = fromFloor === 0 ? building.stairStart : building.stairEnd;
-    toLocalX = toFloor > fromFloor ? building.stairEnd : building.stairStart;
+    fromLocalX = fromFloor < toFloor ? building.stairStart : building.stairEnd;
+    toLocalX = fromFloor < toFloor ? building.stairEnd : building.stairStart;
   }
-  const fromX = clampX(Number.isFinite(player.x) ? player.x : building.x + fromLocalX);
-  const toX = clampX(Number.isFinite(building.x) && Number.isFinite(toLocalX)
-    ? building.x + toLocalX - (Number(player.w) || 0) * .5 : fromX);
+  const halfWidth = (Number(player.w) || 0) * .5;
+  const fromX = Number.isFinite(building.x) && Number.isFinite(fromLocalX)
+    ? building.x + fromLocalX - halfWidth : Number(player.x) || margin;
+  const toX = Number.isFinite(building.x) && Number.isFinite(toLocalX)
+    ? building.x + toLocalX - halfWidth : fromX;
+  // Do not clamp a stair route onto the screen: that changes its geometry and
+  // can pull the player off the visible treads. Refuse the transition instead.
+  if (![fromX, toX].every(Number.isFinite) || fromX < margin || toX < margin ||
+      fromX > maxX || toX > maxX) return null;
   return {
     buildingId: building.id, from, to, fromX, toX, fromFloor, toFloor,
     time: 0, duration: Math.max(0.1, Number(duration) || 1.05)
@@ -42,6 +49,8 @@ export function advanceStairTraversal(player, building, dt = 0, groundY = 590, s
     player.stairBuildingId = null;
     player.stairTravel = null;
     player.stairProgress = 0;
+    const maxX = Math.max(margin, (Number(screenWidth) || 1280) - (Number(player.w) || 0) - margin);
+    player.x = Math.max(margin, Math.min(maxX, Number(player.x) || margin));
     player.y = groundY;
     player.floorIndex = 0;
     player.onGround = true;
@@ -58,15 +67,11 @@ export function advanceStairTraversal(player, building, dt = 0, groundY = 590, s
 
   travel.time = Math.max(0, Number(travel.time) || 0) + Math.max(0, Number(dt) || 0);
   const progress = Math.max(0, Math.min(1, travel.time / travel.duration));
-  const eased = progress * progress * (3 - 2 * progress);
-  const nextY = travel.from + (travel.to - travel.from) * eased;
+  const point = interpolateStairFlight(travel.fromX, travel.toX, travel.from, travel.to, progress);
   const maxX = Math.max(margin, (Number(screenWidth) || 1280) - (Number(player.w) || 0) - margin);
-  const clampX = value => Math.max(margin, Math.min(maxX, value));
-  const nextX = Number.isFinite(travel.fromX) && Number.isFinite(travel.toX)
-    ? clampX(travel.fromX + (travel.toX - travel.fromX) * eased)
-    : clampX(Number(player.x) || margin);
-  player.y = Number.isFinite(nextY) ? Math.max(0, Math.min(groundY, nextY)) : groundY;
-  if (Number.isFinite(nextX)) player.x = clampX(nextX);
+  const nextX = Number.isFinite(point.x) ? Math.max(margin, Math.min(maxX, point.x)) : margin;
+  player.y = Number.isFinite(point.y) ? Math.max(0, Math.min(groundY, point.y)) : groundY;
+  player.x = nextX;
   player.floorIndex = progress < 0.5 ? travel.fromFloor : travel.toFloor;
   player.stairProgress = progress;
   player.onGround = true;

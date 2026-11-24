@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { classifyEnemyHit, getEnemyHitboxes } from '../js/modules/combat-hitboxes.js';
-import { createStairTravel, advanceStairTraversal, advanceLadderTraversal } from '../js/modules/player-controller.js';
+import { createStairTravel, advanceLadderTraversal } from '../js/modules/player-controller.js';
 import { createBuildingUpdateSystem } from '../js/modules/building-update-system.js';
 import { isPlayerInsideEnemyBuilding, updateEnemyOffscreenLifecycle } from '../js/modules/enemy-lifecycle.js';
 import { getObstacleDimensions } from '../js/modules/world-generation.js';
@@ -40,16 +40,12 @@ test('light and heavy turret critical hitboxes follow the moving optic through a
   }
 });
 
-test('stairs and ladders keep the player within horizontal screen bounds', () => {
-  const player = { x: 880, y: 480, w: 44, h: 80, floorIndex: 1, onGround: true, vy: 0 };
-  const building = { id: 9, x: 850, stairStart: 330, stairEnd: 420, floorYs: [GROUND, 480] };
+test('stair traversal refuses off-screen geometry and ladder movement stays inside viewport', () => {
+  const player = { x: 560, y: 480, w: 44, h: 80, floorIndex: 1, onGround: true, vy: 0 };
+  const building = { id: 9, x: 400, stairStart: 330, stairEnd: 420, floorYs: [GROUND, 480] };
   const travel = createStairTravel(player, building, GROUND, 1.05, 640, 12);
-  assert.ok(travel.fromX <= 584 && travel.fromX >= 12);
-  assert.ok(travel.toX <= 584 && travel.toX >= 12);
-  player.stairBuildingId = 9;
-  player.stairTravel = travel;
-  for (let i = 0; i < 80; i++) advanceStairTraversal(player, building, .025, GROUND, 640, 12);
-  assert.ok(player.x >= 12 && player.x + player.w <= 628);
+  assert.equal(travel, null, 'a route whose landing is outside the viewport must not be clamped onto fake geometry');
+  assert.ok(player.x >= 12 && player.x + player.w <= 628, 'the player remains at the visible position');
 
   const ladderPlayer = { x: 900, w: 44, y: 470, floorIndex: 1, climbTargetY: GROUND,
     climbStartY: 470, climbBuildingId: 9, onGround: false, vy: 0 };

@@ -35,9 +35,11 @@ export function getInteriorWindowAnchors(building) {
           Math.abs(door.x - center) < (door.width ?? BUILDING_DOOR_WIDTH) * 0.5 + 47);
         const nearLadder = Math.abs((building.ladderOffset ?? -1000) - center) < 69;
         const nearChest = (building.chestSlots || []).some(chest => chest.floor === floor && Math.abs(chest.x - center) < 66);
-        const stairCenter = (building.stairStart + building.stairEnd) * 0.5;
         const links = building.stairLinks || [{ fromFloor: 0, toFloor: 1, fromX: (building.stairStart + building.stairEnd) * .5, toX: building.stairEnd }];
-        const nearStairs = links.some(link => (floor === link.fromFloor && Math.abs(center - link.fromX) < 108) || (floor === link.toFloor && Math.abs(center - link.toX) < 78));
+        // Use the centre of each authored flight as the layout keep-out anchor;
+        // the full endpoints remain authoritative for movement and rendering.
+        const layoutLinks = links.map(link => ({ ...link, fromX: (link.fromX + link.toX) * .5 }));
+        const nearStairs = layoutLinks.some(link => (floor === link.fromFloor && Math.abs(center - link.fromX) < 108) || (floor === link.toFloor && Math.abs(center - link.toX) < 78));
         const nearStairLanding = links.some(link => floor === link.toFloor && Math.abs(link.toX - center) < 76);
         if (nearDoor || nearLadder || nearChest || nearStairs || nearStairLanding ||
             center - 29 < room.x0 + 5 || center + 29 > room.x1 - 5) continue;
@@ -125,7 +127,10 @@ export function createInteriorLayout(building) {
 
   for (const door of building.doors || []) reserve(door.floor, door.x, (door.width ?? BUILDING_DOOR_WIDTH) * 0.5 + 18, 'door');
   const links = building.stairLinks || [{ fromFloor: 0, toFloor: 1, fromX: (building.stairStart + building.stairEnd) * .5, toX: building.stairEnd }];
-  for (const link of links) { reserve(link.fromFloor, link.fromX, 72, 'stairs'); reserve(link.toFloor, link.toX, 40, 'stair-landing'); }
+  for (const link of links) {
+    reserve(link.fromFloor, (link.fromX + link.toX) * .5, 72, 'stairs');
+    reserve(link.toFloor, link.toX, 40, 'stair-landing');
+  }
   for (const floor of floors) reserve(floor, building.ladderOffset, 34, 'ladder');
   for (const chest of building.chestSlots || []) reserve(chest.floor, chest.x, 31, 'chest');
 
@@ -193,7 +198,10 @@ export function validateInteriorLayout(building, layout = building?.interiorLayo
     reserve(0, building.w - 126, 29, 'fixed-window');
   } else {
     const links = building.stairLinks || [{ fromFloor: 0, toFloor: 1, fromX: (building.stairStart + building.stairEnd) * .5, toX: building.stairEnd }];
-    for (const link of links) { reserve(link.fromFloor, link.fromX, 72, 'stairs'); reserve(link.toFloor, link.toX, 40, 'stair-landing'); }
+    for (const link of links) {
+      reserve(link.fromFloor, (link.fromX + link.toX) * .5, 72, 'stairs');
+      reserve(link.toFloor, link.toX, 40, 'stair-landing');
+    }
     for (let floor = 0; floor < (building.floorYs?.length || 2); floor++) reserve(floor, building.ladderOffset, 34, 'ladder');
   }
 

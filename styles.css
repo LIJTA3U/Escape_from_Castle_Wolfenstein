@@ -150,7 +150,7 @@ canvas{display:block;width:100%;height:100%;image-rendering:auto;outline:none;to
 }
 
 
-/* Records and achievement archive — field dossier / leaderboard v4.17. */
+/* Records and achievement archive — field dossier / leaderboard v4.18. */
 .recordsPanel{width:min(980px,97%);max-height:min(96dvh,1040px);padding:clamp(20px,3.2vw,40px);border-color:#9a895e;background:radial-gradient(ellipse at 50% -20%,#35434a 0%,#17232b 48%,#0b1218 100%);}
 .recordsPanel .logo{font-family:Impact,'Arial Narrow',Consolas,sans-serif;font-size:clamp(30px,5vw,56px);letter-spacing:1.2px;text-transform:uppercase;color:#f0eee5;text-shadow:0 3px 0 #0008;}
 .recordsPanel .logo span{color:var(--gold);}

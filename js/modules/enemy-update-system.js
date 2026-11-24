@@ -1,3 +1,4 @@
+import { BUILDING_EDGE_MARGIN } from './building-geometry.js';
 import { advanceEnemyStatus } from './enemy-status-system.js';
 import { createDogAISystem, DOG_AI_CONFIG } from './dog-ai.js';
 import { createDogPackSystem } from './dog-pack-system.js';
@@ -376,7 +377,7 @@ export function clampEnemyToBuildingFloor(enemy, buildings, ground = 590) {
   if (!enemy.buildingId) return;
   const home = buildings.find(building => building.id === enemy.buildingId);
   if (!home) return;
-  const margin = 34;
+  const margin = BUILDING_EDGE_MARGIN;
   enemy.x = Math.max(home.x + margin, Math.min(home.x + home.w - enemy.w - margin, enemy.x));
   // Preserve all storeys, not just ground and first floor. During a stair run,
   // the actor switches its logical floor at the midpoint of the interpolation.
