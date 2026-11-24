@@ -359,10 +359,24 @@ export function createPlayerActions({
     const direction = actor.facing || 1;
     const handX = direction > 0 ? actor.x + actor.w + 5 : actor.x - 5;
     const handY = actor.y - (actor.crouch ? 31 : 52);
-    const floorY = getBuildingFloorY(ground, actor.floorIndex || 0);
+    const logicalFloorY = getBuildingFloorY(ground, actor.floorIndex || 0);
+    // When the player is standing on a raised platform, actor.y is the real
+    // contact surface. floorIndex is only a coarse storey label and can point
+    // at a building floor hundreds of pixels below the platform.
+    const platformTypes = new Set(['bonus_platform', 'gothic_step', 'vertical_platform',
+      'fortress_lift', 'clockwork_lift']);
+    const supportPlatform = actor.onGround && Array.isArray(game.obstacles)
+      ? game.obstacles.find(obstacle => !obstacle.dead && platformTypes.has(obstacle.type) &&
+        Number.isFinite(obstacle.platformY) && obstacle.id != null &&
+        actor.x + actor.w > obstacle.x + 8 && actor.x < obstacle.x + obstacle.w - 8 &&
+        Math.abs(actor.y - obstacle.platformY) <= 4)
+      : null;
+    const floorY = actor.onGround && Number.isFinite(actor.y) ? actor.y : logicalFloorY;
+    const supportPlatformId = supportPlatform?.id ?? actor.verticalPlatformId ?? null;
     game.enemyBullets.push({
       type: 'playergrenade', x: handX, y: handY, vx: direction * 9.2,
-      vy: -10.4, gravity: 0.34, r: 8, life: 2.15, fuse: 1.72, bounces: 0, floorY
+      vy: -10.4, gravity: 0.34, r: 8, life: 2.15, fuse: 1.72, bounces: 0,
+      floorY, fallbackFloorY: supportPlatform ? ground : logicalFloorY, supportPlatformId, touchedGround: false
     });
     setNotice('ГРАНАТА БРОШЕНА · ВЗРЫВ ЧЕРЕЗ 1,7 С');
     dogPerceptionSystem?.emitNoise({

@@ -357,6 +357,7 @@ export function createEnemyAttackRuntime({
     const visible = sameLevel && !hidden && gap < 760;
     if (enemy.lookDir == null) enemy.lookDir = dx > 0 ? -1 : 1;
     enemy.uberKnifeCooldown = Math.max(0, (enemy.uberKnifeCooldown || 0) - dt);
+    enemy.uberMeleeCooldown = Math.max(0, (enemy.uberMeleeCooldown || 0) - dt);
     enemy.runPhase = (enemy.runPhase || 0) + dt * 2.2;
     if (!enemy.uberRage && enemy.hp <= Math.max(5, enemy.maxHp * .28)) {
       enemy.uberRage = true; enemy.aim = 0; enemy.attackPending = false;
@@ -400,9 +401,55 @@ export function createEnemyAttackRuntime({
       enemy.aim = Math.max(0, enemy.aim - dt * .8);
     }
 
-    // The overhead cleaver attack has a wind-up, visible swing and a timed hit frame.
+    // Grounded dual-knife combo: raise both blades, cross-cut, then recover.
+    // It is separate from the anti-air overhead stab so the boss has a readable
+    // close-range attack even when Blazkowicz stays on the ground.
+    enemy.uberMeleeDuration = Math.max(.5, Number(enemy.uberMeleeDuration) || .76);
+    enemy.uberMeleeTimer = Math.max(0, (enemy.uberMeleeTimer || 0) - dt);
+    if (visible && player.onGround && gap < 154 && enemy.uberMeleeCooldown <= 0 &&
+        enemy.uberMeleeTimer <= 0 && enemy.uberOverheadTimer <= 0) {
+      enemy.lookDir = dx > 0 ? -1 : 1;
+      enemy.uberMeleeTimer = enemy.uberMeleeDuration;
+      enemy.uberMeleeHit = false;
+      enemy.uberMeleeCooldown = 1.42;
+      enemy.aim = 0;
+      enemy.attackPending = false;
+      visualFx.push({ kind: 'uberKnifeTell', x: enemy.x + enemy.w * .5, y: enemy.y - 132,
+        facing: enemy.lookDir, life: .24, max: .24 });
+      sweepTone(300, 170, .13, 'sawtooth', .035);
+      state.notice = 'УБЕРМУТАНТ ПОДНИМАЕТ ОБА НОЖА';
+    }
+    if (enemy.uberMeleeTimer > 0) {
+      enemy.aim = 0;
+      enemy.attackPending = false;
+      const progress = 1 - enemy.uberMeleeTimer / enemy.uberMeleeDuration;
+      if (!enemy.uberMeleeHit && progress >= .48) {
+        enemy.uberMeleeHit = true;
+        const currentPlayerBox = playerBox();
+        const playerCenterX = currentPlayerBox.x + currentPlayerBox.w * .5;
+        const mutantCenterX = enemy.x + enemy.w * .5;
+        const playerCenterY = currentPlayerBox.y + currentPlayerBox.h * .5;
+        const blocked = segmentBlockedByWorld(mutantCenterX, enemy.y - 96,
+          playerCenterX, playerCenterY, enemy.floorY ?? ground);
+        visualFx.push({ kind: 'uberKnifeCross', x: playerCenterX, y: player.y - 45,
+          facing: enemy.lookDir || 1, life: .3, max: .3 });
+        addParticles(playerCenterX, player.y - 45, '#c94a55', 12);
+        sweepTone(510, 105, .2, 'sawtooth', .052);
+        tone(84, .12, 'square', .035);
+        if (!isCurrentlyHidden() && !blocked && sameLevel && player.onGround &&
+            Math.abs(playerCenterX - mutantCenterX) < 158 && damageCooldown <= 0) {
+          hurt();
+          state.notice = 'УБЕРМУТАНТ РАССЁК ВАС ДВУМЯ НОЖАМИ';
+        } else {
+          state.notice = 'УБЕРМУТАНТ ПРОМАХНУЛСЯ НОЖАМИ';
+        }
+      }
+    }
+
+    // The overhead cleaver attack is reserved for airborne players.
     enemy.uberOverheadTimer = Math.max(0, (enemy.uberOverheadTimer || 0) - dt);
-    if (!hidden && !player.onGround && sameLevel && gap < 116 && enemy.uberKnifeCooldown <= 0 && enemy.uberOverheadTimer <= 0) {
+    if (!hidden && !player.onGround && sameLevel && gap < 116 && enemy.uberKnifeCooldown <= 0 &&
+        enemy.uberOverheadTimer <= 0 && enemy.uberMeleeTimer <= 0) {
       enemy.uberKnifeCooldown = 1.05;
       enemy.uberOverheadTimer = .46;
       enemy.uberOverheadHit = false;
