@@ -4,9 +4,9 @@ import { getCoverBounds, findPlayerCover, isCoveredFromEnemy } from './cover-sys
 export const FLANK_ELIGIBLE_TYPES = Object.freeze([0, 1, 2, 3, 12]);
 export const FLANK_MAX_VAULT_HEIGHT = 96;
 const APPROACH_SPEED = 92;
-const TAKEOFF_DURATION = 0.12;
-const VAULT_DURATION = 0.30;
-const LANDING_DURATION = 0.14;
+const TAKEOFF_DURATION = 0.18;
+const VAULT_DURATION = 0.42;
+const LANDING_DURATION = 0.18;
 const RECOVERY_SPEED = 240;
 const YIELD_TIMEOUT = 0.38;
 const MAX_ROUTE_ATTEMPTS = 2;
@@ -58,10 +58,16 @@ export function createEnemyFlankPlanner({ ground = 590, isWorldBlocked = () => f
   }
 
   function sampleVault(enemy, plan, progress, floorY, playerRect) {
-    const center = plan.sourceCenter + (plan.targetCenter - plan.sourceCenter) * progress;
-    // Keep the body above the cover for the full horizontal traversal. The
-    // take-off and landing phases happen outside the cover's horizontal bounds.
-    const lift = plan.jumpHeight * (0.965 + 0.035 * Math.sin(Math.PI * progress));
+    // Ease horizontal travel so the soldier accelerates into the jump and
+    // settles before landing, rather than gliding at a constant speed.
+    const travel = easing(progress);
+    const center = plan.sourceCenter + (plan.targetCenter - plan.sourceCenter) * travel;
+    // The baseline lift clears the cover at both edges. A modest extra arc at
+    // the midpoint gives the manoeuvre a readable jump apex instead of a flat
+    // hover, without changing the maximum height allowed by route selection.
+    const availableArc = Math.max(0, FLANK_MAX_VAULT_HEIGHT - plan.jumpHeight);
+    const arcHeight = Math.min(24, plan.jumpHeight * 0.4, availableArc);
+    const lift = plan.jumpHeight + arcHeight * Math.sin(Math.PI * progress);
     const feetY = floorY - lift;
     const box = bodyBox(enemy, center, feetY);
     const trace = bodyTrace(enemy, center, feetY);
@@ -116,7 +122,9 @@ export function createEnemyFlankPlanner({ ground = 590, isWorldBlocked = () => f
   }
 
   function chooseJumpHeight(enemy, bounds) {
-    const height = bounds.h + 10;
+    // Six pixels of foot clearance are enough for the collision margin. Keep
+    // the complete jump (including its apex) below the same 96 px route cap.
+    const height = bounds.h + 6;
     return height <= FLANK_MAX_VAULT_HEIGHT ? height : null;
   }
 

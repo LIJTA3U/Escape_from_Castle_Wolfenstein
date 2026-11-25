@@ -3,7 +3,6 @@ import { isMeleeTargetReachable } from './melee-targeting.js';
 import { getPlayerMuzzlePose, createPlayerProjectiles } from './player-combat.js';
 import { createEnemyAttackProjectiles } from './enemy-attack-system.js';
 import { findNextUnlockedWeapon, dropEmptyWeapon } from './weapon-inventory.js';
-<<<<<<< HEAD
 import { enemyTypes as DEFAULT_ENEMY_TYPES } from './game-config.js';
 
 /** Player combat and inventory commands. Dependencies are explicit; no game.js imports. */
@@ -20,12 +19,6 @@ export function getTeslaDamageMultiplier(enemy, definitions = DEFAULT_ENEMY_TYPE
 export function createPlayerActions({
   game,
   enemyTypes = DEFAULT_ENEMY_TYPES,
-=======
-
-/** Player combat and inventory commands. Dependencies are explicit; no game.js imports. */
-export function createPlayerActions({
-  game,
->>>>>>> b6a4d645ddea68c43903f47bf56d353654cf033e
   ground = 590,
   width = 1280,
   randomRange = (min, max) => min + Math.random() * (max - min),
@@ -41,10 +34,7 @@ export function createPlayerActions({
   dropEmptyWeapon: dropWeapon = dropEmptyWeapon,
   segmentBlockedByWorld = () => false,
   damageEnemy = () => {},
-<<<<<<< HEAD
   damageTeslaGenerator = () => false,
-=======
->>>>>>> b6a4d645ddea68c43903f47bf56d353654cf033e
   killEnemy = () => {},
   sfxLauncher = () => {},
   sfxPanzerLoad = () => {},
@@ -120,7 +110,6 @@ export function createPlayerActions({
         item.perp < 72 && !segmentBlockedByWorld(originX, originY, item.tx, item.ty, floor))
       .sort((a, b) => a.projection - b.projection);
 
-<<<<<<< HEAD
     const generatorCandidates = (game.obstacles || [])
       .filter(obstacle => obstacle.type === 'tesla_generator' && !obstacle.dead &&
         Math.abs((obstacle.floorY ?? ground) - floor) < 65)
@@ -147,8 +136,6 @@ export function createPlayerActions({
       return;
     }
 
-=======
->>>>>>> b6a4d645ddea68c43903f47bf56d353654cf033e
     const chain = [];
     if (candidates.length) chain.push(candidates[0]);
     while (chain.length < 3 && chain.length < candidates.length) {
@@ -178,12 +165,8 @@ export function createPlayerActions({
         tone(510, 0.075, 'square', 0.035);
         setNotice('ЭЛЕКТРИЧЕСТВО ОТСКОЧИЛО ОТ ЩИТА', 2);
       } else {
-<<<<<<< HEAD
         const baseDamage = index === 0 ? weapons[6].damage : 1.1;
         damageEnemy(enemy, baseDamage * getTeslaDamageMultiplier(enemy, enemyTypes), 'tesla');
-=======
-        damageEnemy(enemy, index === 0 ? weapons[6].damage : 1.1, 'tesla');
->>>>>>> b6a4d645ddea68c43903f47bf56d353654cf033e
         enemy.hit = 0.14;
         enemy.stun = Math.max(enemy.stun, enemy.type === 7 ? 1.35 : 0.85 - index * 0.08);
         addParticles(target.tx, target.ty, '#8deeff', 7);
@@ -242,15 +225,12 @@ export function createPlayerActions({
     const angle = getAimAngle();
     const muzzlePose = muzzlePoseFor(actor, angle, weaponIndex);
     const { pivotX, pivotY, originX, originY } = muzzlePose;
-<<<<<<< HEAD
     const soundFloor = actor.onGround && Number.isFinite(actor.y)
       ? actor.y : getBuildingFloorY(ground, actor.floorIndex || 0);
     const gunshotRadius = weaponIndex === 4 || weaponIndex === 5 ? 820
       : weaponIndex === 6 ? 680 : weaponIndex === 2 ? 620 : 520;
     dogPerceptionSystem?.emitNoise({ x: originX, y: originY, floorY: soundFloor,
       radius: gunshotRadius, kind: 'gunfire', life: 2.6 });
-=======
->>>>>>> b6a4d645ddea68c43903f47bf56d353654cf033e
     game.muzzleFlashes.push({ x: originX, y: originY, angle, weapon: weaponIndex, life: 0.13, max: 0.13 });
     if (![4, 5, 6].includes(weaponIndex) && game.visualFx.length < 90) {
       game.visualFx.push({

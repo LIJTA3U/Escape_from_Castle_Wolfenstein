@@ -7,10 +7,7 @@ import { isPlayerInsideEnemyBuilding, updateEnemyOffscreenLifecycle } from './en
 import { findPlayerCover, isCoveredFromEnemy } from './cover-system.js';
 import { assignSSSquadRoles, getSSFlankTargetX } from './ss-squad-system.js';
 import { getPlayerLogicalFloorY, isEnemyOnPlayerFloor } from './player-floor-utils.js';
-<<<<<<< HEAD
 import { createEnemyFlankPlanner } from './enemy-flank-planner.js';
-=======
->>>>>>> b6a4d645ddea68c43903f47bf56d353654cf033e
 
 /** Per-enemy simulation coordinator; decisions and attack rules live in dedicated systems. */
 export function createEnemyUpdateSystem({
@@ -166,7 +163,6 @@ export function createEnemyUpdateSystem({
         }
       }
       const hiddenBeforeDecision = hiddenByEnemy(enemy);
-<<<<<<< HEAD
       // Flanking is an optional ground-infantry overlay. Dogs, SS squad tactics,
       // building room routes and bespoke mutant movement remain owned by their
       // existing systems. The planner yields to normal AI as soon as cover clears.
@@ -175,8 +171,6 @@ export function createEnemyUpdateSystem({
         sameLevel: isEnemyOnPlayerFloor(enemy, player, ground, 72),
         worldSpeed: game.worldSpeed || 0
       });
-=======
->>>>>>> b6a4d645ddea68c43903f47bf56d353654cf033e
       if (!ai && (enemy.type === 4 || enemy.type === 9 || enemy.type === 13)) {
         // These archetypes need floor-aware targeting before their bespoke attack
         // runtime. Reuse this decision below rather than calculating AI twice.

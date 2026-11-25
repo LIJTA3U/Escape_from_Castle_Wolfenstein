@@ -119,11 +119,16 @@ export function resolveActorCoverCollision(actor, covers, {
   for (const cover of covers) {
     if (cover?.blocksActors === false) continue;
     const bounds = getCoverBounds(cover, groundY);
-    // A planner-controlled vault may pass over low cover only while the
-    // actor's feet are physically above the cover top; all grounded contact
-    // continues through the legacy collision resolver.
-    if (actor.flankPlan?.active && actor.flankPlan.cover === cover) continue;
     if (!bounds || actor.x >= bounds.right || actor.x + width <= bounds.x) continue;
+    // A flank plan is not a collision exemption by itself. Only skip this
+    // obstacle while the actor is genuinely above its top; approach, landing,
+    // recovery and interrupted plans must still collide as grounded actors do.
+    const feetY = Number(actor.y);
+    const isPhysicallyAbovePlannedCover = actor.flankPlan?.active
+      && actor.flankPlan.cover === cover
+      && Number.isFinite(feetY)
+      && feetY <= bounds.y - 4;
+    if (isPhysicallyAbovePlannedCover) continue;
     const center = actor.x + width * 0.5;
     let side = center < bounds.x + bounds.w * 0.5 ? -1 : 1;
     if (Math.abs(center - (bounds.x + bounds.w * 0.5)) < 0.001 && Number.isFinite(playerCenterX)) {

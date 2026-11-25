@@ -3,11 +3,13 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createEnemyFlankPlanner, FLANK_ELIGIBLE_TYPES, FLANK_MAX_VAULT_HEIGHT } from '../js/modules/enemy-flank-planner.js';
 import { advanceEnemyNavigation } from '../js/modules/enemy-navigation.js';
-import { isCoveredFromEnemy } from '../js/modules/cover-system.js';
+import { isCoveredFromEnemy, resolveActorCoverCollision } from '../js/modules/cover-system.js';
 import { createBuildingBlueprint } from '../js/modules/building-generation.js';
 import { createExteriorWindowObjects, createExteriorWindowSystem } from '../js/modules/exterior-window-system.js';
 import { createWorldCollisionSystem } from '../js/modules/world-collision.js';
 import { createEnvironmentSpawnSystem } from '../js/modules/environment-spawn.js';
+import { createEnemyRenderer } from '../js/modules/enemy-renderer.js';
+import { enemyTypes } from '../js/modules/game-config.js';
 
 const GROUND = 590;
 function flankFixture(blocked = () => false) {
@@ -40,6 +42,68 @@ test('cover planner completes a short, low, validated vault and landing without 
   assert.equal(isCoveredFromEnemy(player, [cover], enemy.x + enemy.w / 2, { ignoreCover: enemy.flankClearedCover }), false);
 });
 
+
+
+test('flank traversal follows a curved jump arc instead of hovering at one height', () => {
+  const { cover, player, playerBox, enemy, planner } = flankFixture();
+  const vaultFeet = [];
+  for (let frame = 0; frame < 240; frame += 1) {
+    planner.update(enemy, { dt: 1 / 60, player, playerBox, covers: [cover], sameLevel: true });
+    if (enemy.flankPlan?.phase === 'vault') vaultFeet.push(enemy.y);
+    if (!enemy.flankPlan) break;
+  }
+  assert.ok(vaultFeet.length > 3);
+  assert.ok(Math.min(...vaultFeet) < Math.max(...vaultFeet) - 5,
+    'the feet rise toward a visible apex during the horizontal crossing');
+  assert.ok(Math.max(...vaultFeet.map(y => GROUND - y)) <= FLANK_MAX_VAULT_HEIGHT,
+    'the whole jump, not just its baseline, stays within the height cap');
+});
+
+test('an active flank plan only bypasses cover collision while the actor is physically clear', () => {
+  const cover = { x: 200, w: 100, h: 50, blocksActors: true };
+  const grounded = {
+    x: 240, y: GROUND, w: 40, h: 80, floorY: GROUND,
+    flankPlan: { active: true, cover, phase: 'approach' }
+  };
+  assert.equal(resolveActorCoverCollision(grounded, [cover], { groundY: GROUND }), true);
+  assert.ok(grounded.x + grounded.w <= cover.x || grounded.x >= cover.x + cover.w,
+    'a grounded approach cannot pass through the cover');
+
+  const airborne = {
+    x: 240, y: GROUND - 56, w: 40, h: 80, floorY: GROUND,
+    flankPlan: { active: true, cover, phase: 'vault' }
+  };
+  assert.equal(resolveActorCoverCollision(airborne, [cover], { groundY: GROUND }), false);
+  assert.equal(airborne.x, 240, 'a jump that clears the cover top is allowed to pass over it');
+
+  const tooLow = {
+    x: 240, y: GROUND - 53, w: 40, h: 80, floorY: GROUND,
+    flankPlan: { active: true, cover, phase: 'recover' }
+  };
+  assert.equal(resolveActorCoverCollision(tooLow, [cover], { groundY: GROUND }), true,
+    'recovery cannot clip through the cover before reaching safe clearance');
+});
+
+
+test('airborne flank soldiers retain a ground shadow beneath their jump', () => {
+  const calls = [];
+  const ctx = new Proxy({}, {
+    get(target, key) {
+      if (key in target) return target[key];
+      return (...args) => calls.push([key, ...args]);
+    },
+    set(target, key, value) { target[key] = value; return true; }
+  });
+  const renderer = createEnemyRenderer({ ctx, game: {}, enemyTypes });
+  renderer.drawSoldier({
+    type: 0, x: 100, y: GROUND - 60, floorY: GROUND, w: 62, h: 91,
+    flankPlan: { active: true, phase: 'vault', progress: .5 },
+    dead: false, stun: 0, hit: 0, walkBlend: 0, runPhase: 0, aim: 0,
+    fireCooldown: 1, knifeSwing: 0
+  });
+  assert.ok(calls.some(([name, x, y]) => name === 'ellipse' && x === 131 && y === GROUND - 2),
+    'the shadow remains anchored to the floor while the soldier is airborne');
+});
 
 test('flank waypoints remain attached to a scrolling cover during the manoeuvre', () => {
   const { cover, player, playerBox, enemy, planner } = flankFixture();

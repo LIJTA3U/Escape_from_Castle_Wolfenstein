@@ -1,16 +1,9 @@
 /** Destructible environment and explosive projectile effects. */
-<<<<<<< HEAD
 export const PANZER_BLAST_RADIUS = 160.6; // 10% above the Stage 4.2.1 radius of 146 px
 export function createEnvironmentDestructionSystem({
   game,
   ground = 590,
   panzerBlastRadius = PANZER_BLAST_RADIUS,
-=======
-export function createEnvironmentDestructionSystem({
-  game,
-  ground = 590,
-  panzerBlastRadius = 146,
->>>>>>> b6a4d645ddea68c43903f47bf56d353654cf033e
   getDogPerceptionSystem = () => null,
   addParticles = () => {},
   applyBlast = () => {},

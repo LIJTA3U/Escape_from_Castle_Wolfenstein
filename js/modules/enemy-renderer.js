@@ -76,6 +76,23 @@ export function createEnemyRenderer({ ctx: canvasContext, game, enemyTypes, widt
     mouseAimActive = game.mouseAimActive;
   };
 
+function drawFlankShadow(e) {
+  const phase = e?.flankPlan?.phase;
+  if (!e?.flankPlan?.active || !['takeoff', 'vault', 'landing', 'recover'].includes(phase)) return;
+  const floorY = Number.isFinite(e.floorY) ? e.floorY : GROUND;
+  const lift = Math.max(0, floorY - Number(e.y));
+  if (!Number.isFinite(lift) || lift < 2) return;
+  const centerX = e.x + e.w * 0.5;
+  const width = Math.max(12, e.w * 0.42 + lift * 0.07);
+  const alpha = Math.max(0.1, 0.26 - lift * 0.0011);
+  ctx.save();
+  ctx.fillStyle = `rgba(5, 8, 8, ${alpha})`;
+  ctx.beginPath();
+  ctx.ellipse(centerX, floorY - 2, width, Math.max(3, 5 - lift * 0.008), 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
 function drawAttackIndicator(e){
  const ssGrenadeTell=e.type===8&&(e.ssCoverGrenadeTimer||0)>0;
  const ssKnifeTell=e.type===8&&!ssGrenadeTell&&(e.knifeWindup||0)>0;
@@ -105,6 +122,7 @@ function drawStunBadge(e){
 }
 
 function drawMutant(e){
+  drawFlankShadow(e);
  const x=e.x,y=e.y,brute=e.type===3,p=e.attackPhase||0;ctx.save();
  const bob=Math.sin(p*4)*1.5;ctx.translate(0,bob);
  if(brute){
@@ -277,6 +295,7 @@ function drawMachine(e){
 function drawUberMutant(e){drawUberMutantSprite(ctx,e,gameClock);}
 
 function drawShieldSoldier(e){
+  drawFlankShadow(e);
  const x=e.x,y=e.y,w=e.w||82,center=x+w*.5,dir=Math.sign(e.lookDir||-1)||-1;
  const phase=e.runPhase||0,gait=Math.sin(phase*3.2)*(e.walkBlend??.5),bob=Math.sin(phase*1.8)*1.2;
  const step=gait*5,shieldKick=(e.shieldFlash||0)>0?Math.sin((e.shieldFlash||0)*58)*2:0;
@@ -492,6 +511,7 @@ function drawSoldier(e){
  if(t.kind==='mutant'){drawMutant(e);drawAttackIndicator(e);drawStunBadge(e);return;}
  if(t.kind==='turret'){drawMachine(e);drawAttackIndicator(e);drawStunBadge(e);return;}
  const ss=t.kind==='ss',scout=e.type===2,assault=e.type===1;
+ drawFlankShadow(e);
  const gait=(e.walkBlend??1),sway=Math.sin((e.runPhase||0)*1.7)*1.8*gait,step=Math.sin((e.runPhase||0)*3.2)*6*gait;
  const skin=ss?'#c9a18b':'#d0aa8d',coat=ss?'#171c20':scout?'#77745c':assault?'#485849':'#56645e',dark=ss?'#0c1115':'#303a37',pants=ss?'#252a2d':'#4a5149';
  ctx.save();ctx.translate(x,y);ctx.scale(ss?.8316:.74844,.6666);ctx.translate(-x,-y);ctx.translate(0,sway); if(e.hit>0)ctx.globalAlpha=.58;
