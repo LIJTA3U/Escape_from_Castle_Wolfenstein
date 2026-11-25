@@ -67,7 +67,7 @@ export function createEnvironmentSpawnSystem({
     const phase = rand(0, Math.PI * 2);
     // A subset of vertical-platform encounters spawns as an ascending staircase.
     // Each tread is a separate collision surface with its own attached cache.
-    if (type === 'vertical_platform' && random() < 0.28) {
+    if (type === 'vertical_platform' && random() < 0.4) {
       const count = random() < 0.5 ? 3 : 4;
       const stepX = 112, rise = 48;
       const groupWidth = w + (count - 1) * stepX;
@@ -170,8 +170,13 @@ export function createEnvironmentSpawnSystem({
     const roll = random(), unlockedCount = game.unlocked.filter(Boolean).length;
     // Keep the former document probability in the health-supply share so the
     // road encounter table retains its total pickup frequency.
-    const kind = forcedKind || (roll < 0.14 ? 'health' : roll < 0.48 ? 'ammo' : roll < 0.505 ? 'ammo_belt'
-      : roll < 0.635 ? 'armor' : roll < (0.885 + Math.max(0, 4 - unlockedCount) * 0.035) ? 'weapon' : 'grenade');
+    const ammoEnd = 0.14 + (0.48 - 0.14) * 0.95;
+    const ammoBeltEnd = ammoEnd + (0.505 - 0.48) * 0.95;
+    const armorEnd = ammoBeltEnd + (0.635 - 0.505);
+    const weaponBaseEnd = 0.885 + Math.max(0, 4 - unlockedCount) * 0.035;
+    const weaponEnd = armorEnd + (weaponBaseEnd - 0.635) * 0.95;
+    const kind = forcedKind || (roll < 0.14 ? 'health' : roll < ammoEnd ? 'ammo' : roll < ammoBeltEnd ? 'ammo_belt'
+      : roll < armorEnd ? 'armor' : roll < weaponEnd ? 'weapon' : 'grenade');
     const x = width + 80;
     if (game.pickups.some(p => Math.abs((p.x + p.w * 0.5) - (x + 15)) < 105)) return false;
     if (kind !== 'weapon') {

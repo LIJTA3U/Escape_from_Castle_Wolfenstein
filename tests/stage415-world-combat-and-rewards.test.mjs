@@ -132,10 +132,10 @@ test('ammo belt is rarer than ordinary ammo and restores two reserve pickups', (
       getObstacleDimensions, createVerticalCover, spawnEnemy() {}, chooseEnemyType: () => 0 });
     return { game, spawner };
   };
-  const ordinary = makeSpawner(.47);
+  const ordinary = makeSpawner(.46);
   assert.equal(ordinary.spawner.spawnPickup(), true);
   assert.equal(ordinary.game.pickups[0].kind, 'ammo');
-  const belt = makeSpawner(.49);
+  const belt = makeSpawner(.48);
   assert.equal(belt.spawner.spawnPickup(), true);
   assert.equal(belt.game.pickups[0].kind, 'ammo_belt');
 

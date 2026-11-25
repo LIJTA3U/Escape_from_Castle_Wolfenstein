@@ -153,7 +153,21 @@ function drawMutant(e){
   ctx.strokeStyle='#bd8064';ctx.lineWidth=17;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x+18,y-77);ctx.lineTo(x+3,y-59);ctx.lineTo(x-5,y-49);ctx.stroke();
   ctx.fillStyle='#333b3d';ctx.fillRect(x-37,y-58,35,18);ctx.fillStyle='#6d7778';ctx.fillRect(x-34,y-61,31,8);ctx.fillStyle='#20282b';ctx.fillRect(x-5,y-57,13,15);
   ctx.fillStyle='#171e21';ctx.fillRect(x-39,y-55,31,11);ctx.fillStyle='#9aa39d';ctx.fillRect(x-35,y-63,5,5);ctx.fillRect(x-18,y-63,5,5);ctx.fillStyle='#0b1012';ctx.beginPath();ctx.arc(x-40,y-49,4,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#a8b0a8';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='#87918d';ctx.fillRect(x-37,y-59,24,3);ctx.fillStyle='#111719';ctx.beginPath();ctx.arc(x-40,y-49,6,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#a8b0a8';ctx.lineWidth=2;ctx.stroke();
-  ctx.strokeStyle='#a66b56';ctx.lineWidth=13;ctx.beginPath();ctx.moveTo(x+62,y-77);ctx.lineTo(x+76,y-58);ctx.lineTo(x+78,y-38);ctx.stroke();ctx.fillStyle='#c18a70';ctx.beginPath();ctx.arc(x+78,y-33,8,0,Math.PI*2);ctx.fill();ctx.fillStyle='#252a2a';ctx.fillRect(x+23,y-16,14,10);ctx.fillRect(x+47,y-16,15,10);ctx.fillStyle='#171c1d';ctx.fillRect(x+17,y-7,22,7);ctx.fillRect(x+45,y-7,23,7);
+  ctx.strokeStyle='#a66b56';ctx.lineWidth=13;ctx.beginPath();ctx.moveTo(x+62,y-77);ctx.lineTo(x+76,y-58);ctx.lineTo(x+78,y-38);ctx.stroke();ctx.fillStyle='#c18a70';ctx.beginPath();ctx.arc(x+78,y-33,8,0,Math.PI*2);ctx.fill();
+  // Articulated legs stay inside the Grenadier's existing 78 px body footprint.
+  // The knees alternate and the heavy boots lift only a few pixels from the ground.
+  const gaitPhase=(e.runPhase||0)*1.0, walk=Math.max(0,Math.min(1,e.walkBlend||0));
+  const legStride=Math.sin(gaitPhase)*6.5*walk, oppositeStride=Math.sin(gaitPhase+Math.PI)*6.5*walk;
+  const legLift=Math.max(0,Math.cos(gaitPhase))*3.5*walk, oppositeLift=Math.max(0,Math.cos(gaitPhase+Math.PI))*3.5*walk;
+  const drawGrenadierLeg=(hipX,stride,lift,front)=>{
+    const kneeX=hipX+stride*.55+(front?1:-1), ankleX=hipX+stride;
+    ctx.strokeStyle='#69705a';ctx.lineWidth=10;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(hipX,y-18);ctx.lineTo(kneeX,y-10-lift*.45);ctx.lineTo(ankleX,y-3-lift);ctx.stroke();
+    ctx.fillStyle='#92977a';ctx.beginPath();ctx.arc(kneeX,y-10-lift*.45,4.2,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='#c0b38e';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(hipX,y-17);ctx.lineTo(kneeX,y-11-lift*.45);ctx.stroke();
+    ctx.fillStyle='#171c1d';ctx.fillRect(ankleX-8,y-5-lift,17,5);
+    ctx.fillStyle='#828a76';ctx.fillRect(ankleX-5,y-5-lift,7,2);
+  };
+  drawGrenadierLeg(x+29,legStride,legLift,true);drawGrenadierLeg(x+53,oppositeStride,oppositeLift,false);
   if(e.aim>.05){ctx.fillStyle='#f7c16a';ctx.globalAlpha=.55+.45*Math.sin(gameClock*28);ctx.beginPath();ctx.arc(x-40,y-49,4,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;}
  }else{
   // Mutant hunter: enormous pale, scarred bio-engineered brute with a hunched back and oversized arms.
@@ -164,8 +178,22 @@ function drawMutant(e){
   const leftReach=variant==='leftSwipe'?swing*25:variant==='doubleClaw'?swing*17:variant==='powerPunch'?0: -swing*7;
   const rightReach=variant==='rightSwipe'?swing*25:variant==='doubleClaw'?swing*17:variant==='powerPunch'?swing*22:0;
   ctx.fillStyle='#252a27';ctx.beginPath();ctx.ellipse(x+39,y-10,36,12,0,0,Math.PI*2);ctx.fill();
-  // Thick legs and torn dark shorts.
-  ctx.fillStyle='#b7aaa0';ctx.beginPath();ctx.moveTo(x+18,y-38);ctx.lineTo(x+31,y-40);ctx.lineTo(x+32,y-7);ctx.lineTo(x+20,y-3);ctx.lineTo(x+12,y-10);ctx.closePath();ctx.fill();ctx.beginPath();ctx.moveTo(x+42,y-39);ctx.lineTo(x+59,y-39);ctx.lineTo(x+66,y-10);ctx.lineTo(x+55,y-3);ctx.lineTo(x+43,y-9);ctx.closePath();ctx.fill();
+  // Heavy, deliberately uneven gait: the Hunter drags one foot while the other
+  // plants late. Its limb endpoints never extend beyond the original sprite size.
+  const hunterPhase=e.runPhase||0, hunterWalk=Math.max(0,Math.min(1,e.walkBlend||0));
+  const hunterStride=Math.sin(hunterPhase)*7*hunterWalk;
+  const hunterDrag=Math.sin(hunterPhase*.5+1.15)*3.5*hunterWalk;
+  const hunterLift=Math.max(0,Math.sin(hunterPhase+0.7))*3.3*hunterWalk;
+  const hunterOtherLift=Math.max(0,Math.sin(hunterPhase+Math.PI+0.7))*2*hunterWalk;
+  const legPolygon=(points)=>{ctx.beginPath();ctx.moveTo(points[0][0],points[0][1]);for(let i=1;i<points.length;i++)ctx.lineTo(points[i][0],points[i][1]);ctx.closePath();ctx.fill();};
+  ctx.fillStyle='#b7aaa0';
+  legPolygon([[x+18,y-38],[x+31,y-40],[x+31+hunterStride*.5,y-22],[x+27+hunterStride*.8,y-10-hunterLift],[x+17+hunterStride,y-4-hunterLift],[x+10+hunterStride,y-10-hunterLift]]);
+  legPolygon([[x+42,y-39],[x+59,y-39],[x+63+hunterDrag,y-20],[x+65+hunterDrag,y-9-hunterOtherLift],[x+56+hunterDrag,y-3-hunterOtherLift],[x+45+hunterDrag,y-10-hunterOtherLift]]);
+  ctx.strokeStyle='#8d766c';ctx.lineWidth=3;ctx.lineCap='round';ctx.beginPath();
+  ctx.moveTo(x+24+hunterStride*.5,y-21);ctx.lineTo(x+27+hunterStride*.8,y-10-hunterLift);
+  ctx.moveTo(x+52+hunterDrag,y-21);ctx.lineTo(x+65+hunterDrag,y-9-hunterOtherLift);ctx.stroke();
+  ctx.fillStyle='#d1bdb0';ctx.beginPath();ctx.arc(x+27+hunterStride*.8,y-10-hunterLift,4,0,Math.PI*2);ctx.arc(x+65+hunterDrag,y-9-hunterOtherLift,4,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#242725';ctx.beginPath();ctx.moveTo(x+15,y-49);ctx.lineTo(x+60,y-51);ctx.lineTo(x+65,y-25);ctx.lineTo(x+45,y-18);ctx.lineTo(x+19,y-22);ctx.closePath();ctx.fill();
   ctx.fillStyle='#242725';ctx.beginPath();ctx.moveTo(x+15,y-49);ctx.lineTo(x+60,y-51);ctx.lineTo(x+65,y-25);ctx.lineTo(x+45,y-18);ctx.lineTo(x+19,y-22);ctx.closePath();ctx.fill();
   // Bulky asymmetrical torso and shoulders.
   ctx.fillStyle='#b7a69b';ctx.beginPath();ctx.moveTo(x+19,y-91);ctx.quadraticCurveTo(x+3,y-96,x+1,y-74);ctx.lineTo(x+7,y-47);ctx.quadraticCurveTo(x+17,y-36,x+35,y-43);ctx.quadraticCurveTo(x+52,y-34,x+69,y-47);ctx.lineTo(x+78,y-76);ctx.quadraticCurveTo(x+76,y-99,x+57,y-94);ctx.lineTo(x+48,y-103);ctx.lineTo(x+26,y-103);ctx.closePath();ctx.fill();
@@ -575,11 +603,17 @@ const LOPER_PALETTE = Object.freeze({
 });
 
 function drawLooper(e){
- const x=e.x,y=e.y,phase=e.attackPhase||0,jump=Math.max(0,(e.floorY??GROUND)-e.y),pulse=.5+.5*Math.sin(phase*8),reach=Math.sin(phase*11)*3;
+ const x=e.x,y=e.y,phase=e.attackPhase||0,jump=Math.max(0,(e.floorY??GROUND)-e.y),pulse=.5+.5*Math.sin(phase*8);
+ const gait=e.runPhase||0,walk=Math.max(0,Math.min(1,e.walkBlend||0));
+ // A low, uneven hover-shuffle: the torso lurches and the long arms pendulum
+ // out of phase, evoking RtCW's Looper movement without changing its bounds.
+ const lurch=Math.sin(gait*2.15)*2.4*walk;
+ const leftReach=Math.sin(phase*11)*3+Math.sin(gait*2.05)*4.5*walk;
+ const rightReach=Math.sin(phase*11)*3-Math.sin(gait*2.05+0.75)*5.5*walk;
  ctx.save();ctx.translate(x+e.w*.5,0);ctx.scale(-1,1);ctx.translate(-(x+e.w*.5),0);
  // RtCW-inspired necroborg: desaturated grey-olive tissue, cold blue-steel armour and the original Tesla disc.
- // Every silhouette path and anchor remains at the Main/Stage 4.2.1 coordinates.
- const crouch=e.charging?13:0,bodyY=y-46-jump+crouch;
+ // The animation changes gait only; the model's width/height and Tesla plate remain unchanged.
+ const crouch=e.charging?13:0,bodyY=y-46-jump+crouch+lurch;
  ctx.fillStyle=LOPER_PALETTE.bodyShadow;ctx.beginPath();ctx.moveTo(x+12,bodyY-22);ctx.quadraticCurveTo(x+20,bodyY-51,x+48,bodyY-48);ctx.quadraticCurveTo(x+76,bodyY-42,x+76,bodyY-9);ctx.lineTo(x+62,bodyY+7);ctx.lineTo(x+24,bodyY+6);ctx.closePath();ctx.fill();
  ctx.fillStyle=LOPER_PALETTE.flesh;ctx.beginPath();ctx.moveTo(x+20,bodyY-22);ctx.quadraticCurveTo(x+27,bodyY-49,x+49,bodyY-43);ctx.lineTo(x+64,bodyY-19);ctx.lineTo(x+58,bodyY+2);ctx.lineTo(x+26,bodyY+1);ctx.closePath();ctx.fill();
  // Mottled tissue, dark bruising, ribs and stitched seams add texture without widening the torso.
@@ -622,10 +656,10 @@ function drawLooper(e){
  ctx.strokeStyle=LOPER_PALETTE.armorEdge;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x+22,bodyY-37);ctx.lineTo(x+29,bodyY-34);ctx.moveTo(x+66,bodyY-37);ctx.lineTo(x+71,bodyY-32);ctx.moveTo(x+19,bodyY-31);ctx.lineTo(x+26,bodyY-29);ctx.moveTo(x+64,bodyY-31);ctx.lineTo(x+70,bodyY-28);ctx.stroke();
  ctx.strokeStyle='#17242a';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(x+23,bodyY-35);ctx.lineTo(x+27,bodyY-32);ctx.moveTo(x+67,bodyY-35);ctx.lineTo(x+70,bodyY-31);ctx.stroke();
  // Long forearms retain the exact arm reach; add dark steel wrist cuffs and surface scoring.
- ctx.strokeStyle=LOPER_PALETTE.arm;ctx.lineWidth=13;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();ctx.moveTo(x+22,bodyY-29);ctx.lineTo(x+12+reach,bodyY-4);ctx.lineTo(x+19+reach,bodyY+18);ctx.moveTo(x+68,bodyY-28);ctx.lineTo(x+81-reach,bodyY-5);ctx.lineTo(x+74-reach,bodyY+17);ctx.stroke();
- ctx.strokeStyle=LOPER_PALETTE.armHighlight;ctx.lineWidth=3.5;ctx.beginPath();ctx.moveTo(x+20,bodyY-27);ctx.lineTo(x+14+reach,bodyY-5);ctx.lineTo(x+20+reach,bodyY+12);ctx.moveTo(x+67,bodyY-26);ctx.lineTo(x+78-reach,bodyY-5);ctx.lineTo(x+73-reach,bodyY+11);ctx.stroke();
- for(const wristX of [x+14+reach,x+78-reach]){ctx.strokeStyle=LOPER_PALETTE.wrist;ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(wristX-4,bodyY+4);ctx.lineTo(wristX+4,bodyY+9);ctx.stroke();ctx.fillStyle=LOPER_PALETTE.wristMetal;ctx.beginPath();ctx.arc(wristX,bodyY+7,2,0,Math.PI*2);ctx.fill();}
- for(const handX of [x+20+reach,x+74-reach]){ctx.fillStyle=LOPER_PALETTE.hand;ctx.beginPath();ctx.ellipse(handX,bodyY+17,10,7,0,0,Math.PI*2);ctx.fill();ctx.strokeStyle=LOPER_PALETTE.handHighlight;ctx.lineWidth=1.7;for(let f=0;f<3;f++){ctx.beginPath();ctx.moveTo(handX-5+f*5,bodyY+19);ctx.lineTo(handX-8+f*5,bodyY+27);ctx.stroke();}}
+ ctx.strokeStyle=LOPER_PALETTE.arm;ctx.lineWidth=13;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();ctx.moveTo(x+22,bodyY-29);ctx.lineTo(x+12+leftReach,bodyY-4);ctx.lineTo(x+19+leftReach,bodyY+18);ctx.moveTo(x+68,bodyY-28);ctx.lineTo(x+81-rightReach,bodyY-5);ctx.lineTo(x+74-rightReach,bodyY+17);ctx.stroke();
+ ctx.strokeStyle=LOPER_PALETTE.armHighlight;ctx.lineWidth=3.5;ctx.beginPath();ctx.moveTo(x+20,bodyY-27);ctx.lineTo(x+14+leftReach,bodyY-5);ctx.lineTo(x+20+leftReach,bodyY+12);ctx.moveTo(x+67,bodyY-26);ctx.lineTo(x+78-rightReach,bodyY-5);ctx.lineTo(x+73-rightReach,bodyY+11);ctx.stroke();
+ for(const wristX of [x+14+leftReach,x+78-rightReach]){ctx.strokeStyle=LOPER_PALETTE.wrist;ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(wristX-4,bodyY+4);ctx.lineTo(wristX+4,bodyY+9);ctx.stroke();ctx.fillStyle=LOPER_PALETTE.wristMetal;ctx.beginPath();ctx.arc(wristX,bodyY+7,2,0,Math.PI*2);ctx.fill();}
+ for(const handX of [x+20+leftReach,x+74-rightReach]){ctx.fillStyle=LOPER_PALETTE.hand;ctx.beginPath();ctx.ellipse(handX,bodyY+17,10,7,0,0,Math.PI*2);ctx.fill();ctx.strokeStyle=LOPER_PALETTE.handHighlight;ctx.lineWidth=1.7;for(let f=0;f<3;f++){ctx.beginPath();ctx.moveTo(handX-5+f*5,bodyY+19);ctx.lineTo(handX-8+f*5,bodyY+27);ctx.stroke();}}
  // Keep the original lower Tesla plate's exact center, radii and silhouette; only its materials change.
  const discY=bodyY+10;ctx.fillStyle=LOPER_PALETTE.discShadow;ctx.beginPath();ctx.ellipse(x+47,discY+12,33,18,0,0,Math.PI);ctx.fill();
  ctx.fillStyle=LOPER_PALETTE.discEdge;ctx.beginPath();ctx.ellipse(x+47,discY+10,31,16,0,Math.PI,Math.PI*2);ctx.fill();

@@ -273,16 +273,16 @@ test('environment population preserves encounter templates and vertical cover cl
 });
 
 
-test('roadside weapon pickup chance is five percentage points higher', () => {
+test('roadside weapon pickup chance is reduced by five percent', () => {
   const game = { distance: 900, unlocked: [true, false, false, false, false, false, false],
     obstacles: [], covers: [], buildings: [], pickups: [] };
-  const rolls = [0.96, 0.5];
+  const rolls = [0.98, 0.5];
   const environment = createEnvironmentSpawnSystem({ game, width: 1280, ground: 590,
     random: () => rolls.shift() ?? 0.5, rand: a => a,
     getObstacleDimensions, createVerticalCover: () => null,
     spawnEnemy: () => {}, chooseEnemyType: () => 0 });
   assert.equal(environment.spawnPickup(), true);
-  assert.equal(game.pickups[0].kind, 'weapon', 'a roll of 96% now falls inside the increased weapon band');
+  assert.equal(game.pickups[0].kind, 'grenade', 'a roll of 98% falls outside the reduced weapon band');
 });
 
 

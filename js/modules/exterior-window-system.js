@@ -53,12 +53,19 @@ export function createExteriorWindowSystem({ game, addParticles = () => {}, tone
     if (building && windowObject.wallSide) {
       building.brokenExteriorWindows ||= [];
       if (!building.brokenExteriorWindows.some(opening => opening.id === windowObject.id)) {
+        const wallThickness = building.geometry?.outerWall ?? 28;
+        // The visible pane is narrower than the masonry. Once the pane breaks,
+        // remove the complete wall thickness behind it so actors and shots can
+        // pass all the way through instead of hitting a thin invisible wall.
+        const localX = windowObject.wallSide === 'left'
+          ? 0
+          : Math.max(0, building.w - wallThickness);
         building.brokenExteriorWindows.push({
           id: windowObject.id,
           wallSide: windowObject.wallSide,
-          localX: windowObject.x - building.x,
+          localX,
           y: windowObject.y,
-          w: windowObject.w,
+          w: wallThickness,
           h: windowObject.h
         });
       }

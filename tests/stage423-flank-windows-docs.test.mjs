@@ -10,6 +10,7 @@ import { createWorldCollisionSystem } from '../js/modules/world-collision.js';
 import { createEnvironmentSpawnSystem } from '../js/modules/environment-spawn.js';
 import { createEnemyRenderer } from '../js/modules/enemy-renderer.js';
 import { enemyTypes } from '../js/modules/game-config.js';
+import { getStairFlightTreads } from '../js/modules/stair-geometry.js';
 
 const GROUND = 590;
 function flankFixture(blocked = () => false) {
@@ -21,42 +22,20 @@ function flankFixture(blocked = () => false) {
   return { cover, player, playerBox, enemy, planner };
 }
 
-test('cover planner completes a short, low, validated vault and landing without intersecting cover', () => {
+test('cover flank stays grounded at the side edge and cancels safely when the player leaves cover', () => {
   const { cover, player, playerBox, enemy, planner } = flankFixture();
-  let sawTakeoff = false, sawVault = false, sawLanding = false;
+  let reachedSide = false;
   for (let frame = 0; frame < 240; frame += 1) {
     planner.update(enemy, { dt: 1 / 60, player, playerBox, covers: [cover], sameLevel: true });
-    sawTakeoff ||= enemy.flankPlan?.phase === 'takeoff';
-    sawVault ||= enemy.flankPlan?.phase === 'vault';
-    sawLanding ||= enemy.flankPlan?.phase === 'landing';
-    if (!enemy.flankPlan) break;
+    assert.equal(enemy.y, GROUND, 'flanking never suspends the enemy in the air');
+    if (enemy.flankHoldCover === cover) { reachedSide = true; break; }
   }
-  assert.equal(sawTakeoff, true);
-  assert.ok(FLANK_MAX_VAULT_HEIGHT <= 96, 'the AI hop is capped to prevent high airborne launches');
-  assert.equal(sawVault, true);
-  assert.equal(sawLanding, true);
+  assert.equal(reachedSide, true, 'enemy moves to the near-side staging point');
+  assert.ok(enemy.x >= cover.x + cover.w, 'enemy remains outside the cover footprint');
+  player.x = 700;
+  planner.update(enemy, { dt: 1 / 60, player, playerBox: { x: 700, y: 504, w: 42, h: 86 }, covers: [cover], sameLevel: true });
   assert.equal(enemy.flankPlan, null);
-  assert.equal(enemy.y, GROUND);
-  assert.equal(enemy.flankClearedCover, cover);
-  assert.ok(enemy.x + enemy.w < cover.x, 'enemy ends on the far side, not embedded in the obstacle');
-  assert.equal(isCoveredFromEnemy(player, [cover], enemy.x + enemy.w / 2, { ignoreCover: enemy.flankClearedCover }), false);
-});
-
-
-
-test('flank traversal follows a curved jump arc instead of hovering at one height', () => {
-  const { cover, player, playerBox, enemy, planner } = flankFixture();
-  const vaultFeet = [];
-  for (let frame = 0; frame < 240; frame += 1) {
-    planner.update(enemy, { dt: 1 / 60, player, playerBox, covers: [cover], sameLevel: true });
-    if (enemy.flankPlan?.phase === 'vault') vaultFeet.push(enemy.y);
-    if (!enemy.flankPlan) break;
-  }
-  assert.ok(vaultFeet.length > 3);
-  assert.ok(Math.min(...vaultFeet) < Math.max(...vaultFeet) - 5,
-    'the feet rise toward a visible apex during the horizontal crossing');
-  assert.ok(Math.max(...vaultFeet.map(y => GROUND - y)) <= FLANK_MAX_VAULT_HEIGHT,
-    'the whole jump, not just its baseline, stays within the height cap');
+  assert.equal(enemy.y, GROUND, 'leaving cover cannot strand the enemy above the ground');
 });
 
 test('an active flank plan only bypasses cover collision while the actor is physically clear', () => {
@@ -85,40 +64,6 @@ test('an active flank plan only bypasses cover collision while the actor is phys
 });
 
 
-test('airborne flank soldiers retain a ground shadow beneath their jump', () => {
-  const calls = [];
-  const ctx = new Proxy({}, {
-    get(target, key) {
-      if (key in target) return target[key];
-      return (...args) => calls.push([key, ...args]);
-    },
-    set(target, key, value) { target[key] = value; return true; }
-  });
-  const renderer = createEnemyRenderer({ ctx, game: {}, enemyTypes });
-  renderer.drawSoldier({
-    type: 0, x: 100, y: GROUND - 60, floorY: GROUND, w: 62, h: 91,
-    flankPlan: { active: true, phase: 'vault', progress: .5 },
-    dead: false, stun: 0, hit: 0, walkBlend: 0, runPhase: 0, aim: 0,
-    fireCooldown: 1, knifeSwing: 0
-  });
-  assert.ok(calls.some(([name, x, y]) => name === 'ellipse' && x === 131 && y === GROUND - 2),
-    'the shadow remains anchored to the floor while the soldier is airborne');
-});
-
-test('flank waypoints remain attached to a scrolling cover during the manoeuvre', () => {
-  const { cover, player, playerBox, enemy, planner } = flankFixture();
-  for (let frame = 0; frame < 240; frame += 1) {
-    // Simulate the world scrolling left while the player remains at screen X.
-    cover.x -= 0.08;
-    enemy.x -= 0.08;
-    planner.update(enemy, { dt: 1 / 60, player, playerBox, covers: [cover], sameLevel: true });
-    if (!enemy.flankPlan) break;
-  }
-  assert.equal(enemy.flankPlan, null);
-  assert.ok(enemy.x + enemy.w < cover.x, 'enemy lands beyond the same moving cover');
-  assert.equal(enemy.y, GROUND, 'the enemy finishes on the ground, not suspended in the air');
-});
-
 test('an overhead blocker stops the bypass at a safe standoff instead of endless forward collision', () => {
   const blocked = (_x1, y1, _x2, y2, floor) => Math.min(y1, y2) < floor - 82;
   const { cover, player, playerBox, enemy, planner } = flankFixture(blocked);
@@ -133,29 +78,6 @@ test('an overhead blocker stops the bypass at a safe standoff instead of endless
   assert.ok(['yield', undefined].includes(enemy.flankPlan?.phase));
   assert.equal(enemy.x, stoppedX, 'failed route does not repeatedly ram the same cover');
   assert.ok(enemy.x >= cover.x + cover.w, 'enemy stays outside the solid cover');
-});
-
-test('player entering the flank lane makes the enemy yield without overlapping the player', () => {
-  const { cover, player, playerBox, enemy, planner } = flankFixture();
-  for (let frame = 0; frame < 90; frame += 1) {
-    planner.update(enemy, { dt: 1 / 60, player, playerBox, covers: [cover], sameLevel: true });
-    if (enemy.flankPlan?.phase === 'vault' && enemy.flankPlan.progress > 0.3) break;
-  }
-  player.x = 430;
-  player.crouch = false;
-  const standingBox = { x: 430, y: GROUND - 86, w: 42, h: 86 };
-  let sawYield = false;
-  for (let frame = 0; frame < 120; frame += 1) {
-    planner.update(enemy, { dt: 1 / 60, player, playerBox: standingBox, covers: [cover], sameLevel: true });
-    sawYield ||= enemy.flankPlan?.phase === 'yield';
-    const enemyBox = { x: enemy.x, y: enemy.y - enemy.h, w: enemy.w, h: enemy.h };
-    const playerRect = { x: standingBox.x - 10, y: standingBox.y, w: standingBox.w + 20, h: standingBox.h };
-    const intersects = enemyBox.x < playerRect.x + playerRect.w && enemyBox.x + enemyBox.w > playerRect.x
-      && enemyBox.y < playerRect.y + playerRect.h && enemyBox.y + enemyBox.h > playerRect.y;
-    assert.equal(intersects, false, 'enemy and standing player never occupy the same space');
-  }
-  assert.equal(sawYield, true);
-  assert.ok(enemy.flankPlan?.phase === 'yield' || enemy.flankPlan === null);
 });
 
 test('navigation tolerates a cover hold when its plan is null', () => {
@@ -174,17 +96,29 @@ test('dogs and SS squad specialists remain on their existing AI paths', () => {
   assert.deepEqual(FLANK_ELIGIBLE_TYPES, [0, 1, 2, 3, 12]);
 });
 
-test('flanked enemy no longer treats the crossed cover as concealment until player leaves it', () => {
-  const { cover, player, playerBox, enemy, planner } = flankFixture();
-  for (let frame = 0; frame < 240 && enemy.flankPlan !== null; frame += 1) {
-    planner.update(enemy, { dt: 1 / 60, player, playerBox, covers: [cover], sameLevel: true });
+test('interior stair treads and architectural objects keep clear of every doorway', () => {
+  for (let type = 0; type <= 8; type += 1) {
+    const building = createBuildingBlueprint(300 + type, 0, type, GROUND, () => 0.5);
+    for (const link of building.stairLinks || []) {
+      const treads = getStairFlightTreads({ link, floorYs: building.floorYs, steps: 12, minimumWidth: 14 });
+      for (const door of building.doors || []) {
+        if (door.floor !== link.fromFloor) continue;
+        const doorLeft = door.x - (door.width ?? 48) * 0.5;
+        const doorRight = door.x + (door.width ?? 48) * 0.5;
+        assert.ok(treads.every(tread => tread.x + tread.width <= doorLeft || tread.x >= doorRight),
+          `${building.archetype}: stair tread overlaps door at ${door.x}`);
+      }
+    }
+    const layout = building.interiorLayout;
+    for (const door of building.doors || []) {
+      const half = (door.width ?? 48) * 0.5 + 18;
+      for (const item of [...(layout.furniture || []), ...(layout.decor || [])]) {
+        if (item.floor !== door.floor) continue;
+        assert.ok(Math.abs(item.center - door.x) >= half + (item.width || 68) * 0.5,
+          `${building.archetype}: interior object overlaps door at ${door.x}`);
+      }
+    }
   }
-  assert.equal(enemy.flankClearedCover, cover);
-  assert.equal(isCoveredFromEnemy(player, [cover], enemy.x + enemy.w / 2,
-    { groundY: GROUND, ignoreCover: enemy.flankClearedCover }), false);
-  player.x = 700;
-  planner.update(enemy, { dt: 1 / 60, player, playerBox: { x: 700, y: 504, w: 42, h: 86 }, covers: [cover], sameLevel: true });
-  assert.equal(enemy.flankClearedCover, null);
 });
 
 test('all nine building archetypes create distinct exterior glass-window anchors', () => {

@@ -15,6 +15,21 @@ export function specialHeadHitbox(e) {
     // The Hunter's skull is a compact central shape; the broad shoulders stay body hits.
     return { x: e.x + 20, y: e.y - 133, w: 38, h: 37 };
   }
+  if (e.type === 12) {
+    // The helmet/face is only a small exposed patch above the shield. Keep the
+    // critical zone deliberately tight so shots on the shield rim stay body hits.
+    const scale = Number.isFinite(e.shieldVisualScale) ? e.shieldVisualScale : 0.8;
+    const center = e.x + e.w * 0.5;
+    // The renderer scales the sprite around its center, then mirrors it to face
+    // the target. A centered 43x30 local helmet zone therefore stays aligned
+    // for either facing direction and is deliberately much smaller than the body.
+    return {
+      x: center - 19 * scale,
+      y: e.y - 158 * scale,
+      w: 43 * scale,
+      h: 30 * scale
+    };
+  }
   if (e.type === 13) {
     const facing = (e.sniffFacing ?? -1) < 0 ? -1 : 1;
     const center = e.x + e.w * .5;
@@ -78,7 +93,8 @@ export function getEnemyHitboxes(e) {
       return { x: sensorX - 6, y: sensorY - 6, w: 12, h: 12 };
     })() },
     shield: { body: { x: x + w * 0.17, y: y - 111 * (e.shieldVisualScale ?? .8), w: w * 0.66, h: 104 * (e.shieldVisualScale ?? .8) },
-      head: { x: x + w * 0.29, y: y - 158 * (e.shieldVisualScale ?? .8), w: w * 0.42, h: 54 * (e.shieldVisualScale ?? .8) } },
+      head: { x: x + w * 0.5 - 19 * (e.shieldVisualScale ?? .8), y: y - 158 * (e.shieldVisualScale ?? .8),
+        w: 43 * (e.shieldVisualScale ?? .8), h: 30 * (e.shieldVisualScale ?? .8) } },
     // The broad lower silhouette covers torso and articulated legs; the
     // directional head zone above is the only region eligible for a headshot.
     dog: { body: { x: x - 7, y: y - 48, w: w + 14, h: 44 }, head: { x: x, y: y, w: 1, h: 1 } },

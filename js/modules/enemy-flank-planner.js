@@ -41,11 +41,9 @@ function easing(value) {
 }
 
 /**
- * Finite cover-bypass planner. It walks to a clear take-off point, rises before
- * crossing the cover, traverses above it, then lands on the far side. Every
- * movement segment is collision-tested against the existing world geometry.
- * If a route is unavailable, the enemy holds position instead of ramming cover.
- * The hop is deliberately low and short; taller cover is treated as non-vaultable.
+ * Grounded cover-flank planner. Infantry approach a safe side edge of the cover
+ * and stage there rather than vaulting over it. The 2D world has no depth lane,
+ * so crossing the cover would require an artificial airborne shortcut.
  */
 export function createEnemyFlankPlanner({ ground = 590, isWorldBlocked = () => false } = {}) {
   if (typeof isWorldBlocked !== 'function') throw new TypeError('EnemyFlankPlanner requires a world-block test');
@@ -304,8 +302,9 @@ export function createEnemyFlankPlanner({ ground = 590, isWorldBlocked = () => f
       }
       enemy.x = plan.sourceCenter - enemy.w * 0.5;
       enemy.y = floorY;
-      plan.phase = 'takeoff';
-      plan.progress = 0;
+      // Hold at the near-side edge. Never lift an actor over solid cover: this
+      // avoids mid-air stalls and lets normal combat resume if the player moves.
+      setHold(enemy, plan.cover);
       return true;
     }
 

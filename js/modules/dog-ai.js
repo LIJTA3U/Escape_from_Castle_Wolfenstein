@@ -137,6 +137,10 @@ export function createDogAISystem({ random = Math.random, config = DOG_AI_CONFIG
         heardTarget && signal === heardTarget ? config.soundInvestigateSeconds : config.scentTrackSeconds);
       if (!ACTIVE_ATTACK_STATES.has(enemy.dogState)) enemy.dogState = signal === heardTarget ? 'investigate' : 'tracking';
     } else if (enemy.dogAlerted) {
+      // A blast can interrupt an incoming-fire investigation; resume it once the stun ends.
+      if (enemy.dogState === 'stunned' && Number.isFinite(enemy.dogLastSeenX)) {
+        enemy.dogState = 'investigate';
+      }
       enemy.dogSearchTimer = Math.max(0, (enemy.dogSearchTimer || 0) - dt);
       if (enemy.dogSearchTimer === 0 && !ACTIVE_ATTACK_STATES.has(enemy.dogState)) {
         enemy.dogAlerted = false;

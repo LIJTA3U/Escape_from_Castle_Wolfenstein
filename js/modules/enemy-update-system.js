@@ -144,9 +144,18 @@ export function createEnemyUpdateSystem({
           scrollDelta, patrolBounds, heard: senses.heard, scent: senses.scent,
           packRole: packRole.role, packTargetX: packRole.targetX, packCanAttack: packRole.canAttack
         });
+        const blockedPortal = enemy.buildingNavBlockedDoor;
+        const targetAcrossBlockedPortal = blockedPortal && !blockedPortal.open &&
+          blockedPortal.floor === (enemy.floorIndex || 0) &&
+          (dogDecision.targetX - ((dogRoom?.x ?? 0) + blockedPortal.x)) *
+            (enemy.buildingNavBlockedDirection || 1) > 0;
+        const doorWait = (enemy.dogBlockedDoorCooldown || 0) > 0 || targetAcrossBlockedPortal;
+        enemy.dogBlockedDoorCooldown = Math.max(0, (enemy.dogBlockedDoorCooldown || 0) - dt);
         attackRuntime.updateDog(enemy, {
-          dt, player, hidden: !dogDecision.canAttack, visible: dogDecision.visible,
-          canAttack: dogDecision.canAttack, targetX: dogDecision.targetX,
+          dt, player, hidden: !dogDecision.canAttack || doorWait, visible: dogDecision.visible && !doorWait,
+          canAttack: dogDecision.canAttack && !doorWait,
+          // A closed portal is a navigation boundary, not a target to push into.
+          targetX: doorWait ? dogMovementStartX + enemy.w * 0.5 : dogDecision.targetX,
           sameLevel: ai.sameLevel, damageCooldown, state
         });
         const dogStartCenter = dogMovementStartX + enemy.w * .5;
@@ -156,10 +165,13 @@ export function createEnemyUpdateSystem({
             dogEndCenter, dogMovementFloor - 34, dogMovementFloor)) {
           enemy.x = dogMovementStartX;
           enemy.y = dogMovementFloor;
-          if (enemy.dogState === 'leap') {
-            enemy.dogState = 'recover'; enemy.dogRecover = Math.max(enemy.dogRecover || 0, .45);
-            enemy.dogLeap = 0; enemy.dogLeapTargetX = null;
-          }
+          enemy.dogBlockedDoorCooldown = Math.max(enemy.dogBlockedDoorCooldown || 0, 1.25);
+          enemy.dogState = 'search';
+          enemy.dogAlerted = false;
+          enemy.dogWindup = 0;
+          enemy.dogLeap = 0;
+          enemy.dogLeapTargetX = null;
+          enemy.dogLatch = 0;
         }
       }
       const hiddenBeforeDecision = hiddenByEnemy(enemy);
@@ -210,15 +222,23 @@ export function createEnemyUpdateSystem({
         });
       }
 
+      const followingLastKnownPosition = !!hiddenBeforeDecision && enemy.investigateTimer > 0 &&
+        Number.isFinite(enemy.investigateX);
+      const rememberedFloorY = Number.isFinite(enemy.investigateFloorY)
+        ? enemy.investigateFloorY : Number.isFinite(enemy.lastKnownPlayer?.floorY)
+          ? enemy.lastKnownPlayer.floorY : null;
+
       aiSystem.updateBuildingNavigation(enemy, {
         dt,
         player,
         buildings,
         ground,
         targetX: enemy.type === 7 && enemy.dogAlerted ? enemy.dogLastSeenX
-          : enemy.type === 8 && enemy.ssRole === 'flanker' && enemy.ssSquadAlerted ? enemy.ssFlankTargetX : null,
+          : enemy.type === 8 && enemy.ssRole === 'flanker' && enemy.ssSquadAlerted ? enemy.ssFlankTargetX
+            : followingLastKnownPosition ? enemy.investigateX : null,
         targetFloorY: enemy.type === 7 && enemy.dogAlerted ? enemy.dogLastSeenY
-          : enemy.type === 8 && enemy.ssRole === 'flanker' && enemy.ssSquadAlerted ? (player.floorIndex > 0 ? player.y : ground) : null,
+          : enemy.type === 8 && enemy.ssRole === 'flanker' && enemy.ssSquadAlerted ? (player.floorIndex > 0 ? player.y : ground)
+            : followingLastKnownPosition ? rememberedFloorY : null,
         onDoorOpened: (room, door) => {
           state.notice = enemy.type === 8 ? 'БОЕЦ СС ОТКРЫВАЕТ ДВЕРЬ' : 'СОЛДАТ ОТКРЫВАЕТ ДВЕРЬ';
           visualFx.push({ kind: 'doorDust', x: room.x + door.x, y: enemy.floorY - 28, life: .24, max: .24 });
@@ -229,23 +249,49 @@ export function createEnemyUpdateSystem({
       hiddenCache.delete(enemy);
 
       if (enemy.type === 12) updateShieldFacing(enemy, pb.x + pb.w * 0.5, dt);
+      const hidden = hiddenByEnemy(enemy);
+      let turretCanAttackMemory = false;
+      let turretTargetX = pb.x + pb.w * 0.5;
+      let turretTargetY = pb.y + pb.h * 0.5;
+      let turretTargetFloor = playerFloorY;
       if (enemy.type === 5 || enemy.type === 6) {
-        const targetX = pb.x + pb.w * 0.5;
-        const targetY = pb.y + pb.h * 0.5;
+        enemy.turretTargetTimer = Math.max(0, (enemy.turretTargetTimer || 0) - dt);
+        if (enemy.turretTargetTimer <= 0) enemy.turretKnownTarget = null;
         const centerX = enemy.x + enemy.w * 0.5;
-        enemy.turretFacing = Math.sign(targetX - centerX) || enemy.turretFacing || -1;
-        enemy.turretBob = Math.sin((game.gameClock || 0) * 3.2 + (enemy.attackPhase || 0)) * .8;
         const muzzleY = enemy.y - (enemy.type === 6 ? 64 : 58);
-        const desiredAngle = Math.atan2(targetY - muzzleY, Math.max(1, Math.abs(targetX - centerX)));
+        const directlyVisible = sameLevel && Math.abs(dx) > 40 && Math.abs(dx) < enemyTypes[enemy.type].range && !hidden;
+        const remembered = enemy.turretTargetTimer > 0 ? enemy.turretKnownTarget : null;
+        if (!directlyVisible && remembered) {
+          turretTargetX = remembered.x;
+          turretTargetY = remembered.y;
+          turretTargetFloor = remembered.floorY;
+          const targetDistance = Math.hypot(turretTargetX - centerX, turretTargetY - muzzleY);
+          turretCanAttackMemory = Math.abs((enemy.floorY ?? ground) - turretTargetFloor) < 76 &&
+            targetDistance < enemyTypes[enemy.type].range &&
+            !isWorldBlocked(centerX, muzzleY, turretTargetX, turretTargetY, turretTargetFloor);
+        }
+        if (directlyVisible || turretCanAttackMemory) {
+          enemy.turretAttackTarget = { x: turretTargetX, y: turretTargetY, floorY: turretTargetFloor };
+        } else {
+          enemy.turretAttackTarget = null;
+        }
+        const aimX = enemy.turretAttackTarget?.x ?? pb.x + pb.w * 0.5;
+        const aimY = enemy.turretAttackTarget?.y ?? pb.y + pb.h * 0.5;
+        enemy.turretFacing = Math.sign(aimX - centerX) || enemy.turretFacing || -1;
+        enemy.turretBob = Math.sin((game.gameClock || 0) * 3.2 + (enemy.attackPhase || 0)) * .8;
+        const desiredAngle = Math.atan2(aimY - muzzleY, Math.max(1, Math.abs(aimX - centerX)));
         const clampedAngle = Math.max(-0.42, Math.min(0.42, desiredAngle));
         enemy.turretAimAngle += (clampedAngle - (enemy.turretAimAngle || 0)) * Math.min(1, dt * 8);
       }
-      const hidden = hiddenByEnemy(enemy);
       const enemyRange = enemyTypes[enemy.type].range;
-      const visible = enemy.type !== 7 && enemy.type !== 9 && enemy.type !== 11 && enemy.type !== 13 &&
-        sameLevel && Math.abs(dx) > 40 && Math.abs(dx) < enemyRange && !hidden;
+      const visible = enemy.type === 5 || enemy.type === 6
+        ? (!!enemy.turretAttackTarget && (turretCanAttackMemory || (sameLevel && Math.abs(dx) > 40 && Math.abs(dx) < enemyRange && !hidden)))
+        : enemy.type !== 7 && enemy.type !== 9 && enemy.type !== 11 && enemy.type !== 13 &&
+          sameLevel && Math.abs(dx) > 40 && Math.abs(dx) < enemyRange && !hidden;
       attackRuntime.updateRanged(enemy, {
-        dt, visible, dx, enemyType: enemyTypes[enemy.type]
+        dt, visible, dx: (enemy.type === 5 || enemy.type === 6) && enemy.turretAttackTarget
+          ? (enemy.x + enemy.w * 0.5) - enemy.turretAttackTarget.x : dx,
+        enemyType: enemyTypes[enemy.type]
       });
       attackRuntime.updateSSKnife(enemy, {
         dt, sameLevel, hidden, dx, player, damageCooldown, state, visualFx

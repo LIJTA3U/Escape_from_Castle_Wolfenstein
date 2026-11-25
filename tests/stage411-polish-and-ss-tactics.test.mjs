@@ -210,7 +210,7 @@ test('document branding and start menu use the exact product name and current fi
   const css = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
   assert.match(html, /<title>Escape from Castle Wolfenstein<\/title>/);
   assert.match(html, /aria-label="Escape from Castle Wolfenstein"/);
-  assert.match(html, /FIELD BUILD 4\.2\.5/);
+  assert.match(html, /FIELD BUILD 4\.2\.6/);
   assert.match(html, /menuFeatures/);
   assert.match(html, /Командир подавляет огнём/);
   assert.match(menu, /<h1 class="logo">Escape from <span>Castle<\/span><em>Wolfenstein<\/em><\/h1>/);

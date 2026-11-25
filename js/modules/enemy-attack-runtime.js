@@ -483,6 +483,15 @@ export function createEnemyAttackRuntime({
   function updateRanged(enemy, { dt, visible, dx, launchEnemyAttack: launch = launchEnemyAttack, enemyType }) {
     if (!enemy || enemy.dead || !enemyType) return;
     if (enemy.attackPending) {
+      if ((enemy.type === 5 || enemy.type === 6) && !visible) {
+        // A remembered turret shot is cancelled if the line becomes obstructed
+        // during its tell/charge rather than firing blindly through cover.
+        enemy.attackPending = false;
+        enemy.attackTimer = 0;
+        enemy.turretCharge = 0;
+        enemy.aim = 0;
+        return;
+      }
       enemy.attackTimer -= dt;
       if (enemy.type === 6) enemy.turretCharge = Math.max(0, Math.min(1, 1 - Math.max(0, enemy.attackTimer) / .58));
       if (enemy.attackTimer <= 0) {

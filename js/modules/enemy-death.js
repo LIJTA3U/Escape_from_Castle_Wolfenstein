@@ -14,7 +14,7 @@ export function createEnemyDeathSystem({ awardDeathRewards } = {}) {
   }
 
   function damageEnemy(enemy, amount, source = 'weapon') {
-    const result = applyDamage(enemy, amount);
+    const result = applyDamage(enemy, amount, source);
     if (result.lethal) killEnemy(enemy, source);
     return result;
   }

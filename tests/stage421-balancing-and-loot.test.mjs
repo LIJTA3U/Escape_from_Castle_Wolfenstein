@@ -30,9 +30,10 @@ test('Tesla Gun multipliers match infantry, mutant, turret and Ubermutant classe
   for (const type of [0, 1, 2, 8, 12, 3, 4, 9, 10, 13]) {
     assert.equal(getTeslaDamageMultiplier({ type }, enemyTypes), 0.7, `enemy type ${type} receives 70% damage`);
   }
-  for (const type of [5, 6, 11]) {
-    assert.equal(getTeslaDamageMultiplier({ type }, enemyTypes), 1.5, `enemy type ${type} receives 150% damage`);
+  for (const type of [5, 6]) {
+    assert.equal(getTeslaDamageMultiplier({ type }, enemyTypes), 1.25, `turret type ${type} receives 125% damage`);
   }
+  assert.equal(getTeslaDamageMultiplier({ type: 11 }, enemyTypes), 1.5, 'Ubermutant keeps its existing 150% Tesla weakness');
   assert.equal(getTeslaDamageMultiplier({ type: 7 }, enemyTypes), 1, 'war dogs retain standard Tesla damage');
 });
 
@@ -59,7 +60,7 @@ test('Tesla Gun applies class multipliers in real shots and preserves chain fall
   assert.deepEqual(fireTeslaAt([soldier]).map(hit => [hit.damage, hit.source]), [[1.7 * 0.7, 'tesla']]);
 
   const turret = makeTarget(5, 140);
-  assert.equal(fireTeslaAt([turret])[0].damage, 1.7 * 1.5);
+  assert.equal(fireTeslaAt([turret])[0].damage, 1.7 * 1.25);
   const ubermutant = makeTarget(11, 140);
   assert.equal(fireTeslaAt([ubermutant])[0].damage, 1.7 * 1.5);
 
@@ -68,7 +69,7 @@ test('Tesla Gun applies class multipliers in real shots and preserves chain fall
   const chain = fireTeslaAt([first, second]);
   assert.equal(chain.length, 2);
   assert.equal(chain[0].damage, 1.7 * 0.7);
-  assert.equal(chain[1].damage, 1.1 * 1.5, 'second target keeps the existing chain falloff before the target multiplier');
+  assert.equal(chain[1].damage, 1.1 * 1.25, 'second target keeps the existing chain falloff before the 125% turret multiplier');
 });
 
 test('Panzerfaust count uses correct rocket wording and does not display a misleading magazine fraction', () => {

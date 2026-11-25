@@ -1,5 +1,6 @@
 import { createShieldRicochet, isShieldFrontProjectile, SHIELD_SOLDIER_TYPE } from './shield-soldier.js';
 import { getEnemyShieldHitbox, rectanglesIntersect } from './combat-hitboxes.js';
+import { reportEnemyUnderFire } from './enemy-perception.js';
 
 /**
  * Player projectile simulation, collision arbitration and enemy-hit resolution.
@@ -103,6 +104,7 @@ export function createPlayerProjectileSystem({
             deflectFromShield(enemy, projectile, projectile.x, projectile.y);
             break;
           }
+          reportEnemyUnderFire(enemy, game.player, { duration: 5.2, ground });
           damageEnemy(enemy, railDamage, 'rail');
           enemy.hit = .14;
           if (projectile.x < enemy.x + enemy.w * .5) {
@@ -149,6 +151,7 @@ export function createPlayerProjectileSystem({
         const shotSide = Math.sign(projectile.x - (enemy.x + enemy.w * .5)) || 1;
         const uberBackstab = enemy.type === 11 && shotSide !== Math.sign(enemy.lookDir || 1);
         const dealt = projectile.damage * (headshot ? 2 : 1) * (uberBackstab ? 2 : 1);
+        reportEnemyUnderFire(enemy, game.player, { duration: 4.8, ground });
         damageEnemy(enemy, dealt, 'bullet');
         enemy.hit = .1;
 

@@ -17,7 +17,10 @@ export function createEnemyCombatController({
   }
 
   function launchEnemyAttack(enemy) {
-    const targetBox = getPlayerBox();
+    const rememberedTurretTarget = (enemy.type === 5 || enemy.type === 6) && enemy.turretAttackTarget;
+    const targetBox = rememberedTurretTarget
+      ? { x: rememberedTurretTarget.x - 0.5, y: rememberedTurretTarget.y - 0.5, w: 1, h: 1 }
+      : getPlayerBox();
     const attack = createProjectiles(
       enemy,
       targetBox.x + targetBox.w * .5,

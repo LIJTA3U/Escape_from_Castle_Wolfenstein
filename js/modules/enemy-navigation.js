@@ -1,7 +1,7 @@
 import { BUILDING_EDGE_MARGIN } from './building-geometry.js';
 import { interpolateStairFlight } from './stair-geometry.js';
 /** Room-aware patrol, investigation, doors and inter-floor enemy navigation. */
-const INVESTIGATORS = new Set([0, 1, 2, 8, 12]);
+const INVESTIGATORS = new Set([0, 1, 2, 3, 4, 8, 9, 10, 11, 12, 13]);
 const DOG_ATTACK_STATES = new Set(['windup', 'leap', 'latched', 'recover']);
 const BUILDING_GRAPH_CACHE = new WeakMap();
 
@@ -9,10 +9,19 @@ export function advanceEnemyInvestigation(enemy, { dt, sameLevel, visible, playe
   if (!(enemy.investigateTimer > 0)) return;
   enemy.investigateTimer = Math.max(0, enemy.investigateTimer - dt);
   const targetX = enemy.investigateX ?? playerX;
-  if (!enemy.buildingId && INVESTIGATORS.has(enemy.type) && sameLevel && !visible && Math.abs(targetX - enemy.x) > 38) {
-    const step = Math.min(48 * dt, Math.abs(targetX - enemy.x));
-    enemy.x += Math.sign(targetX - enemy.x) * step;
-    enemy.facingPlayer = targetX < enemy.x;
+  if (!enemy.buildingId && INVESTIGATORS.has(enemy.type) && sameLevel && !visible && Number.isFinite(targetX)) {
+    const center = enemy.x + (enemy.w || 0) * 0.5;
+    const delta = targetX - center;
+    if (Math.abs(delta) > 34 && (enemy.stun || 0) <= 0) {
+      const pace = enemy.type === 3 ? 84 : enemy.type === 4 ? 56 : enemy.type === 8 ? 84 : enemy.type === 12 ? 48 : 70;
+      const step = Math.min(pace * dt, Math.abs(delta) - 34);
+      enemy.x += Math.sign(delta) * step;
+      enemy.facingPlayer = delta < 0;
+      enemy.runPhase = (enemy.runPhase || 0) + dt * (enemy.type === 3 ? 10 : enemy.type === 4 ? 6.67 : enemy.type === 8 ? 10 : 8.5);
+      enemy.walkBlend = Math.min(1, (enemy.walkBlend || 0) + dt * 5);
+    } else {
+      enemy.walkBlend = Math.max(0, (enemy.walkBlend || 0) - dt * 3);
+    }
   }
   if (enemy.investigateTimer <= 0 && !visible && INVESTIGATORS.has(enemy.type)) {
     enemy.alerted = false;
@@ -31,18 +40,21 @@ export function advanceEnemyNavigation(enemy, {
     return;
   }
   advanceEnemyInvestigation(enemy, { dt, sameLevel, visible, playerX });
+  const investigatingLastKnownPosition = enemy.investigateTimer > 0 && !visible &&
+    Number.isFinite(enemy.investigateX);
   // Actors inside a building use its room/door graph below; a horizontal chase
   // here would push them through masonry before the route planner can intervene.
   if (enemy.buildingId) {
     enemy.walkBlend = Math.max(0, (enemy.walkBlend || 0) - dt * 2);
     return;
   }
-  if (INVESTIGATORS.has(enemy.type) && enemy.alerted && enemy.stun <= 0 && sameLevel &&
+  if (!investigatingLastKnownPosition && INVESTIGATORS.has(enemy.type) && enemy.alerted && (enemy.stun || 0) <= 0 && sameLevel &&
       Math.abs(playerX - (enemy.x + enemy.w * 0.5)) > 72) {
     const dx = (enemy.x + enemy.w * 0.5) - playerX;
-    const pace = enemy.type === 12 ? 48 : enemy.type === 8 ? 84 : enemy.type === 1 ? 78 : 70;
+    const pace = enemy.type === 3 ? 84 : enemy.type === 4 ? 56
+      : enemy.type === 12 ? 48 : enemy.type === 8 ? 84 : enemy.type === 1 ? 78 : 70;
     enemy.x -= Math.sign(dx) * pace * dt;
-    enemy.runPhase = (enemy.runPhase || 0) + dt * (enemy.type === 8 ? 10 : 8.5);
+    enemy.runPhase = (enemy.runPhase || 0) + dt * (enemy.type === 3 || enemy.type === 8 ? 10 : enemy.type === 4 ? 6.67 : 8.5);
     enemy.walkBlend = Math.min(1, (enemy.walkBlend || 0) + dt * 5);
     enemy.facingPlayer = dx > 0;
   } else if (INVESTIGATORS.has(enemy.type)) {
@@ -233,7 +245,9 @@ export function advanceEnemyBuildingNavigation(enemy, {
   const floorYs = building.floorYs || [ground, ground - 145];
   const nearestFloor = y => floorYs.reduce((best, value, index) => Math.abs(value - y) < Math.abs(floorYs[best] - y) ? index : best, 0);
   const actorFloor = Number.isInteger(enemy.floorIndex) ? Math.max(0, Math.min(floorYs.length - 1, enemy.floorIndex)) : nearestFloor(enemy.floorY ?? ground);
-  let targetFloor = Number.isInteger(player.floorIndex) ? Math.max(0, Math.min(floorYs.length - 1, player.floorIndex)) : nearestFloor(targetY);
+  let targetFloor = Number.isFinite(overrideTargetY)
+    ? nearestFloor(targetY)
+    : Number.isInteger(player.floorIndex) ? Math.max(0, Math.min(floorYs.length - 1, player.floorIndex)) : nearestFloor(targetY);
   const targetLocalX = targetX - building.x;
   const outerDoors = (building.doors || []).filter(door => door.outer && door.floor === 0);
   const leftExit = outerDoors.find(door => door.x < building.w * 0.5);
@@ -274,7 +288,8 @@ export function advanceEnemyBuildingNavigation(enemy, {
   if (path === null) return false;
 
   const pace = dog ? (enemy.dogState === 'investigate' ? 72 : 104)
-    : enemy.type === 8 ? 92 : enemy.type === 4 ? 84 : enemy.type === 11 ? 60 : 78;
+    : enemy.type === 3 ? 92 : enemy.type === 4 ? 92 / 1.5
+      : enemy.type === 8 ? 92 : enemy.type === 11 ? 60 : 78;
   const moveToward = (worldTarget, speed = pace) => {
     const delta = worldTarget - (enemy.x + enemy.w * .5);
     if (Math.abs(delta) <= 1) return true;
@@ -282,7 +297,8 @@ export function advanceEnemyBuildingNavigation(enemy, {
     enemy.x += Math.sign(delta) * step;
     if (dog) enemy.facing = Math.sign(delta) || enemy.facing || -1;
     else enemy.facingPlayer = delta < 0;
-    enemy.runPhase = (enemy.runPhase || 0) + dt * (dog ? 8.5 : 7.5);
+    const gaitRate = dog ? 8.5 : enemy.type === 3 || enemy.type === 8 ? 10 : enemy.type === 4 ? 6.67 : 7.5;
+    enemy.runPhase = (enemy.runPhase || 0) + dt * gaitRate;
     enemy.walkBlend = Math.min(1, (enemy.walkBlend || 0) + dt * 4);
     return Math.abs(delta) <= step + 1;
   };

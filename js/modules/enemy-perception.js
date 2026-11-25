@@ -1,6 +1,42 @@
 import { getPlayerLogicalFloorY } from './player-floor-utils.js';
 /** Player detection and last-known-position acquisition for every enemy archetype. */
-const INVESTIGATORS = new Set([0, 1, 2, 8, 12]);
+const INVESTIGATORS = new Set([0, 1, 2, 3, 4, 8, 9, 10, 11, 12, 13]);
+
+/**
+ * A confirmed hit gives the victim a short-lived last-known player position,
+ * even when the attacker was hidden behind cover or outside normal sight.
+ * Turrets remember the same coordinates but never move from their mount.
+ */
+export function reportEnemyUnderFire(enemy, player, { duration = 4.5, ground = 590 } = {}) {
+  if (!enemy || enemy.dead || !player || !Number.isFinite(player.x) || !Number.isFinite(player.y)) return null;
+  const x = player.x + (Number(player.w) || 0) * 0.5;
+  const floorY = getPlayerLogicalFloorY(player, ground);
+  const y = player.y - (Number(player.h) || 86) * 0.5;
+  const known = { x, y, floorY };
+  enemy.alerted = true;
+  enemy.facingPlayer = x < enemy.x + enemy.w * 0.5;
+  enemy.investigateX = x;
+  enemy.investigateY = y;
+  enemy.investigateFloorY = floorY;
+  enemy.lastKnownPlayer = known;
+  enemy.investigateTimer = Math.max(enemy.investigateTimer || 0, duration);
+  enemy.aim = Math.max(enemy.aim || 0, 0.18);
+  if (enemy.type === 5 || enemy.type === 6) {
+    enemy.turretKnownTarget = known;
+    enemy.turretTargetTimer = Math.max(enemy.turretTargetTimer || 0, duration);
+  } else if (enemy.type === 7) {
+    // Dogs use their own scent/target state machine rather than generic pursuit.
+    enemy.dogAlerted = true;
+    enemy.dogLastSeenX = x;
+    enemy.dogLastSeenY = player.y;
+    enemy.dogTargetSource = 'incoming-fire';
+    enemy.dogSearchTimer = Math.max(enemy.dogSearchTimer || 0, duration);
+    if (!['windup', 'leap', 'latched', 'recover'].includes(enemy.dogState)) {
+      enemy.dogState = 'investigate';
+    }
+  }
+  return known;
+}
 
 export function evaluateEnemyAwareness(enemy, {
   sameLevel, hidden, dx, range = 760, playerX, investigateDuration = 2.8

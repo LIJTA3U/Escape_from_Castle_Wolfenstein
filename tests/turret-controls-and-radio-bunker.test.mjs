@@ -60,10 +60,10 @@ test('heavy turret winds up its original beam attack and animates its charge bef
     playerBox: () => ({ x: 400, y: 450, w: 40, h: 80 })
   });
   const enemy = { type: 6, attackPending: true, attackTimer: 0.58, turretCharge: 0, fireCooldown: 0, aim: 0 };
-  runtime.updateRanged(enemy, { dt: 0.29, visible: false, dx: 300, enemyType: enemyTypes[6] });
+  runtime.updateRanged(enemy, { dt: 0.29, visible: true, dx: 300, enemyType: enemyTypes[6] });
   assert.ok(enemy.turretCharge > 0.45 && enemy.turretCharge < 0.55);
   assert.equal(launches.length, 0);
-  runtime.updateRanged(enemy, { dt: 0.30, visible: false, dx: 300, enemyType: enemyTypes[6] });
+  runtime.updateRanged(enemy, { dt: 0.30, visible: true, dx: 300, enemyType: enemyTypes[6] });
   assert.deepEqual(launches, [6]);
   assert.equal(enemy.attackPending, false);
   assert.equal(enemy.turretCharge, 0);

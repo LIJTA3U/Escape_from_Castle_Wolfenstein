@@ -10,10 +10,9 @@ export function isPlayerInsideEnemyBuilding(enemy, player, playerBox, buildings 
   const box = playerBox || { x: player.x || 0, w: player.w || 0 };
   const centerX = box.x + box.w * 0.5;
   if (centerX < building.x + 18 || centerX > building.x + building.w - 18) return false;
-  const playerFloorY = getPlayerLogicalFloorY(player, ground);
-  const enemyFloorY = Number.isFinite(enemy.floorY) ? enemy.floorY
-    : building.floorYs?.[Math.max(0, Math.min((building.floorYs?.length || 1) - 1, Number.isInteger(enemy.floorIndex) ? enemy.floorIndex : 0))] ?? ground;
-  return Math.abs(playerFloorY - enemyFloorY) <= 86;
+  // Keep the whole garrison alive while the player is in the building. A guard
+  // on another floor must not be culled merely because the player changed levels.
+  return true;
 }
 
 /** Returns true when an enemy has remained outside its retention area long enough to cull. */

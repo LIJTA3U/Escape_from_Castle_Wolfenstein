@@ -129,7 +129,7 @@ export function createInteriorLayout(building) {
   const links = building.stairLinks || [{ fromFloor: 0, toFloor: 1, fromX: (building.stairStart + building.stairEnd) * .5, toX: building.stairEnd }];
   for (const link of links) {
     reserve(link.fromFloor, (link.fromX + link.toX) * .5, 72, 'stairs');
-    reserve(link.toFloor, link.toX, 40, 'stair-landing');
+    reserve(link.toFloor, link.toX, 28, 'stair-landing');
   }
   for (const floor of floors) reserve(floor, building.ladderOffset, 34, 'ladder');
   for (const chest of building.chestSlots || []) reserve(chest.floor, chest.x, 31, 'chest');
@@ -200,7 +200,7 @@ export function validateInteriorLayout(building, layout = building?.interiorLayo
     const links = building.stairLinks || [{ fromFloor: 0, toFloor: 1, fromX: (building.stairStart + building.stairEnd) * .5, toX: building.stairEnd }];
     for (const link of links) {
       reserve(link.fromFloor, (link.fromX + link.toX) * .5, 72, 'stairs');
-      reserve(link.toFloor, link.toX, 40, 'stair-landing');
+      reserve(link.toFloor, link.toX, 28, 'stair-landing');
     }
     for (let floor = 0; floor < (building.floorYs?.length || 2); floor++) reserve(floor, building.ladderOffset, 34, 'ladder');
   }

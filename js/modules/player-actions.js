@@ -1,4 +1,5 @@
 import { isShieldFrontSource } from './shield-soldier.js';
+import { reportEnemyUnderFire } from './enemy-perception.js';
 import { isMeleeTargetReachable } from './melee-targeting.js';
 import { getPlayerMuzzlePose, createPlayerProjectiles } from './player-combat.js';
 import { createEnemyAttackProjectiles } from './enemy-attack-system.js';
@@ -12,7 +13,8 @@ const REDUCED_TESLA_DAMAGE_KINDS = new Set(['soldier', 'ss', 'shield', 'mutant',
 /** Tesla Gun is less effective against infantry/mutants and stronger against machinery/Ubermutants. */
 export function getTeslaDamageMultiplier(enemy, definitions = DEFAULT_ENEMY_TYPES) {
   const kind = definitions?.[enemy?.type]?.kind || enemy?.kind;
-  if (kind === 'turret' || kind === 'uber') return 1.5;
+  if (kind === 'turret') return 1.25;
+  if (kind === 'uber') return 1.5;
   if (REDUCED_TESLA_DAMAGE_KINDS.has(kind)) return 0.7;
   return 1;
 }
@@ -166,6 +168,7 @@ export function createPlayerActions({
         setNotice('ЭЛЕКТРИЧЕСТВО ОТСКОЧИЛО ОТ ЩИТА', 2);
       } else {
         const baseDamage = index === 0 ? weapons[6].damage : 1.1;
+        reportEnemyUnderFire(enemy, game.player, { duration: 4.5 });
         damageEnemy(enemy, baseDamage * getTeslaDamageMultiplier(enemy, enemyTypes), 'tesla');
         enemy.hit = 0.14;
         enemy.stun = Math.max(enemy.stun, enemy.type === 7 ? 1.35 : 0.85 - index * 0.08);

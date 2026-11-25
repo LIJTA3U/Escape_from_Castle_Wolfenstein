@@ -83,61 +83,41 @@ function buildRooms(type, width) {
 
 function buildDoors(type, width) {
   if (type === 7) return [
-    { x: 34, floor: 0, outer: true, open: false },
-    { x: 294, floor: 0, open: false },
-    { x: 604, floor: 0, open: false },
-    { x: width - 34, floor: 0, outer: true, open: false }
+    { x: 92, floor: 0, outer: true, open: false }, { x: 294, floor: 0, open: false },
+    { x: 604, floor: 0, open: false }, { x: width - 88, floor: 0, outer: true, open: false }
   ];
   if (type === 8) return [
-    { x: 34, floor: 0, outer: true, open: false },
-    { x: 301, floor: 0, open: false },
-    { x: 627, floor: 0, open: false },
-    { x: width - 34, floor: 0, outer: true, open: false }
+    { x: 92, floor: 0, outer: true, open: false }, { x: 301, floor: 0, open: false },
+    { x: 627, floor: 0, open: false }, { x: width - 88, floor: 0, outer: true, open: false }
   ];
   if (type === 6) return [
-    { x: 34, floor: 0, outer: true, open: false }, { x: 356, floor: 0, open: false }, { x: 752, floor: 0, open: false },
+    { x: 47, floor: 0, outer: true, open: false }, { x: 356, floor: 0, open: false }, { x: 752, floor: 0, open: false },
     { x: 370, floor: 1, open: false }, { x: 770, floor: 1, open: false },
     { x: 365, floor: 2, open: false }, { x: 797, floor: 2, open: false },
-    { x: width - 38, floor: 0, outer: true, open: false }
+    { x: width - 47, floor: 0, outer: true, open: false }
   ];
-  if (type === 2) {
-    return [
-      { x: 40, floor: 0, outer: true, open: false },
-      { x: 326, floor: 0, open: false },
-      { x: width - 32, floor: 0, outer: true, open: false }
-    ];
-  }
-  if (type === 5) {
-    return [
-      { x: 40, floor: 0, outer: true, open: false },
-      { x: 345, floor: 0, open: false },
-      { x: width - 32, floor: 0, outer: true, open: false }
-    ];
-  }
-  if (type === 3) {
-    return [
-      { x: 32, floor: 0, outer: true, open: false },
-      { x: 260, floor: 0, open: false },
-      { x: 525, floor: 0, open: false },
-      { x: 390, floor: 1, open: false },
-      { x: width - 62, floor: 0, outer: true, open: false }
-    ];
-  }
-  if (type === 4) {
-    return [
-      { x: 32, floor: 0, outer: true, open: false },
-      { x: 320, floor: 0, open: false },
-      { x: 685, floor: 0, open: false },
-      { x: 472, floor: 1, open: false },
-      { x: width - 66, floor: 0, outer: true, open: false }
-    ];
-  }
+  if (type === 2) return [
+    { x: 92, floor: 0, outer: true, open: false }, { x: 326, floor: 0, open: false },
+    { x: width - 88, floor: 0, outer: true, open: false }
+  ];
+  if (type === 5) return [
+    { x: 92, floor: 0, outer: true, open: false }, { x: 345, floor: 0, open: false },
+    { x: width - 88, floor: 0, outer: true, open: false }
+  ];
+  if (type === 3) return [
+    { x: 52, floor: 0, outer: true, open: false }, { x: 260, floor: 0, open: false },
+    { x: 525, floor: 0, open: false }, { x: 390, floor: 1, open: false },
+    { x: width - 82, floor: 0, outer: true, open: false }
+  ];
+  if (type === 4) return [
+    { x: 52, floor: 0, outer: true, open: false }, { x: 320, floor: 0, open: false },
+    { x: 685, floor: 0, open: false }, { x: 472, floor: 1, open: false },
+    { x: width - 86, floor: 0, outer: true, open: false }
+  ];
   return [
-    { x: 32, floor: 0, outer: true, open: false },
-    { x: 286, floor: 0, open: false },
-    { x: 566, floor: 0, open: false },
-    { x: 410, floor: 1, open: false },
-    { x: width - 65, floor: 0, outer: true, open: false }
+    { x: 52, floor: 0, outer: true, open: false }, { x: 286, floor: 0, open: false },
+    { x: 566, floor: 0, open: false }, { x: 410, floor: 1, open: false },
+    { x: width - 83, floor: 0, outer: true, open: false }
   ];
 }
 
@@ -163,16 +143,16 @@ export function createBuildingBlueprint(id, x, buildingType, ground, random = Ma
   const floorYs = Array.from({ length: storeys }, (_, index) => ground - BUILDING_FLOOR_SPACING * index);
   const upperFloor = floorYs[1] ?? ground - BUILDING_FLOOR_SPACING;
   const stair = type === 6 ? { offset: 530, start: 440, end: 584 } : type === 3
-    ? { offset: 244, start: 172, end: 316 }
+    ? { offset: 152, start: 80, end: 224 }
     : type === 4
-      ? { offset: 365, start: 286, end: 430 }
+      ? { offset: 212, start: 140, end: 284 }
       : { offset: 164, start: 92, end: 236 };
   // Keep the service ladder in its own wall bay, clear of the outer exit door.
-  const ladderOffset = type === 6 ? width - 118 : type === 3 ? width - 158 : type === 4 ? width - 172 : width - 158;
+  const ladderOffset = type === 6 ? width - 118 : type === 3 ? width - 158 : type === 4 ? width - 172 : type === 2 || type === 5 ? width - 164 : width - 158;
   const stairLinks = singleStorey ? [] : type === 6
     ? [
       { fromFloor: 0, toFloor: 1, fromX: stair.start, toX: stair.end },
-      { fromFloor: 1, toFloor: 2, fromX: 620, toX: 764 }
+      { fromFloor: 1, toFloor: 2, fromX: 580, toX: 724 }
     ]
     : [{ fromFloor: 0, toFloor: 1, fromX: stair.start, toX: stair.end }];
   const lowerDividers = type === 3 ? [260, 525] : type === 4 ? [320, 685] : type === 7 ? [294, 604] : type === 8 ? [301, 627] : [286, 566];
@@ -235,10 +215,16 @@ export function createBuildingBlueprint(id, x, buildingType, ground, random = Ma
   // Exterior glass belongs to the narrow vertical end-walls highlighted on
   // the façade, not to the decorative room-interior window coordinates.
   const outerWall = blueprint.geometry?.outerWall ?? 28;
-  blueprint.exteriorWindowAnchors = blueprint.floorYs.flatMap((_floorY, floor) => [
-    { floor, side: 'left', center: outerWall * 0.5, width: Math.max(18, outerWall - 6), height: 92, index: 0 },
-    { floor, side: 'right', center: blueprint.w - outerWall * 0.5, width: Math.max(18, outerWall - 6), height: 92, index: 1 }
-  ]);
+  blueprint.exteriorWindowAnchors = blueprint.floorYs.flatMap((_floorY, floor) =>
+    ['left', 'right'].map((side, index) => ({
+      floor, side,
+      // The glazing is recessed into the masonry thickness, not mounted outside it.
+      center: side === 'left' ? outerWall * 0.5 : blueprint.w - outerWall * 0.5,
+      width: Math.min(18, Math.max(12, outerWall - 10)), height: 92, index
+    })).filter(anchor => !(blueprint.doors || []).some(door =>
+      door.floor === floor && Math.abs(door.x - anchor.center) <
+        (door.width ?? BUILDING_DOOR_WIDTH) * 0.5 + anchor.width * 0.5 + 40))
+  );
 
   const validation = validateBuildingBlueprint(blueprint);
   if (!validation.valid) {

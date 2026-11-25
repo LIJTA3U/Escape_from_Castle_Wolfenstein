@@ -1,3 +1,5 @@
+import { reportEnemyUnderFire } from './enemy-perception.js';
+
 /** Destructible environment and explosive projectile effects. */
 export const PANZER_BLAST_RADIUS = 160.6; // 10% above the Stage 4.2.1 radius of 146 px
 export function createEnvironmentDestructionSystem({
@@ -51,11 +53,12 @@ export function createEnvironmentDestructionSystem({
       maxFloorDelta: 68,
       maxDamage: 99,
       minDamage: 1,
-      damageType: 'explosion',
+      damageType: 'panzerfaust',
       particleColor: '#e7a75d',
       particleCount: 8,
       isBlocked: (ax, ay, bx, by) => segmentBlockedByWorld(ax, ay, bx, by, floorY),
       onTarget: ({ enemy }) => {
+        reportEnemyUnderFire(enemy, game.player, { duration: 5.5 });
         enemy.hit = .2;
         enemy.stun = Math.max(enemy.stun, 1.05);
       }
