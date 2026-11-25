@@ -5,7 +5,7 @@ export const DOG_SENSE_CONFIG = Object.freeze({
   scentDetectionRange: 350,
   scentTrailLimit: 96,
   soundLifetime: 3.2,
-  hearingFloorTolerance: 72
+  hearingFloorTolerance: 190
 });
 
 export function createDogPerceptionSystem({ config = DOG_SENSE_CONFIG } = {}) {
@@ -61,9 +61,12 @@ export function createDogPerceptionSystem({ config = DOG_SENSE_CONFIG } = {}) {
     let bestSound = 0;
     for (const event of sounds) {
       if (Math.abs(event.floorY - floorY) > config.hearingFloorTolerance) continue;
-      const distance = Math.hypot(event.x - x, event.y - y);
+      const dx = event.x - x;
+      // Dogs localize muzzle flashes and impacts above their head; vertical separation
+      // attenuates sound less than horizontal distance.
+      const distance = Math.hypot(dx, (event.y - y) * 0.34);
       const blocked = isWorldBlocked(x, y, event.x, event.y, floorY);
-      const effectiveRadius = event.radius * (blocked ? 0.58 : 1);
+      const effectiveRadius = event.radius * (blocked ? 0.68 : 1.12);
       const strength = (1 - distance / effectiveRadius) * (event.life / event.maxLife);
       if (distance <= effectiveRadius && strength > bestSound) {
         bestSound = strength;

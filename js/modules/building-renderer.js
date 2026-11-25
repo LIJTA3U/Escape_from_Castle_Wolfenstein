@@ -162,6 +162,15 @@ function drawBuildingDecor(b){
   // Hard ceiling clearance: every decorative primitive is clipped below an
   // interior safety margin, so no prop can touch or protrude through the roof.
   ctx.beginPath();ctx.rect(b.x+10,safeTop,b.w-20,vertical.height);ctx.clip();
+  // Local interior lighting: small warm pools instead of a flat, uniformly lit room.
+  if(['wall_torch','chandelier','candelabra','signal_lamp'].includes(kind)){
+   const lightX=cx, lightY=kind==='candelabra'?fy-44:wallY+8;
+   const radius=kind==='chandelier'?142:kind==='signal_lamp'?104:118;
+   const light=ctx.createRadialGradient(lightX,lightY,2,lightX,lightY,radius);
+   light.addColorStop(0,kind==='signal_lamp'?'rgba(100,220,222,.22)':'rgba(255,181,91,.24)');
+   light.addColorStop(.42,kind==='signal_lamp'?'rgba(65,172,180,.08)':'rgba(221,139,65,.09)');
+   light.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=light;ctx.fillRect(lightX-radius,lightY-radius,radius*2,radius*2);
+  }
   if(kind==='wall_torch'){
    const tx=cx,ty=wallY+14;ctx.strokeStyle='#817960';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(tx-5,ty+8);ctx.lineTo(tx,ty);ctx.lineTo(tx+6,ty+8);ctx.stroke();
    ctx.fillStyle='#b68b51';ctx.fillRect(tx-5,ty+7,10,7);ctx.fillStyle='#e06a32';ctx.beginPath();ctx.moveTo(tx,ty-22);ctx.quadraticCurveTo(tx-12,ty-9,tx,ty+3);ctx.quadraticCurveTo(tx+11,ty-9,tx,ty-22);ctx.fill();ctx.fillStyle='#ffd07a';ctx.beginPath();ctx.moveTo(tx,ty-15);ctx.quadraticCurveTo(tx-5,ty-6,tx,ty+1);ctx.quadraticCurveTo(tx+5,ty-6,tx,ty-15);ctx.fill();
@@ -362,19 +371,29 @@ function drawBuildingUncached(b){
  const gothic=b.buildingType===3,crypt=b.buildingType===4;
  ctx.fillStyle=gothic?'#191d27':crypt?'#211f25':'#171f25';ctx.fillRect(x+20,top,w-40,GROUND-top);ctx.fillStyle=gothic?'#343847':crypt?'#40313a':'#39434a';ctx.fillRect(x,top+22,28,GROUND-top-22);ctx.fillRect(x+w-28,top+10,28,GROUND-top-10);
  ctx.fillStyle=gothic?'#69717a':crypt?'#74605c':'#59646a';ctx.fillRect(x+16,top+20,w-32,9);ctx.fillStyle=gothic?'#24283a':crypt?'#30242c':'#252f35';ctx.fillRect(x+30,top+30,w-60,GROUND-top-30);
- // Three distinct roof profiles.
+ // Each building archetype uses one closed roof contour for both fill and stroke.
+ // Decorative beams are derived from that same contour; no independent gables overlap it.
+ ctx.lineJoin='round';ctx.lineCap='round';
  if(gothic){
-  ctx.fillStyle='#303644';ctx.beginPath();ctx.moveTo(x-12,top+20);ctx.lineTo(x+110,top-34);ctx.lineTo(x+220,top-78);ctx.lineTo(x+335,top-34);ctx.lineTo(x+450,top-78);ctx.lineTo(x+w+12,top+20);ctx.closePath();ctx.fill();
-  ctx.strokeStyle='#7b8290';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(x+4,top+16);ctx.lineTo(x+220,top-72);ctx.lineTo(x+436,top+16);ctx.moveTo(x+430,top+16);ctx.lineTo(x+610,top-72);ctx.lineTo(x+w-4,top+16);ctx.stroke();
-  ctx.fillStyle='#b7a27a';ctx.beginPath();ctx.arc(x+w*.5,top+9,18,Math.PI,0);ctx.fill();ctx.fillStyle='#293b50';ctx.beginPath();ctx.arc(x+w*.5,top+9,12,Math.PI,0);ctx.fill();ctx.strokeStyle='#d1bd8a';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+w*.5,top-3);ctx.lineTo(x+w*.5,top+20);ctx.moveTo(x+w*.5-12,top+9);ctx.lineTo(x+w*.5+12,top+9);ctx.stroke();
+  const roofPath=()=>{ctx.beginPath();ctx.moveTo(x-12,top+20);ctx.lineTo(x+110,top-34);ctx.lineTo(x+220,top-78);ctx.lineTo(x+335,top-34);ctx.lineTo(x+450,top-78);ctx.lineTo(x+w+12,top+20);ctx.closePath();};
+  ctx.fillStyle='#303644';roofPath();ctx.fill();ctx.strokeStyle='#7b8290';ctx.lineWidth=5;roofPath();ctx.stroke();
+  ctx.strokeStyle='#aeb7b4';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+220,top-76);ctx.lineTo(x+220,top-62);ctx.moveTo(x+450,top-76);ctx.lineTo(x+450,top-62);ctx.stroke();
  }else if(crypt){
-  ctx.fillStyle='#45363b';ctx.fillRect(x-12,top-24,w+24,44);ctx.fillStyle='#78645c';ctx.fillRect(x-8,top-28,w+16,7);ctx.fillStyle='#2d252a';
-  for(const tx of [x+90,x+w-158]){ctx.fillRect(tx,top-78,68,52);ctx.fillStyle='#6d5b55';ctx.beginPath();ctx.moveTo(tx-10,top-73);ctx.lineTo(tx+34,top-110);ctx.lineTo(tx+78,top-73);ctx.closePath();ctx.fill();ctx.fillStyle='#2d252a';}
-  ctx.fillStyle='#9b744a';ctx.fillRect(x+w*.5-38,top-21,76,12);ctx.fillStyle='#d4b36c';ctx.fillRect(x+w*.5-3,top-42,6,21);ctx.fillStyle='#4b3336';ctx.fillRect(x+w*.5-15,top-18,30,13);
- }else if(b.variant===0){ctx.fillStyle='#3e4547';ctx.beginPath();ctx.moveTo(x-8,top+18);ctx.lineTo(x+w*.5,top-58);ctx.lineTo(x+w+8,top+18);ctx.closePath();ctx.fill();ctx.strokeStyle='#78817c';ctx.lineWidth=5;for(let q=0;q<7;q++){ctx.beginPath();ctx.moveTo(x+q*88,top+12);ctx.lineTo(x+80+q*88,top-35);ctx.stroke();}}
- else if(b.variant===1){ctx.fillStyle='#596366';ctx.fillRect(x-10,top-25,w+20,27);ctx.fillStyle='#89918b';ctx.fillRect(x-6,top-28,w+12,6);ctx.fillStyle='#343e42';ctx.fillRect(x+35,top-48,74,22);ctx.fillRect(x+w-120,top-44,85,18);}
- else{ctx.fillStyle='#303a40';ctx.beginPath();ctx.moveTo(x-12,top+15);ctx.lineTo(x+130,top-45);ctx.lineTo(x+270,top+15);ctx.lineTo(x+w+10,top-20);ctx.lineTo(x+w+10,top+24);ctx.closePath();ctx.fill();ctx.fillStyle='#77817d';ctx.fillRect(x+8,top+12,w-16,5);}
- ctx.fillStyle='#697278';ctx.fillRect(x+22,top+8,82,14);ctx.fillRect(x+w-132,top+11,108,12);ctx.fillStyle='#343e43';ctx.beginPath();ctx.moveTo(x+94,top+22);ctx.lineTo(x+160,top-18);ctx.lineTo(x+224,top+22);ctx.closePath();ctx.fill();ctx.fillRect(x+250,top+8,44,11);
+  ctx.fillStyle='#45363b';ctx.fillRect(x-12,top-24,w+24,44);ctx.strokeStyle='#78645c';ctx.lineWidth=4;ctx.strokeRect(x-12,top-24,w+24,44);
+  ctx.fillStyle='#2d252a';for(const tx of [x+90,x+w-158]){ctx.fillRect(tx,top-78,68,52);ctx.beginPath();ctx.moveTo(tx-10,top-73);ctx.lineTo(tx+34,top-110);ctx.lineTo(tx+78,top-73);ctx.closePath();ctx.fill();ctx.strokeStyle='#78645c';ctx.lineWidth=3;ctx.stroke();}
+ }else if(b.variant===0){
+  const roofPath=()=>{ctx.beginPath();ctx.moveTo(x-8,top+18);ctx.lineTo(x+w*.5,top-58);ctx.lineTo(x+w+8,top+18);ctx.closePath();};
+  ctx.fillStyle='#3e4547';roofPath();ctx.fill();ctx.strokeStyle='#78817c';ctx.lineWidth=5;roofPath();ctx.stroke();
+  ctx.strokeStyle='#65716e';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+10,top+14);ctx.lineTo(x+w*.5,top-52);ctx.lineTo(x+w-10,top+14);ctx.stroke();
+ }else if(b.variant===1){
+  ctx.fillStyle='#596366';ctx.fillRect(x-10,top-25,w+20,45);ctx.strokeStyle='#89918b';ctx.lineWidth=4;ctx.strokeRect(x-10,top-25,w+20,45);
+  ctx.fillStyle='#343e42';ctx.fillRect(x+35,top-48,74,23);ctx.fillRect(x+w-120,top-44,85,19);
+ }else{
+  const roofPath=()=>{ctx.beginPath();ctx.moveTo(x-12,top+15);ctx.lineTo(x+130,top-45);ctx.lineTo(x+270,top+15);ctx.lineTo(x+w+10,top-20);ctx.lineTo(x+w+10,top+24);ctx.closePath();};
+  ctx.fillStyle='#303a40';roofPath();ctx.fill();ctx.strokeStyle='#77817d';ctx.lineWidth=4;roofPath();ctx.stroke();
+ }
+ // A continuous fascia is the only shared roof detail; it follows the same eave line.
+ ctx.fillStyle='#697278';ctx.fillRect(x+16,top+15,w-32,7);ctx.fillStyle='#343e43';ctx.fillRect(x+22,top+22,w-44,4);
  // Roof gargoyles are visible set pieces, placed at the roof edges.
  for (const gargoyle of (b.roofGargoyles || [])) {
   drawRoofGargoyle(ctx, x + gargoyle.x + gargoyle.w * 0.5, top + 18, 0.78);

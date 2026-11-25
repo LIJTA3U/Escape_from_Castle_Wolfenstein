@@ -90,9 +90,9 @@ function drawEnergyEffects(){
 
 function drawSignalEffects(){
  for(const o of obstacles){if(o.x<-180||o.x>W+180)continue;
-  if(o.type==='searchlight'){
-   const pose=getSearchlightPose(o,gameClock,GROUND),sx=pose.x,sy=pose.y,angle=pose.angle;
-   ctx.save();ctx.translate(sx,sy);ctx.rotate(-angle);const beam=ctx.createRadialGradient(0,0,12,0,0,520);beam.addColorStop(0,'rgba(255,244,195,.34)');beam.addColorStop(.32,'rgba(255,235,176,.18)');beam.addColorStop(.72,'rgba(255,225,150,.07)');beam.addColorStop(1,'rgba(255,228,153,0)');ctx.fillStyle=beam;ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,520,0,Math.PI);ctx.closePath();ctx.fill();ctx.fillStyle='#fff4d0';ctx.shadowColor='#ffe8a4';ctx.shadowBlur=22;ctx.beginPath();ctx.arc(0,0,11,0,Math.PI*2);ctx.fill();ctx.restore();
+  if(o.type==='searchlight'||o.type==='searchlight_arc'){
+   const pose=getSearchlightPose(o,gameClock,GROUND);const angles=o.type==='searchlight_arc'?[pose.angle,pose.secondaryAngle]:[pose.angle];
+   for(const angle of angles){const sx=o.type==='searchlight_arc'?pose.x+(angle===pose.angle?-18:18):pose.x,sy=pose.y;ctx.save();ctx.translate(sx,sy);ctx.rotate(-angle);const beam=ctx.createRadialGradient(0,0,12,0,0,520);beam.addColorStop(0,'rgba(255,244,195,.34)');beam.addColorStop(.32,'rgba(255,235,176,.18)');beam.addColorStop(.72,'rgba(255,225,150,.07)');beam.addColorStop(1,'rgba(255,228,153,0)');ctx.fillStyle=beam;ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,520,0,Math.PI);ctx.closePath();ctx.fill();ctx.fillStyle='#fff4d0';ctx.shadowColor='#ffe8a4';ctx.shadowBlur=22;ctx.beginPath();ctx.arc(0,0,9,0,Math.PI*2);ctx.fill();ctx.restore();}
   }else if(o.type==='signal_mast'){
    const sx=o.x+o.w*.5,sy=GROUND-o.h;ctx.save();ctx.strokeStyle='#aab3ad';ctx.lineWidth=2;for(let k=0;k<3;k++){const yy=sy+28+k*35;ctx.beginPath();ctx.arc(sx,yy,18+k*7,Math.PI*1.08,Math.PI*1.92);ctx.stroke();}ctx.fillStyle=Math.sin(gameClock*5+o.phase)>0?'#ff6b57':'#d7b66b';ctx.shadowColor='#f06c56';ctx.shadowBlur=13;ctx.beginPath();ctx.arc(sx,sy+4,4,0,Math.PI*2);ctx.fill();ctx.restore();
   }
@@ -119,9 +119,10 @@ function drawVisualFx(){
     ctx.fillStyle='#bfffff';ctx.globalAlpha=k*.32;ctx.beginPath();ctx.arc(0,0,r*.22,0,Math.PI*2);ctx.fill();ctx.restore();
   }
   else if(fx.kind==='grenadierGrenadeTell'){
-    const t=1-k;ctx.save();ctx.strokeStyle='#ffc16f';ctx.lineWidth=2;ctx.globalAlpha=k*.85;
-    ctx.beginPath();ctx.arc(fx.x,fx.y,9+t*25,-Math.PI*.8,Math.PI*.8);ctx.stroke();
-    ctx.beginPath();ctx.moveTo(fx.x,fx.y);ctx.lineTo(fx.targetX,fx.y-22-t*24);ctx.stroke();ctx.restore();
+    // A short local fuse/hand cue warns about the throw without revealing its arc or landing point.
+    const t=1-k;ctx.save();ctx.strokeStyle='#ffc16f';ctx.lineWidth=2;ctx.globalAlpha=k*.82;
+    ctx.beginPath();ctx.arc(fx.x,fx.y,5+t*8,-Math.PI*.72,Math.PI*.72);ctx.stroke();
+    ctx.fillStyle='#ffcf83';ctx.beginPath();ctx.arc(fx.x,fx.y,2+t*1.5,0,Math.PI*2);ctx.fill();ctx.restore();
   }
   else if(fx.kind==='uberObstacleBreakTell'){
     const t=1-k;ctx.save();ctx.translate(fx.x,fx.y);ctx.globalAlpha=k*.88;

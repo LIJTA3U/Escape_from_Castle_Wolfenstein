@@ -6,6 +6,9 @@ export function createPerformanceProfiler({ capacity = 120, now = () => performa
 
   let enabled = false;
   const metrics = new Map();
+  const slowFrames = [];
+  let frameSequence = 0;
+  let slowThresholdMs = 24;
 
   function record(name, durationMs) {
     if (!enabled || typeof name !== 'string' || !name || !Number.isFinite(durationMs) || durationMs < 0) return;
@@ -32,6 +35,18 @@ export function createPerformanceProfiler({ capacity = 120, now = () => performa
     }
   }
 
+  function recordSlowFrame(snapshot = {}, thresholdMs = slowThresholdMs) {
+    if (!enabled) return null;
+    const totalMs = Number(snapshot.totalMs ?? snapshot.frameMs ?? 0);
+    if (!Number.isFinite(totalMs) || totalMs < thresholdMs) return null;
+    const frame = Object.freeze({ id: ++frameSequence, at: now(), totalMs, ...snapshot });
+    slowFrames.push(frame);
+    if (slowFrames.length > 24) slowFrames.shift();
+    return frame;
+  }
+
+  function getSlowFrames() { return slowFrames.slice(); }
+
   function getStats() {
     const result = {};
     for (const [name, bucket] of metrics) {
@@ -49,7 +64,7 @@ export function createPerformanceProfiler({ capacity = 120, now = () => performa
     return Object.freeze({ enabled, capacity, metrics: Object.freeze(result) });
   }
 
-  function reset() { metrics.clear(); }
+  function reset() { metrics.clear(); slowFrames.length = 0; frameSequence = 0; }
   function setEnabled(value) {
     const next = !!value;
     if (next && !enabled) reset();
@@ -62,6 +77,9 @@ export function createPerformanceProfiler({ capacity = 120, now = () => performa
     record,
     measure,
     getStats,
+    recordSlowFrame,
+    getSlowFrames,
+    setSlowThreshold: value => { if (!Number.isFinite(value) || value < 1) throw new RangeError('slow-frame threshold must be >= 1ms'); slowThresholdMs = value; },
     reset,
     get enabled() { return enabled; }
   });

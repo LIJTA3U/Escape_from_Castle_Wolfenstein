@@ -99,7 +99,7 @@ test('Tesla Gun can overload a generator when it is the first target in the firi
   assert.equal(hitCount, 1);
 });
 
-test('the start-of-run escape arch is spawned behind the player as decorative scenery', () => {
+test('the start-of-run escape arch is spawned behind the player as a solid movement boundary', () => {
   const game = { player: null, keys: {}, obstacles: [], enemies: [], covers: [], pickups: [], bullets: [],
     enemyBullets: [], hazards: [], particles: [], muzzleFlashes: [], visualFx: [], drops: [], buildings: [],
     unlocked: [], weapons: [], weaponIndex: 0, notice: '', state: 'start' };
@@ -110,7 +110,8 @@ test('the start-of-run escape arch is spawned behind the player as decorative sc
   run.reset();
   assert.equal(game.obstacles.length, 1);
   assert.equal(game.obstacles[0].type, 'secret_exit');
-  assert.equal(game.obstacles[0].decorative, true);
+  assert.equal(game.obstacles[0].decorative, false);
+  assert.equal(game.obstacles[0].solidForPlayer, true);
   assert.ok(game.obstacles[0].x + game.obstacles[0].w < game.player.x);
   assert.ok(game.obstacles[0].w >= 205 && game.obstacles[0].h >= 275, 'starting passage has been enlarged in both dimensions');
 });

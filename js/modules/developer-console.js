@@ -50,7 +50,10 @@ export function createDeveloperConsole({
   recordSystem,
   noDamageKillStreak,
   progressionSystem,
-  performanceProfiler
+  performanceProfiler,
+  eventJournal,
+  documentRef = globalThis.document,
+  getObjectChecks = () => 0
 } = {}) {
   if (!windowRef || !game || typeof spawnEnemy !== 'function' || !buildingPopulation) return null;
   const api = windowRef.WolfGame || (windowRef.WolfGame = {});
@@ -66,6 +69,7 @@ export function createDeveloperConsole({
     }
     if (!Number.isFinite(xOffset)) throw new TypeError('enemy spawn offset must be finite');
     const enemy = spawnEnemy(xOffset, type, options);
+    if (enemy) eventJournal?.record('spawn', { seed: getActiveSeed(), type, x: enemy.x, y: enemy.y, debug: true });
     if (enemy && options.alerted !== false) {
       enemy.alerted = true;
       enemy.facingPlayer = true;
@@ -202,13 +206,38 @@ export function createDeveloperConsole({
   api.getProgress = () => progressionSystem.getProgress();
   api.clearProgression = () => progressionSystem.clear();
   api.getRandomState = () => gameplayRandomSystem.getState();
+  let devHud = null;
+  let devHudVisible = false;
   api.setPerformanceProfiling = enabled => performanceProfiler.setEnabled(enabled);
+  api.setSlowFrameThreshold = value => performanceProfiler.setSlowThreshold(value);
+  api.setDevHud = enabled => {
+    devHudVisible = !!enabled;
+    if (devHudVisible && documentRef && !devHud) {
+      devHud = documentRef.createElement('pre');
+      devHud.id = 'wolfgame-dev-hud';
+      Object.assign(devHud.style, { position:'fixed', left:'10px', top:'10px', zIndex:'99999', margin:'0', padding:'9px 11px', background:'rgba(3,10,14,.88)', color:'#9ef0bd', border:'1px solid #4a8068', font:'12px/1.45 monospace', pointerEvents:'none', whiteSpace:'pre-wrap', display:'none' });
+      (documentRef.body || documentRef.documentElement).appendChild(devHud);
+    }
+    if (devHud) devHud.style.display = devHudVisible ? 'block' : 'none';
+    return devHudVisible;
+  };
+  api.updateDevHud = () => {
+    if (!devHudVisible || !devHud) return;
+    const stats = api.getPerformanceStats();
+    const metrics = stats.metrics || {};
+    const fmt = name => { const m = metrics[name]; return m ? `${m.lastMs.toFixed(2)} ms / p95 ${m.p95Ms.toFixed(2)}` : '—'; };
+    devHud.textContent = `WOLFGAME DEV | seed ${getActiveSeed()}\nSIM ${fmt('loop.update')} | RENDER ${fmt('loop.render')}\nEnemies ${stats.entityCounts.enemies} | shots ${stats.entityCounts.playerProjectiles + stats.entityCounts.enemyProjectiles}\nFX ${stats.entityCounts.effects} | particles ${stats.entityCounts.particles}\nSlow frames ${performanceProfiler.getSlowFrames().length} | object checks ${stats.entityCounts.objectChecks}`;
+  };
+  api.recordEvent = (type, data) => eventJournal?.record(type, { seed: getActiveSeed(), ...data });
+  api.getEventJournal = options => eventJournal?.getEvents(options) || [];
+  api.clearEventJournal = () => eventJournal?.clear();
   api.getPerformanceStats = () => ({
     ...performanceProfiler.getStats(),
+    slowFrames: performanceProfiler.getSlowFrames(),
     entityCounts: {
       enemies: game.enemies.length, playerProjectiles: game.bullets.length,
       enemyProjectiles: game.enemyBullets.length, particles: game.particles.length,
-      effects: game.visualFx.length
+      effects: game.visualFx.length, objectChecks: getObjectChecks()
     }
   });
   api.list = () => ({
@@ -242,7 +271,8 @@ export function createDeveloperConsole({
     records: 'WolfGame.getRecords(); WolfGame.getBestRecord(); WolfGame.clearRecords()',
     progression: 'WolfGame.getAchievements(); WolfGame.getProgress(); WolfGame.clearProgression()',
     list: 'WolfGame.list()',
-    profiling: 'WolfGame.setPerformanceProfiling(true); WolfGame.getPerformanceStats(); WolfGame.setPerformanceProfiling(false)'
+    profiling: 'WolfGame.setPerformanceProfiling(true); WolfGame.setDevHud(true); WolfGame.setDevHud(false); WolfGame.getPerformanceStats(); WolfGame.getPerformanceStats().slowFrames; WolfGame.setSlowFrameThreshold(30); WolfGame.setPerformanceProfiling(false)',
+    journal: 'WolfGame.getSeed(); WolfGame.recordEvent("ai-note", {enemyId: 12}); WolfGame.getEventJournal(); WolfGame.clearEventJournal()'
   });
   return api;
 }

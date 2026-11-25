@@ -29,7 +29,7 @@ import { createWorldRenderer } from '../js/modules/world-renderer.js';
 
 function makeStateBindings() {
   const initial = {
-    state: 'playing', keys: {}, mouseAim: null, mouseAimActive: false,
+    state: 'playing', keys: {}, mouseAim: null, mouseAimActive: false, exitWallBlocked: false,
     gameClock: 0, hudTimer: 0,
     nextBuildingDistance: 520, buildingSerial: 1, distance: 0, score: 0,
     worldSpeed: 0, worldOffset: 0, runCharge: 0, spawnTimer: 1, coverTimer: 2,

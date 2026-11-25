@@ -1,7 +1,7 @@
 /** Enemy archetype selection and safe placement. All spawn rules live here. */
 export function createEnemySpawnSystem({
   game, enemyTypes, width = 1280, ground = 590,
-  random = Math.random, rand = (a, b) => a + random() * (b - a)
+  random = Math.random, rand = (a, b) => a + random() * (b - a), onSpawn = () => {}
 } = {}) {
   if (!game || !Array.isArray(enemyTypes)) throw new TypeError('enemy spawn system requires state and enemy types');
 
@@ -15,7 +15,7 @@ export function createEnemySpawnSystem({
     if (d > 900 && random() < 0.018) return 11;
     if (d > 1500 && random() < Math.min(0.16, 0.035 + d / 26000)) return 9;
     if (d > 1000 && random() < Math.min(0.22, 0.08 + d / 18000)) return 8;
-    if (d > 700 && random() < Math.min(.085, .025 + d / 24000)) return 13;
+    if (d > 700 && random() < Math.min(.135, .075 + d / 24000)) return 13; // +5 percentage points at every distance
     const pool = d < 350 ? [0, 0, 0, 1, 2, 3, 7]
       : d < 1100 ? [0, 0, 1, 2, 3, 4, 5, 7]
         : [0, 1, 2, 3, 3, 4, 4, 5, 6, 7, 8, 9];
@@ -57,8 +57,11 @@ export function createEnemySpawnSystem({
     // World encounters must enter from beyond the camera edge with their full
     // collision body. This prevents low-offset spawns appearing in the active
     // firefight when the player is near the right side of a wide viewport.
-    if (!buildingId && meta.x == null && !meta.ignoreCap) {
-      x = Math.max(x, width + Math.max(150, dimensions.w + 72));
+    const minOffscreenX = width + Math.max(150, dimensions.w + 72);
+    if (!buildingId && !meta.allowVisibleSpawn) {
+      // World enemies must always enter from beyond the camera edge. A caller-supplied
+      // x (or ignoreCap for scripted encounters) must not bypass this fairness gate.
+      x = Math.max(x, minOffscreenX);
     }
     if (insideDoor(x)) {
       const candidates = [room.x + 125, room.x + 205, room.x + 390,
@@ -74,6 +77,7 @@ export function createEnemySpawnSystem({
         const step = Math.ceil(n / 2) * minGap;
         const direction = n % 2 === 1 ? 1 : -1;
         const candidate = x + step * direction;
+        if (!buildingId && !meta.allowVisibleSpawn && candidate < minOffscreenX) continue;
         if (room && (candidate < room.x + 32 || candidate > room.x + room.w - 90)) continue;
         if (!occupiedAt(candidate)) { x = candidate; placed = true; break; }
       }
@@ -143,7 +147,8 @@ export function createEnemySpawnSystem({
       uberMeleeTimer: 0, uberMeleeDuration: 0.76, uberMeleeCooldown: 0,
       uberMeleeHit: false, uberBurstCount: 0, uberApproach: false,
       uberOverheadTimer: 0, uberOverheadHit: false, uberDeathDrops: false,
-      uberKnifeThrowTimer: 0, uberKnifeThrowCooldown: uber ? rand(1.5, 3.2) : 0,
+      uberKnifeThrowTimer: 0, uberKnifeThrowCooldown: uber ? rand(.15, .45) : 0,
+      uberDamageKnifePending: false,
       uberKnifeLeftThrown: false, uberKnifeRightThrown: false, uberKnifeRestoreTimer: 0,
       uberLowerSlashTimer: 0, uberLowerSlashCooldown: uber ? rand(.8, 1.8) : 0, uberLowerSlashHit: false,
       uberBreakTimer: 0, uberBreakCooldown: uber ? rand(1.2, 2.2) : 0, uberBreakHit: false, uberBreakTarget: null,
@@ -187,6 +192,7 @@ export function createEnemySpawnSystem({
       diveCooldown: Math.min(1.5, first.diveCooldown + .17)
     };
     game.enemies.push(first, second);
+    onSpawn(first); onSpawn(second);
     return first;
   }
 
@@ -201,6 +207,7 @@ export function createEnemySpawnSystem({
     if (x == null) return null;
     const enemy = createEnemyRecord(x, type, meta);
     game.enemies.push(enemy);
+    onSpawn(enemy);
     return enemy;
   }
 

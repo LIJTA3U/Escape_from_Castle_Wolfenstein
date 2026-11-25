@@ -10,8 +10,11 @@ export function applyPlayerDamage(player, {
   invulnerabilityDuration = 1.2,
   armorDamage = 25
 } = {}) {
-  if (!player || cooldown > 0 || (player.invuln ?? 0) > 0) {
-    return { applied: false, blocked: true, armorAbsorbed: false, defeated: false };
+  const traversing = !!player && (player.stairBuildingId != null || player.stairTravel != null ||
+    (Number(player.stairProgress) > 0 && Number(player.stairProgress) < 1) ||
+    player.climbTargetY != null || player.climbBuildingId != null);
+  if (!player || traversing || cooldown > 0 || (player.invuln ?? 0) > 0) {
+    return { applied: false, blocked: true, reason: traversing ? 'traversal' : 'cooldown-or-invulnerability', armorAbsorbed: false, defeated: false };
   }
 
   const armorBefore = Math.max(0, Number(player.armor) || 0);

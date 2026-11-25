@@ -14,6 +14,8 @@ export function reportEnemyUnderFire(enemy, player, { duration = 4.5, ground = 5
   const y = player.y - (Number(player.h) || 86) * 0.5;
   const known = { x, y, floorY };
   enemy.alerted = true;
+  enemy.awarenessState = 'alert';
+  enemy.suspicionTime = 0;
   enemy.facingPlayer = x < enemy.x + enemy.w * 0.5;
   enemy.investigateX = x;
   enemy.investigateY = y;
@@ -39,18 +41,49 @@ export function reportEnemyUnderFire(enemy, player, { duration = 4.5, ground = 5
 }
 
 export function evaluateEnemyAwareness(enemy, {
-  sameLevel, hidden, dx, range = 760, playerX, investigateDuration = 2.8
+  sameLevel, hidden, dx, range = 760, playerX, investigateDuration = 2.8, dt = null
 }) {
-  const visible = !!sameLevel && !hidden && Math.abs(dx) > 38 && Math.abs(dx) < range;
-  if (INVESTIGATORS.has(enemy.type) && visible) {
-    enemy.alerted = true;
-    if (Number.isFinite(playerX)) {
-      enemy.investigateX = playerX;
-      enemy.lastKnownPlayer = { x: playerX, y: enemy.floorY ?? 590 };
-      enemy.investigateTimer = Math.max(enemy.investigateTimer || 0, investigateDuration);
+  const rawVisible = !!sameLevel && !hidden && Math.abs(dx) > 38 && Math.abs(dx) < range;
+  if (!enemy || !INVESTIGATORS.has(enemy.type)) {
+    return { visible: rawVisible, canAttack: rawVisible, alerted: !!enemy?.alerted,
+      state: enemy?.awarenessState || 'patrol' };
+  }
+  if (!['patrol', 'suspicion', 'search', 'alert'].includes(enemy.awarenessState)) enemy.awarenessState = enemy.alerted ? 'alert' : 'patrol';
+  if (enemy.alerted) enemy.awarenessState = 'alert';
+  if (rawVisible) {
+    if (enemy.awarenessState !== 'alert') {
+      if (dt == null) { enemy.awarenessState = 'alert'; enemy.alerted = true; enemy.suspicionTime = 0; }
+      else { enemy.awarenessState = 'suspicion';
+      enemy.suspicionTime = Math.max(0, enemy.suspicionTime || 0) + Math.max(0, dt); }
+      if (Number.isFinite(playerX)) {
+        enemy.investigateX = playerX;
+        enemy.lastKnownPlayer = { x: playerX, y: enemy.floorY ?? 590 };
+        enemy.investigateTimer = Math.max(enemy.investigateTimer || 0, investigateDuration);
+      }
+      enemy.facingPlayer = playerX < enemy.x + enemy.w * .5;
+      if (dt != null && enemy.suspicionTime >= .58) {
+        enemy.awarenessState = 'alert';
+        enemy.alerted = true;
+      }
+    } else {
+      enemy.awarenessState = 'alert';
+      enemy.suspicionTime = 0;
+    }
+  } else {
+    if (enemy.awarenessState === 'suspicion') {
+      enemy.awarenessState = 'search';
+      enemy.investigateTimer = Math.max(enemy.investigateTimer || 0, 2.2);
+    } else if (enemy.awarenessState === 'alert' && (enemy.investigateTimer || 0) > 0) {
+      enemy.awarenessState = 'search';
+    } else if ((enemy.investigateTimer || 0) <= 0) {
+      enemy.awarenessState = 'patrol';
+      enemy.alerted = false;
+      enemy.suspicionTime = 0;
     }
   }
-  return { visible, alerted: !!enemy.alerted };
+  const canAttack = rawVisible && enemy.awarenessState === 'alert';
+  return { visible: canAttack, canAttack, alerted: !!enemy.alerted,
+    state: enemy.awarenessState };
 }
 
 export function isPlayerHiddenFromEnemy({
@@ -86,11 +119,12 @@ export function scanSearchlights({
 } = {}) {
   let detected = false;
   for (const obstacle of game.obstacles) {
-    if (obstacle.type !== 'searchlight' || obstacle.dead) continue;
+    if (!['searchlight','searchlight_arc'].includes(obstacle.type) || obstacle.dead) continue;
     const pose = getPose(obstacle, clock, ground);
     const target = getPlayerTarget();
     const playerFloor = getPlayerLogicalFloorY(game.player, ground);
-    const inBeam = pointInSearchlight(target, pose, range, Math.PI / 2)
+    const inBeam = (pointInSearchlight(target, pose, range, Math.PI / 2) ||
+      (obstacle.type === 'searchlight_arc' && pointInSearchlight(target, { ...pose, angle: pose.secondaryAngle, x: pose.x + 18 }, range, Math.PI / 2)))
       && !isWorldBlocked(pose.x, pose.y, target.x, target.y, playerFloor, obstacle);
     if (!inBeam) continue;
     obstacle.detectCooldown = (obstacle.detectCooldown || 0) - dt;
@@ -100,6 +134,8 @@ export function scanSearchlights({
     for (const enemy of game.enemies) {
       if (enemy.dead || Math.abs((enemy.floorY ?? ground) - playerFloor) > 90) continue;
       enemy.alerted = true;
+      enemy.awarenessState = 'alert';
+      enemy.suspicionTime = 0;
       enemy.facingPlayer = true;
       enemy.investigateX = target.x;
       enemy.lastKnownPlayer = { x: target.x, y: target.y, time: clock };

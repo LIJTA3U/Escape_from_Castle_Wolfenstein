@@ -215,7 +215,7 @@ export function createEnemyAttackRuntime({
       enemy.grenadierGrenadeTimer = 1.35;
       enemy.aim = 0;
       const landingX = centerX <= targetCover.x + targetCover.w * .5 ? targetCover.x + targetCover.w + 24 : targetCover.x - 24;
-      visualFx.push({ kind: 'grenadierGrenadeTell', x: centerX, y: enemy.y - 62, life: 1.35, max: 1.35, targetX: landingX, targetY: (enemy.floorY ?? ground) - 8 });
+      visualFx.push({ kind: 'grenadierGrenadeTell', x: centerX + (enemy.facingPlayer ? -14 : 14), y: enemy.y - 62, life: 1.35, max: 1.35 });
       state.notice = 'ГРЕНАДЁР ГОТОВИТ БРОСОК ЗА УКРЫТИЕ';
       tone(220, .08, 'triangle', .035);
       return true;
@@ -437,7 +437,9 @@ export function createEnemyAttackRuntime({
       'uberOverheadTimer', 'uberMeleeTimer']) {
       if (!Number.isFinite(enemy[key])) enemy[key] = 0;
     }
-    if (enemy.lookDir == null) enemy.lookDir = dx > 0 ? 1 : -1;
+    // dx is enemy-center minus player-center; negative dx means the player is to the right.
+    const towardPlayer = dx === 0 ? (enemy.lookDir || -1) : -Math.sign(dx);
+    enemy.lookDir = towardPlayer;
     enemy.uberKnifeCooldown = Math.max(0, (enemy.uberKnifeCooldown || 0) - dt);
     enemy.uberMeleeCooldown = Math.max(0, (enemy.uberMeleeCooldown || 0) - dt);
     enemy.uberKnifeThrowCooldown = Math.max(0, (enemy.uberKnifeThrowCooldown || 0) - dt);
@@ -452,39 +454,36 @@ export function createEnemyAttackRuntime({
 
     if (!enemy.uberRage && enemy.hp <= Math.max(5, enemy.maxHp * .28)) {
       enemy.uberRage = true; enemy.aim = 0; enemy.attackPending = false;
-      const dir = dx > 0 ? 1 : -1;
-      const thrownSide = dir > 0 ? 'right' : 'left';
-      enemyBullets.push({ type: 'knife', x: enemy.x + (thrownSide === 'left' ? -3 : enemy.w + 3), y: enemy.y - 91,
-        vx: dir * 15, vy: -.35, gravity: .045, r: 10, life: 1.8, floorY: enemy.floorY ?? ground });
-      if (thrownSide === 'left') enemy.uberKnifeLeftThrown = true; else enemy.uberKnifeRightThrown = true;
-      enemy.uberKnifeRestoreTimer = 2.1;
       visualFx.push({ kind: 'uberRage', x: enemy.x + enemy.w * .5, y: enemy.y - 80, life: .62, max: .62 });
       sweepTone(190, 54, .42, 'sawtooth', .06);
       tone(72, .3, 'square', .045);
       state.notice = 'UBERMUTANT ВПАЛ В ЯРОСТЬ!';
     }
 
-    // Repeated upper-hand knife throws now use the same real projectile path as
-    // the rage throw. The knife is removed from its hand until the recovery timer ends.
+    // A throw can begin only after an actual damaging hit while in the red rage phase.
+    // The pending flag is consumed once the wind-up starts, so ordinary timers never
+    // generate free knives and several hits during the cooldown coalesce into one response.
     const knifeThrowWasActive = (enemy.uberKnifeThrowTimer || 0) > 0;
     enemy.uberKnifeThrowTimer = Math.max(0, (enemy.uberKnifeThrowTimer || 0) - dt);
-    if (!knifeThrowWasActive && !enemy.uberKnifeThrowTimer && visible && sameLevel && gap > 170 && gap < 625 &&
+    if (!knifeThrowWasActive && !enemy.uberKnifeThrowTimer && enemy.uberRage &&
+        enemy.uberDamageKnifePending && visible && sameLevel && gap > 125 && gap < 625 &&
         enemy.uberKnifeThrowCooldown <= 0 && enemy.uberMeleeTimer <= 0 && enemy.uberBreakTimer <= 0 &&
         enemy.uberOverheadTimer <= 0 && enemy.uberLowerSlashTimer <= 0) {
-      enemy.uberKnifeThrowSide = dx > 0 ? 'right' : 'left';
+      enemy.uberKnifeThrowSide = towardPlayer < 0 ? 'left' : 'right';
       enemy.uberKnifeThrowTimer = .42;
-      enemy.uberKnifeThrowCooldown = 4.4;
+      enemy.uberKnifeThrowCooldown = 2.6;
+      enemy.uberDamageKnifePending = false;
       enemy.aim = 0;
       visualFx.push({ kind: 'uberKnifeThrowTell', x: enemy.x + enemy.w * .5, y: enemy.y - 150,
-        facing: dx > 0 ? 1 : -1, life: .42, max: .42 });
+        facing: towardPlayer, life: .42, max: .42 });
       tone(280, .08, 'triangle', .035);
     }
     if (knifeThrowWasActive) {
       enemy.aim = 0;
       enemy.attackPending = false;
       if (enemy.uberKnifeThrowTimer <= .001) {
-        const side = enemy.uberKnifeThrowSide || (dx > 0 ? 'right' : 'left');
-        const direction = dx > 0 ? 1 : -1;
+        const side = enemy.uberKnifeThrowSide || (towardPlayer < 0 ? 'left' : 'right');
+        const direction = towardPlayer;
         const startX = enemy.x + (side === 'left' ? 3 : enemy.w - 3);
         const startY = enemy.y - 91;
         const targetX = player.x + player.w * .5;
@@ -514,7 +513,7 @@ export function createEnemyAttackRuntime({
     const obstacleTarget = (obstacles || []).filter(item => item && !item.dead && !item.buildingId &&
       item.type !== 'exterior_window' && !platformTypes.has(item.type) &&
       item.x < maxX - 14 && item.x + item.w > minX + 14 &&
-      ['barrel','mine','debris','concrete','sandbag','halftrack','pillar','electric','flame','barbed','caltrops','searchlight','signal_mast','gothic_column','reliquary_arch','tesla_generator'].includes(item.type))
+      ['barrel','mine','debris','concrete','sandbag','halftrack','pillar','electric','flame','barbed','caltrops','searchlight','searchlight_arc','signal_mast','gothic_column','reliquary_arch','tesla_generator'].includes(item.type))
       .sort((a,b)=>Math.abs((a.x+a.w*.5)-bossCenter)-Math.abs((b.x+b.w*.5)-bossCenter))[0];
     const blockingCover = coverTarget && (coverTarget.blocksSight !== false || coverTarget.blocksActors !== false) ? coverTarget : null;
     const nearObstacle = obstacleTarget && !segmentBlockedByWorld(bossCenter, enemy.y-enemy.h*.45,
@@ -557,7 +556,7 @@ export function createEnemyAttackRuntime({
       enemy.aim = 0; enemy.attackPending = false;
       const verticalBlock = !!breakTarget;
       if (!enemy.uberBreakTimer && visible && !verticalBlock && gap > 76) {
-        enemy.x += Math.sign(dx) * 245 * dt;
+        enemy.x -= Math.sign(dx) * 245 * dt;
         enemy.runPhase += dt * 12;
         enemy.walkBlend = 1;
       }
@@ -566,7 +565,7 @@ export function createEnemyAttackRuntime({
         const blocked = segmentBlockedByWorld(enemy.x + enemy.w * .5, enemy.y - 95,
           player.x + player.w * .5, player.y - 45, enemy.floorY ?? ground);
         if (!blocked) {
-          enemy.x += Math.sign(dx) * 58 * dt;
+          enemy.x -= Math.sign(dx) * 58 * dt;
           enemy.walkBlend = 1;
           enemy.runPhase += dt * 3.2;
         }

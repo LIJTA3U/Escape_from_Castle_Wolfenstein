@@ -48,8 +48,10 @@ export function createRunSession({
       'enemies', 'covers', 'obstacles', 'pickups', 'bullets', 'enemyBullets',
       'hazards', 'particles', 'muzzleFlashes', 'visualFx', 'drops', 'buildings'
     ]) game[field] = [];
+    game.exitWallBlocked = false;
     game.obstacles.push({ id: 'starting-secret-exit', type: 'secret_exit',
-      x: playerStart.x - 220, y: playerStart.y, w: 210, h: 280, phase: 0, decorative: true, dead: false });
+      x: playerStart.x - 220, y: playerStart.y, w: 210, h: 280, phase: 0,
+      decorative: false, solidForPlayer: true, dead: false });
 
     game.unlocked = [true, false, false, false, false, false, false];
     game.weaponIndex = 0;

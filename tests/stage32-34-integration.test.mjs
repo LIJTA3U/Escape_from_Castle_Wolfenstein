@@ -108,10 +108,11 @@ test('enemy AI composes target selection, perception and navigation without mixi
   const ai = createEnemyAISystem({ enemyTypes, hiddenBy: () => false });
   const result = ai.update(enemy, { dt: .1, player, playerBox, buildings: [] });
   assert.equal(result.sameLevel, true);
-  assert.equal(result.visible, true);
-  assert.equal(enemy.alerted, true);
+  assert.equal(result.visible, false, 'one brief glimpse enters suspicion before an attack is allowed');
+  assert.equal(enemy.alerted, false);
+  assert.equal(enemy.awarenessState, 'suspicion');
   assert.equal(enemy.lastKnownPlayer.x, 121);
-  assert.ok(enemy.x < 300, 'alerted infantry starts pursuit via the navigation system');
+  assert.ok(enemy.x <= 300, 'suspicious infantry can orient without immediately attacking');
 });
 
 test('enemy attack runtime preserves hunter wind-up, dog latch and delayed heavy-robot fire', () => {

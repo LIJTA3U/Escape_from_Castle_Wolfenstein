@@ -7,7 +7,7 @@ import { createMenuController } from './menu-controller.js';
 /** Final runtime composition: simulation, fixed-step loop, run lifecycle and menu. */
 export function createGameRuntime({
   update, draw, getState, setState, gameState, runSessionOptions = {},
-  menuOptions = {}, cleanups = [], performanceProfiler,
+  menuOptions = {}, cleanups = [], performanceProfiler, getPerformanceSnapshot = () => ({}),
   windowRef = globalThis.window
 } = {}) {
   if ([update, draw, getState, setState].some(callback => typeof callback !== 'function') || !gameState) {
@@ -22,6 +22,7 @@ export function createGameRuntime({
       performanceProfiler?.record('loop.update', timing.updateMs);
       performanceProfiler?.record('loop.render', timing.renderMs);
       performanceProfiler?.record('loop.frame', timing.frameMs);
+      performanceProfiler?.recordSlowFrame({ totalMs: timing.frameMs, updateMs: timing.updateMs, renderMs: timing.renderMs, ...getPerformanceSnapshot() });
     },
     shouldMeasureFrameTiming: () => !!performanceProfiler?.enabled
   });

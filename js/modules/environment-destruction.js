@@ -114,7 +114,7 @@ export function createEnvironmentDestructionSystem({
     if (!obstacle || obstacle.dead || obstacle.buildingId || obstacle.type === 'exterior_window') return false;
     if (obstacle.type === 'barrel') return detonateBarrel(obstacle);
     const destructible = new Set(['mine','debris','concrete','sandbag','halftrack','pillar','electric','flame',
-      'barbed','caltrops','searchlight','signal_mast','gothic_column','reliquary_arch','tesla_generator']);
+      'barbed','caltrops','searchlight','searchlight_arc','signal_mast','gothic_column','reliquary_arch','tesla_generator']);
     if (!destructible.has(obstacle.type)) return false;
     obstacle.dead = true;
     const x = obstacle.x + obstacle.w * .5;

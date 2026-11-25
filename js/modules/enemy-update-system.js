@@ -119,6 +119,7 @@ export function createEnemyUpdateSystem({
     const visualFx = game.visualFx;
     const state = { meleeCooldown: game.meleeCooldown, notice: game.notice };
     const damageCooldown = game.damageCooldown;
+    const enemyWorldDrift = Math.abs(scroll);
     const hiddenCache = new Map();
     const hiddenByEnemy = enemy => {
       if (!hiddenCache.has(enemy)) hiddenCache.set(enemy, !!hiddenBy(enemy, pb));
@@ -142,7 +143,7 @@ export function createEnemyUpdateSystem({
       if (enemy.buildingId) {
         enemy.x -= scroll;
       } else if (enemy.type === 7) {
-        if (enemy.stun <= 0) enemy.x -= scroll * .82;
+        if (enemy.stun <= 0) enemy.x -= enemyWorldDrift * .82;
       } else if (enemy.type === 10) {
         enemy.flightPhase += dt * 3.4;
         enemy.geistBlinkCooldown = Math.max(0, (enemy.geistBlinkCooldown || 0) - dt);
@@ -169,11 +170,11 @@ export function createEnemyUpdateSystem({
             enemy.y = geistFloor - 76;
           }
         } else {
-          enemy.x -= scroll * .72 + 11 * dt;
+          enemy.x -= enemyWorldDrift * .72 + 11 * dt;
           enemy.y = geistFloor - 76 + Math.sin(enemy.flightPhase) * 13;
         }
       } else {
-        enemy.x -= scroll * .82;
+        enemy.x -= enemyWorldDrift * .82;
       }
 
       advanceEnemyStatus(enemy, dt);
@@ -189,7 +190,7 @@ export function createEnemyUpdateSystem({
         const dogMovementFloor = enemy.floorY ?? ground;
         ai = aiSystem.update(enemy, { dt, player, playerBox: pb, buildings, hidden: hiddenByEnemy(enemy) });
         const visibleToDog = ai.sameLevel && !ai.hidden && Math.abs(ai.dx) < DOG_AI_CONFIG.sightRange;
-        const scrollDelta = enemy.buildingId ? scroll : (enemy.stun <= 0 ? scroll * .82 : 0);
+        const scrollDelta = enemy.buildingId ? scroll : (enemy.stun <= 0 ? enemyWorldDrift * .82 : 0);
         const dogRoom = enemy.buildingId
           ? buildings.find(building => building.id === enemy.buildingId)
           : null;
@@ -236,11 +237,12 @@ export function createEnemyUpdateSystem({
           enemy.dogLatch = 0;
         }
       }
+      const navigationStart = { x: enemy.x + enemy.w * .5, y: enemy.y - enemy.h * .5, floorY: enemy.floorY ?? ground };
       const hiddenBeforeDecision = hiddenByEnemy(enemy);
       // Flanking is an optional ground-infantry overlay. Dogs, SS squad tactics,
       // building room routes and bespoke mutant movement remain owned by their
       // existing systems. The planner yields to normal AI as soon as cover clears.
-      enemyFlankPlanner.update(enemy, {
+      const flankActive = enemyFlankPlanner.update(enemy, {
         dt, player, playerBox: pb, covers, obstacles,
         sameLevel: isEnemyOnPlayerFloor(enemy, player, ground, 72),
         worldSpeed: game.worldSpeed || 0
@@ -250,18 +252,18 @@ export function createEnemyUpdateSystem({
         // runtime. Reuse this decision below rather than calculating AI twice.
         ai = aiSystem.update(enemy, { dt, player, playerBox: pb, buildings, hidden: hiddenBeforeDecision });
       }
-      if (enemy.type === 4) {
+      if (enemy.type === 4 && !flankActive) {
         attackRuntime.updateHunter(enemy, {
-          dt, player, hidden: ai.hidden, sameLevel: ai.sameLevel, damageCooldown, state
+          dt, player, hidden: ai.hidden || !ai.canAttack, sameLevel: ai.sameLevel, damageCooldown, state
         });
       }
-      if (enemy.type === 13) {
+      if (enemy.type === 13 && !flankActive) {
         attackRuntime.updateSniffer(enemy, {
-          dt, player, hidden: hiddenBeforeDecision || ai.hidden, sameLevel: ai.sameLevel,
+          dt, player, hidden: hiddenBeforeDecision || ai.hidden || !ai.canAttack, sameLevel: ai.sameLevel,
           damageCooldown, state, visualFx
         });
       }
-      if (enemy.type === 9) {
+      if (enemy.type === 9 && !flankActive) {
         attackRuntime.updateLooper(enemy, {
           dt, player, hidden: ai.hidden, sameLevel: ai.sameLevel, damageCooldown, enemyBullets, state
         });
@@ -295,7 +297,7 @@ export function createEnemyUpdateSystem({
       if (enemy.type === 8) {
         updateSSSquadBehavior(enemy, ssRoles.get(enemy), { dt, ai, dx, sameLevel, player, pb, covers, enemyBullets, visualFx, state });
       }
-      if (enemy.type === 3) {
+      if (enemy.type === 3 && !flankActive) {
         const grenadeWindup = attackRuntime.updateGrenadierCoverGrenade?.(enemy, {
           dt, player, covers, enemyBullets, visualFx, sameLevel, hidden: ai.hidden, state
         }) ?? false;
@@ -344,6 +346,16 @@ export function createEnemyUpdateSystem({
         },
         playDoorSound: () => game.playDoorSound?.()
       });
+      // Closed doors are solid to every archetype, not just the room-navigation
+      // specialists. Roll back any attack/pursuit step that crossed a sealed portal.
+      const navigationEnd = { x: enemy.x + enemy.w * .5, y: enemy.y - enemy.h * .5 };
+      if (Math.abs((enemy.floorY ?? ground) - navigationStart.floorY) < 48 &&
+          Math.abs(navigationEnd.x - navigationStart.x) > 0.5 &&
+          isWorldBlocked(navigationStart.x, navigationStart.y, navigationEnd.x, navigationEnd.y, navigationStart.floorY, null, null, enemy.w * .34, enemy.h * .34)) {
+        enemy.x = navigationStart.x - enemy.w * .5;
+        enemy.y = navigationStart.floorY;
+        enemy.walkBlend = 0;
+      }
       clampToBuilding(enemy, buildings, ground);
       hiddenCache.delete(enemy);
 
@@ -384,16 +396,16 @@ export function createEnemyUpdateSystem({
       }
       const enemyRange = enemyTypes[enemy.type].range;
       const geistBlinking = enemy.type === 10 && !!enemy.geistBlinkState;
-      const visible = !geistBlinking && (enemy.type === 5 || enemy.type === 6
+      const visible = !flankActive && !geistBlinking && (enemy.type === 5 || enemy.type === 6
         ? (!!enemy.turretAttackTarget && (turretCanAttackMemory || (sameLevel && Math.abs(dx) > 40 && Math.abs(dx) < enemyRange && !hidden)))
         : enemy.type !== 7 && enemy.type !== 9 && enemy.type !== 11 && enemy.type !== 13 &&
-          sameLevel && Math.abs(dx) > 40 && Math.abs(dx) < enemyRange && !hidden);
+          sameLevel && Math.abs(dx) > 40 && Math.abs(dx) < enemyRange && !hidden && (ai.canAttack ?? true));
       attackRuntime.updateRanged(enemy, {
-        dt, visible: visible && !(enemy.type === 3 && enemy.grenadierGrenadeBusy), dx: (enemy.type === 5 || enemy.type === 6) && enemy.turretAttackTarget
+        dt, visible: visible && !flankActive && !(enemy.type === 3 && enemy.grenadierGrenadeBusy), dx: (enemy.type === 5 || enemy.type === 6) && enemy.turretAttackTarget
           ? (enemy.x + enemy.w * 0.5) - enemy.turretAttackTarget.x : dx,
         enemyType: enemyTypes[enemy.type]
       });
-      attackRuntime.updateSSKnife(enemy, {
+      if (!flankActive) attackRuntime.updateSSKnife(enemy, {
         dt, sameLevel, hidden, dx, player, damageCooldown, state, visualFx
       });
 
@@ -404,7 +416,7 @@ export function createEnemyUpdateSystem({
         floorTolerance: 58,
         padding: 2
       });
-      if (enemy.type !== 7 && sameLevel && damageCooldown <= 0 &&
+      if (!flankActive && enemy.type !== 7 && sameLevel && damageCooldown <= 0 &&
           rectHit(pb, { x: enemy.x, y: enemy.y - enemy.h, w: enemy.w, h: enemy.h }) &&
           !hiddenBeforeDecision) {
         hurt();

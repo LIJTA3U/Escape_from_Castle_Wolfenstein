@@ -152,12 +152,18 @@ function drawMutant(e){
   // Rebuilt grenadier: one coherent head, a single neck, a plated torso and an integrated forearm launcher.
   // Dark olive/ochre bio-armor replaces the old reddish duplicate-face palette.
   ctx.fillStyle='#343b32';ctx.beginPath();ctx.moveTo(x+18,y-51);ctx.lineTo(x+64,y-52);ctx.lineTo(x+67,y-35);ctx.lineTo(x+56,y-29);ctx.lineTo(x+25,y-30);ctx.lineTo(x+14,y-38);ctx.closePath();ctx.fill();
-  ctx.fillStyle='#69705a';ctx.beginPath();ctx.moveTo(x+9,y-82);ctx.lineTo(x+16,y-99);ctx.lineTo(x+29,y-105);ctx.lineTo(x+52,y-103);ctx.lineTo(x+71,y-84);ctx.lineTo(x+67,y-43);ctx.lineTo(x+12,y-43);ctx.closePath();ctx.fill();
-  ctx.fillStyle='#8c9275';ctx.beginPath();ctx.moveTo(x+19,y-91);ctx.lineTo(x+29,y-99);ctx.lineTo(x+50,y-97);ctx.lineTo(x+62,y-81);ctx.lineTo(x+56,y-55);ctx.lineTo(x+21,y-56);ctx.closePath();ctx.fill();
-  // Ribbed chest plates, exposed tubing, rivets and a central armored sternum.
-  ctx.fillStyle='#252c28';ctx.fillRect(x+27,y-91,28,31);ctx.strokeStyle='#b2a17b';ctx.lineWidth=2;for(let q=0;q<4;q++){ctx.beginPath();ctx.moveTo(x+30+q*7,y-88);ctx.lineTo(x+29+q*7,y-64);ctx.stroke();}
-  ctx.fillStyle='#b2a17b';ctx.fillRect(x+34,y-79,15,5);ctx.fillStyle='#3c4840';ctx.fillRect(x+15,y-86,9,19);ctx.fillRect(x+57,y-86,9,19);
-  ctx.strokeStyle='#a5aa8b';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x+18,y-76);ctx.bezierCurveTo(x+8,y-64,x+18,y-53,x+27,y-52);ctx.moveTo(x+58,y-75);ctx.bezierCurveTo(x+72,y-66,x+68,y-54,x+58,y-50);ctx.stroke();
+  ctx.fillStyle='#918071';ctx.beginPath();ctx.moveTo(x+9,y-82);ctx.lineTo(x+16,y-99);ctx.lineTo(x+29,y-105);ctx.lineTo(x+52,y-103);ctx.lineTo(x+71,y-84);ctx.lineTo(x+67,y-43);ctx.lineTo(x+12,y-43);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#b09a89';ctx.beginPath();ctx.moveTo(x+19,y-91);ctx.lineTo(x+29,y-99);ctx.lineTo(x+50,y-97);ctx.lineTo(x+62,y-81);ctx.lineTo(x+56,y-55);ctx.lineTo(x+21,y-56);ctx.closePath();ctx.fill();
+  // Scarred, asymmetrical chest tissue with experimental sutures instead of a robot breastplate.
+  ctx.fillStyle='#715a52';ctx.beginPath();ctx.moveTo(x+24,y-91);ctx.quadraticCurveTo(x+38,y-101,x+56,y-89);ctx.lineTo(x+55,y-61);ctx.quadraticCurveTo(x+39,y-55,x+24,y-64);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#b08c7c';ctx.beginPath();ctx.moveTo(x+27,y-88);ctx.quadraticCurveTo(x+39,y-96,x+51,y-87);ctx.lineTo(x+48,y-70);ctx.quadraticCurveTo(x+38,y-65,x+27,y-72);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='#563a37';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+29,y-83);ctx.lineTo(x+37,y-78);ctx.lineTo(x+33,y-70);ctx.moveTo(x+47,y-88);ctx.lineTo(x+44,y-79);ctx.lineTo(x+51,y-73);ctx.stroke();
+  ctx.strokeStyle='#d1ad9a';ctx.lineWidth=1.2;for(let q=0;q<4;q++){ctx.beginPath();ctx.moveTo(x+28+q*7,y-91);ctx.lineTo(x+25+q*7,y-86);ctx.stroke();}
+  ctx.fillStyle='#4b3331';ctx.beginPath();ctx.ellipse(x+39,y-62,7,4,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#d6a28b';ctx.beginPath();ctx.arc(x+39,y-62,2.2,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='#b66f62';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(x+18,y-76);ctx.bezierCurveTo(x+8,y-64,x+18,y-53,x+27,y-52);ctx.moveTo(x+58,y-75);ctx.bezierCurveTo(x+72,y-66,x+68,y-54,x+58,y-50);ctx.stroke();
+  ctx.strokeStyle='#d39a80';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(x+20,y-73);ctx.lineTo(x+15,y-65);ctx.lineTo(x+24,y-58);ctx.moveTo(x+60,y-72);ctx.lineTo(x+67,y-63);ctx.lineTo(x+59,y-56);ctx.stroke();
+  ctx.fillStyle='#5a2928';ctx.beginPath();ctx.arc(x+22,y-83,3.2,0,Math.PI*2);ctx.arc(x+60,y-82,2.8,0,Math.PI*2);ctx.fill();ctx.fillStyle='#d0a08b';ctx.beginPath();ctx.arc(x+22,y-83,1.1,0,Math.PI*2);ctx.arc(x+60,y-82,1,0,Math.PI*2);ctx.fill();
   // Single oversized mutant skull with a sloped cranium, brow ridge, asymmetrical eyes and split jaw.
   ctx.fillStyle='#8b8d70';ctx.beginPath();ctx.moveTo(x+19,y-106);ctx.lineTo(x+15,y-124);ctx.quadraticCurveTo(x+18,y-148,x+39,y-151);ctx.quadraticCurveTo(x+61,y-149,x+64,y-128);ctx.lineTo(x+59,y-105);ctx.lineTo(x+51,y-91);ctx.lineTo(x+29,y-91);ctx.closePath();ctx.fill();
   ctx.fillStyle='#555d4d';ctx.beginPath();ctx.moveTo(x+17,y-130);ctx.lineTo(x+28,y-146);ctx.lineTo(x+42,y-140);ctx.lineTo(x+58,y-147);ctx.lineTo(x+65,y-128);ctx.lineTo(x+57,y-119);ctx.lineTo(x+24,y-120);ctx.closePath();ctx.fill();
@@ -172,33 +178,51 @@ function drawMutant(e){
   // Neck collar and segmented shoulder armor.
   ctx.fillStyle='#343b32';ctx.fillRect(x+25,y-59,31,13);ctx.fillStyle='#8d9476';ctx.fillRect(x+17,y-65,13,13);ctx.fillRect(x+53,y-66,14,14);
   // Left arm is a heavy claw; right arm is visibly fused to a steel grenade launcher.
-  ctx.strokeStyle='#bd8064';ctx.lineWidth=17;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x+18,y-77);ctx.lineTo(x+3,y-59);ctx.lineTo(x-5,y-49);ctx.stroke();
+  ctx.strokeStyle='#927067';ctx.lineWidth=22;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x+18,y-77);ctx.lineTo(x+3,y-59);ctx.lineTo(x-5,y-49);ctx.stroke();
   ctx.fillStyle='#333b3d';ctx.fillRect(x-37,y-58,35,18);ctx.fillStyle='#6d7778';ctx.fillRect(x-34,y-61,31,8);ctx.fillStyle='#20282b';ctx.fillRect(x-5,y-57,13,15);
   ctx.fillStyle='#171e21';ctx.fillRect(x-39,y-55,31,11);ctx.fillStyle='#9aa39d';ctx.fillRect(x-35,y-63,5,5);ctx.fillRect(x-18,y-63,5,5);ctx.fillStyle='#0b1012';ctx.beginPath();ctx.arc(x-40,y-49,4,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#a8b0a8';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='#87918d';ctx.fillRect(x-37,y-59,24,3);ctx.fillStyle='#111719';ctx.beginPath();ctx.arc(x-40,y-49,6,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#a8b0a8';ctx.lineWidth=2;ctx.stroke();
-  ctx.strokeStyle='#a66b56';ctx.lineWidth=13;ctx.beginPath();ctx.moveTo(x+62,y-77);ctx.lineTo(x+76,y-58);ctx.lineTo(x+78,y-38);ctx.stroke();ctx.fillStyle='#c18a70';ctx.beginPath();ctx.arc(x+78,y-33,8,0,Math.PI*2);ctx.fill();
-  // Articulated legs stay inside the Grenadier's existing 78 px body footprint.
-  // The knees alternate and the heavy boots lift only a few pixels from the ground.
-  const gaitPhase=(e.runPhase||0)*1.0, walk=Math.max(0,Math.min(1,e.walkBlend||0));
-  const strideA=Math.sin(gaitPhase)*7.2*walk, strideB=Math.sin(gaitPhase+Math.PI)*7.2*walk;
-  const liftA=Math.max(0,Math.cos(gaitPhase))*5.2*walk, liftB=Math.max(0,Math.cos(gaitPhase+Math.PI))*5.2*walk;
-  // Heavy armored pelvis and split thigh plates form a clear lower-body silhouette.
-  ctx.fillStyle='#424b3c';ctx.beginPath();ctx.moveTo(x+18,y-52);ctx.lineTo(x+65,y-54);ctx.lineTo(x+68,y-35);ctx.lineTo(x+57,y-29);ctx.lineTo(x+25,y-30);ctx.lineTo(x+15,y-38);ctx.closePath();ctx.fill();
-  ctx.fillStyle='#8c9275';ctx.fillRect(x+24,y-46,16,13);ctx.fillRect(x+45,y-47,15,14);
-  ctx.strokeStyle='#242b26';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x+42,y-47);ctx.lineTo(x+42,y-31);ctx.stroke();
-  const drawGreaves=(hipX,stride,lift,front)=>{
-    const kneeX=hipX+stride*.56+(front?1.5:-1.5), ankleX=hipX+stride;
-    const kneeY=y-19-lift*.34, ankleY=y-5-lift;
-    ctx.fillStyle=front?'#626c56':'#505a49';ctx.beginPath();
-    ctx.moveTo(hipX-8,y-36);ctx.lineTo(hipX+7,y-37);ctx.lineTo(kneeX+7,kneeY+3);ctx.lineTo(kneeX+5,kneeY+8);ctx.lineTo(kneeX-6,kneeY+8);ctx.lineTo(hipX-9,y-27);ctx.closePath();ctx.fill();
-    ctx.strokeStyle='#8e9878';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(hipX-3,y-33);ctx.lineTo(kneeX-2,kneeY+2);ctx.stroke();
-    ctx.fillStyle='#a1a486';ctx.beginPath();ctx.moveTo(kneeX-6,kneeY-3);ctx.lineTo(kneeX+7,kneeY-4);ctx.lineTo(kneeX+8,kneeY+5);ctx.lineTo(kneeX-5,kneeY+7);ctx.closePath();ctx.fill();
-    ctx.fillStyle='#454f43';ctx.beginPath();ctx.moveTo(kneeX-5,kneeY+5);ctx.lineTo(kneeX+6,kneeY+5);ctx.lineTo(ankleX+6,ankleY);ctx.lineTo(ankleX-5,ankleY+1);ctx.closePath();ctx.fill();
-    ctx.strokeStyle='#8e9678';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(kneeX, kneeY+6);ctx.lineTo(ankleX,ankleY);ctx.stroke();
-    // Broad hobnailed boot with a separate shin/ankle joint.
-    ctx.fillStyle='#151c1d';ctx.beginPath();ctx.moveTo(ankleX-7,ankleY-2);ctx.lineTo(ankleX+5,ankleY-2);ctx.lineTo(ankleX+10,y-2-lift);ctx.lineTo(ankleX+7,y-1-lift);ctx.lineTo(ankleX-10,y-1-lift);ctx.lineTo(ankleX-11,ankleY+2);ctx.closePath();ctx.fill();
-    ctx.fillStyle='#9ca184';ctx.fillRect(ankleX-4,ankleY-1,8,2);ctx.fillStyle='#aeb295';ctx.fillRect(ankleX-8,y-2-lift,15,1);
+  ctx.strokeStyle='#9f786d';ctx.lineWidth=18;ctx.beginPath();ctx.moveTo(x+62,y-77);ctx.lineTo(x+76,y-58);ctx.lineTo(x+78,y-38);ctx.stroke();ctx.fillStyle='#bc8e7d';ctx.beginPath();ctx.arc(x+78,y-33,10,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#6b4844';ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(x+74,y-36);ctx.lineTo(x+80,y-31);ctx.lineTo(x+75,y-27);ctx.stroke();
+  // Massive, broad mutant pelvis and thighs: scarred flesh and stretched skin,
+  // with only a few crude surgical braces. The original feet/floor anchor and
+  // sprite footprint stay unchanged; the extra volume is kept inside x+8..x+75.
+  const gaitPhase=(e.runPhase||0), walk=Math.max(0,Math.min(1,e.walkBlend||0));
+  const strideA=Math.sin(gaitPhase)*6.4*walk, strideB=Math.sin(gaitPhase+Math.PI)*6.4*walk;
+  const liftA=Math.max(0,Math.cos(gaitPhase))*4.6*walk, liftB=Math.max(0,Math.cos(gaitPhase+Math.PI))*4.6*walk;
+  ctx.fillStyle='#51413b';ctx.beginPath();ctx.moveTo(x+12,y-53);ctx.quadraticCurveTo(x+37,y-63,x+68,y-51);ctx.lineTo(x+73,y-34);ctx.quadraticCurveTo(x+62,y-25,x+40,y-27);ctx.quadraticCurveTo(x+18,y-24,x+10,y-38);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#a17c6d';ctx.beginPath();ctx.moveTo(x+16,y-51);ctx.quadraticCurveTo(x+36,y-59,x+63,y-49);ctx.lineTo(x+66,y-37);ctx.quadraticCurveTo(x+56,y-30,x+43,y-34);ctx.quadraticCurveTo(x+23,y-28,x+15,y-40);ctx.closePath();ctx.fill();
+  // Overlapping muscle masses keep the thighs attached through the full stride cycle.
+  const drawMutantLeg=(hipX,stride,lift,front)=>{
+    const kneeX=hipX+stride*.48, ankleX=hipX+stride*.74;
+    const kneeY=y-19-lift*.35, ankleY=y-5-lift;
+    ctx.fillStyle=front?'#6d514b':'#765c52';ctx.beginPath();
+    ctx.moveTo(hipX-14,y-43);ctx.quadraticCurveTo(hipX-19,y-34,hipX-15,y-25);
+    ctx.quadraticCurveTo(kneeX-14,kneeY+6,kneeX-9,kneeY+8);
+    ctx.quadraticCurveTo(kneeX+4,kneeY+12,kneeX+12,kneeY+4);
+    ctx.quadraticCurveTo(hipX+15,y-32,hipX+13,y-43);ctx.closePath();ctx.fill();
+    ctx.fillStyle=front?'#ad8676':'#957365';ctx.beginPath();
+    ctx.moveTo(hipX-10,y-40);ctx.quadraticCurveTo(hipX-15,y-30,kneeX-8,kneeY+2);
+    ctx.quadraticCurveTo(kneeX-2,kneeY+10,kneeX+8,kneeY+2);
+    ctx.quadraticCurveTo(hipX+12,y-31,hipX+9,y-41);ctx.closePath();ctx.fill();
+    // Thick knee folds, bruising and sutures make the shape biological, not robotic.
+    ctx.fillStyle='#654740';ctx.beginPath();ctx.ellipse(kneeX,kneeY+3,11,9,.08,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#c09480';ctx.beginPath();ctx.ellipse(kneeX-1,kneeY+1,7,5,-.15,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='#4c3533';ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(kneeX-7,kneeY-1);ctx.lineTo(kneeX-2,kneeY+4);ctx.lineTo(kneeX+5,kneeY+1);ctx.stroke();
+    ctx.fillStyle='#76584e';ctx.beginPath();ctx.moveTo(kneeX-8,kneeY+8);ctx.quadraticCurveTo(ankleX-13,ankleY-2,ankleX-9,ankleY+4);
+    ctx.lineTo(ankleX+9,ankleY+4);ctx.quadraticCurveTo(ankleX+10,ankleY-4,kneeX+8,kneeY+7);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#a47b6b';ctx.beginPath();ctx.moveTo(kneeX-5,kneeY+9);ctx.quadraticCurveTo(ankleX-8,ankleY-1,ankleX-6,ankleY+3);
+    ctx.lineTo(ankleX+6,ankleY+3);ctx.quadraticCurveTo(ankleX+8,ankleY-2,kneeX+5,kneeY+8);ctx.closePath();ctx.fill();
+    // Crude hospital staples and discoloured injection marks.
+    ctx.strokeStyle='#d1b39a';ctx.lineWidth=1.3;for(let q=0;q<3;q++){ctx.beginPath();ctx.moveTo(hipX-4+q*4,y-35);ctx.lineTo(hipX-2+q*4,y-32);ctx.stroke();}
+    ctx.fillStyle='#4b3434';ctx.beginPath();ctx.arc(ankleX+6,ankleY-1,2.2,0,Math.PI*2);ctx.fill();
+    // Broad battered boot; sole stays flush with the same y floor anchor.
+    ctx.fillStyle='#262321';ctx.beginPath();ctx.moveTo(ankleX-10,ankleY+2);ctx.lineTo(ankleX+8,ankleY+1);ctx.lineTo(ankleX+13,y-7-lift);ctx.lineTo(ankleX+15,y-2-lift);ctx.lineTo(ankleX+10,y-1-lift);ctx.lineTo(ankleX-11,y-1-lift);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#786052';ctx.beginPath();ctx.moveTo(ankleX-5,ankleY+2);ctx.lineTo(ankleX+5,ankleY+1);ctx.lineTo(ankleX+9,y-5-lift);ctx.lineTo(ankleX+1,y-2-lift);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#151b1a';ctx.fillRect(ankleX-12,y-2-lift,28,2);
   };
-  drawGreaves(x+29,strideA,liftA,true);drawGreaves(x+53,strideB,liftB,false);
+  drawMutantLeg(x+28,strideA,liftA,true);drawMutantLeg(x+54,strideB,liftB,false);
+  // A wide flesh bridge overlaps both thigh roots; only two soft restraint bands remain.
+  ctx.fillStyle='#7f6257';ctx.beginPath();ctx.moveTo(x+15,y-49);ctx.quadraticCurveTo(x+40,y-58,x+66,y-48);ctx.lineTo(x+68,y-39);ctx.quadraticCurveTo(x+42,y-32,x+16,y-39);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='#d0a08a';ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(x+18,y-45);ctx.lineTo(x+30,y-41);ctx.moveTo(x+50,y-43);ctx.lineTo(x+64,y-46);ctx.stroke();
   if(e.aim>.05){ctx.fillStyle='#f7c16a';ctx.globalAlpha=.55+.45*Math.sin(gameClock*28);ctx.beginPath();ctx.arc(x-40,y-49,4,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;}
  }else{
   // Mutant hunter: enormous pale, scarred bio-engineered brute with a hunched back and oversized arms.
@@ -246,27 +270,28 @@ function drawMutant(e){
     ctx.fillStyle=HUNTER_VISUAL_PALETTE.rivet;ctx.fillRect(ankleX-5,ankleY+1,7,3);ctx.fillRect(ankleX-9,y-3-lift,4,2);
   };
   drawHunterLeg(x+27,strideA,liftA,true);drawHunterLeg(x+53,strideB,liftB,false);
-  // A sealed, layered assault cuirass covers the chest and abdomen; only the mutant's
-  // scarred head and heavy arms remain exposed. The silhouette is armored, not naked.
-  ctx.fillStyle=HUNTER_VISUAL_PALETTE.underSuit;ctx.beginPath();ctx.moveTo(x+19,y-91);ctx.quadraticCurveTo(x+3,y-96,x+1,y-74);ctx.lineTo(x+7,y-47);ctx.quadraticCurveTo(x+17,y-36,x+35,y-43);ctx.quadraticCurveTo(x+52,y-34,x+69,y-47);ctx.lineTo(x+78,y-76);ctx.quadraticCurveTo(x+76,y-99,x+57,y-94);ctx.lineTo(x+48,y-103);ctx.lineTo(x+26,y-103);ctx.closePath();ctx.fill();
-  ctx.fillStyle=HUNTER_VISUAL_PALETTE.chestPlate;ctx.beginPath();ctx.moveTo(x+19,y-91);ctx.lineTo(x+29,y-98);ctx.lineTo(x+48,y-98);ctx.lineTo(x+60,y-91);ctx.lineTo(x+66,y-68);ctx.lineTo(x+58,y-48);ctx.lineTo(x+20,y-48);ctx.lineTo(x+12,y-68);ctx.closePath();ctx.fill();
-  ctx.fillStyle=HUNTER_VISUAL_PALETTE.chestHighlight;ctx.beginPath();ctx.moveTo(x+27,y-89);ctx.lineTo(x+46,y-92);ctx.lineTo(x+57,y-83);ctx.lineTo(x+54,y-62);ctx.lineTo(x+22,y-62);ctx.lineTo(x+20,y-80);ctx.closePath();ctx.fill();
-  ctx.fillStyle='#28312e';ctx.beginPath();ctx.moveTo(x+20,y-61);ctx.lineTo(x+60,y-61);ctx.lineTo(x+57,y-48);ctx.lineTo(x+22,y-48);ctx.closePath();ctx.fill();
-  // Crossed leather restraint straps, riveted shoulder plates and a heavy waist belt.
-  ctx.strokeStyle=HUNTER_VISUAL_PALETTE.strap;ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(x+22,y-92);ctx.lineTo(x+55,y-57);ctx.moveTo(x+57,y-91);ctx.lineTo(x+25,y-58);ctx.stroke();
+  // Most of the chest and abdomen are exposed: the creature has scarred skin,
+  // torn musculature and a small central experiment plate rather than a cuirass.
+  ctx.fillStyle='#a77f72';ctx.beginPath();ctx.moveTo(x+19,y-91);ctx.quadraticCurveTo(x+3,y-96,x+1,y-74);ctx.lineTo(x+7,y-47);ctx.quadraticCurveTo(x+17,y-36,x+35,y-43);ctx.quadraticCurveTo(x+52,y-34,x+69,y-47);ctx.lineTo(x+78,y-76);ctx.quadraticCurveTo(x+76,y-99,x+57,y-94);ctx.lineTo(x+48,y-103);ctx.lineTo(x+26,y-103);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#8d655d';ctx.beginPath();ctx.moveTo(x+12,y-86);ctx.lineTo(x+25,y-78);ctx.lineTo(x+22,y-58);ctx.lineTo(x+12,y-53);ctx.closePath();ctx.fill();ctx.beginPath();ctx.moveTo(x+61,y-84);ctx.lineTo(x+74,y-91);ctx.lineTo(x+75,y-62);ctx.lineTo(x+65,y-52);ctx.closePath();ctx.fill();
+  ctx.fillStyle=HUNTER_VISUAL_PALETTE.chestPlate;ctx.beginPath();ctx.moveTo(x+29,y-96);ctx.lineTo(x+46,y-99);ctx.lineTo(x+57,y-91);ctx.lineTo(x+55,y-72);ctx.lineTo(x+49,y-65);ctx.lineTo(x+31,y-67);ctx.lineTo(x+25,y-79);ctx.closePath();ctx.fill();
+  ctx.fillStyle=HUNTER_VISUAL_PALETTE.chestHighlight;ctx.beginPath();ctx.moveTo(x+33,y-91);ctx.lineTo(x+46,y-94);ctx.lineTo(x+52,y-86);ctx.lineTo(x+50,y-76);ctx.lineTo(x+31,y-77);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#343b34';ctx.beginPath();ctx.moveTo(x+31,y-62);ctx.lineTo(x+54,y-62);ctx.lineTo(x+57,y-50);ctx.lineTo(x+47,y-46);ctx.lineTo(x+32,y-50);ctx.closePath();ctx.fill();
+  // Open ribs, lower abdomen and torn flanks remain visible around the small plate.
+  ctx.strokeStyle='#6d4541';ctx.lineWidth=2;ctx.beginPath();for(let r=0;r<3;r++){ctx.moveTo(x+8,y-72+r*6);ctx.quadraticCurveTo(x+15,y-67+r*6,x+21,y-70+r*6);ctx.moveTo(x+61,y-71+r*6);ctx.quadraticCurveTo(x+69,y-76+r*6,x+76,y-70+r*6);}ctx.moveTo(x+25,y-55);ctx.lineTo(x+31,y-50);ctx.lineTo(x+26,y-45);ctx.moveTo(x+62,y-56);ctx.lineTo(x+57,y-49);ctx.stroke();
+  ctx.fillStyle='#c18d7c';ctx.beginPath();ctx.ellipse(x+40,y-55,7,4,.1,0,Math.PI*2);ctx.fill();
+  // Separate shoulder harness rails: no crossed tether between the forearms or wrists.
+  ctx.strokeStyle=HUNTER_VISUAL_PALETTE.strap;ctx.lineWidth=5;ctx.beginPath();
+  ctx.moveTo(x+23,y-94);ctx.lineTo(x+29,y-72);ctx.lineTo(x+31,y-55);
+  ctx.moveTo(x+58,y-94);ctx.lineTo(x+53,y-72);ctx.lineTo(x+51,y-55);ctx.stroke();
   ctx.fillStyle=HUNTER_VISUAL_PALETTE.leather;ctx.fillRect(x+17,y-53,49,7);ctx.fillStyle=HUNTER_VISUAL_PALETTE.rivet;ctx.fillRect(x+37,y-54,9,8);ctx.fillStyle='#202725';ctx.fillRect(x+39,y-52,5,4);
-  ctx.fillStyle='#454d40';ctx.beginPath();ctx.moveTo(x+5,y-91);ctx.lineTo(x+20,y-101);ctx.lineTo(x+31,y-91);ctx.lineTo(x+25,y-75);ctx.lineTo(x+10,y-76);ctx.closePath();ctx.fill();
-  ctx.beginPath();ctx.moveTo(x+51,y-92);ctx.lineTo(x+65,y-101);ctx.lineTo(x+79,y-90);ctx.lineTo(x+73,y-75);ctx.lineTo(x+58,y-76);ctx.closePath();ctx.fill();
-  ctx.strokeStyle=HUNTER_VISUAL_PALETTE.rivet;ctx.lineWidth=1.8;ctx.strokeRect(x+10,y-91,13,9);ctx.strokeRect(x+62,y-91,12,9);
+  ctx.strokeStyle='#596456';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+9,y-89);ctx.lineTo(x+17,y-96);ctx.lineTo(x+25,y-88);ctx.moveTo(x+57,y-88);ctx.lineTo(x+66,y-96);ctx.lineTo(x+75,y-88);ctx.stroke();
   ctx.fillStyle='#202725';ctx.fillRect(x+31,y-86,13,17);ctx.fillStyle='#a9ad91';ctx.fillRect(x+35,y-82,5,9);ctx.fillStyle='#c0a36e';ctx.fillRect(x+37,y-99,4,5);
-  // Heavy cloth sleeves close the exposed upper arms; only the hands remain biological.
-  ctx.strokeStyle=HUNTER_VISUAL_PALETTE.underSuit;ctx.lineWidth=20;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x+12,y-83);ctx.lineTo(x+2-leftReach,y-57);ctx.lineTo(x+7-leftReach,y-31);ctx.moveTo(x+68,y-84);ctx.lineTo(x+79+rightReach,y-57);ctx.lineTo(x+73+rightReach,y-29);ctx.stroke();
-  ctx.strokeStyle='#687363';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x+10,y-78);ctx.lineTo(x+2-leftReach,y-56);ctx.moveTo(x+70,y-78);ctx.lineTo(x+79+rightReach,y-56);ctx.stroke();
-  ctx.fillStyle=HUNTER_VISUAL_PALETTE.chestPlate;ctx.beginPath();ctx.ellipse(x+4-leftReach,y-58,7,11,-.25,0,Math.PI*2);ctx.ellipse(x+77+rightReach,y-58,7,11,.25,0,Math.PI*2);ctx.fill();
-  ctx.strokeStyle=HUNTER_VISUAL_PALETTE.rivet;ctx.lineWidth=1.4;ctx.beginPath();ctx.arc(x+4-leftReach,y-58,2,0,Math.PI*2);ctx.arc(x+77+rightReach,y-58,2,0,Math.PI*2);ctx.stroke();
-  ctx.fillStyle='#353e38';ctx.beginPath();ctx.moveTo(x-5-leftReach,y-59);ctx.lineTo(x+8-leftReach,y-57);ctx.lineTo(x+13-leftReach,y-39);ctx.lineTo(x+2-leftReach,y-34);ctx.lineTo(x-5-leftReach,y-44);ctx.closePath();ctx.fill();
-  ctx.fillStyle='#3f4840';ctx.beginPath();ctx.moveTo(x+72+rightReach,y-59);ctx.lineTo(x+85+rightReach,y-56);ctx.lineTo(x+84+rightReach,y-39);ctx.lineTo(x+73+rightReach,y-34);ctx.lineTo(x+68+rightReach,y-45);ctx.closePath();ctx.fill();
-  ctx.strokeStyle=HUNTER_VISUAL_PALETTE.rivet;ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x+3-leftReach,y-48,2,0,Math.PI*2);ctx.arc(x+78+rightReach,y-48,2,0,Math.PI*2);ctx.stroke();
+  // Exposed overgrown musculature: bare shoulders, biceps and forearms, with scars instead of sleeves or bracers.
+  ctx.strokeStyle='#8f675f';ctx.lineWidth=22;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x+12,y-83);ctx.quadraticCurveTo(x+2-leftReach,y-67,x+2-leftReach,y-52);ctx.lineTo(x+7-leftReach,y-31);ctx.moveTo(x+68,y-84);ctx.quadraticCurveTo(x+80+rightReach,y-67,x+79+rightReach,y-52);ctx.lineTo(x+73+rightReach,y-29);ctx.stroke();
+  ctx.strokeStyle='#bd9483';ctx.lineWidth=13;ctx.beginPath();ctx.moveTo(x+10,y-78);ctx.quadraticCurveTo(x+5-leftReach,y-65,x+8-leftReach,y-52);ctx.lineTo(x+10-leftReach,y-39);ctx.moveTo(x+70,y-79);ctx.quadraticCurveTo(x+76+rightReach,y-65,x+75+rightReach,y-51);ctx.lineTo(x+75+rightReach,y-38);ctx.stroke();
+  ctx.strokeStyle='#d5ac98';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+8-leftReach,y-65);ctx.lineTo(x+13-leftReach,y-58);ctx.moveTo(x+73+rightReach,y-68);ctx.lineTo(x+69+rightReach,y-58);ctx.stroke();
+  ctx.strokeStyle='#593b39';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+3-leftReach,y-50);ctx.lineTo(x+10-leftReach,y-46);ctx.lineTo(x+7-leftReach,y-40);ctx.moveTo(x+76+rightReach,y-54);ctx.lineTo(x+70+rightReach,y-48);ctx.lineTo(x+74+rightReach,y-43);ctx.stroke();
   ctx.fillStyle='#9c897e';ctx.beginPath();ctx.ellipse(x+6-leftReach,y-27,10,12,-.2,0,Math.PI*2);ctx.ellipse(x+74+rightReach,y-25,11,13,.2,0,Math.PI*2);ctx.fill();
   ctx.strokeStyle='#d2bdae';ctx.lineWidth=3;ctx.beginPath();for(let i=0;i<3;i++){ctx.moveTo(x+1-leftReach+i*5,y-23);ctx.lineTo(x-3-leftReach+i*5,y-12);ctx.moveTo(x+70+rightReach+i*4,y-22);ctx.lineTo(x+76+rightReach+i*4,y-11);}ctx.stroke();
   // Bare, deformed head: bald scalp, sunken eyes, torn mouth and bloodied brow.
@@ -593,7 +618,25 @@ function drawSniffer(e){
  if(wind){ctx.strokeStyle='#e1d7c1';ctx.lineWidth=2;ctx.globalAlpha=.65;ctx.beginPath();ctx.arc(x+61,y-54,54,-1.22,.55);ctx.stroke();ctx.globalAlpha=1;}
  ctx.restore();
 }
+function drawAwarenessIndicator(e){
+ const state=e.awarenessState;
+ if(e.dead||!['suspicion','search','alert'].includes(state))return;
+ const style=state==='suspicion'?{color:'#e7bb62',glyph:'?'}:state==='search'?{color:'#f0d47b',glyph:'…'}:{color:'#ed675c',glyph:'!'};
+ // Keep the awareness badge beside the torso rather than floating over the head.
+ // Flip it to the left near the viewport edge so the state remains readable.
+ const rightX=e.x+e.w+12;
+ const x=rightX+9<=W?rightX:e.x-12;
+ const y=e.y-e.h*.54;
+ ctx.save();ctx.globalAlpha=.9;ctx.fillStyle='rgba(15,21,24,.86)';ctx.beginPath();ctx.arc(x,y,8,0,Math.PI*2);ctx.fill();
+ ctx.strokeStyle=style.color;ctx.lineWidth=1.5;ctx.stroke();ctx.fillStyle=style.color;ctx.font='bold 11px Consolas';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(style.glyph,x,y+.5);ctx.restore();
+}
 function drawSoldier(e){
+ const depth=Math.max(0,Number(e?.flankDepthOffset)||0);
+ ctx.save();if(depth)ctx.translate(0,depth);
+ try{drawSoldierCore(e);drawAwarenessIndicator(e);}finally{ctx.restore();}
+}
+
+function drawSoldierCore(e){
  if(e.type===13){drawSniffer(e);drawAttackIndicator(e);drawStunBadge(e);return;}
  if(e.type===12){drawShieldSoldier(e);drawAttackIndicator(e);drawStunBadge(e);return;}
  if(e.type===11){drawUberMutant(e);drawAttackIndicator(e);drawStunBadge(e);return;}
@@ -613,6 +656,12 @@ function drawSoldier(e){
  ctx.beginPath();ctx.moveTo(x+37,y-45);ctx.lineTo(x+53,y-47);ctx.lineTo(x+57-step,y-8);ctx.lineTo(x+43-step,y-7);ctx.closePath();ctx.fill();
  ctx.fillStyle='#171d20';ctx.fillRect(x+14+step,y-10,20,8);ctx.fillRect(x+41-step,y-10,20,8);
  ctx.fillStyle=ss?'#34393b':'#62685d';ctx.fillRect(x+18,y-37,13,5);ctx.fillRect(x+42,y-37,12,5);
+ // Broad hip bridge overlaps both trouser roots during the full stride cycle.
+ ctx.fillStyle=ss?'#20262a':'#3b443e';ctx.beginPath();ctx.moveTo(x+10,y-54);ctx.lineTo(x+63,y-54);ctx.lineTo(x+65,y-42);ctx.lineTo(x+56,y-36);ctx.lineTo(x+19,y-36);ctx.lineTo(x+8,y-44);ctx.closePath();ctx.fill();
+ // Continuous waist overlap bridges both trouser tops; it is deliberately wider
+ // and lower than the jacket hem so gait offsets cannot expose a floating seam.
+ ctx.fillStyle=ss?'#141b20':'#404a40';ctx.beginPath();ctx.moveTo(x+15,y-50);ctx.lineTo(x+59,y-50);ctx.lineTo(x+61,y-39);ctx.lineTo(x+53,y-34);ctx.lineTo(x+21,y-34);ctx.lineTo(x+13,y-40);ctx.closePath();ctx.fill();
+ ctx.strokeStyle=ss?'#555b5e':'#7b806e';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(x+18,y-48);ctx.lineTo(x+57,y-48);ctx.stroke();
  // Belt and torso: SS gets a black tailored tunic, Wehrmacht field-grey with webbing.
  ctx.fillStyle=coat;ctx.beginPath();ctx.moveTo(x+17,y-100);ctx.lineTo(x+10,y-83);ctx.lineTo(x+13,y-48);ctx.lineTo(x+58,y-48);ctx.lineTo(x+63,y-83);ctx.lineTo(x+52,y-100);ctx.closePath();ctx.fill();
  ctx.fillStyle=ss?'#080d11':'#35423d';ctx.fillRect(x+12,y-83,50,5);ctx.fillStyle=ss?'#9b9a8d':'#b3a77f';ctx.fillRect(x+34,y-84,8,7);
@@ -757,8 +806,11 @@ function drawWarDog(e){
   ctx.fillStyle='#1a1716';ctx.fillRect(x+65,poseY-27-(e.biteAnim>0?3:0),15,8);
   ctx.fillStyle='#e4d7bd';for(let k=0;k<3;k++)ctx.fillRect(x+67+k*3,poseY-26,2,4);
  }
- ctx.fillStyle='#171c1e';ctx.beginPath();ctx.moveTo(x+53,poseY-40);ctx.lineTo(x+55,poseY-60);ctx.lineTo(x+65,poseY-43);ctx.closePath();ctx.fill();
- ctx.beginPath();ctx.moveTo(x+65,poseY-41);ctx.lineTo(x+76,poseY-56);ctx.lineTo(x+75,poseY-37);ctx.closePath();ctx.fill();
+ // Ear roots overlap the crown/temple silhouette by 8-10px so they remain attached in every facing and gait pose.
+ ctx.fillStyle='#252729';ctx.beginPath();ctx.moveTo(x+53,poseY-40);ctx.lineTo(x+55,poseY-60);ctx.lineTo(x+62,poseY-54);ctx.lineTo(x+66,poseY-38);ctx.closePath();ctx.fill();
+ ctx.beginPath();ctx.moveTo(x+63,poseY-39);ctx.lineTo(x+76,poseY-56);ctx.lineTo(x+78,poseY-53);ctx.lineTo(x+75,poseY-32);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#8b6048';ctx.beginPath();ctx.moveTo(x+56,poseY-43);ctx.lineTo(x+57,poseY-54);ctx.lineTo(x+62,poseY-41);ctx.closePath();ctx.fill();
+ ctx.beginPath();ctx.moveTo(x+68,poseY-40);ctx.lineTo(x+74,poseY-50);ctx.lineTo(x+73,poseY-38);ctx.closePath();ctx.fill();
  ctx.fillStyle='#d0a06a';ctx.fillRect(x+66,poseY-29,12,6);ctx.fillStyle='#f2d9b2';ctx.fillRect(x+68,poseY-27-(e.biteAnim>0?2:0),7,2);
  ctx.fillStyle='#111719';ctx.fillRect(x+76,poseY-29,5,5);ctx.fillStyle='#e5c66d';ctx.fillRect(x+67,poseY-40,4,4);
  ctx.fillStyle='#343b3b';ctx.fillRect(x+19,poseY-44,29,8);ctx.fillRect(x+25,poseY-38,8,17);

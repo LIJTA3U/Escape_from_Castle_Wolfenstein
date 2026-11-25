@@ -114,7 +114,7 @@ test('Black Sun Keep raster cache reuses the image and invalidates when a door c
   assert.equal(canvasCreations, 1, 'the cache reuses the same canvas');
 });
 
-test('Hunter renderer uses a closed armoured torso, covered legs and heavy boots', () => {
+test('Hunter renderer exposes scarred arms and torso while retaining limited leg and chest protection', () => {
   const { ctx, calls } = recorder();
   const game = rendererGame();
   const renderer = createEnemyRenderer({ ctx, game, enemyTypes, ground: GROUND });
@@ -124,13 +124,14 @@ test('Hunter renderer uses a closed armoured torso, covered legs and heavy boots
     meleeWindup: 0, meleeRecover: 0
   });
   const fills = calls.filter(call => call[0] === 'set' && call[1] === 'fillStyle').map(call => call[2]);
-  for (const detail of [HUNTER_VISUAL_PALETTE.underSuit, HUNTER_VISUAL_PALETTE.chestPlate,
+  for (const detail of [HUNTER_VISUAL_PALETTE.chestPlate,
     HUNTER_VISUAL_PALETTE.leather, HUNTER_VISUAL_PALETTE.trousers,
     HUNTER_VISUAL_PALETTE.kneeArmor, HUNTER_VISUAL_PALETTE.boot]) {
     assert.ok(fills.includes(detail), `Hunter renders required clothing/armour layer ${detail}`);
   }
   assert.ok(calls.some(call => call[0] === 'strokeRect'), 'the chest plate, knee guards and boot fittings have visible hard edges');
+  assert.ok(fills.includes('#a77f72') && calls.some(call => call[0] === 'set' && call[1] === 'strokeStyle' && call[2] === '#bd9483'), 'bare torso and arms use visible scarred skin tones');
+  assert.ok(!calls.some(call => call[0] === 'set' && call[1] === 'strokeStyle' && call[2] === HUNTER_VISUAL_PALETTE.underSuit),
+    'no closed uniform sleeves cover the upper arms');
   assert.ok(!fills.includes('#88736b'), 'the old exposed-flesh lower-body patch is no longer drawn');
-  assert.ok(calls.some(call => call[0] === 'set' && call[1] === 'strokeStyle' && call[2] === HUNTER_VISUAL_PALETTE.underSuit),
-    'upper arms are covered by closed uniform sleeves');
 });

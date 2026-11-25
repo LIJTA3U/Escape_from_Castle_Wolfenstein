@@ -220,7 +220,7 @@ function drawObstacle(o){
   ctx.strokeStyle='#8d958b';ctx.lineWidth=2;for(let gx=x+45;gx<x+o.w-36;gx+=13){ctx.beginPath();ctx.moveTo(gx,y+75);ctx.lineTo(gx,GROUND-3);ctx.stroke();}
   ctx.strokeStyle='#b58c4c';ctx.beginPath();ctx.moveTo(x+38,y+116);ctx.lineTo(x+o.w-38,y+116);ctx.stroke();
   ctx.fillStyle='#c0a56b';ctx.fillRect(x+o.w/2-4,y+46,8,17);
-}else if(o.type==='searchlight'){ctx.fillStyle='#28353a';ctx.fillRect(x+24,y+24,10,o.h-24);ctx.fillStyle='#68767a';ctx.fillRect(x+14,y+55,30,8);ctx.strokeStyle='#8d9998';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(x+29,y+58);ctx.lineTo(x+8,GROUND-4);ctx.moveTo(x+29,y+58);ctx.lineTo(x+49,GROUND-4);ctx.stroke();ctx.fillStyle='#1b2429';ctx.beginPath();ctx.roundRect(x+4,y+3,50,31,6);ctx.fill();ctx.fillStyle='#98a9a5';ctx.fillRect(x+11,y+10,36,5);ctx.fillStyle='#d6d5b0';ctx.beginPath();ctx.ellipse(x+29,y+22,15,9,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#f2d98b';ctx.globalAlpha=.22+.1*Math.sin(o.phase*2);ctx.beginPath();ctx.moveTo(x+17,y+31);ctx.lineTo(x-90,GROUND);ctx.lineTo(x+140,GROUND);ctx.closePath();ctx.fill();ctx.globalAlpha=1;
+}else if(o.type==='searchlight'){ctx.fillStyle='#28353a';ctx.fillRect(x+24,y+24,10,o.h-24);ctx.fillStyle='#68767a';ctx.fillRect(x+14,y+55,30,8);ctx.strokeStyle='#8d9998';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(x+29,y+58);ctx.lineTo(x+8,GROUND-4);ctx.moveTo(x+29,y+58);ctx.lineTo(x+49,GROUND-4);ctx.stroke();ctx.fillStyle='#1b2429';ctx.beginPath();ctx.roundRect(x+4,y+3,50,31,6);ctx.fill();ctx.fillStyle='#98a9a5';ctx.fillRect(x+11,y+10,36,5);ctx.fillStyle='#d6d5b0';ctx.beginPath();ctx.ellipse(x+29,y+22,15,9,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#f2d98b';ctx.globalAlpha=.22+.1*Math.sin(o.phase*2);ctx.beginPath();ctx.moveTo(x+17,y+31);ctx.lineTo(x-90,GROUND);ctx.lineTo(x+140,GROUND);ctx.closePath();ctx.fill();ctx.globalAlpha=1;}else if(o.type==='searchlight_arc'){ctx.fillStyle='#28363c';ctx.fillRect(x+34,y+29,10,o.h-29);ctx.fillStyle='#69787c';ctx.fillRect(x+11,y+65,58,9);ctx.strokeStyle='#8d9998';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(x+39,y+67);ctx.lineTo(x+7,GROUND-4);ctx.moveTo(x+39,y+67);ctx.lineTo(x+71,GROUND-4);ctx.stroke();for(const headX of [x+21,x+57]){ctx.fillStyle='#1b252b';ctx.beginPath();ctx.roundRect(headX-13,y+3,26,28,5);ctx.fill();ctx.fillStyle='#9aa9a3';ctx.fillRect(headX-9,y+9,18,5);ctx.fillStyle='#f6e7ba';ctx.beginPath();ctx.ellipse(headX,y+21,9,6,0,0,Math.PI*2);ctx.fill();}ctx.fillStyle='#c7bd93';ctx.fillRect(x+34,y-2,10,7);
   }else if(o.type==='stone_sentinel'){
    // Castle gargoyle: crouched stone beast with horns, snarling face and clawed forelimbs (not a bat).
    ctx.fillStyle='#303a3b';ctx.beginPath();ctx.ellipse(x+o.w*.52,GROUND-24,39,19,0,0,Math.PI*2);ctx.fill();
@@ -325,8 +325,63 @@ function drawEnemyHazards(){
  for(const h of hazards){ctx.save();ctx.globalAlpha=Math.min(.68,h.life<.5?h.life*1.3:.68);ctx.fillStyle='#9fce63';ctx.beginPath();ctx.ellipse(h.x+h.w/2,h.y,h.w/2,h.h/2,0,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#dcf0a1';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(h.x+7,h.y);ctx.lineTo(h.x+h.w-8,h.y-1);ctx.stroke();ctx.restore();}
 }
 
+function drawWeaponPickupIcon(p, y) {
+  const cx = p.x + 15, cy = y + 15, weapon = Math.max(0, Math.min(6, Math.round(p.weapon || 0)));
+  ctx.save(); ctx.translate(cx, cy); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  const metal = '#aeb8b1', dark = '#1a2427', edge = '#11191c';
+  const polygon = (points, fill, stroke = edge, width = 1.5) => {
+    ctx.beginPath(); points.forEach(([px, py], i) => i ? ctx.lineTo(px, py) : ctx.moveTo(px, py));
+    ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = width; ctx.stroke(); }
+  };
+  if (weapon === 0) { // Luger P08: short barrel, toggle-lock and angled grip.
+    polygon([[-12,-5],[5,-5],[8,-2],[8,3],[-1,3],[-4,11],[-9,10],[-7,2],[-12,1]], '#68777b');
+    ctx.fillStyle = '#c3c8bd'; ctx.fillRect(-10,-7,15,2); ctx.fillRect(-3,-4,7,3);
+    ctx.fillStyle = '#3b3028'; polygon([[-2,2],[4,2],[2,12],[-3,13],[-5,10]], '#49372a');
+    ctx.fillStyle = '#d3d0bb'; ctx.fillRect(4,-6,3,2); ctx.fillRect(-11,-2,3,2);
+  } else if (weapon === 1) { // Trench SMG: long receiver, perforated shroud and stick magazine.
+    polygon([[-13,-4],[11,-4],[13,-1],[12,4],[-13,4]], '#536468');
+    ctx.fillStyle = '#b2bcb5'; ctx.fillRect(-12,-6,24,2); ctx.fillRect(8,-8,5,3);
+    ctx.fillStyle = '#1b272a'; ctx.fillRect(-3,4,4,9); ctx.fillStyle = '#6b7770'; ctx.fillRect(-2,5,2,7);
+    ctx.fillStyle = '#342d26'; polygon([[-13,-3],[-17,-4],[-17,2],[-13,3]], '#49372a');
+    ctx.strokeStyle = '#9ba69e'; ctx.lineWidth = 1; for(let i=0;i<4;i++){ctx.beginPath();ctx.moveTo(-8+i*4,-3);ctx.lineTo(-8+i*4,2);ctx.stroke();}
+  } else if (weapon === 2) { // Breach shotgun: twin muzzle tubes, pump and stock.
+    polygon([[-14,-5],[7,-5],[12,-2],[12,4],[-14,4]], '#59665e');
+    ctx.fillStyle = '#bbc1b6'; ctx.fillRect(7,-5,8,3); ctx.fillRect(7,1,8,3);
+    ctx.fillStyle = '#10191c'; ctx.fillRect(13,-5,3,3); ctx.fillRect(13,1,3,3);
+    ctx.fillStyle = '#4d3928'; polygon([[-14,-4],[-10,-4],[-9,3],[-15,3]], '#392b22');
+    ctx.fillStyle = '#7e8980'; ctx.fillRect(-4,4,11,3); ctx.fillStyle = '#202a2b'; ctx.fillRect(-1,7,4,5);
+  } else if (weapon === 3) { // Storm rifle: long stock, optic, handguard and curved magazine.
+    polygon([[-15,-4],[10,-4],[13,-1],[12,3],[-15,3]], '#4d5a55');
+    polygon([[-15,-3],[-10,-3],[-9,5],[-14,8],[-17,5]], '#40362b');
+    ctx.fillStyle = '#b6c1b5'; ctx.fillRect(-9,-6,22,2); ctx.fillRect(10,-7,6,3);
+    ctx.fillStyle = '#263436'; ctx.fillRect(-2,-9,8,3); ctx.fillStyle = '#9ad9d8'; ctx.fillRect(0,-8,4,1);
+    polygon([[-3,3],[3,3],[5,12],[0,13],[-2,9]], '#283235');
+    ctx.strokeStyle = '#b3bcae'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-7,0); ctx.lineTo(8,0); ctx.stroke();
+  } else if (weapon === 4) { // Panzerfaust: oversized tube and conical warhead.
+    ctx.fillStyle = '#39463a'; ctx.fillRect(-14,-4,22,8); ctx.fillStyle = '#a0aa8d'; ctx.fillRect(-11,-6,18,2);
+    polygon([[7,-6],[14,-3],[16,0],[14,3],[7,6]], '#c2a56d');
+    ctx.fillStyle = '#202b27'; ctx.fillRect(-7,4,8,3); ctx.fillRect(-4,-7,5,3);
+    ctx.strokeStyle = '#dbc48d'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(-13,-7); ctx.lineTo(-13,7); ctx.stroke();
+  } else if (weapon === 5) { // Rail Cannon: twin rails and a bright central capacitor.
+    polygon([[-14,-6],[11,-6],[14,-2],[12,5],[-12,5]], '#344348');
+    ctx.fillStyle = '#b9c9c7'; ctx.fillRect(-13,-7,27,2); ctx.fillRect(-13,5,27,2);
+    ctx.fillStyle = '#182428'; ctx.fillRect(-2,-4,10,8);
+    ctx.fillStyle = '#8feaff'; ctx.fillRect(0,-3,6,6); ctx.fillStyle = '#f2ffff'; ctx.fillRect(2,-2,2,4);
+    ctx.strokeStyle = '#89dce7'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(12,-5); ctx.lineTo(16,-5); ctx.moveTo(12,4); ctx.lineTo(16,4); ctx.stroke();
+  } else { // Tesla Gun: insulated coil cage and exposed cyan induction core.
+    polygon([[-11,-9],[10,-9],[13,-5],[13,8],[-11,8],[-14,4],[-14,-5]], '#26373e');
+    ctx.strokeStyle = '#b27a49'; ctx.lineWidth = 2.4; for(let i=0;i<3;i++){ctx.beginPath();ctx.moveTo(-8+i*8,-8);ctx.lineTo(-8+i*8,8);ctx.stroke();}
+    ctx.fillStyle = '#83eaff'; ctx.shadowColor = '#63dcff'; ctx.shadowBlur = 7; ctx.fillRect(-3,-4,8,9); ctx.shadowBlur = 0;
+    ctx.fillStyle = '#efffff'; ctx.fillRect(-1,-3,3,5); ctx.strokeStyle = '#c2d8d5'; ctx.lineWidth = 1; ctx.strokeRect(-11,-9,21,17);
+  }
+  // Shared tiny glint keeps the silhouettes legible without making them identical.
+  ctx.fillStyle = metal; ctx.fillRect(-13, 12, 7, 1);
+  ctx.restore();
+}
+
 function drawPickup(p){
  const y=p.y+Math.sin(p.bob)*4;ctx.save();
+ if(p.kind==='weapon' && (p.weapon??0)>=4){const pulse=.65+.35*Math.sin(gameClock*4.2+(p.weapon||0));ctx.save();ctx.globalAlpha=.18+.12*pulse;ctx.fillStyle=p.weapon===6?'#69eaff':'#f2c66b';ctx.shadowColor=ctx.fillStyle;ctx.shadowBlur=18;ctx.beginPath();ctx.ellipse(p.x+p.w*.5,y+p.h*.52,25+pulse*3,18+pulse*2,0,0,Math.PI*2);ctx.fill();ctx.restore();}
  const goldPickup=['gold','gold_idol','gold_watch','gold_reliquary','gold_crown','gold_black_sun'].includes(p.kind);
  const documentPickup=p.kind==='secret_documents';
  const color=documentPickup?'#8eeaf2':p.kind==='health'?'#64c79e':p.kind==='armor'?'#80a9b8':p.kind==='weapon'?'#d3a74f':p.kind==='ammo_belt'?'#c99a4e':goldPickup?'#f1c75d':p.kind==='grenade'?'#8d9b65':'#629bd0';
@@ -361,7 +416,7 @@ function drawPickup(p){
   }
   ctx.fillStyle='#77827d';ctx.fillRect(-4,7,9,4);ctx.strokeStyle='#d6c08e';ctx.lineWidth=1.2;ctx.strokeRect(-4,7,9,4);
   ctx.restore();ctx.fillStyle='#f2dfb5';ctx.font='bold 6px Consolas';ctx.textAlign='center';ctx.fillText('BELT',p.x+15,y+2);
-}else if(p.kind==='health'){ctx.fillStyle='#e5e6d8';ctx.fillRect(p.x+5,y+5,20,20);ctx.fillStyle='#b33f38';ctx.fillRect(p.x+12,y+7,6,16);ctx.fillRect(p.x+7,y+12,16,6);}else if(p.kind==='armor'){ctx.fillStyle='#243c49';ctx.beginPath();ctx.moveTo(p.x+6,y+5);ctx.lineTo(p.x+24,y+5);ctx.lineTo(p.x+22,y+22);ctx.lineTo(p.x+15,y+27);ctx.lineTo(p.x+8,y+22);ctx.closePath();ctx.fill();ctx.strokeStyle='#b9d4dc';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='#b9d4dc';ctx.fillRect(p.x+13,y+8,4,13);}else if(p.kind==='weapon'){if(p.weapon===6){ctx.fillStyle='#26373e';ctx.fillRect(p.x+5,y+7,20,19);ctx.fillStyle='#a66c3c';for(let q=0;q<3;q++)ctx.strokeRect(p.x+8+q*5,y+5,3,22);ctx.fillStyle='#83eaff';ctx.fillRect(p.x+12,y+11,7,9);ctx.fillStyle='#efffff';ctx.fillRect(p.x+14,y+12,3,5);}else{ctx.fillRect(p.x+5,y+13,20,5);ctx.fillRect(p.x+17,y+8,4,5);}}else if(p.kind==='gold'){ctx.fillStyle='#76501f';ctx.beginPath();ctx.ellipse(p.x+16,y+19,12,9,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#b47b2c';ctx.beginPath();ctx.ellipse(p.x+14,y+15,12,9,-.08,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#ffe7a0';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='#f8d879';ctx.beginPath();ctx.ellipse(p.x+12,y+12,7,4,-.55,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#8f6426';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(p.x+15,y+15,7,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#5a4024';ctx.beginPath();ctx.moveTo(p.x+15,y+9);ctx.lineTo(p.x+18,y+14);ctx.lineTo(p.x+23,y+15);ctx.lineTo(p.x+18,y+19);ctx.lineTo(p.x+19,y+24);ctx.lineTo(p.x+15,y+21);ctx.lineTo(p.x+10,y+24);ctx.lineTo(p.x+11,y+19);ctx.lineTo(p.x+7,y+15);ctx.lineTo(p.x+12,y+14);ctx.closePath();ctx.fill();}else if(p.kind==='ammo'){
+}else if(p.kind==='health'){ctx.fillStyle='#e5e6d8';ctx.fillRect(p.x+5,y+5,20,20);ctx.fillStyle='#b33f38';ctx.fillRect(p.x+12,y+7,6,16);ctx.fillRect(p.x+7,y+12,16,6);}else if(p.kind==='armor'){ctx.fillStyle='#243c49';ctx.beginPath();ctx.moveTo(p.x+6,y+5);ctx.lineTo(p.x+24,y+5);ctx.lineTo(p.x+22,y+22);ctx.lineTo(p.x+15,y+27);ctx.lineTo(p.x+8,y+22);ctx.closePath();ctx.fill();ctx.strokeStyle='#b9d4dc';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='#b9d4dc';ctx.fillRect(p.x+13,y+8,4,13);}else if(p.kind==='weapon'){drawWeaponPickupIcon(p,y);}else if(p.kind==='gold'){ctx.fillStyle='#76501f';ctx.beginPath();ctx.ellipse(p.x+16,y+19,12,9,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#b47b2c';ctx.beginPath();ctx.ellipse(p.x+14,y+15,12,9,-.08,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#ffe7a0';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='#f8d879';ctx.beginPath();ctx.ellipse(p.x+12,y+12,7,4,-.55,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#8f6426';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(p.x+15,y+15,7,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#5a4024';ctx.beginPath();ctx.moveTo(p.x+15,y+9);ctx.lineTo(p.x+18,y+14);ctx.lineTo(p.x+23,y+15);ctx.lineTo(p.x+18,y+19);ctx.lineTo(p.x+19,y+24);ctx.lineTo(p.x+15,y+21);ctx.lineTo(p.x+10,y+24);ctx.lineTo(p.x+11,y+19);ctx.lineTo(p.x+7,y+15);ctx.lineTo(p.x+12,y+14);ctx.closePath();ctx.fill();}else if(p.kind==='ammo'){
   // Brass-edged ammunition crate with three individually visible cartridges.
   ctx.fillStyle='#273b45';ctx.beginPath();ctx.roundRect(p.x+3,y+7,24,19,3);ctx.fill();
   ctx.strokeStyle='#c6a867';ctx.lineWidth=2;ctx.strokeRect(p.x+3,y+7,24,19);

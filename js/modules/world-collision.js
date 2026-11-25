@@ -22,7 +22,9 @@ export function createWorldCollisionSystem({ game, ground = 590, pointBlockedByC
     throw new TypeError('world collision requires game state and cover collision policy');
   }
 
+  let objectChecks = 0;
   function pointBlockedByClosedDoor(x, y, floorY, buildings = game.buildings) {
+    objectChecks++;
     for (const building of buildings) {
       // Most buildings are irrelevant to a point query; reject them before walking their doors.
       if (x < building.x - BUILDING_DOOR_WIDTH || x > building.x + building.w + BUILDING_DOOR_WIDTH) continue;
@@ -49,6 +51,7 @@ export function createWorldCollisionSystem({ game, ground = 590, pointBlockedByC
   }
 
   function pointBlockedByBuildingGeometry(x, y, halfWidth = 0, halfHeight = 0, buildings = game.buildings) {
+    objectChecks++;
     for (const building of buildings) {
       const top = building.top ?? ground - 250, upper = building.floorYs?.[1];
       if (y < top || y > ground || x + halfWidth < building.x - 1 || x - halfWidth > building.x + building.w + 1) continue;
@@ -128,6 +131,7 @@ export function createWorldCollisionSystem({ game, ground = 590, pointBlockedByC
     for (let i = 1; i <= steps; i++) {
       const t = i / steps, x = x1 + (x2 - x1) * t, y = y1 + (y2 - y1) * t;
       const left = x - halfWidth, right = x + halfWidth, top = y - halfHeight, bottom = y + halfHeight;
+      objectChecks += activeCovers.length + activeObstacles.length + activeBuildings.length;
       const coverBlocked = activeCovers.length > 0 && pointBlockedByCover(x, y, activeCovers,
         { groundY: ground, floorY, halfWidth, halfHeight });
       if (coverBlocked) {
@@ -155,5 +159,6 @@ export function createWorldCollisionSystem({ game, ground = 590, pointBlockedByC
     !!traceWorldImpact(x1, y1, x2, y2, floorY, halfWidth, halfHeight, excludeObstacle, ignoredObjects);
 
   return Object.freeze({ pointBlockedByClosedDoor, segmentBlockedByClosedDoor,
-    pointBlockedByBuildingGeometry, traceWorldImpact, segmentBlockedByWorld });
+    pointBlockedByBuildingGeometry, traceWorldImpact, segmentBlockedByWorld,
+    getObjectChecks: () => objectChecks, resetObjectChecks: () => { objectChecks = 0; } });
 }

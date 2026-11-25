@@ -16,7 +16,7 @@ export function createEnvironmentSpawnSystem({
     if (game.obstacles.some(o => o.type === 'bypass_route' && overlaps(o))) return false;
     if (game.obstacles.some(o => o.type !== 'bypass_route' && overlaps(o))) return false;
     if (game.covers.some(overlaps)) return false;
-    return !game.obstacles.some(o => (o.type === 'searchlight' || o.type === 'signal_mast')
+    return !game.obstacles.some(o => (o.type === 'searchlight' || o.type === 'searchlight_arc' || o.type === 'signal_mast')
       && x < o.x + o.w + 118 && x + w > o.x - 118);
   }
 
@@ -54,13 +54,13 @@ export function createEnvironmentSpawnSystem({
         const pool = d < 250
           ? ['barrel', 'debris', 'shell_crater', 'barbed', 'mine', 'concrete', 'flame', 'overhang', 'sandbag']
           : ['barrel', 'debris', 'shell_crater', 'barbed', 'mine', 'electric', 'concrete', 'flame', 'overhang', 'pillar',
-            'caltrops', 'searchlight', 'signal_mast', 'halftrack', 'sandbag', 'gothic_column', 'reliquary_arch'];
+            'caltrops', 'searchlight', 'searchlight_arc', 'signal_mast', 'halftrack', 'sandbag', 'gothic_column', 'reliquary_arch'];
         type = pool[Math.floor(random() * pool.length)];
       }
     }
     const [w, h] = getObstacleDimensions(type), spawnAt = width + offset;
-    if (!spawnAreaClear(spawnAt, w, (type === 'searchlight' || type === 'signal_mast') ? 28 : 8)) return false;
-    if (type === 'searchlight' || type === 'signal_mast') {
+    if (!spawnAreaClear(spawnAt, w, (type === 'searchlight' || type === 'searchlight_arc' || type === 'signal_mast') ? 28 : 8)) return false;
+    if (type === 'searchlight' || type === 'searchlight_arc' || type === 'signal_mast') {
       const routeLeft = spawnAt - 245, routeRight = spawnAt + w + 245;
       if (game.pickups.some(item => item.x < routeRight && item.x + item.w > routeLeft)) return false;
     }
@@ -108,7 +108,7 @@ export function createEnvironmentSpawnSystem({
       platformTravel: isLift ? platformTravel : 0,
       platformSpeed: isLift ? (type === 'clockwork_lift' ? 0.68 : type === 'fortress_lift' ? 0.56 : 0.82) : 0,
       phase, active: true, triggered: false,
-      hp: type === 'searchlight' ? 2 : undefined, dead: false };
+      hp: (type === 'searchlight' || type === 'searchlight_arc') ? 2 : undefined, dead: false };
     // Some upper steps connect to a sloped service gantry: it is an optional
     // bypass route that lets the player reach the same high deck without a leap.
     if (type === 'gothic_step' && random() < 0.34) {
@@ -133,7 +133,7 @@ export function createEnvironmentSpawnSystem({
       }
     }
 
-    if (type === 'searchlight' || type === 'signal_mast') {
+    if (type === 'searchlight' || type === 'searchlight_arc' || type === 'signal_mast') {
       const clearL = spawnAt - 245, clearR = spawnAt + w + 245;
       game.obstacles = game.obstacles.filter(o => o === placedObstacle || o.type === 'bypass_route' || o.x + o.w < clearL || o.x > clearR);
       game.covers = game.covers.filter(c => c.x + c.w < clearL || c.x > clearR);

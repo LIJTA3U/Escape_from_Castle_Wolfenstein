@@ -3,6 +3,7 @@ import { weapons as GAME_WEAPONS, enemyTypes as GAME_ENEMY_TYPES } from './modul
 import { createWeaponRuntime, resetWeaponRuntime } from './modules/weapon-runtime.js';
 import { createWorldUpdateSystem } from './modules/world-update-system.js';
 import { createPerformanceProfiler } from './modules/performance-profiler.js';
+import { createEventJournal } from './modules/event-journal.js';
 import { createEffectsUpdateSystem } from './modules/effects-update-system.js';
 import { createPlayerProjectileSystem } from './modules/player-projectile-system.js';
 import { createGameState } from './modules/game-state.js';
@@ -44,7 +45,7 @@ import { createEnvironmentDestructionSystem, PANZER_BLAST_RADIUS } from './modul
 import { createTeslaGeneratorSystem } from './modules/tesla-generator-system.js';
 import { createExteriorWindowSystem } from './modules/exterior-window-system.js';
 import { createEnemyCombatController } from './modules/enemy-combat-controller.js';
-import { getPeekState, getPlayerCombatBox, isCoveredFromEnemy, resolveActorCoverCollision, findPlayerCover, pointBlockedByCover, segmentBlockedByCover } from './modules/cover-system.js';
+import { getPeekState, getPlayerCombatBox, isCoveredFromEnemy, isCoverFlankLocked, resolveActorCoverCollision, findPlayerCover, pointBlockedByCover, segmentBlockedByCover } from './modules/cover-system.js';
 import { getObstacleDimensions, createVerticalCover } from './modules/world-generation.js';
 import { createPlayerState } from './modules/player-state.js';
 import { advanceLadderTraversal, getPlayerRenderPose } from './modules/player-controller.js';
@@ -96,7 +97,7 @@ function resetRandomStreams(seed = activeSeed){
  return activeSeed;
 }
 let state='start',keys=Object.create(null),soundOn=true;
-let mouseAim=null,mouseAimActive=false,gameClock=0,hudTimer=0,nextBuildingDistance=520,buildingSerial=1;
+let mouseAim=null,mouseAimActive=false,exitWallBlocked=false,gameClock=0,hudTimer=0,nextBuildingDistance=520,buildingSerial=1;
 let distance=0,score=0,worldSpeed=0,worldOffset=0,runCharge=0,spawnTimer=1.4,coverTimer=3.1,healthNext=520,flash=0,shake=0;
 let enemies=[],covers=[],obstacles=[],pickups=[],bullets=[],enemyBullets=[],hazards=[],particles=[],muzzleFlashes=[],visualFx=[],drops=[],buildings=[],unlocked=[true,false,false,false,false,false,false];
 let player=createPlayerState({x:PLAYER_X,y:GROUND}),weaponIndex=0,attackCooldown=0,meleeCooldown=0,damageCooldown=0,notice='',noticeTimer=0;
@@ -109,6 +110,7 @@ const gameState = createGameState({
   keys: { get: () => keys, set: value => keys = value },
   mouseAim: { get: () => mouseAim, set: value => mouseAim = value },
   mouseAimActive: { get: () => mouseAimActive, set: value => mouseAimActive = value },
+  exitWallBlocked: { get: () => exitWallBlocked, set: value => exitWallBlocked = value },
   gameClock: { get: () => gameClock, set: value => gameClock = value },
   hudTimer: { get: () => hudTimer, set: value => hudTimer = value },
   nextBuildingDistance: { get: () => nextBuildingDistance, set: value => nextBuildingDistance = value },
@@ -157,7 +159,7 @@ function addParticles(x,y,color,n=8){const cap=180;if(particles.length>cap)parti
 
 const noDamageKillStreak = createNoDamageKillStreakSystem();
 const progressionUpdateSystem = createProgressionUpdateSystem({ game: gameState, progressionSystem, applyAmmoPickup, tone: (...args) => tone(...args), setNotice: (message, duration = 3.5) => { notice = message; noticeTimer = duration; } });
-const enemySpawnSystem = createEnemySpawnSystem({game:gameState, enemyTypes, width:W, ground:GROUND, random, rand});
+const enemySpawnSystem = createEnemySpawnSystem({game:gameState, enemyTypes, width:W, ground:GROUND, random, rand, onSpawn:enemy=>eventJournal.record('spawn',{seed:activeSeed,type:enemy.type,x:enemy.x,y:enemy.y,buildingId:enemy.buildingId??null})});
 const chooseEnemyType = enemySpawnSystem.chooseEnemyType;
 const spawnEnemy = enemySpawnSystem.spawnEnemy;
 const enemyRewardSystem = createEnemyRewardSystem({game:gameState, enemyTypes, rand, random, addParticles, noDamageKillStreak,
@@ -171,7 +173,7 @@ const enemyRewardSystem = createEnemyRewardSystem({game:gameState, enemyTypes, r
   if(enemy.type===5||enemy.type===6)trackAchievement('turret_kill');
   if(noDamageKillStreak.getState().kills>=10)trackAchievement('clean_streak');
  }});
-const enemyDeathSystem = createEnemyDeathSystem({awardDeathRewards:enemyRewardSystem.awardDeathRewards});
+const enemyDeathSystem = createEnemyDeathSystem({awardDeathRewards:enemyRewardSystem.awardDeathRewards, onEvent:(type,data)=>eventJournal.record(type,{seed:activeSeed,...data})});
 const killEnemy = enemyDeathSystem.killEnemy;
 const damageEnemy = enemyDeathSystem.damageEnemy;
 const buildingPopulation = createBuildingPopulationSystem({game:gameState,width:W,ground:GROUND,random,rand,
@@ -319,7 +321,17 @@ const environmentUpdateSystem = createEnvironmentUpdateSystem({
  getSearchlightPose, pointInSearchlight,
  isWorldBlocked:(x1,y1,x2,y2,floorY,obstacle)=>segmentBlockedByWorld(x1,y1,x2,y2,floorY,obstacle)
 });
-function updatePlayerMotion(frame){playerUpdateSystem.updateMotion(frame)}
+function updatePlayerMotion(frame){
+ const flankLocked=isCoverFlankLocked(player,enemies,covers);
+ if(flankLocked){
+  const forward=keys.forward,backward=keys.backward;
+  keys.forward=false;keys.backward=false;gameState.worldSpeed=0;
+  playerUpdateSystem.updateMotion(frame);
+  keys.forward=forward;keys.backward=backward;
+  return;
+ }
+ playerUpdateSystem.updateMotion(frame);
+}
 
 function updateBuildings(frame){buildingUpdateSystem.update(frame)}
 
@@ -330,7 +342,7 @@ function updateSpawning({dt}){worldSpawnSystem.updateSpawning(dt)}
 function updateEnvironment(frame){environmentUpdateSystem.update(frame)}
 
 function updateEnemies(frame){
- player.peekState=getPeekState(player,covers,!!keys.peek);
+ player.peekState=getPeekState(player,covers,!!keys.peek && !isCoverFlankLocked(player,enemies,covers));
  const pb=playerBox();frame.playerBox=pb;
  // Cover checks: cover must stand between player and threat. The overlap at player position makes full concealment.
  const hiddenBy=(enemy)=>isCoveredFromEnemy(player,covers,enemy.x+enemy.w*.5,{peeking:!!player.peekState?.active})||segmentBlockedByClosedDoor(enemy.x+enemy.w*.5,enemy.y-enemy.h*.55,pb.x+pb.w*.5,player.y-(player.crouch?34:54),enemy.floorY??GROUND);
@@ -349,6 +361,8 @@ function updateEffects({dt}){effectsUpdateSystem.update(dt);}
 function updateHudPhase({dt}){hudTimer-=dt;if(hudTimer<=0){updateHud();hudTimer=.08;}if(noticeTimer>0){noticeTimer-=dt;if(noticeTimer<=0){notice='';noticeTimer=0;updateHud();}}}
 
 const performanceProfiler = createPerformanceProfiler({ capacity: 120 });
+const eventJournal = createEventJournal({ capacity: 1600, now: () => gameClock });
+eventJournal.record('run-start', { seed: activeSeed });
 createDeveloperConsole({
   windowRef: window,
   game: gameState,
@@ -368,7 +382,10 @@ createDeveloperConsole({
   recordSystem,
   noDamageKillStreak,
   progressionSystem,
-  performanceProfiler
+  performanceProfiler,
+  eventJournal,
+  documentRef: document,
+  getObjectChecks: () => worldCollisionSystem.getObjectChecks()
 });
 const worldUpdateSystem = createWorldUpdateSystem({profiler:performanceProfiler,systems:{
  playerMotion:updatePlayerMotion,
@@ -385,7 +402,14 @@ const worldUpdateSystem = createWorldUpdateSystem({profiler:performanceProfiler,
  progression:()=>progressionUpdateSystem.update(),
  hud:updateHudPhase
 }});
-function updateWorld(dt){ worldUpdateSystem.update(dt); }
+let lastJournalFloor = 0;
+function updateWorld(dt){
+ const floorBefore = player.floorIndex || 0;
+ worldUpdateSystem.update(dt);
+ const floorAfter = player.floorIndex || 0;
+ if (floorAfter !== floorBefore) eventJournal.record('floor-change',{seed:activeSeed,from:floorBefore,to:floorAfter});
+ lastJournalFloor = floorAfter;
+}
 
 const playerActions = createPlayerActions({
  game: gameState, ground: GROUND, width: W,
@@ -407,7 +431,7 @@ const updateHud = () => hudController.update();
 const rendererOptions = { ctx, game: gameState, enemyTypes, width: W, height: H, ground: GROUND,
   playerX: PLAYER_X, rand: visualRand, getAimAngle, getSearchlightPose, isHidden, drawUberMutantSprite };
 const renderRuntime = createRenderRuntime(rendererOptions);
-const draw = () => renderRuntime.draw();
+const draw = () => { renderRuntime.draw(); window.WolfGame?.updateDevHud?.(); };
 
 let menuController = null;
 function showOverlay(kind) { return menuController?.showOverlay(kind); }
@@ -433,6 +457,7 @@ const gameRuntime = createGameRuntime({
   update: updateWorld, draw, getState: () => state,
   setState: value => { gameState.state = value; }, gameState,
   cleanups: [inputRuntime.dispose], performanceProfiler, windowRef: window,
+  getPerformanceSnapshot: () => ({ enemies: enemies.length, playerProjectiles: bullets.length, enemyProjectiles: enemyBullets.length, particles: particles.length, effects: visualFx.length, objectChecks: worldCollisionSystem.getObjectChecks(), seed: activeSeed }),
   runSessionOptions: {
     game: gameState, createPlayerState, playerStart: { x: PLAYER_X, y: GROUND },
     runSeedManager, resetRandomStreams, progressionSystem, noDamageKillStreak,

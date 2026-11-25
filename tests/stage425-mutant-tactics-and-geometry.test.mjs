@@ -12,9 +12,12 @@ import { createExplosionSystem } from '../js/modules/explosion-system.js';
 import { createEnvironmentSpawnSystem } from '../js/modules/environment-spawn.js';
 import { createEnemySpawnSystem } from '../js/modules/enemy-spawn.js';
 import { createEnemyRewardSystem } from '../js/modules/enemy-rewards.js';
+import { createEnemyDeathSystem } from '../js/modules/enemy-death.js';
 import { dropEmptyWeapon } from '../js/modules/weapon-inventory.js';
 import { createBuildingBlueprint } from '../js/modules/building-generation.js';
 import { createEnemyRenderer } from '../js/modules/enemy-renderer.js';
+import { createEnvironmentRenderer } from '../js/modules/environment-renderer.js';
+import { createEffectsRenderer } from '../js/modules/effects-renderer.js';
 import { drawUberMutantSprite } from '../js/modules/uber-mutant-renderer.js';
 import { getObstacleDimensions, createVerticalCover } from '../js/modules/world-generation.js';
 import { enemyTypes } from '../js/modules/game-config.js';
@@ -64,7 +67,9 @@ test('Grenadier begins a readable wind-up only when the player is protected by c
   });
   assert.equal(started, true);
   assert.ok(enemy.grenadierGrenadeTimer > 1);
-  assert.ok(visualFx.some(fx => fx.kind === 'grenadierGrenadeTell'));
+  const tell = visualFx.find(fx => fx.kind === 'grenadierGrenadeTell');
+  assert.ok(tell);
+  assert.equal('targetX' in tell || 'targetY' in tell, false, 'the warning carries no landing coordinates');
   runtime.updateGrenadierCoverGrenade(enemy, {
     dt: 1.36, player, covers: [cover], enemyBullets, visualFx, sameLevel: true, hidden: true, state
   });
@@ -89,6 +94,38 @@ test('Grenadier grenade wind-up is visible in the enemy renderer for the full te
   renderer.drawAttackIndicator(grenadier);
   assert.ok(calls.some(call => call[0] === 'fillText' && String(call[1]).includes('ГРАНАТА ЗА УКРЫТИЕ')),
     'the warning label is drawn while the grenade timer is active');
+});
+
+
+test('Grenadier tell renders only a local hand cue and never projects a grenade trajectory', () => {
+  const game = emptyEnvironmentGame();
+  game.visualFx = [{ kind: 'grenadierGrenadeTell', x: 120, y: 240, targetX: 980, targetY: 460, life: .8, max: 1.35 }];
+  const { ctx, calls } = createCanvasRecorder();
+  const renderer = createEffectsRenderer({ ctx, game, width: 1280, height: 720, ground: GROUND });
+  renderer.drawVisualFx();
+  assert.ok(calls.some(call => call[0] === 'arc'), 'a local fuse cue remains visible');
+  assert.equal(calls.some(call => call[0] === 'lineTo'), false, 'no projected line reveals the landing point');
+});
+
+test('each weapon pickup uses a distinct rendered silhouette and Grenadier spawn dimensions stay unchanged', () => {
+  const signatures = [];
+  for (let weapon = 0; weapon < 7; weapon += 1) {
+    const game = emptyEnvironmentGame();
+    const { ctx, calls } = createCanvasRecorder();
+    const renderer = createEnvironmentRenderer({ ctx, game });
+    renderer.drawPickup({ kind: 'weapon', weapon, x: 40, y: 50, w: 30, h: 30, bob: 0 });
+    signatures.push(calls.filter(call => ['fillRect', 'moveTo', 'lineTo', 'arc', 'strokeRect'].includes(call[0]))
+      .map(call => JSON.stringify(call)).join('|'));
+  }
+  assert.equal(new Set(signatures).size, 7, 'all seven weapons have visually distinct pickup icons');
+
+  const game = { distance: 1200, enemies: [], buildings: [] };
+  const spawner = createEnemySpawnSystem({ game, enemyTypes, width: 1280, ground: GROUND,
+    random: () => .5, rand: (a, b) => (a + b) * .5 });
+  const grenadier = spawner.spawnEnemy(70, 3);
+  assert.equal(grenadier.w, 56);
+  assert.equal(grenadier.h, 105);
+  assert.equal(grenadier.size, 1.08);
 });
 
 test('Grenadier grenade cannot damage the player through intact cover', () => {
@@ -132,28 +169,57 @@ test('Grenadier grenade explodes at the preselected far-side landing point and f
   assert.match(game.notice, /СМЕНИТЕ ПОЗИЦИЮ/);
 });
 
-test('Ubermutant upper knife throw triggers on its timer, launches a projectile and marks the knife absent from the hand', () => {
+test('Ubermutant knife is damage-triggered only in rage and its projectile travels toward the player', () => {
   const player = { x: 400, y: GROUND, w: 42, h: 86, onGround: true };
   const enemy = { type: 11, x: 100, y: GROUND, w: 112, h: 154, floorY: GROUND, hp: 34, maxHp: 34,
-    stun: 0, aim: 0, fireCooldown: 9, alerted: true, uberApproach: false };
+    stun: 0, aim: 0, fireCooldown: 9, alerted: true, uberApproach: false, uberKnifeThrowCooldown: 0 };
   const enemyBullets = [], visualFx = [], state = { notice: '' };
   const runtime = createAttackRuntime({ playerBox: () => ({ x: player.x, y: player.y - player.h, w: player.w, h: player.h }) });
+  const dx = (enemy.x + enemy.w / 2) - (player.x + player.w / 2);
   runtime.updateUberMutant(enemy, { dt: .01, player, hidden: false, damageCooldown: 1,
-    dx: player.x + player.w / 2 - (enemy.x + enemy.w / 2), sameLevel: true,
-    covers: [], obstacles: [], enemyBullets, visualFx, state });
-  assert.ok(enemy.uberKnifeThrowTimer > 0);
+    dx, sameLevel: true, covers: [], obstacles: [], enemyBullets, visualFx, state });
+  assert.equal(!!enemy.uberRage, false);
+  assert.equal(enemy.uberKnifeThrowTimer, 0, 'a healthy Ubermutant never throws a timed free knife');
+  assert.equal(enemyBullets.some(bullet => bullet.type === 'knife' && bullet.thrownByUber), false);
+
+  // Crossing the rage threshold turns on the red phase but does not itself throw.
+  enemy.hp = 8; enemy.uberDamageKnifePending = false;
+  runtime.updateUberMutant(enemy, { dt: .01, player, hidden: false, damageCooldown: 1,
+    dx, sameLevel: true, covers: [], obstacles: [], enemyBullets, visualFx, state });
+  assert.equal(enemy.uberRage, true);
+  assert.equal(enemyBullets.some(bullet => bullet.type === 'knife' && bullet.thrownByUber), false,
+    'rage entry alone does not create a knife projectile');
+
+  const damage = createEnemyDeathSystem({ awardDeathRewards: () => {} });
+  damage.damageEnemy(enemy, 1, 'bullet');
+  assert.equal(enemy.uberDamageKnifePending, true, 'an actual hit queues the rage reaction');
+  runtime.updateUberMutant(enemy, { dt: .01, player, hidden: false, damageCooldown: 1,
+    dx, sameLevel: true, covers: [], obstacles: [], enemyBullets, visualFx, state });
+  assert.ok(enemy.uberKnifeThrowTimer > 0, 'a red-phase damage reaction starts the knife wind-up');
   runtime.updateUberMutant(enemy, { dt: .42, player, hidden: false, damageCooldown: 1,
-    dx: player.x + player.w / 2 - (enemy.x + enemy.w / 2), sameLevel: true,
-    covers: [], obstacles: [], enemyBullets, visualFx, state });
+    dx, sameLevel: true, covers: [], obstacles: [], enemyBullets, visualFx, state });
   const thrown = enemyBullets.find(bullet => bullet.type === 'knife' && bullet.thrownByUber);
   assert.ok(thrown);
+  assert.ok(thrown.vx > 0, 'the knife travels right toward the player');
   assert.equal(enemy.uberKnifeRightThrown, true);
   assert.ok(enemy.uberKnifeRestoreTimer > 0);
   assert.ok(visualFx.some(fx => fx.kind === 'uberKnifeThrow'));
   const { ctx, calls } = createCanvasRecorder();
   drawUberMutantSprite(ctx, enemy, 0);
-  // The right upper-hand blade is omitted while its knife projectile is in flight.
   assert.equal(calls.some(call => call[0] === 'fillRect' && call[1] === enemy.x + 107 && call[2] === enemy.y - 91 + Math.sin(0) * .25), false);
+});
+
+test('Ubermutant rage sprint decreases x when the player is to its left', () => {
+  const player = { x: 100, y: GROUND, w: 42, h: 86, onGround: true };
+  const enemy = { type: 11, x: 430, y: GROUND, w: 112, h: 154, floorY: GROUND, hp: 8, maxHp: 34,
+    stun: 0, aim: 0, alerted: true, uberBreakTimer: 0, uberKnifeThrowTimer: 0, uberMeleeTimer: 0 };
+  const runtime = createAttackRuntime();
+  const dx = enemy.x + enemy.w / 2 - (player.x + player.w / 2);
+  const before = enemy.x;
+  runtime.updateUberMutant(enemy, { dt: .1, player, hidden: false, damageCooldown: 1,
+    dx, sameLevel: true, covers: [], obstacles: [], enemyBullets: [], visualFx: [], state: { notice: '' } });
+  assert.ok(enemy.x < before, 'a boss to the right of the player must run left, toward the player');
+  assert.equal(enemy.lookDir, -1);
 });
 
 test('Ubermutant lower-hand knife attack has an animated tell, a contact frame and one damaging hit', () => {
@@ -254,18 +320,30 @@ test('Geist teleports to a safe player flank after a vanish/distortion tell and 
   assert.ok(geist.geistBlinkCooldown >= 7);
 });
 
-test('Geist spawn threshold rises by one percentage point', () => {
+test('Geist spawn threshold remains independently controlled', () => {
   const game = { distance: 1000, enemies: [], buildings: [] };
   const spawn = createEnemySpawnSystem({ game, enemyTypes, random: () => .02 });
   assert.equal(spawn.chooseEnemyType(), 10, 'a 2% roll now selects Geist; the former 1.8% threshold did not');
 });
 
-test('outdoor enemies are clamped beyond the visible camera edge before entering combat', () => {
+
+test('Sniffer spawn threshold is increased by five percentage points', () => {
+  const game = { distance: 1000, enemies: [], buildings: [] };
+  const spawn = createEnemySpawnSystem({ game, enemyTypes, random: () => .11 });
+  assert.equal(spawn.chooseEnemyType(), 13,
+    'an 11% roll now selects Sniffer; the previous chance at this distance was about 6.7%');
+});
+
+test('outdoor enemy spawns, including explicit world x coordinates, stay beyond the visible camera edge', () => {
   const game = { distance: 1400, enemies: [], buildings: [] };
   const spawner = createEnemySpawnSystem({ game, enemyTypes, width: 1280, ground: GROUND, random: () => .5, rand: (a) => a });
   const enemy = spawner.spawnEnemy(48, 0);
   assert.ok(enemy);
   assert.ok(enemy.x >= 1280 + Math.max(150, enemy.w + 72), 'the full actor body begins outside the visible play area');
+  const scriptedVisible = spawner.spawnEnemy(0, 1, { x: 420 });
+  assert.ok(scriptedVisible);
+  assert.ok(scriptedVisible.x >= 1280 + Math.max(150, scriptedVisible.w + 72),
+    'an ordinary scripted world spawn cannot appear in the active visible firefight');
 });
 
 test('already-owned weapons are excluded from normal and forced spawn; throwing one makes it eligible again', () => {

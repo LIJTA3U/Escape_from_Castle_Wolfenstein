@@ -1,3 +1,33 @@
+# Текущее состояние — Stage 4.5.2
+
+## Исправление схемы состояния
+
+`gameState` остаётся запечатанным фасадом (`Object.seal`). Все доступные для записи поля должны быть объявлены в `STATE_FIELDS` и иметь backing binding в `js/game.js`. Флаг `exitWallBlocked` зарегистрирован как boolean-поле; `run-session.js` может безопасно сбрасывать его при каждом новом забеге.
+
+Ниже перечислены актуальные контракты текущей версии. Более ранние секции документа описывают исторические реализации на момент соответствующих этапов; при расхождении приоритет имеет этот раздел.
+
+- `enemy-flank-planner.js` реализует наземный манёвр `approach → sidestep-out → cross → sidestep-in`. Враг сохраняет `y = floorY`; визуальный `flankDepthOffset` перемещает спрайт только в переднюю глубинную полосу, не меняя высоту/уровень пола. При пересечении временно игнорируется лишь выбранное укрытие, а остальные стены, двери и препятствия проверяются swept-коллизией.
+- Планировщик распределяет слоты фланга для нескольких врагов, учитывает ширину тела и останавливает маршрут перед дополнительной стеной. Если игрок покинул исходное укрытие или безопасный путь не найден, враг переходит в `yield`, разрывает пересечение и не продолжает движение через игрока.
+- `cover-system.js` разрешает обход только выбранного укрытия во время фазы `cross` при активном `flankDepthOffset`. `game.js` использует `isCoverFlankLocked()` для блокировки выглядывания и горизонтального перемещения игрока во время бокового прохода. `enemy-update-system.js` подавляет атаки и контактный урон на всём протяжении активного манёвра.
+- `enemy-perception.js` хранит состояния `patrol`, `suspicion`, `search`, `alert`. При обычном визуальном обнаружении враг около 0.58 с находится в подозрении и не атакует; потеря цели переводит его к расследованию последней известной позиции; подтверждённая тревога разрешает атаку. Попадание по врагу и обнаружение лучом прожектора поднимают тревогу немедленно. `enemy-renderer.js` размещает компактный маркер состояния сбоку от туловища и переносит его на левую сторону у правого края экрана.
+- `searchlight_arc` зарегистрирован в `world-generation.js`/`environment-spawn.js`, имеет две подвижные головы и два конуса в `effects-renderer.js`; `spotlight-system.js` вычисляет оба угла, `enemy-perception.js` проверяет каждый конус, а урон/разрушение проходит через общие пути взаимодействия с прожекторами.
+- `player-damage-system.js` является единым шлюзом входящего урона и блокирует его при `stairBuildingId`, `stairTravel`, незавершённом `stairProgress`, `climbTargetY` или `climbBuildingId`. Это защищает игрока на всём протяжении перехода между площадками.
+- `player-update-system.js` разрешает обратный спринт с начала забега. `environment-collision-system.js` обрабатывает стартовый `secret_exit` с `solidForPlayer`: при контакте ворота фиксируются перед игроком, `worldSpeed` останавливается, а удерживаемое движение назад блокируется до отпускания клавиши. Выход остаётся прозрачным для трассировки выстрелов, чтобы не менять прежние правила попаданий. `enemy-update-system.js` применяет `Math.abs(scroll)` к уличным сущностям, чтобы обратная прокрутка не уводила видимых врагов в неверную сторону; сущности интерьеров используют подписанный scroll.
+- `world-renderer-systems.js` восстановлен из Stage 4.4.0 для возврата прежней композиции дальнего фона, положения замка и силуэтов крыш/башен. Локальная геометрия зданий управляется отдельно в `building-renderer.js`.
+- `enemy-renderer.js` сохраняет исходный габарит Гренадёра и собаки: Гренадёр отрисовывает широкую органическую мускулатуру, следы экспериментов и открытые участки кожи внутри прежнего envelope; корни ушей собаки перекрывают верхний контур головы. Hunter получил открытые руки и участки торса при минимальной броне на груди и ногах; солдатам добавлено связующее перекрытие таза/верхних бёдер в том же transform-контексте, что и анимация ног.
+- Свободный обратный спринт, твёрдая коллизия AUSGANG, боковые маркеры состояний, трёхфазное восприятие и наземный фланг покрыты регрессионными тестами в `tests/stage450-grounded-stealth-and-stairs.test.mjs`, `tests/stage451-background-exit-and-awareness.test.mjs` и связанных тестовых файлах.
+
+---
+
+## Исторический снимок Stage 4.3.0 — combat triggers и первоначальная система обхода
+
+- `enemy-death.js` is the authoritative point where a successful hit is converted into `uberDamageKnifePending`. `enemy-attack-runtime.js` consumes that intent only while `uberRage` is active, starts one wind-up, and launches the projectile using the direction from boss centre to player centre. Rage entry is presentation/state only, not an attack trigger.
+- `enemy-flank-planner.js` owns the full `approach → takeoff → vault → landing` route. Source and destination are placed on opposite sides of the selected barrier, and `coverSlots` staggers concurrent actors. Every swept segment still passes through the shared world-collision callback; player overlap enters the existing `yield`/`recover` path. Single-cover ignore sets are cached per barrier in a `WeakMap` rather than allocated for every sample.
+- `enemy-spawn.js` raises the Sniffer selection threshold by 0.05 and applies an off-screen entry clamp to all outdoor spawns, including explicit world coordinates. `allowVisibleSpawn` is an intentional opt-in for scripted set pieces; ordinary encounters do not use it. Building-room population keeps its own room-local placement rules.
+- `effects-renderer.js` renders `grenadierGrenadeTell` as a local hand/fuse cue only. The cue has no target point, line segment or projected arc; grenade physics and blast logic remain in the projectile system.
+- `enemy-renderer.js` adds Grenadier leg surface detail inside the existing model envelope. Hunter's arm restraints use dark, separate fittings instead of cross-body lines and bright wrist loops. `environment-renderer.js` draws a weapon-index-specific pickup silhouette for all seven weapon slots.
+- `game.js` remains the composition root: it wires domain factories but does not own their combat, navigation, spawn or drawing rules. Runtime lifecycle, render, audio, input, and developer-console responsibilities remain in their dedicated modules. Performance work is placed at the owning hot path (here, flank collision sampling) instead of duplicating logic or expanding the bootstrap file.
+
 ## Stage 4.2.4 — planner recovery, façade geometry and bootstrap split
 
 - `enemy-flank-planner.js` now caps hops at 96 px and uses short `takeoff → vault → landing` timings. `yield` prevents actor/player overlap; `recover` retreats to a safe side, descends with swept body collision and returns to `flankHoldCover` if no path exists. Source/target points shift with the current cover bounds so world scrolling cannot leave stale waypoints behind.
@@ -325,3 +355,15 @@ AI не вычисляет урон и не выдаёт награды. Runtime
 - `record-system.js` по-прежнему хранит локальный top-10 и лучший результат отдельно от достижений. `game.js` объединяет оба store и добавляет экран `records` к главному overlay router: список забегов, дата, очки, дистанция, статус достижений и подсказка к ближайшему рубежу. Стартовое меню открывает этот экран и предоставляет возврат без сброса профиля.
 - `environment-renderer.js` отображает ammo pickup как армейский ящик с несколькими латунными патронами и контрастной маркировкой `AMMO`. README содержит полный перечень игровых механик и актуальное управление; `CHANGELOG.md` фиксирует Stage 4.14.
 - Регрессионные проверки Stage 4.14 находятся в `tests/stage414-progression-sniffer-turret.test.mjs`; проверки прежнего таймера/базового поведения Нюхача дополнены в `tests/stage49-expansion.test.mjs`, проверки платформ — в `tests/stage412-enemy-visuals-and-castlevania-step.test.mjs`.
+
+## Stage 4.4.0 — diagnostics, replay metadata and presentation
+
+- `performance-profiler.js` now retains up to 24 slow-frame snapshots (24 ms default) with frame/update/render timings and entity counts. `game-runtime.js` attaches the per-frame snapshot; `developer-console.js` exposes `WolfGame.setDevHud`, `setSlowFrameThreshold`, `getPerformanceStats` and profile toggles.
+- `world-collision.js` tracks detailed object checks; the dev HUD displays the cumulative count alongside active entity totals.
+- `event-journal.js` is a bounded, immutable event log. It records seed/time/sequence and accepts gameplay events. Enemy spawn, player shots, damage and floor transitions are emitted by their owning systems. The journal is run history, not a full input replay; full deterministic replay still requires command/input recording.
+- `cover-system.js` exports `isCoverFlankLocked`; player peek is suppressed while an active enemy maneuver crosses the same cover lane. Existing flank path collision checks remain authoritative.
+- `enemy-update-system.js` performs a post-navigation world-segment collision check so a closed door cannot be crossed by an attack/pursuit displacement.
+- `dog-perception.js` attenuates vertical sound distance less aggressively and expands floor tolerance, allowing dogs to investigate gunfire/impacts above their head while preserving wall attenuation.
+- `enemy-renderer.js` adds a waist/hip bridge to human infantry, broadens Grenadier greaves, shifts its exposed arm coloration toward flesh, removes Hunter arm plates/cuffs, and keeps the War Dog ear geometry unchanged.
+- `building-renderer.js` adds clipped local pools of light for interior lamps/torches. `world-renderer-systems.js` moves distant mountain/fortress silhouettes into the dynamic parallax pass and adds drifting smoke and layered searchlight beams. Rare weapon pickups receive a restrained pulse glow.
+- README is now an operator guide; historical release notes live only in the Russian CHANGELOG.

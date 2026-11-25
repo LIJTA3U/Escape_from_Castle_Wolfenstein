@@ -23,7 +23,8 @@ export function createEnemyAISystem({ enemyTypes, ground = 590, hiddenBy } = {})
       hidden,
       dx: targeting.dx,
       range,
-      playerX: targeting.playerCenterX
+      playerX: targeting.playerCenterX,
+      dt
     });
     advanceEnemyNavigation(enemy, {
       dt,
@@ -36,7 +37,9 @@ export function createEnemyAISystem({ enemyTypes, ground = 590, hiddenBy } = {})
     return Object.freeze({
       ...targeting,
       visible: awareness.visible,
-      alerted: awareness.alerted
+      alerted: awareness.alerted,
+      canAttack: awareness.canAttack,
+      awarenessState: awareness.state
     });
   }
 

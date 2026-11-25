@@ -73,8 +73,12 @@ export function createPlayerUpdateSystem({
     } else if (kRun && !kBack) {
       target = kCrouch ? 2.5 : (sprinting ? 28.8 : player.exhausted > 0 ? 7.2 : 14.4);
     } else if (kBack && !kRun) {
-      target = kCrouch ? -2.0 : (kSprint ? -14.4 : -4.8);
+      // Reverse sprint is available from the beginning. The starting castle exit
+      // is the actual boundary: its collision system sets exitWallBlocked while
+      // the player is pressing backward against the gate.
+      target = game.exitWallBlocked ? 0 : (kCrouch ? -2.0 : (kSprint ? -14.4 : -4.8));
     }
+    if (!kBack) game.exitWallBlocked = false;
 
     if (Math.abs(target) >= 14) game.runCharge = Math.min(1.5, game.runCharge + dt);
     else game.runCharge = Math.max(0, game.runCharge - dt * 1.8);

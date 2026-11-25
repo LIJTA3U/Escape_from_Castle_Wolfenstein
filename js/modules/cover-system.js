@@ -86,6 +86,21 @@ export function getPeekState(player, covers, requested = false) {
   };
 }
 
+
+/** Prevent peeking while an enemy is actively sidestepping the same cover lane. */
+export function isCoverFlankLocked(player, enemies = [], covers = []) {
+  const cover = findPlayerCover(player, covers);
+  if (!cover || !Array.isArray(enemies)) return false;
+  const playerCenter = player.x + player.w * 0.5;
+  return enemies.some(enemy => {
+    const plan = enemy?.flankPlan;
+    if (!plan?.active || plan.cover !== cover || ['approach', 'recover'].includes(plan.phase)) return false;
+    const left = Math.min(plan.sourceCenter, plan.targetCenter) - enemy.w * 0.5;
+    const right = Math.max(plan.sourceCenter, plan.targetCenter) + enemy.w * 0.5;
+    return playerCenter >= left - 12 && playerCenter <= right + 12;
+  });
+}
+
 export function isCoveredFromEnemy(player, covers, enemyX, { peeking = false, groundY = 590, ignoreCover = null } = {}) {
   if (!player || !Array.isArray(covers) || peeking) return false;
   const center = player.x + player.w * 0.5;
@@ -120,15 +135,13 @@ export function resolveActorCoverCollision(actor, covers, {
     if (cover?.blocksActors === false) continue;
     const bounds = getCoverBounds(cover, groundY);
     if (!bounds || actor.x >= bounds.right || actor.x + width <= bounds.x) continue;
-    // A flank plan is not a collision exemption by itself. Only skip this
-    // obstacle while the actor is genuinely above its top; approach, landing,
-    // recovery and interrupted plans must still collide as grounded actors do.
-    const feetY = Number(actor.y);
-    const isPhysicallyAbovePlannedCover = actor.flankPlan?.active
-      && actor.flankPlan.cover === cover
-      && Number.isFinite(feetY)
-      && feetY <= bounds.y - 4;
-    if (isPhysicallyAbovePlannedCover) continue;
+    // A grounded side-step may pass only the explicitly selected barrier while
+    // crossing the foreground lane. Vertical position stays on the floor plane.
+    const passingInForegroundLane = actor.flankPlan?.active
+      && actor.flankPlan.phase === 'cross'
+      && actor.flankPlan.passThroughCover === cover
+      && (actor.flankDepthOffset || 0) > 0;
+    if (passingInForegroundLane) continue;
     const center = actor.x + width * 0.5;
     let side = center < bounds.x + bounds.w * 0.5 ? -1 : 1;
     if (Math.abs(center - (bounds.x + bounds.w * 0.5)) < 0.001 && Number.isFinite(playerCenterX)) {

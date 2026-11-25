@@ -25,6 +25,8 @@ export function advanceEnemyInvestigation(enemy, { dt, sameLevel, visible, playe
   }
   if (enemy.investigateTimer <= 0 && !visible && INVESTIGATORS.has(enemy.type)) {
     enemy.alerted = false;
+    enemy.awarenessState = 'patrol';
+    enemy.suspicionTime = 0;
     enemy.investigateX = null;
     enemy.lastKnownPlayer = null;
   }

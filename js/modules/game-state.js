@@ -8,13 +8,14 @@ const ARRAY_FIELDS = new Set([
   'hazards', 'particles', 'muzzleFlashes', 'visualFx', 'drops', 'buildings', 'unlocked', 'weapons'
 ]);
 const OBJECT_FIELDS = new Set(['player', 'mouseAim', 'keys']);
+const BOOLEAN_FIELDS = new Set(['mouseAimActive', 'exitWallBlocked']);
 const NUMBER_FIELDS = new Set([
   'gameClock', 'hudTimer', 'nextBuildingDistance', 'buildingSerial',
   'distance', 'score', 'worldSpeed', 'worldOffset', 'runCharge', 'spawnTimer', 'coverTimer',
   'healthNext', 'flash', 'shake', 'weaponIndex', 'attackCooldown', 'meleeCooldown', 'damageCooldown'
 ]);
 const STATE_FIELDS = new Set([
-  'state', 'keys', 'mouseAim', 'mouseAimActive', 'gameClock', 'hudTimer',
+  'state', 'keys', 'mouseAim', 'mouseAimActive', 'exitWallBlocked', 'gameClock', 'hudTimer',
   'nextBuildingDistance', 'buildingSerial', 'distance', 'score', 'worldSpeed',
   'worldOffset', 'runCharge', 'spawnTimer', 'coverTimer', 'healthNext', 'flash', 'shake',
   'enemies', 'covers', 'obstacles', 'pickups', 'bullets', 'enemyBullets', 'hazards', 'particles',
@@ -29,6 +30,7 @@ function validateStateValue(key, value) {
     throw new TypeError(`gameState.${key} must be an object or null`);
   }
   if (NUMBER_FIELDS.has(key) && !Number.isFinite(value)) throw new TypeError(`gameState.${key} must be finite`);
+  if (BOOLEAN_FIELDS.has(key) && typeof value !== 'boolean') throw new TypeError(`gameState.${key} must be boolean`);
   if (key === 'state' && !VALID_STATES.has(value)) throw new RangeError(`Unknown game state: ${value}`);
 }
 

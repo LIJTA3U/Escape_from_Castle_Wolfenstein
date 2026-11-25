@@ -13,7 +13,19 @@ export function createEnvironmentCollisionSystem({ game, ground = 590, rectHit, 
     const player = game.player;
     const obstacles = game.obstacles;
     for (const obstacle of obstacles) {
-      if (obstacle.decorative || obstacle.type === 'exterior_window' || obstacle.type === 'tesla_generator' || player.floorIndex === 1 || obstacle.type === 'bonus_platform' || obstacle.type === 'gothic_step' || obstacle.type === 'bypass_route' || obstacle.type === 'vertical_platform' || obstacle.type === 'fortress_lift' || obstacle.type === 'clockwork_lift') continue;
+      // The starting AUSGANG is a solid stone/iron boundary, not a trigger or
+      // decorative prop. Reverse movement scrolls it toward the player; clamp
+      // it flush to the player's left side and hold reverse input until released.
+      if (obstacle.type === 'secret_exit' && obstacle.solidForPlayer && player.floorIndex !== 1) {
+        const exitBox = { x: obstacle.x, y: ground - obstacle.h, w: obstacle.w, h: obstacle.h };
+        if (rectHit(playerBox, exitBox) && obstacle.x + obstacle.w * .5 <= playerBox.x + playerBox.w * .5) {
+          obstacle.x = playerBox.x - obstacle.w - 1;
+          game.worldSpeed = 0;
+          game.exitWallBlocked = true;
+        }
+        continue;
+      }
+      if (obstacle.decorative || obstacle.type === 'exterior_window' || obstacle.type === 'tesla_generator' || player.floorIndex === 1 || obstacle.type === 'bonus_platform' || obstacle.type === 'gothic_step' || obstacle.type === 'bypass_route' || obstacle.type === 'vertical_platform' || obstacle.type === 'fortress_lift' || obstacle.type === 'clockwork_lift' || obstacle.type === 'secret_exit') continue;
       const box = obstacle.type === 'overhang'
         ? { x: obstacle.x, y: ground - 148, w: obstacle.w, h: 54 }
         : obstacle.type === 'exterior_window'

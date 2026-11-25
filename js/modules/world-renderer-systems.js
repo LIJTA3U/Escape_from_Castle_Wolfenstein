@@ -241,10 +241,7 @@ function drawCastle(x,baseY,scale=1){
 function drawBackgroundStatic(){
  const sky=ctx.createLinearGradient(0,0,0,GROUND);sky.addColorStop(0,'#101b2b');sky.addColorStop(.52,'#455562');sky.addColorStop(1,'#879096');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
  const moon=ctx.createRadialGradient(1030,108,8,1030,108,150);moon.addColorStop(0,'#f0e8d4aa');moon.addColorStop(1,'#e2e6ed00');ctx.fillStyle=moon;ctx.fillRect(860,-40,340,300);ctx.fillStyle='#d7d7c5';ctx.globalAlpha=.35;ctx.beginPath();ctx.arc(1030,108,31,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;
- drawMountain([[0,414],[54,342],[111,375],[176,256],[232,347],[294,211],[352,328],[390,414]],'#778791',.018);
- drawMountain([[0,400],[95,240],[170,348],[275,190],[370,400]],'#61727f',.035);
- drawMountain([[0,420],[120,280],[210,360],[340,220],[390,420]],'#3a4b59',.065);
- for(let i=-1;i<3;i++)drawCastle(i*1320+160,431,.9);
+ // Distant alpine silhouettes and fortress towers are drawn in the dynamic parallax pass.
  for(let i=-1;i<6;i++){let x=i*360;ctx.fillStyle='#29343c';ctx.fillRect(x,385,260,GROUND-385);ctx.fillStyle='#66747a';ctx.fillRect(x+16,385,210,8);ctx.fillStyle='#3b484e';ctx.fillRect(x+35,397,5,GROUND-397);ctx.fillRect(x+228,397,5,GROUND-397);}
  // Broken stone causeway: irregular flagstones, chipped edges, rubble and dark joints.
  ctx.fillStyle='#55564e';ctx.fillRect(0,GROUND-8,W,18);
@@ -281,11 +278,17 @@ function buildBackgroundCache(){
 
 function drawBackground(){
  if(!backgroundCanvas)buildBackgroundCache();ctx.drawImage(backgroundCanvas,0,0);
- const beamX=630+Math.sin(gameClock*.22)*280;ctx.save();ctx.globalAlpha=.055;ctx.fillStyle='#e1e8e9';ctx.beginPath();ctx.moveTo(160,420);ctx.lineTo(beamX-55,70);ctx.lineTo(beamX+55,70);ctx.closePath();ctx.fill();ctx.restore();
+ const beamX=630+Math.sin(gameClock*.22)*280;ctx.save();ctx.globalAlpha=.075;ctx.fillStyle='#e1e8e9';ctx.beginPath();ctx.moveTo(160,420);ctx.lineTo(beamX-55,70);ctx.lineTo(beamX+55,70);ctx.closePath();ctx.fill();ctx.globalAlpha=.035;for(let i=0;i<2;i++){const sx=170+i*760,tx=sx+Math.sin(gameClock*.17+i*2.4)*260;ctx.beginPath();ctx.moveTo(sx,GROUND-145);ctx.lineTo(tx-26,45);ctx.lineTo(tx+26,45);ctx.closePath();ctx.fill();}ctx.restore();
+ drawMountain([[0,414],[54,342],[111,375],[176,256],[232,347],[294,211],[352,328],[390,414]],'#778791',.045);
+ drawMountain([[0,400],[95,240],[170,348],[275,190],[370,400]],'#61727f',.085);
+ drawMountain([[0,420],[120,280],[210,360],[340,220],[390,420]],'#3a4b59',.14);
+ ctx.save();ctx.translate(-worldOffset*.022,0);for(let i=-1;i<4;i++)drawCastle(i*1320+160,431,.9);ctx.restore();
  drawCloudsAndFoliage();for(const e of enemies){if(e.aim>0&&e.x>-30&&e.x<W+30){const hidden=isHidden();ctx.save();ctx.globalAlpha=hidden?.035:.075;ctx.fillStyle='#f0ca73';ctx.beginPath();ctx.moveTo(e.x,e.y-e.h*.62);ctx.lineTo(PLAYER_X-20,player.y-130);ctx.lineTo(PLAYER_X-20,player.y+20);ctx.closePath();ctx.fill();ctx.restore();}}
 }
 
 function drawCloudsAndFoliage(){
+ // Distant artillery smoke drifts at a slower rate than foreground clouds.
+ for(let i=0;i<7;i++){const sx=((i*211-worldOffset*.11-gameClock*(2+i*.35))%(W+300)+W+300)%(W+300)-150,sy=300+(i%3)*35;ctx.save();ctx.globalAlpha=.10+(i%2)*.035;ctx.fillStyle='#879194';ctx.beginPath();ctx.ellipse(sx,sy,62+i%3*13,17+i%2*5,-.08,0,Math.PI*2);ctx.ellipse(sx-34,sy+3,39,13,0,0,Math.PI*2);ctx.ellipse(sx+31,sy-4,42,14,0,0,Math.PI*2);ctx.fill();ctx.restore();}
  // Slow layered storm clouds drift across the moonlit sky.
  for(let i=0;i<5;i++){const x=((i*315-gameClock*(8+i*2))%(W+260)+W+260)%(W+260)-130,y=62+(i%3)*55;ctx.save();ctx.globalAlpha=.10+(i%2)*.035;ctx.fillStyle='#d3d9d8';ctx.beginPath();ctx.ellipse(x,y,72,18,0,0,Math.PI*2);ctx.ellipse(x-34,y+4,42,14,0,0,Math.PI*2);ctx.ellipse(x+35,y+5,49,13,0,0,Math.PI*2);ctx.fill();ctx.restore();}
  // Trees and scrub stay behind the playable lane; low bushes are separate hideable cover.

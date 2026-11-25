@@ -50,6 +50,7 @@ export function createPlayerActions({
   addParticles = () => {},
   dogPerceptionSystem,
   onStart = () => {},
+  onEvent = () => {},
   setNotice = (message, duration = 3.5) => { game.notice = message; },
   makeTeslaArc: createTeslaArc
 } = {}) {
@@ -234,6 +235,7 @@ export function createPlayerActions({
       : weaponIndex === 6 ? 680 : weaponIndex === 2 ? 620 : 520;
     dogPerceptionSystem?.emitNoise({ x: originX, y: originY, floorY: soundFloor,
       radius: gunshotRadius, kind: 'gunfire', life: 2.6 });
+    onEvent('shot', { weapon: weaponIndex, x: originX, y: originY, floorY: soundFloor });
     game.muzzleFlashes.push({ x: originX, y: originY, angle, weapon: weaponIndex, life: 0.13, max: 0.13 });
     if (![4, 5, 6].includes(weaponIndex) && game.visualFx.length < 90) {
       game.visualFx.push({
@@ -278,7 +280,7 @@ export function createPlayerActions({
     tone(125, 0.08, 'square', 0.035);
     const reach = actor.facing === 1 ? actor.x + actor.w : actor.x - 105;
     const playerFloor = getBuildingFloorY(ground, actor.floorIndex || 0);
-    const light = game.obstacles.find(item => item.type === 'searchlight' && !item.dead &&
+    const light = game.obstacles.find(item => ['searchlight','searchlight_arc'].includes(item.type) && !item.dead &&
       Math.abs((item.x + item.w * 0.5) - (actor.x + actor.w * 0.5)) < 112 &&
       Math.abs((ground - item.h) - playerFloor) < 220);
     if (light) {

@@ -25,7 +25,7 @@ export function createPlayerProjectileImpactSystem({
     if (projectile.kind === 'panzerRocket') {
       projectile.x = impact.x;
       projectile.y = impact.y;
-      if (object?.type === 'searchlight' && !object.dead) {
+      if (['searchlight','searchlight_arc'].includes(object?.type) && !object.dead) {
         object.hp = 0;
         object.dead = true;
         game.score += 35;
@@ -47,7 +47,7 @@ export function createPlayerProjectileImpactSystem({
       damageTeslaGenerator(object, projectile);
     } else if (object?.type === 'exterior_window' && !object.dead) {
       damageExteriorWindow(object, projectile, impact);
-    } else if (object?.type === 'searchlight' && !object.dead) {
+    } else if (['searchlight','searchlight_arc'].includes(object?.type) && !object.dead) {
       object.hp = (object.hp ?? 2) - 1;
       addParticles(impact.x, impact.y, '#ffe7a0', 10);
       game.visualFx.push({ kind: 'searchlightSpark', x: impact.x, y: impact.y, life: .28, max: .28 });

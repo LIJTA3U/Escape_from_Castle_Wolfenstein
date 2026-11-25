@@ -22,36 +22,39 @@ function flankFixture(blocked = () => false) {
   return { cover, player, playerBox, enemy, planner };
 }
 
-test('cover flank approaches a staggered side position while staying grounded', () => {
+test('cover flank uses a grounded horizontal sidestep and returns to the far-side lane', () => {
   const { cover, player, playerBox, enemy, planner } = flankFixture();
   const phases = new Set();
   for (let frame = 0; frame < 240; frame += 1) {
     planner.update(enemy, { dt: 1 / 60, player, playerBox, covers: [cover], sameLevel: true });
     if (enemy.flankPlan?.phase) phases.add(enemy.flankPlan.phase);
-    assert.ok(enemy.y <= GROUND + 0.01, 'enemy cannot fall below its floor while flanking');
+    assert.equal(enemy.y, GROUND, 'enemy feet stay on the floor throughout the manoeuvre');
+    assert.ok((enemy.flankDepthOffset || 0) >= 0 && (enemy.flankDepthOffset || 0) <= 20, 'foreground lane stays bounded');
     if (!enemy.flankPlan) break;
   }
-  assert.ok(phases.has('approach'), 'enemy walks to the near-side flank position');
-  assert.ok(!['takeoff', 'vault', 'landing', 'recover'].some(phase => phases.has(phase)),
-    'the flank never uses an airborne vault');
-  assert.equal(enemy.flankPlan, null, 'the finite side approach completes');
-  assert.equal(enemy.y, GROUND, 'enemy remains grounded throughout the manoeuvre');
-  assert.ok(enemy.x > cover.x + cover.w, 'enemy reaches a position beyond the near-side edge');
-  assert.ok(enemy.flankHoldCover === cover, 'enemy holds the flank instead of repeatedly pushing into cover');
-  assert.equal(enemy.flankClearedCover, cover, 'the flanking enemy can pressure the player from the side angle');
+  assert.ok(phases.has('approach'), 'enemy walks to a safe launch point');
+  for (const phase of ['sidestep-out', 'cross', 'sidestep-in']) assert.ok(phases.has(phase), `the bypass includes ${phase}`);
+  assert.equal(FLANK_MAX_VAULT_HEIGHT, 0, 'the planner never uses a vertical vault');
+  assert.equal(enemy.flankPlan, null, 'the finite crossing route completes');
+  assert.equal(enemy.y, GROUND, 'enemy lands back on the original floor');
+  assert.ok(enemy.x + enemy.w < cover.x, 'enemy reaches the far side instead of crowding the original edge');
+  assert.equal(enemy.flankHoldCover, null, 'a successful flank does not leave the actor parked at cover');
+  assert.equal(enemy.flankClearedCover, cover, 'the flanking enemy can pressure the player from the new angle');
 });
 
-test('multiple enemies reserve separate grounded positions along the same cover edge', () => {
+test('multiple enemies use staggered far-side landing positions around the same cover', () => {
   const { cover, player, playerBox, planner } = flankFixture();
   const first = { type: 0, x: 600, y: GROUND, w: 62, h: 100, floorY: GROUND };
   const second = { type: 1, x: 680, y: GROUND, w: 62, h: 100, floorY: GROUND };
-  for (let frame = 0; frame < 180; frame += 1) {
+  for (let frame = 0; frame < 360; frame += 1) {
     planner.update(first, { dt: 1 / 60, player, playerBox, covers: [cover], sameLevel: true });
     planner.update(second, { dt: 1 / 60, player, playerBox, covers: [cover], sameLevel: true });
   }
   assert.equal(first.y, GROUND);
   assert.equal(second.y, GROUND);
-  assert.ok(Math.abs(first.x - second.x) >= 40, 'the enemies do not stack at one flank waypoint');
+  assert.ok(first.x + first.w < cover.x && second.x + second.w < cover.x,
+    'both actors have crossed to the opposite side of cover');
+  assert.ok(Math.abs(first.x - second.x) >= 40, 'the enemies do not stack at one landing waypoint');
 });
 
 test('if the player leaves cover into the flank lane, the enemy yields without overlapping or becoming airborne', () => {
@@ -68,7 +71,7 @@ test('if the player leaves cover into the flank lane, the enemy yields without o
   }
 });
 
-test('an active flank plan only bypasses cover collision while the actor is physically clear', () => {
+test('an active flank plan bypasses only its selected cover during a grounded foreground crossing', () => {
   const cover = { x: 200, w: 100, h: 50, blocksActors: true };
   const grounded = {
     x: 240, y: GROUND, w: 40, h: 80, floorY: GROUND,
@@ -78,40 +81,39 @@ test('an active flank plan only bypasses cover collision while the actor is phys
   assert.ok(grounded.x + grounded.w <= cover.x || grounded.x >= cover.x + cover.w,
     'a grounded approach cannot pass through the cover');
 
-  const airborne = {
-    x: 240, y: GROUND - 56, w: 40, h: 80, floorY: GROUND,
-    flankPlan: { active: true, cover, phase: 'vault' }
+  const crossing = {
+    x: 240, y: GROUND, w: 40, h: 80, floorY: GROUND, flankDepthOffset: 20,
+    flankPlan: { active: true, cover, passThroughCover: cover, phase: 'cross' }
   };
-  assert.equal(resolveActorCoverCollision(airborne, [cover], { groundY: GROUND }), false);
-  assert.equal(airborne.x, 240, 'a jump that clears the cover top is allowed to pass over it');
+  assert.equal(resolveActorCoverCollision(crossing, [cover], { groundY: GROUND }), false);
+  assert.equal(crossing.x, 240, 'a grounded foreground crossing can pass the selected cover');
 
   const tooLow = {
-    x: 240, y: GROUND - 53, w: 40, h: 80, floorY: GROUND,
-    flankPlan: { active: true, cover, phase: 'recover' }
+    x: 240, y: GROUND, w: 40, h: 80, floorY: GROUND, flankDepthOffset: 0,
+    flankPlan: { active: true, cover, passThroughCover: cover, phase: 'sidestep-in' }
   };
   assert.equal(resolveActorCoverCollision(tooLow, [cover], { groundY: GROUND }), true,
     'recovery cannot clip through the cover before reaching safe clearance');
 });
 
 
-test('side-flanking stays grounded and is unaffected by overhead geometry', () => {
-  const blocked = (_x1, y1, _x2, y2, floor) => Math.min(y1, y2) < floor - 82;
+test('a second solid wall safely blocks a horizontal flank route', () => {
+  const wall = { x: 455, y: GROUND - 70, w: 34, h: 70, type: 'stone_wall', blocksActors: true, dead: false };
+  const blocked = (x1, _y1, x2, _y2, _floor, _exclude, ignored, halfWidth = 0) =>
+    !(ignored instanceof Set && ignored.has(wall)) && Math.min(x1, x2) - halfWidth < wall.x + wall.w && Math.max(x1, x2) + halfWidth > wall.x;
   const { cover, player, playerBox, enemy, planner } = flankFixture(blocked);
+  let yielded = false;
   for (let frame = 0; frame < 360; frame += 1) {
-    planner.update(enemy, { dt: 1 / 60, player, playerBox, covers: [cover], sameLevel: true });
+    planner.update(enemy, { dt: 1 / 60, player, playerBox, covers: [cover], obstacles: [wall], sameLevel: true });
+    yielded ||= enemy.flankPlan?.phase === 'yield';
+    assert.equal(enemy.y, GROUND, 'a blocked horizontal route never makes the enemy airborne');
+    assert.ok(enemy.x + enemy.w <= wall.x + 0.01 || enemy.x >= wall.x + wall.w - 0.01,
+      'the enemy body never clips into the second wall');
   }
-  const stoppedX = enemy.x;
-  for (let frame = 0; frame < 240; frame += 1) {
-    planner.update(enemy, { dt: 1 / 60, player, playerBox, covers: [cover], sameLevel: true });
-    advanceEnemyNavigation(enemy, { dt: 1 / 60, sameLevel: true, visible: true, playerX: 451 });
-  }
-  assert.equal(enemy.flankPlan, null);
-  assert.equal(enemy.x, stoppedX, 'the completed side approach holds its safe position');
-  assert.equal(enemy.y, GROUND, 'overhead geometry cannot leave the enemy suspended');
-  assert.ok(enemy.x >= cover.x + cover.w, 'enemy stays outside the solid cover');
+  assert.equal(yielded, true, 'the planner explicitly yields when the second wall blocks its route');
 });
 
-test('ground infantry flank a blocking world obstacle instead of forming a pile on its near side', () => {
+test('ground infantry sidestep a blocking world obstacle instead of forming a pile on its near side', () => {
   const barrier = { x: 400, y: GROUND - 52, w: 82, h: 52, type: 'concrete', blocksActors: true, dead: false };
   const player = { x: 200, y: GROUND, w: 42, h: 86, crouch: false };
   const playerBox = { x: player.x, y: GROUND - 86, w: player.w, h: 86 };
@@ -121,13 +123,13 @@ test('ground infantry flank a blocking world obstacle instead of forming a pile 
     return Math.min(x1, x2) < barrier.x + barrier.w && Math.max(x1, x2) > barrier.x;
   };
   const planner = createEnemyFlankPlanner({ ground: GROUND, isWorldBlocked: blocked });
-  for (let frame = 0; frame < 180; frame += 1) {
+  for (let frame = 0; frame < 360; frame += 1) {
     planner.update(enemy, { dt: 1 / 60, player, playerBox, covers: [], obstacles: [barrier], sameLevel: true });
     if (!enemy.flankPlan) break;
   }
-  assert.ok(enemy.x > barrier.x + barrier.w, 'enemy reaches a grounded position beyond the near-side obstacle edge');
-  assert.equal(enemy.flankPlan, null, 'the side approach completes without crossing through the obstacle');
-  assert.equal(enemy.y, GROUND, 'the bypass remains grounded');
+  assert.ok(enemy.x + enemy.w < barrier.x, 'enemy lands on the opposite side of the obstacle');
+  assert.equal(enemy.flankPlan, null, 'the crossing route completes without clipping through the obstacle');
+  assert.equal(enemy.y, GROUND, 'the enemy keeps its feet on the original floor while sidestepping');
 });
 
 test('navigation tolerates a cover hold when its plan is null', () => {
