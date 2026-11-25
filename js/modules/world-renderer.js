@@ -25,8 +25,13 @@ export function createWorldRenderer({ ctx, game, world, buildings, player, weapo
       for (const enemy of currentEnemies) if (enemy.x > -120 && enemy.x < W + 120) {
         const baseY = enemy.type === 10 ? enemy.y + 38 : (enemy.floorY ?? GROUND);
         const altitude = Math.max(0, baseY - enemy.y);
-        if (enemy.type === 13) world.drawSnifferShadow(enemy.x, baseY, enemy.w, altitude, enemy.sniffPhase || 0, enemy.snifferState || 'sniff', .54);
-        else world.drawDynamicShadow(enemy.x, baseY, enemy.w, altitude, enemy.type === 7 ? .42 : enemy.type === 10 ? .10 : .30);
+        if (enemy.type === 13) {
+          world.drawSnifferShadow(enemy.x, baseY, enemy.w, altitude, enemy.sniffPhase || 0, enemy.snifferState || 'sniff', .54);
+        } else if (![0, 1, 2, 3, 4, 5, 6, 8, 12].includes(enemy.type)) {
+          // These renderers draw their own contact shadow. Do not pay for a second
+          // radial gradient before drawing the same actor on the next pass.
+          world.drawDynamicShadow(enemy.x, baseY, enemy.w, altitude, enemy.type === 7 ? .42 : enemy.type === 10 ? .10 : .30);
+        }
       }
       const playerFloor = currentPlayer.climbTargetY != null || currentPlayer.stairBuildingId ? currentPlayer.y
         : GROUND - Math.max(0, Number(currentPlayer.floorIndex) || 0) * BUILDING_FLOOR_SPACING;

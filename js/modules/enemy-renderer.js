@@ -3,6 +3,12 @@ import { getSSRangedWindup, SS_ATTACK_WINDUP, SNIFFER_ATTACK_WINDUP } from './en
 
 export const GEIST_BASE_RENDER_SCALE = 0.25;
 export const GEIST_RENDER_SCALE = GEIST_BASE_RENDER_SCALE * 1.5;
+export const HUNTER_VISUAL_PALETTE = Object.freeze({
+  underSuit: '#303a34', chestPlate: '#58614f', chestHighlight: '#879078',
+  leather: '#46352d', trousers: '#353d36', trouserPanel: '#51594a',
+  kneeArmor: '#747a64', boot: '#171d1e', bootHighlight: '#8c8d78',
+  strap: '#292d2a', rivet: '#c0a36e'
+});
 export function createEnemyRenderer({ ctx: canvasContext, game, enemyTypes, width = 1280, height = 720, ground = 590, playerX = 210, documentRef = globalThis.document, rand = (a,b)=>a+Math.random()*(b-a), getAimAngle = ()=>0, getSearchlightPose = null, isHidden = ()=>false, drawUberMutantSprite = null }) {
   if (!game || !Array.isArray(enemyTypes)) throw new TypeError('enemy renderer requires game state and enemy types');
   let ctx = canvasContext;
@@ -76,32 +82,48 @@ export function createEnemyRenderer({ ctx: canvasContext, game, enemyTypes, widt
     mouseAimActive = game.mouseAimActive;
   };
 
-function drawFlankShadow(e) {
-  const phase = e?.flankPlan?.phase;
-  if (!e?.flankPlan?.active || !['takeoff', 'vault', 'landing', 'recover'].includes(phase)) return;
-  const floorY = Number.isFinite(e.floorY) ? e.floorY : GROUND;
-  const lift = Math.max(0, floorY - Number(e.y));
-  if (!Number.isFinite(lift) || lift < 2) return;
-  const centerX = e.x + e.w * 0.5;
-  const width = Math.max(12, e.w * 0.42 + lift * 0.07);
-  const alpha = Math.max(0.1, 0.26 - lift * 0.0011);
+function drawDynamicGroundShadow(e) {
+  const floorY = Number.isFinite(e?.floorY) ? e.floorY : GROUND;
+  const lift = Math.max(0, floorY - (Number(e?.y) || floorY));
+  const stride = Math.max(0, Math.min(1, Number(e?.walkBlend) || 0));
+  // The Hunter and Grenadier silhouettes are wider than their collision boxes.
+  // Size the shadow to their actual foot spread and anchor it under the pelvis.
+  const footprintWidth = e.type === 3 || e.type === 4 ? 78 : e.w;
+  const visualCenterOffset = e.type === 3 || e.type === 4 ? 39 : e.w * 0.5;
+  const centerX = e.x + visualCenterOffset + Math.sin((e.runPhase || 0) * 0.5) * stride * 2;
+  const scale = Math.max(0.42, 1 - lift / 190);
+  const width = Math.max(17, footprintWidth * (0.48 + stride * 0.025)) * scale;
+  const height = Math.max(4, footprintWidth * 0.095) * Math.max(0.58, 1 - lift / 260);
+  const alpha = Math.max(0.07, (0.34 - lift * 0.00125) * (1 - stride * 0.08));
   ctx.save();
-  ctx.fillStyle = `rgba(5, 8, 8, ${alpha})`;
+  const shadow = typeof ctx.createRadialGradient === 'function'
+    ? ctx.createRadialGradient(centerX, floorY - 1, 1, centerX, floorY - 1, width * 1.25)
+    : null;
+  if (shadow && typeof shadow.addColorStop === 'function') {
+    shadow.addColorStop(0, `rgba(5, 8, 8, ${alpha})`);
+    shadow.addColorStop(0.5, `rgba(5, 8, 8, ${alpha * 0.48})`);
+    shadow.addColorStop(1, 'rgba(5, 8, 8, 0)');
+    ctx.fillStyle = shadow;
+  } else {
+    ctx.fillStyle = `rgba(5, 8, 8, ${alpha * 0.58})`;
+  }
   ctx.beginPath();
-  ctx.ellipse(centerX, floorY - 2, width, Math.max(3, 5 - lift * 0.008), 0, 0, Math.PI * 2);
+  ctx.ellipse(centerX, floorY - 1, width, height, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 }
 
 function drawAttackIndicator(e){
  const ssGrenadeTell=e.type===8&&(e.ssCoverGrenadeTimer||0)>0;
+ const grenadierGrenadeTell=e.type===3&&(e.grenadierGrenadeTimer||0)>0;
  const ssKnifeTell=e.type===8&&!ssGrenadeTell&&(e.knifeWindup||0)>0;
  const hasDogTell=e.type===7&&['windup','leap','latched'].includes(e.dogState);
  const hasSnifferTell=e.type===13&&(e.sniffWindup||0)>0;
- if(e.dead||e.stun>0||(!ssGrenadeTell&&!ssKnifeTell&&!e.attackPending&&e.aim<=.04&&!e.charging&&!hasDogTell&&!hasSnifferTell))return;
+ if(e.dead||e.stun>0||(!ssGrenadeTell&&!grenadierGrenadeTell&&!ssKnifeTell&&!e.attackPending&&e.aim<=.04&&!e.charging&&!hasDogTell&&!hasSnifferTell))return;
  const snifferTotal=e.sniffVariant==='lungeClaw'?SNIFFER_ATTACK_WINDUP.lungeClaw:SNIFFER_ATTACK_WINDUP.rake;
- const total=ssGrenadeTell?SS_ATTACK_WINDUP.coverGrenade:ssKnifeTell?SS_ATTACK_WINDUP.knife:e.type===7?.34:e.type===11?3.5:e.type===12?1.05:e.type===10?1.9:e.type===8?getSSRangedWindup(e):e.type===13?snifferTotal:(e.type===6||e.type===3)?1.7:e.type===9?.62:e.type===1?1:3.0;
+ const total=ssGrenadeTell?SS_ATTACK_WINDUP.coverGrenade:grenadierGrenadeTell?1.35:ssKnifeTell?SS_ATTACK_WINDUP.knife:e.type===7?.34:e.type===11?3.5:e.type===12?1.05:e.type===10?1.9:e.type===8?getSSRangedWindup(e):e.type===13?snifferTotal:(e.type===6||e.type===3)?1.7:e.type===9?.62:e.type===1?1:3.0;
  const progress=ssGrenadeTell?Math.max(0,Math.min(1,1-e.ssCoverGrenadeTimer/SS_ATTACK_WINDUP.coverGrenade))
+  :grenadierGrenadeTell?Math.max(0,Math.min(1,1-e.grenadierGrenadeTimer/1.35))
   :ssKnifeTell?Math.max(0,Math.min(1,(e.knifeWindup||0)/SS_ATTACK_WINDUP.knife))
   :e.type===13?Math.max(0,Math.min(1,1-(e.sniffWindup||0)/snifferTotal))
   :e.type===7?Math.max(0,Math.min(1,e.dogState==='windup'?1-e.dogWindup/.34:e.dogState==='leap'?1:e.dogState==='latched'?1:0))
@@ -110,9 +132,10 @@ function drawAttackIndicator(e){
   :(e.attackPending?1:Math.max(0,Math.min(1,e.aim/total)));
  const x=e.x+e.w*.5-24,y=e.y-e.h-(e.type===11?72:e.type===13?27:19);
  ctx.save();ctx.fillStyle='#171d20';ctx.fillRect(x,y,48,7);
- ctx.fillStyle=ssGrenadeTell?'#e9a34a':ssKnifeTell?'#df6658':(e.attackPending||e.charging||e.type===13)?'#ff795f':'#f2ce78';
+ ctx.fillStyle=ssGrenadeTell||grenadierGrenadeTell?'#e9a34a':ssKnifeTell?'#df6658':(e.attackPending||e.charging||e.type===13)?'#ff795f':'#f2ce78';
  ctx.fillRect(x+1,y+1,46*progress,5);ctx.strokeStyle='#e9d6a4';ctx.lineWidth=1;ctx.strokeRect(x,y,48,7);
  if(ssGrenadeTell){ctx.fillStyle='#ffd17c';ctx.font='bold 8px Consolas';ctx.textAlign='center';ctx.fillText(`Pz.GRANATE ${e.ssCoverGrenadeTimer.toFixed(1)}s`,x+24,y-4);}
+ else if(grenadierGrenadeTell){ctx.fillStyle='#ffd17c';ctx.font='bold 8px Consolas';ctx.textAlign='center';ctx.fillText(`ГРАНАТА ЗА УКРЫТИЕ ${e.grenadierGrenadeTimer.toFixed(1)}s`,x+24,y-4);}
  else if(ssKnifeTell){ctx.fillStyle='#ffc0a7';ctx.font='bold 8px Consolas';ctx.textAlign='center';ctx.fillText('SS-KNIFE',x+24,y-4);}
  ctx.restore();
 }
@@ -122,14 +145,13 @@ function drawStunBadge(e){
 }
 
 function drawMutant(e){
-  drawFlankShadow(e);
+  drawDynamicGroundShadow(e);
  const x=e.x,y=e.y,brute=e.type===3,p=e.attackPhase||0;ctx.save();
  const bob=Math.sin(p*4)*1.5;ctx.translate(0,bob);
  if(brute){
   // Rebuilt grenadier: one coherent head, a single neck, a plated torso and an integrated forearm launcher.
   // Dark olive/ochre bio-armor replaces the old reddish duplicate-face palette.
-  ctx.fillStyle='#202522';ctx.beginPath();ctx.ellipse(x+39,y-8,36,10,0,0,Math.PI*2);ctx.fill();
-  ctx.fillStyle='#343b32';ctx.fillRect(x+12,y-48,55,42);
+  ctx.fillStyle='#343b32';ctx.beginPath();ctx.moveTo(x+18,y-51);ctx.lineTo(x+64,y-52);ctx.lineTo(x+67,y-35);ctx.lineTo(x+56,y-29);ctx.lineTo(x+25,y-30);ctx.lineTo(x+14,y-38);ctx.closePath();ctx.fill();
   ctx.fillStyle='#69705a';ctx.beginPath();ctx.moveTo(x+9,y-82);ctx.lineTo(x+16,y-99);ctx.lineTo(x+29,y-105);ctx.lineTo(x+52,y-103);ctx.lineTo(x+71,y-84);ctx.lineTo(x+67,y-43);ctx.lineTo(x+12,y-43);ctx.closePath();ctx.fill();
   ctx.fillStyle='#8c9275';ctx.beginPath();ctx.moveTo(x+19,y-91);ctx.lineTo(x+29,y-99);ctx.lineTo(x+50,y-97);ctx.lineTo(x+62,y-81);ctx.lineTo(x+56,y-55);ctx.lineTo(x+21,y-56);ctx.closePath();ctx.fill();
   // Ribbed chest plates, exposed tubing, rivets and a central armored sternum.
@@ -157,17 +179,26 @@ function drawMutant(e){
   // Articulated legs stay inside the Grenadier's existing 78 px body footprint.
   // The knees alternate and the heavy boots lift only a few pixels from the ground.
   const gaitPhase=(e.runPhase||0)*1.0, walk=Math.max(0,Math.min(1,e.walkBlend||0));
-  const legStride=Math.sin(gaitPhase)*6.5*walk, oppositeStride=Math.sin(gaitPhase+Math.PI)*6.5*walk;
-  const legLift=Math.max(0,Math.cos(gaitPhase))*3.5*walk, oppositeLift=Math.max(0,Math.cos(gaitPhase+Math.PI))*3.5*walk;
-  const drawGrenadierLeg=(hipX,stride,lift,front)=>{
-    const kneeX=hipX+stride*.55+(front?1:-1), ankleX=hipX+stride;
-    ctx.strokeStyle='#69705a';ctx.lineWidth=10;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(hipX,y-18);ctx.lineTo(kneeX,y-10-lift*.45);ctx.lineTo(ankleX,y-3-lift);ctx.stroke();
-    ctx.fillStyle='#92977a';ctx.beginPath();ctx.arc(kneeX,y-10-lift*.45,4.2,0,Math.PI*2);ctx.fill();
-    ctx.strokeStyle='#c0b38e';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(hipX,y-17);ctx.lineTo(kneeX,y-11-lift*.45);ctx.stroke();
-    ctx.fillStyle='#171c1d';ctx.fillRect(ankleX-8,y-5-lift,17,5);
-    ctx.fillStyle='#828a76';ctx.fillRect(ankleX-5,y-5-lift,7,2);
+  const strideA=Math.sin(gaitPhase)*7.2*walk, strideB=Math.sin(gaitPhase+Math.PI)*7.2*walk;
+  const liftA=Math.max(0,Math.cos(gaitPhase))*5.2*walk, liftB=Math.max(0,Math.cos(gaitPhase+Math.PI))*5.2*walk;
+  // Heavy armored pelvis and split thigh plates form a clear lower-body silhouette.
+  ctx.fillStyle='#424b3c';ctx.beginPath();ctx.moveTo(x+18,y-52);ctx.lineTo(x+65,y-54);ctx.lineTo(x+68,y-35);ctx.lineTo(x+57,y-29);ctx.lineTo(x+25,y-30);ctx.lineTo(x+15,y-38);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#8c9275';ctx.fillRect(x+24,y-46,16,13);ctx.fillRect(x+45,y-47,15,14);
+  ctx.strokeStyle='#242b26';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x+42,y-47);ctx.lineTo(x+42,y-31);ctx.stroke();
+  const drawGreaves=(hipX,stride,lift,front)=>{
+    const kneeX=hipX+stride*.56+(front?1.5:-1.5), ankleX=hipX+stride;
+    const kneeY=y-19-lift*.34, ankleY=y-5-lift;
+    ctx.fillStyle=front?'#626c56':'#505a49';ctx.beginPath();
+    ctx.moveTo(hipX-8,y-36);ctx.lineTo(hipX+7,y-37);ctx.lineTo(kneeX+7,kneeY+3);ctx.lineTo(kneeX+5,kneeY+8);ctx.lineTo(kneeX-6,kneeY+8);ctx.lineTo(hipX-9,y-27);ctx.closePath();ctx.fill();
+    ctx.strokeStyle='#8e9878';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(hipX-3,y-33);ctx.lineTo(kneeX-2,kneeY+2);ctx.stroke();
+    ctx.fillStyle='#a1a486';ctx.beginPath();ctx.moveTo(kneeX-6,kneeY-3);ctx.lineTo(kneeX+7,kneeY-4);ctx.lineTo(kneeX+8,kneeY+5);ctx.lineTo(kneeX-5,kneeY+7);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#454f43';ctx.beginPath();ctx.moveTo(kneeX-5,kneeY+5);ctx.lineTo(kneeX+6,kneeY+5);ctx.lineTo(ankleX+6,ankleY);ctx.lineTo(ankleX-5,ankleY+1);ctx.closePath();ctx.fill();
+    ctx.strokeStyle='#8e9678';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(kneeX, kneeY+6);ctx.lineTo(ankleX,ankleY);ctx.stroke();
+    // Broad hobnailed boot with a separate shin/ankle joint.
+    ctx.fillStyle='#151c1d';ctx.beginPath();ctx.moveTo(ankleX-7,ankleY-2);ctx.lineTo(ankleX+5,ankleY-2);ctx.lineTo(ankleX+10,y-2-lift);ctx.lineTo(ankleX+7,y-1-lift);ctx.lineTo(ankleX-10,y-1-lift);ctx.lineTo(ankleX-11,ankleY+2);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#9ca184';ctx.fillRect(ankleX-4,ankleY-1,8,2);ctx.fillStyle='#aeb295';ctx.fillRect(ankleX-8,y-2-lift,15,1);
   };
-  drawGrenadierLeg(x+29,legStride,legLift,true);drawGrenadierLeg(x+53,oppositeStride,oppositeLift,false);
+  drawGreaves(x+29,strideA,liftA,true);drawGreaves(x+53,strideB,liftB,false);
   if(e.aim>.05){ctx.fillStyle='#f7c16a';ctx.globalAlpha=.55+.45*Math.sin(gameClock*28);ctx.beginPath();ctx.arc(x-40,y-49,4,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;}
  }else{
   // Mutant hunter: enormous pale, scarred bio-engineered brute with a hunched back and oversized arms.
@@ -177,31 +208,65 @@ function drawMutant(e){
   const swing=Math.sin(progress*Math.PI);
   const leftReach=variant==='leftSwipe'?swing*25:variant==='doubleClaw'?swing*17:variant==='powerPunch'?0: -swing*7;
   const rightReach=variant==='rightSwipe'?swing*25:variant==='doubleClaw'?swing*17:variant==='powerPunch'?swing*22:0;
-  ctx.fillStyle='#252a27';ctx.beginPath();ctx.ellipse(x+39,y-10,36,12,0,0,Math.PI*2);ctx.fill();
-  // Heavy, deliberately uneven gait: the Hunter drags one foot while the other
-  // plants late. Its limb endpoints never extend beyond the original sprite size.
+  // Armoured Hunter lower body: reinforced trousers, knee guards and heavy boots.
+  // The gait stays purposely lopsided: one knee leads while the opposite heel drags.
   const hunterPhase=e.runPhase||0, hunterWalk=Math.max(0,Math.min(1,e.walkBlend||0));
-  const hunterStride=Math.sin(hunterPhase)*7*hunterWalk;
-  const hunterDrag=Math.sin(hunterPhase*.5+1.15)*3.5*hunterWalk;
-  const hunterLift=Math.max(0,Math.sin(hunterPhase+0.7))*3.3*hunterWalk;
-  const hunterOtherLift=Math.max(0,Math.sin(hunterPhase+Math.PI+0.7))*2*hunterWalk;
-  const legPolygon=(points)=>{ctx.beginPath();ctx.moveTo(points[0][0],points[0][1]);for(let i=1;i<points.length;i++)ctx.lineTo(points[i][0],points[i][1]);ctx.closePath();ctx.fill();};
-  ctx.fillStyle='#b7aaa0';
-  legPolygon([[x+18,y-38],[x+31,y-40],[x+31+hunterStride*.5,y-22],[x+27+hunterStride*.8,y-10-hunterLift],[x+17+hunterStride,y-4-hunterLift],[x+10+hunterStride,y-10-hunterLift]]);
-  legPolygon([[x+42,y-39],[x+59,y-39],[x+63+hunterDrag,y-20],[x+65+hunterDrag,y-9-hunterOtherLift],[x+56+hunterDrag,y-3-hunterOtherLift],[x+45+hunterDrag,y-10-hunterOtherLift]]);
-  ctx.strokeStyle='#8d766c';ctx.lineWidth=3;ctx.lineCap='round';ctx.beginPath();
-  ctx.moveTo(x+24+hunterStride*.5,y-21);ctx.lineTo(x+27+hunterStride*.8,y-10-hunterLift);
-  ctx.moveTo(x+52+hunterDrag,y-21);ctx.lineTo(x+65+hunterDrag,y-9-hunterOtherLift);ctx.stroke();
-  ctx.fillStyle='#d1bdb0';ctx.beginPath();ctx.arc(x+27+hunterStride*.8,y-10-hunterLift,4,0,Math.PI*2);ctx.arc(x+65+hunterDrag,y-9-hunterOtherLift,4,0,Math.PI*2);ctx.fill();
-  ctx.fillStyle='#242725';ctx.beginPath();ctx.moveTo(x+15,y-49);ctx.lineTo(x+60,y-51);ctx.lineTo(x+65,y-25);ctx.lineTo(x+45,y-18);ctx.lineTo(x+19,y-22);ctx.closePath();ctx.fill();
-  ctx.fillStyle='#242725';ctx.beginPath();ctx.moveTo(x+15,y-49);ctx.lineTo(x+60,y-51);ctx.lineTo(x+65,y-25);ctx.lineTo(x+45,y-18);ctx.lineTo(x+19,y-22);ctx.closePath();ctx.fill();
-  // Bulky asymmetrical torso and shoulders.
-  ctx.fillStyle='#b7a69b';ctx.beginPath();ctx.moveTo(x+19,y-91);ctx.quadraticCurveTo(x+3,y-96,x+1,y-74);ctx.lineTo(x+7,y-47);ctx.quadraticCurveTo(x+17,y-36,x+35,y-43);ctx.quadraticCurveTo(x+52,y-34,x+69,y-47);ctx.lineTo(x+78,y-76);ctx.quadraticCurveTo(x+76,y-99,x+57,y-94);ctx.lineTo(x+48,y-103);ctx.lineTo(x+26,y-103);ctx.closePath();ctx.fill();
-  ctx.fillStyle='#d1bdb0';ctx.beginPath();ctx.ellipse(x+37,y-78,23,28,-.12,0,Math.PI*2);ctx.fill();
-  ctx.fillStyle='#8d766c';ctx.beginPath();ctx.moveTo(x+17,y-91);ctx.quadraticCurveTo(x+5,y-82,x+17,y-66);ctx.lineTo(x+24,y-58);ctx.lineTo(x+28,y-82);ctx.closePath();ctx.fill();
-  ctx.fillStyle='#dbc8b8';ctx.beginPath();ctx.ellipse(x+65,y-75,16,26,.22,0,Math.PI*2);ctx.fill();
-  // Massive hanging forearms, with clenched hands and long fingers.
-  ctx.strokeStyle='#b9a79b';ctx.lineWidth=15;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x+12,y-83);ctx.lineTo(x+2-leftReach,y-57);ctx.lineTo(x+7-leftReach,y-31);ctx.moveTo(x+68,y-84);ctx.lineTo(x+79+rightReach,y-57);ctx.lineTo(x+73+rightReach,y-29);ctx.stroke();
+  const strideA=Math.sin(hunterPhase)*8.5*hunterWalk;
+  const strideB=Math.sin(hunterPhase+Math.PI*.82)*6.4*hunterWalk;
+  const liftA=Math.max(0,Math.sin(hunterPhase+0.45))*5.2*hunterWalk;
+  const liftB=Math.max(0,Math.sin(hunterPhase+Math.PI+0.8))*2.1*hunterWalk;
+  const pelvisLift=Math.abs(Math.sin(hunterPhase))*1.4*hunterWalk;
+  // Reinforced trousers and a broad leather waist harness replace the former exposed pelvis.
+  ctx.fillStyle=HUNTER_VISUAL_PALETTE.trousers;ctx.beginPath();ctx.moveTo(x+17,y-52-pelvisLift);ctx.quadraticCurveTo(x+37,y-63-pelvisLift,x+64,y-53-pelvisLift);ctx.lineTo(x+68,y-34);ctx.lineTo(x+55,y-26);ctx.lineTo(x+26,y-27);ctx.lineTo(x+12,y-38);ctx.closePath();ctx.fill();
+  ctx.fillStyle=HUNTER_VISUAL_PALETTE.trouserPanel;ctx.beginPath();ctx.moveTo(x+19,y-47-pelvisLift);ctx.lineTo(x+37,y-42);ctx.lineTo(x+32,y-28);ctx.lineTo(x+21,y-29);ctx.lineTo(x+13,y-39);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#252d29';ctx.beginPath();ctx.moveTo(x+40,y-44);ctx.lineTo(x+61,y-48);ctx.lineTo(x+68,y-36);ctx.lineTo(x+56,y-26);ctx.lineTo(x+42,y-30);ctx.closePath();ctx.fill();
+  ctx.fillStyle=HUNTER_VISUAL_PALETTE.leather;ctx.fillRect(x+18,y-48-pelvisLift,47,7);ctx.fillStyle=HUNTER_VISUAL_PALETTE.rivet;ctx.fillRect(x+36,y-48-pelvisLift,9,8);ctx.fillStyle='#1c2221';ctx.fillRect(x+38,y-46-pelvisLift,5,4);
+  // Closed reinforced groin apron bridges the waist harness to the trousers.
+  ctx.fillStyle='#292f2b';ctx.beginPath();ctx.moveTo(x+23,y-43);ctx.lineTo(x+59,y-43);ctx.lineTo(x+64,y-17);ctx.lineTo(x+53,y-23);ctx.lineTo(x+43,y-14);ctx.lineTo(x+36,y-23);ctx.lineTo(x+26,y-17);ctx.closePath();ctx.fill();
+  ctx.fillStyle=HUNTER_VISUAL_PALETTE.trouserPanel;ctx.beginPath();ctx.moveTo(x+29,y-39);ctx.lineTo(x+52,y-39);ctx.lineTo(x+54,y-24);ctx.lineTo(x+43,y-19);ctx.lineTo(x+32,y-25);ctx.closePath();ctx.fill();
+  ctx.strokeStyle=HUNTER_VISUAL_PALETTE.rivet;ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(x+40,y-36);ctx.lineTo(x+40,y-24);ctx.moveTo(x+46,y-36);ctx.lineTo(x+46,y-24);ctx.stroke();
+  const drawHunterLeg=(hipX,stride,lift,front)=>{
+    const kneeX=hipX+stride*.55+(front?2:-2), ankleX=hipX+stride+(front?-2:3);
+    const hipY=y-36-(front?pelvisLift:0), kneeY=y-19-lift*.32, ankleY=y-5-lift;
+    // Thick, closed field trousers with reinforced outer seams and articulated knee guards.
+    ctx.fillStyle=front?HUNTER_VISUAL_PALETTE.trouserPanel:HUNTER_VISUAL_PALETTE.trousers;ctx.beginPath();
+    ctx.moveTo(hipX-9,hipY-8);ctx.lineTo(hipX+8,hipY-9);ctx.quadraticCurveTo(hipX+12,hipY+1,kneeX+7,kneeY+5);
+    ctx.lineTo(kneeX+5,kneeY+10);ctx.lineTo(kneeX-7,kneeY+10);ctx.quadraticCurveTo(hipX-13,hipY+2,hipX-9,hipY-8);ctx.closePath();ctx.fill();
+    ctx.strokeStyle='#879078';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(hipX-4,hipY-3);ctx.quadraticCurveTo(kneeX-5,kneeY-2,ankleX-4,ankleY+1);ctx.stroke();
+    ctx.fillStyle=HUNTER_VISUAL_PALETTE.kneeArmor;ctx.beginPath();ctx.moveTo(kneeX-8,kneeY-4);ctx.lineTo(kneeX+7,kneeY-5);ctx.lineTo(kneeX+9,kneeY+5);ctx.lineTo(kneeX+2,kneeY+9);ctx.lineTo(kneeX-8,kneeY+5);ctx.closePath();ctx.fill();
+    ctx.strokeStyle='#c0b99a';ctx.lineWidth=1.5;ctx.strokeRect(kneeX-5,kneeY-2,10,7);
+    ctx.fillStyle=front?'#444e43':'#303933';ctx.beginPath();ctx.moveTo(kneeX-6,kneeY+7);ctx.lineTo(kneeX+6,kneeY+7);ctx.lineTo(ankleX+7,ankleY-1);
+    ctx.lineTo(ankleX+5,ankleY+5);ctx.lineTo(ankleX-6,ankleY+6);ctx.lineTo(kneeX-7,kneeY+10);ctx.closePath();ctx.fill();
+    ctx.strokeStyle='#8b9278';ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(kneeX+2,kneeY+9);ctx.lineTo(ankleX+1,ankleY+2);ctx.stroke();
+    // Ankle wraps and heavy, closed boots with toe caps and metal buckles.
+    ctx.fillStyle=HUNTER_VISUAL_PALETTE.leather;ctx.fillRect(ankleX-7,ankleY-1,15,6);
+    ctx.fillStyle=HUNTER_VISUAL_PALETTE.boot;ctx.beginPath();ctx.moveTo(ankleX-8,ankleY+2);ctx.lineTo(ankleX+6,ankleY+1);ctx.lineTo(ankleX+12,y-7-lift);ctx.lineTo(ankleX+16,y-2-lift);
+    ctx.lineTo(ankleX+13,y-1-lift);ctx.lineTo(ankleX-11,y-1-lift);ctx.lineTo(ankleX-13,ankleY+4);ctx.closePath();ctx.fill();
+    ctx.fillStyle=HUNTER_VISUAL_PALETTE.bootHighlight;ctx.beginPath();ctx.moveTo(ankleX+2,ankleY+2);ctx.lineTo(ankleX+10,y-5-lift);ctx.lineTo(ankleX+13,y-3-lift);ctx.lineTo(ankleX+5,ankleY+4);ctx.closePath();ctx.fill();
+    ctx.fillStyle=HUNTER_VISUAL_PALETTE.rivet;ctx.fillRect(ankleX-5,ankleY+1,7,3);ctx.fillRect(ankleX-9,y-3-lift,4,2);
+  };
+  drawHunterLeg(x+27,strideA,liftA,true);drawHunterLeg(x+53,strideB,liftB,false);
+  // A sealed, layered assault cuirass covers the chest and abdomen; only the mutant's
+  // scarred head and heavy arms remain exposed. The silhouette is armored, not naked.
+  ctx.fillStyle=HUNTER_VISUAL_PALETTE.underSuit;ctx.beginPath();ctx.moveTo(x+19,y-91);ctx.quadraticCurveTo(x+3,y-96,x+1,y-74);ctx.lineTo(x+7,y-47);ctx.quadraticCurveTo(x+17,y-36,x+35,y-43);ctx.quadraticCurveTo(x+52,y-34,x+69,y-47);ctx.lineTo(x+78,y-76);ctx.quadraticCurveTo(x+76,y-99,x+57,y-94);ctx.lineTo(x+48,y-103);ctx.lineTo(x+26,y-103);ctx.closePath();ctx.fill();
+  ctx.fillStyle=HUNTER_VISUAL_PALETTE.chestPlate;ctx.beginPath();ctx.moveTo(x+19,y-91);ctx.lineTo(x+29,y-98);ctx.lineTo(x+48,y-98);ctx.lineTo(x+60,y-91);ctx.lineTo(x+66,y-68);ctx.lineTo(x+58,y-48);ctx.lineTo(x+20,y-48);ctx.lineTo(x+12,y-68);ctx.closePath();ctx.fill();
+  ctx.fillStyle=HUNTER_VISUAL_PALETTE.chestHighlight;ctx.beginPath();ctx.moveTo(x+27,y-89);ctx.lineTo(x+46,y-92);ctx.lineTo(x+57,y-83);ctx.lineTo(x+54,y-62);ctx.lineTo(x+22,y-62);ctx.lineTo(x+20,y-80);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#28312e';ctx.beginPath();ctx.moveTo(x+20,y-61);ctx.lineTo(x+60,y-61);ctx.lineTo(x+57,y-48);ctx.lineTo(x+22,y-48);ctx.closePath();ctx.fill();
+  // Crossed leather restraint straps, riveted shoulder plates and a heavy waist belt.
+  ctx.strokeStyle=HUNTER_VISUAL_PALETTE.strap;ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(x+22,y-92);ctx.lineTo(x+55,y-57);ctx.moveTo(x+57,y-91);ctx.lineTo(x+25,y-58);ctx.stroke();
+  ctx.fillStyle=HUNTER_VISUAL_PALETTE.leather;ctx.fillRect(x+17,y-53,49,7);ctx.fillStyle=HUNTER_VISUAL_PALETTE.rivet;ctx.fillRect(x+37,y-54,9,8);ctx.fillStyle='#202725';ctx.fillRect(x+39,y-52,5,4);
+  ctx.fillStyle='#454d40';ctx.beginPath();ctx.moveTo(x+5,y-91);ctx.lineTo(x+20,y-101);ctx.lineTo(x+31,y-91);ctx.lineTo(x+25,y-75);ctx.lineTo(x+10,y-76);ctx.closePath();ctx.fill();
+  ctx.beginPath();ctx.moveTo(x+51,y-92);ctx.lineTo(x+65,y-101);ctx.lineTo(x+79,y-90);ctx.lineTo(x+73,y-75);ctx.lineTo(x+58,y-76);ctx.closePath();ctx.fill();
+  ctx.strokeStyle=HUNTER_VISUAL_PALETTE.rivet;ctx.lineWidth=1.8;ctx.strokeRect(x+10,y-91,13,9);ctx.strokeRect(x+62,y-91,12,9);
+  ctx.fillStyle='#202725';ctx.fillRect(x+31,y-86,13,17);ctx.fillStyle='#a9ad91';ctx.fillRect(x+35,y-82,5,9);ctx.fillStyle='#c0a36e';ctx.fillRect(x+37,y-99,4,5);
+  // Heavy cloth sleeves close the exposed upper arms; only the hands remain biological.
+  ctx.strokeStyle=HUNTER_VISUAL_PALETTE.underSuit;ctx.lineWidth=20;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x+12,y-83);ctx.lineTo(x+2-leftReach,y-57);ctx.lineTo(x+7-leftReach,y-31);ctx.moveTo(x+68,y-84);ctx.lineTo(x+79+rightReach,y-57);ctx.lineTo(x+73+rightReach,y-29);ctx.stroke();
+  ctx.strokeStyle='#687363';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x+10,y-78);ctx.lineTo(x+2-leftReach,y-56);ctx.moveTo(x+70,y-78);ctx.lineTo(x+79+rightReach,y-56);ctx.stroke();
+  ctx.fillStyle=HUNTER_VISUAL_PALETTE.chestPlate;ctx.beginPath();ctx.ellipse(x+4-leftReach,y-58,7,11,-.25,0,Math.PI*2);ctx.ellipse(x+77+rightReach,y-58,7,11,.25,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle=HUNTER_VISUAL_PALETTE.rivet;ctx.lineWidth=1.4;ctx.beginPath();ctx.arc(x+4-leftReach,y-58,2,0,Math.PI*2);ctx.arc(x+77+rightReach,y-58,2,0,Math.PI*2);ctx.stroke();
+  ctx.fillStyle='#353e38';ctx.beginPath();ctx.moveTo(x-5-leftReach,y-59);ctx.lineTo(x+8-leftReach,y-57);ctx.lineTo(x+13-leftReach,y-39);ctx.lineTo(x+2-leftReach,y-34);ctx.lineTo(x-5-leftReach,y-44);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#3f4840';ctx.beginPath();ctx.moveTo(x+72+rightReach,y-59);ctx.lineTo(x+85+rightReach,y-56);ctx.lineTo(x+84+rightReach,y-39);ctx.lineTo(x+73+rightReach,y-34);ctx.lineTo(x+68+rightReach,y-45);ctx.closePath();ctx.fill();
+  ctx.strokeStyle=HUNTER_VISUAL_PALETTE.rivet;ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x+3-leftReach,y-48,2,0,Math.PI*2);ctx.arc(x+78+rightReach,y-48,2,0,Math.PI*2);ctx.stroke();
   ctx.fillStyle='#9c897e';ctx.beginPath();ctx.ellipse(x+6-leftReach,y-27,10,12,-.2,0,Math.PI*2);ctx.ellipse(x+74+rightReach,y-25,11,13,.2,0,Math.PI*2);ctx.fill();
   ctx.strokeStyle='#d2bdae';ctx.lineWidth=3;ctx.beginPath();for(let i=0;i<3;i++){ctx.moveTo(x+1-leftReach+i*5,y-23);ctx.lineTo(x-3-leftReach+i*5,y-12);ctx.moveTo(x+70+rightReach+i*4,y-22);ctx.lineTo(x+76+rightReach+i*4,y-11);}ctx.stroke();
   // Bare, deformed head: bald scalp, sunken eyes, torn mouth and bloodied brow.
@@ -209,8 +274,8 @@ function drawMutant(e){
   ctx.fillStyle='#8e3e36';ctx.beginPath();ctx.moveTo(x+22,y-116);ctx.lineTo(x+31,y-124);ctx.lineTo(x+37,y-115);ctx.lineTo(x+47,y-126);ctx.lineTo(x+56,y-116);ctx.lineTo(x+49,y-109);ctx.lineTo(x+30,y-108);ctx.closePath();ctx.fill();
   ctx.fillStyle='#281f1e';ctx.fillRect(x+28,y-113,7,4);ctx.fillRect(x+43,y-114,7,4);ctx.fillStyle='#e2c58b';ctx.fillRect(x+30,y-112,3,2);ctx.fillRect(x+45,y-113,3,2);
   ctx.fillStyle='#4a2928';ctx.beginPath();ctx.moveTo(x+32,y-101);ctx.lineTo(x+50,y-102);ctx.lineTo(x+46,y-95);ctx.lineTo(x+35,y-95);ctx.closePath();ctx.fill();ctx.fillStyle='#d7c9b8';for(let i=0;i<4;i++)ctx.fillRect(x+34+i*3,y-101,2,3);
-  // Raised scars and veins across the exposed torso.
-  ctx.strokeStyle='#8d4f48';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+18,y-82);ctx.lineTo(x+29,y-73);ctx.lineTo(x+23,y-61);ctx.moveTo(x+52,y-88);ctx.lineTo(x+43,y-77);ctx.lineTo(x+56,y-65);ctx.stroke();
+  // Scratches and rivet marks sit on the armour surface, not on an exposed torso.
+  ctx.strokeStyle='#aab19a';ctx.lineWidth=1.8;ctx.beginPath();ctx.moveTo(x+19,y-79);ctx.lineTo(x+27,y-72);ctx.moveTo(x+54,y-84);ctx.lineTo(x+47,y-76);ctx.moveTo(x+23,y-56);ctx.lineTo(x+30,y-53);ctx.stroke();
   if(e.meleeWindup>0){ctx.strokeStyle=variant==='powerPunch'?'#f0d18a':'#e9b47d';ctx.lineWidth=variant==='doubleClaw'?4:3;ctx.setLineDash(variant==='powerPunch'?[7,4]:[]);ctx.beginPath();const a=variant==='leftSwipe'?Math.PI*.94:variant==='rightSwipe'?-.15:variant==='doubleClaw'?Math.PI*.12:-Math.PI*.72;ctx.arc(x+39,y-57,variant==='powerPunch'?61:53,a,a+(variant==='doubleClaw'?Math.PI*.9:Math.PI*.65));ctx.stroke();ctx.setLineDash([]);}
 
  }
@@ -323,7 +388,7 @@ function drawMachine(e){
 function drawUberMutant(e){drawUberMutantSprite(ctx,e,gameClock);}
 
 function drawShieldSoldier(e){
-  drawFlankShadow(e);
+  drawDynamicGroundShadow(e);
  const x=e.x,y=e.y,w=e.w||82,center=x+w*.5,dir=Math.sign(e.lookDir||-1)||-1;
  const phase=e.runPhase||0,gait=Math.sin(phase*3.2)*(e.walkBlend??.5),bob=Math.sin(phase*1.8)*1.2;
  const step=gait*5,shieldKick=(e.shieldFlash||0)>0?Math.sin((e.shieldFlash||0)*58)*2:0;
@@ -539,7 +604,7 @@ function drawSoldier(e){
  if(t.kind==='mutant'){drawMutant(e);drawAttackIndicator(e);drawStunBadge(e);return;}
  if(t.kind==='turret'){drawMachine(e);drawAttackIndicator(e);drawStunBadge(e);return;}
  const ss=t.kind==='ss',scout=e.type===2,assault=e.type===1;
- drawFlankShadow(e);
+ drawDynamicGroundShadow(e);
  const gait=(e.walkBlend??1),sway=Math.sin((e.runPhase||0)*1.7)*1.8*gait,step=Math.sin((e.runPhase||0)*3.2)*6*gait;
  const skin=ss?'#c9a18b':'#d0aa8d',coat=ss?'#171c20':scout?'#77745c':assault?'#485849':'#56645e',dark=ss?'#0c1115':'#303a37',pants=ss?'#252a2d':'#4a5149';
  ctx.save();ctx.translate(x,y);ctx.scale(ss?.8316:.74844,.6666);ctx.translate(-x,-y);ctx.translate(0,sway); if(e.hit>0)ctx.globalAlpha=.58;
@@ -730,6 +795,7 @@ function drawWarDog(e){
 }
 
 function drawGeist(e){
+ if(e.geistBlinkState==='vanish') return;
  const x=e.x;
  const y=e.y;
  const p=e.flightPhase||0;
@@ -742,7 +808,7 @@ function drawGeist(e){
  ctx.scale(GEIST_RENDER_SCALE, GEIST_RENDER_SCALE);
  ctx.translate(-x,-y);
 
- ctx.globalAlpha=(e.hit>0?.48:.72)+pulse*.10;
+ ctx.globalAlpha=e.geistBlinkState==='telegraph'?.12+Math.sin(gameClock*38)*.06:e.geistBlinkState==='appear'?.26+.18*Math.sin(gameClock*44):(e.hit>0?.48:.72)+pulse*.10;
  ctx.shadowColor='#35f7ff';
  ctx.shadowBlur=38;
 

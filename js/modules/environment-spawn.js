@@ -190,9 +190,10 @@ export function createEnvironmentSpawnSystem({
     const weights = [1, .92, .82, .72, .48, .34, .18];
     const candidates = weights.map((weight, index) => ({ index, weight }))
       .filter(entry => !game.unlocked[entry.index]);
-    const fallback = [{ index: 0, weight: 1 }, { index: 1, weight: .92 }, { index: 2, weight: .82 },
-      { index: 3, weight: .72 }, { index: 5, weight: .34 }];
-    const pool = candidates.length ? candidates : fallback;
+    // Once the arsenal is complete, weapons do not respawn until the player
+    // explicitly drops one and clears its unlocked flag.
+    if (!candidates.length) return false;
+    const pool = candidates;
     const totalWeight = pool.reduce((sum, entry) => sum + entry.weight, 0);
     let ticket = random() * totalWeight;
     let weapon = pool[pool.length - 1].index;

@@ -64,12 +64,11 @@ export function createEnemyRewardSystem({
           ? game.unlocked.map((owned, index) => ({ owned, index }))
             .filter(item => item.index < (Number(game.distance) >= 1800 ? 7 : 6) && !item.owned).map(item => item.index)
           : [];
-        const weaponPool = available.length ? available : [0, 1, 2, 3, 4, 5].concat(Number(game.distance) >= 1800 && !game.unlocked?.[6] ? [6] : []);
-        addPickup({
+        if (available.length) addPickup({
           x: enemy.x,
           y: (enemy.floorY ?? 590) - randomRange(48, 105),
           w: 30, h: 30, kind: 'weapon',
-          weapon: weaponPool[Math.floor(random() * weaponPool.length)],
+          weapon: available[Math.floor(random() * available.length)],
           bob: randomRange(0, 6)
         }, enemy.floorY ?? 590);
       } else if (roll < 0.48 && !game.pickups.some(pickup => Math.abs(pickup.x - enemy.x) < 95)) {

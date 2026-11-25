@@ -110,5 +110,54 @@ export function createEnvironmentDestructionSystem({
     return true;
   }
 
-  return Object.freeze({ detonatePanzerRocket, detonateBarrel });
+  function destroyObstacle(obstacle, sourceEnemy = null) {
+    if (!obstacle || obstacle.dead || obstacle.buildingId || obstacle.type === 'exterior_window') return false;
+    if (obstacle.type === 'barrel') return detonateBarrel(obstacle);
+    const destructible = new Set(['mine','debris','concrete','sandbag','halftrack','pillar','electric','flame',
+      'barbed','caltrops','searchlight','signal_mast','gothic_column','reliquary_arch','tesla_generator']);
+    if (!destructible.has(obstacle.type)) return false;
+    obstacle.dead = true;
+    const x = obstacle.x + obstacle.w * .5;
+    const y = ground - Math.min(26, Math.max(10, obstacle.h * .42));
+    if (obstacle.type === 'mine') {
+      const floorY = sourceEnemy?.floorY ?? ground;
+      const bossX = sourceEnemy ? sourceEnemy.x + sourceEnemy.w * .5 : x;
+      const bossY = sourceEnemy ? sourceEnemy.y - sourceEnemy.h * .45 : y;
+      const selfDistance = Math.hypot(bossX - x, bossY - y);
+      // Mines are never a harmless obstacle: the Ubermutant is included in the
+      // blast radius even when it has to smash the mine from a short distance.
+      const radius = Math.max(190, selfDistance + 26);
+      addParticles(x, y, '#ff6a35', 26);
+      addParticles(x, y, '#e4b36c', 22);
+      addParticles(x, y, '#c9c5b9', 16);
+      game.visualFx.push({ kind: 'blast', x, y, life: .62, max: .62, radius },
+        { kind: 'mineExplosion', x, y, life: .5, max: .5, radius: radius * .72 });
+      game.shake = Math.max(game.shake, 7);
+      game.flash = Math.max(game.flash, .08);
+      tone(56, .3, 'sawtooth', .068);
+      getDogPerceptionSystem()?.emitNoise({ x, y, floorY, radius: 1250, kind: 'explosion', life: 3.2 });
+      applyBlast({ x, y }, {
+        radius, floorY, maxFloorDelta: 90, maxDamage: 9, minDamage: 2,
+        damageType: 'explosion', particleColor: '#e7a75d', particleCount: 8,
+        damageForTarget: hit => hit.enemy === sourceEnemy ? Math.max(4, Math.ceil(8 * hit.falloff)) : hit.damage,
+        onTarget: ({ enemy }) => { enemy.stun = Math.max(enemy.stun || 0, 1.0); enemy.hit = .22; }
+      });
+      if (sourceEnemy && !sourceEnemy.dead && selfDistance > radius) {
+        // Defensive fallback for malformed floor metadata; normal mine blasts
+        // include the boss through the shared blast target collector above.
+        sourceEnemy.hp = Math.max(0, (sourceEnemy.hp || 1) - 3);
+        sourceEnemy.hit = .24;
+        sourceEnemy.stun = Math.max(sourceEnemy.stun || 0, .8);
+      }
+      return true;
+    }
+    addParticles(x, y, '#b8aa8e', 18);
+    addParticles(x, y, '#7e8b8b', 10);
+    game.visualFx.push({ kind: 'uberObstacleBreak', x, y, life: .5, max: .5, radius: 48 });
+    game.shake = Math.max(game.shake, 2.5);
+    tone(82, .12, 'square', .035);
+    return true;
+  }
+
+  return Object.freeze({ detonatePanzerRocket, detonateBarrel, destroyObstacle });
 }

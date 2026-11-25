@@ -222,7 +222,7 @@ const environmentDestructionSystem = createEnvironmentDestructionSystem({
  addParticles, applyBlast, segmentBlockedByWorld, hurt,
  sfxRocketImpact, sfxExplosion, tone
 });
-const { detonatePanzerRocket, detonateBarrel } = environmentDestructionSystem;
+const { detonatePanzerRocket, detonateBarrel, destroyObstacle } = environmentDestructionSystem;
 const teslaGeneratorSystem = createTeslaGeneratorSystem({
  game: gameState, ground: GROUND, applyBlast, segmentBlockedByWorld,
  addParticles, hurt, trackAchievement, tone
@@ -282,7 +282,8 @@ const dogPackSystem = createDogPackSystem();
 const enemyUpdateSystem = createEnemyUpdateSystem({
  game:gameState,enemyTypes,aiSystem:enemyAISystem,attackRuntime:enemyAttackRuntime,dogAISystem,dogPerceptionSystem,dogPackSystem,isWorldBlocked:(ax,ay,bx,by,floor,excludeObstacle,ignoredObjects,halfWidth,halfHeight)=>segmentBlockedByWorld(ax,ay,bx,by,floor,excludeObstacle,ignoredObjects,halfWidth,halfHeight),
  ground:GROUND,playerBox,hiddenBy:resolveEnemyHidden,
- hurt,addParticles,sfxGeist,tone,resolveActorCoverCollision,rectHit
+ hurt,addParticles,sfxGeist,tone,resolveActorCoverCollision,rectHit,
+ width: W, random, destroyObstacle
 });
 const playerUpdateSystem = createPlayerUpdateSystem({
   game: gameState,

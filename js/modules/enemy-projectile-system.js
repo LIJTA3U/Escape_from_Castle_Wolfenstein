@@ -50,6 +50,48 @@ export function createEnemyProjectileSystem({
           ? support.platformY : (b.fallbackFloorY ?? ground);
         b.floorY = impactFloor;
       }
+      if (b.type === 'grenadierGrenade') {
+        b.fuse = Math.max(0, (b.fuse ?? b.life) - dt);
+        advanceProjectile(b, dt);
+        if (visualRandom(0, 1) < .68) {
+          addParticles(b.x, b.y, '#aa9b7c', 2);
+          game.visualFx.push({ kind: 'grenadierGrenadeSmoke', x: b.x, y: b.y, life: .24, max: .24 });
+        }
+        if (b.fuse <= 0 || b.life <= 0) {
+          const x = Number.isFinite(b.targetX) ? b.targetX : b.x;
+          const y = Number.isFinite(b.targetY) ? b.targetY : impactFloor - 10;
+          b.x = x; b.y = y; b.dead = true;
+          const blastRadius = 148;
+          const playerCenterX = player.x + player.w * .5;
+          const playerCenterY = player.y - (player.crouch ? 28 : 42);
+          const sameFloor = Math.abs(getPlayerFloor() - impactFloor) < floorTolerance;
+          const playerDistance = Math.hypot(playerCenterX - x, playerCenterY - y);
+          addParticles(x, y, '#ffb45e', 26);
+          addParticles(x, y, '#a99a7c', 22);
+          addParticles(x, y, '#d94b32', 12);
+          game.visualFx.push({ kind: 'blast', x, y, life: .54, max: .54, radius: blastRadius },
+            { kind: 'coverDebris', x, y, life: .46, max: .46, radius: 42 });
+          game.shake = Math.max(game.shake, 5);
+          game.flash = Math.max(game.flash, .06);
+          game.notice = 'ГРЕНАДА ВЗОРВАЛАСЬ ЗА УКРЫТИЕМ · СМЕНИТЕ ПОЗИЦИЮ';
+          tone(68, .24, 'sawtooth', .058);
+          onExplosion({ x, y, floorY: impactFloor, radius: 900, kind: 'grenadier-cover-grenade' });
+          applyBlast({ x, y }, {
+            radius: blastRadius, floorY: impactFloor, maxFloorDelta: 68,
+            damageType: 'grenadier-grenade', particleColor: '#d59d61', particleCount: 8,
+            damageForTarget: hit => Math.max(1, Math.ceil(5 * hit.falloff)),
+            onTarget: ({ enemy }) => { enemy.stun = Math.max(enemy.stun || 0, .85); enemy.hit = .18; }
+          });
+          // Intact cover blocks the direct blast path. The grenade still
+          // pressures the position with debris and a close explosion, but it
+          // cannot deal unavoidable point-blank damage through solid cover.
+          const blastShielded = segmentBlockedByCover(x, y, playerCenterX, playerCenterY, covers,
+            { groundY: ground, floorY: impactFloor, halfWidth: 2, halfHeight: 2 });
+          if (sameFloor && !blastShielded && playerDistance <= blastRadius &&
+              game.damageCooldown <= 0 && player.invuln <= 0) hurt();
+        }
+        continue;
+      }
       if (b.type === 'ssATGrenade') {
         b.fuse -= dt;
         advanceProjectile(b, dt);

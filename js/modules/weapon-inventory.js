@@ -47,7 +47,7 @@ export function findNextUnlockedWeapon(currentIndex, direction, unlocked) {
 
 export function collectWeaponPickup({ weaponIndex, weapons, unlocked, player } = {}) {
   const weapon = weapons?.[weaponIndex];
-  if (!weapon || !Array.isArray(unlocked)) return false;
+  if (!weapon || !Array.isArray(unlocked) || unlocked[weaponIndex]) return false;
   unlocked[weaponIndex] = true;
   weapon.ammo = Math.min(weapon.mag, Number.isFinite(weapon.maxAmmo) ? Math.max(0, weapon.maxAmmo) : weapon.mag);
   player && (player.weaponThrown = false);

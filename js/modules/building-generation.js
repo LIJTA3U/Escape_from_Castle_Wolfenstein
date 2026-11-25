@@ -168,8 +168,14 @@ export function createBuildingBlueprint(id, x, buildingType, ground, random = Ma
         : [{ x: type === 1 ? 745 : 690, floor: 1, room: '05' }];
 
   const roofGargoyleChance = singleStorey ? 0 : type === 3 ? 1 : 0.35 * 1.4;
-  const roofGargoyles = !singleStorey && Number(random()) < roofGargoyleChance
+  const gargoyleRoll = Number(random());
+  const roofGargoyles = !singleStorey && gargoyleRoll < roofGargoyleChance
     ? [{ x: 34, w: 54, h: 48 }, { x: width - 88, w: 54, h: 48 }] : [];
+  // The three-storey Black Sun Keep can also carry stone guardians on both
+  // outer corners of its third-storey façade, rather than only on the roof.
+  const thirdFloorGargoyles = type === 6 && gargoyleRoll < 0.58
+    ? [{ x: 8, w: 54, h: 48, floor: 2, side: 'left' },
+       { x: width - 62, w: 54, h: 48, floor: 2, side: 'right' }] : [];
 
   const blueprint = {
     id,
@@ -191,10 +197,18 @@ export function createBuildingBlueprint(id, x, buildingType, ground, random = Ma
     remaining: 0,
     rewarded: false,
     rooms: buildRooms(type, width),
-    doors: buildDoors(type, width).map(door => ({ ...door, width: BUILDING_DOOR_WIDTH, height: BUILDING_DOOR_HEIGHT })),
+    doors: buildDoors(type, width).map(door => {
+      const floorY = floorYs[door.floor] ?? ground;
+      const clearHeight = floorY - (getBuildingTopY(ground, storeys - 1) + 42);
+      return { ...door, width: BUILDING_DOOR_WIDTH,
+        // Keep upper-storey lintels below the roof slab instead of burying the
+        // top of a full-height door in masonry/roof geometry.
+        height: Math.min(BUILDING_DOOR_HEIGHT, Math.max(96, clearHeight)) };
+    }),
     // Gothic chapels always carry roof gargoyles; other multi-storey buildings use a 49% roll (+40% relative to the 35% baseline).
     roofGargoyleChance,
     roofGargoyles,
+    thirdFloorGargoyles,
     lowerDividers: type === 6 ? [356, 752] : lowerDividers,
     upperDividers: type === 6 ? [370, 770] : upperDividers,
     chestSlots,
@@ -310,6 +324,12 @@ export function validateBuildingBlueprint(blueprint) {
   for (const gargoyle of blueprint.roofGargoyles || []) {
     if (![gargoyle.x, gargoyle.w, gargoyle.h].every(finite) || gargoyle.x < 0 || gargoyle.w <= 0 || gargoyle.x + gargoyle.w > w || gargoyle.h <= 0) {
       errors.push('roof decoration is outside the building');
+    }
+  }
+  for (const gargoyle of blueprint.thirdFloorGargoyles || []) {
+    if (![gargoyle.x, gargoyle.w, gargoyle.h, gargoyle.floor].every(finite) || gargoyle.floor !== 2 ||
+        !finite(floorYs?.[gargoyle.floor]) || gargoyle.x < 0 || gargoyle.w <= 0 || gargoyle.x + gargoyle.w > w || gargoyle.h <= 0) {
+      errors.push('third-floor gargoyle is outside its storey');
     }
   }
 

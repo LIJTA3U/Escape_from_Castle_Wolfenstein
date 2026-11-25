@@ -1,12 +1,32 @@
 import { BUILDING_FLOOR_SPACING, BUILDING_DOOR_HEIGHT, BUILDING_DOOR_WIDTH } from './building-geometry.js';
+
+const EMPTY_SET = new Set();
+const NON_BLOCKING_OBSTACLES = new Set([
+  'bypass_route', 'bonus_platform', 'gothic_step', 'vertical_platform',
+  'fortress_lift', 'clockwork_lift', 'secret_exit'
+]);
+
+function overlapsBounds(a, b) {
+  return a.right >= b.left && a.left <= b.right && a.bottom >= b.top && a.top <= b.bottom;
+}
+
+function getObstacleBounds(obstacle, ground) {
+  if (obstacle.type === 'overhang') return { left: obstacle.x, right: obstacle.x + obstacle.w, top: ground - 148, bottom: ground - 94 };
+  if (obstacle.type === 'exterior_window') return { left: obstacle.x, right: obstacle.x + obstacle.w, top: obstacle.y, bottom: obstacle.y + obstacle.h };
+  return { left: obstacle.x, right: obstacle.x + obstacle.w, top: ground - obstacle.h, bottom: ground };
+}
+
 /** World-space line/point collision policy for cover, doors, architecture and obstacles. */
 export function createWorldCollisionSystem({ game, ground = 590, pointBlockedByCover } = {}) {
   if (!game || typeof pointBlockedByCover !== 'function') {
     throw new TypeError('world collision requires game state and cover collision policy');
   }
 
-  function pointBlockedByClosedDoor(x, y, floorY) {
-    for (const building of game.buildings) {
+  function pointBlockedByClosedDoor(x, y, floorY, buildings = game.buildings) {
+    for (const building of buildings) {
+      // Most buildings are irrelevant to a point query; reject them before walking their doors.
+      if (x < building.x - BUILDING_DOOR_WIDTH || x > building.x + building.w + BUILDING_DOOR_WIDTH) continue;
+      if (y < (building.top ?? ground - 250) - 8 || y > ground + 8) continue;
       for (const door of building.doors || []) {
         if (door.open) continue;
         const doorFloor = building.floorYs?.[door.floor] ?? ground - BUILDING_FLOOR_SPACING * door.floor;
@@ -28,10 +48,10 @@ export function createWorldCollisionSystem({ game, ground = 590, pointBlockedByC
     return false;
   }
 
-  function pointBlockedByBuildingGeometry(x, y, halfWidth = 0, halfHeight = 0) {
-    for (const building of game.buildings) {
+  function pointBlockedByBuildingGeometry(x, y, halfWidth = 0, halfHeight = 0, buildings = game.buildings) {
+    for (const building of buildings) {
       const top = building.top ?? ground - 250, upper = building.floorYs?.[1];
-      if (y < top || y > ground) continue;
+      if (y < top || y > ground || x + halfWidth < building.x - 1 || x - halfWidth > building.x + building.w + 1) continue;
       const wall = building.geometry?.outerWall ?? 28;
       // Match the visible horizontal roof slab; projectiles and sight rays cannot pass through it.
       const insideRoofSpan = x + halfWidth >= building.x + 16 && x - halfWidth <= building.x + building.w - 16;
@@ -78,27 +98,55 @@ export function createWorldCollisionSystem({ game, ground = 590, pointBlockedByC
   function traceWorldImpact(x1, y1, x2, y2, floorY = ground, halfWidth = 0, halfHeight = 0,
     excludeObstacle = null, ignoredObjects = null) {
     const length = Math.hypot(x2 - x1, y2 - y1), steps = Math.max(2, Math.ceil(length / 5));
-    const ignored = ignoredObjects instanceof Set ? ignoredObjects : new Set(ignoredObjects || []);
-    const activeCovers = ignored.size ? game.covers.filter(cover => !ignored.has(cover)) : game.covers;
+    const ignored = ignoredObjects instanceof Set ? ignoredObjects
+      : Array.isArray(ignoredObjects) && ignoredObjects.length ? new Set(ignoredObjects) : EMPTY_SET;
+    // Broad phase once per ray: the old implementation rescanned every cover,
+    // obstacle, door and building for every 5px sample along the same segment.
+    const queryBounds = {
+      left: Math.min(x1, x2) - halfWidth,
+      right: Math.max(x1, x2) + halfWidth,
+      top: Math.min(y1, y2) - halfHeight,
+      bottom: Math.max(y1, y2) + halfHeight
+    };
+    const activeCovers = game.covers.filter(cover => {
+      if (!cover || cover.blocksProjectiles === false || ignored.has(cover)) return false;
+      return overlapsBounds(queryBounds, {
+        left: cover.x, right: cover.x + cover.w,
+        top: ground - cover.h, bottom: ground
+      });
+    });
+    const activeObstacles = [];
+    for (const obstacle of game.obstacles) {
+      if (!obstacle || obstacle === excludeObstacle || ignored.has(obstacle) || obstacle.dead || NON_BLOCKING_OBSTACLES.has(obstacle.type)) continue;
+      const bounds = getObstacleBounds(obstacle, ground);
+      if (overlapsBounds(queryBounds, bounds)) activeObstacles.push({ obstacle, bounds });
+    }
+    const activeBuildings = game.buildings.filter(building =>
+      queryBounds.right >= building.x - 2 && queryBounds.left <= building.x + building.w + 2
+      && queryBounds.bottom >= (building.top ?? ground - 250) && queryBounds.top <= ground);
+
     for (let i = 1; i <= steps; i++) {
       const t = i / steps, x = x1 + (x2 - x1) * t, y = y1 + (y2 - y1) * t;
       const left = x - halfWidth, right = x + halfWidth, top = y - halfHeight, bottom = y + halfHeight;
-      const coverBlocked = pointBlockedByCover(x, y, activeCovers,
+      const coverBlocked = activeCovers.length > 0 && pointBlockedByCover(x, y, activeCovers,
         { groundY: ground, floorY, halfWidth, halfHeight });
       if (coverBlocked) {
-        return { x, y, kind: 'cover', object: activeCovers.find(c => c.blocksProjectiles !== false
-          && right >= c.x && left <= c.x + c.w && bottom >= ground - c.h && top <= ground) || null };
+        const cover = activeCovers.find(c => right >= c.x && left <= c.x + c.w
+          && bottom >= ground - c.h && top <= ground) || null;
+        return { x, y, kind: 'cover', object: cover };
       }
-      const obstacle = game.obstacles.find(o => {
-        if (o === excludeObstacle || ignored.has(o) || o.dead || ['bypass_route', 'bonus_platform', 'gothic_step', 'vertical_platform', 'fortress_lift', 'clockwork_lift', 'secret_exit'].includes(o.type)) return false;
-        const bounds = o.type === 'overhang' ? { x: o.x, y: ground - 148, w: o.w, h: 54 }
-          : o.type === 'exterior_window' ? { x: o.x, y: o.y, w: o.w, h: o.h }
-            : { x: o.x, y: ground - o.h, w: o.w, h: o.h };
-        return right >= bounds.x && left <= bounds.x + bounds.w && bottom >= bounds.y && top <= bounds.y + bounds.h;
-      });
-      if (obstacle) return { x, y, kind: 'obstacle', object: obstacle };
-      if (pointBlockedByClosedDoor(x, y, floorY)) return { x, y, kind: 'door', object: null };
-      if (pointBlockedByBuildingGeometry(x, y, halfWidth, halfHeight)) return { x, y, kind: 'building', object: null };
+      for (const candidate of activeObstacles) {
+        const bounds = candidate.bounds;
+        if (right >= bounds.left && left <= bounds.right && bottom >= bounds.top && top <= bounds.bottom) {
+          return { x, y, kind: 'obstacle', object: candidate.obstacle };
+        }
+      }
+      if (activeBuildings.length && pointBlockedByClosedDoor(x, y, floorY, activeBuildings)) {
+        return { x, y, kind: 'door', object: null };
+      }
+      if (activeBuildings.length && pointBlockedByBuildingGeometry(x, y, halfWidth, halfHeight, activeBuildings)) {
+        return { x, y, kind: 'building', object: null };
+      }
     }
     return null;
   }

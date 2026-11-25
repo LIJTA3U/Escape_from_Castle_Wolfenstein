@@ -54,7 +54,11 @@ export function createPickupSystem({
           collected = true;
         }
       } else if (pickup.kind === 'weapon') {
-        if (collectWeaponPickup({ weaponIndex: pickup.weapon, weapons, unlocked, player })) {
+        if (unlocked[pickup.weapon]) {
+          // A world drop can have been created before another source granted
+          // this unique weapon. Remove the stale duplicate without granting it.
+          collected = true;
+        } else if (collectWeaponPickup({ weaponIndex: pickup.weapon, weapons, unlocked, player })) {
           game.weaponIndex = pickup.weapon;
           game.notice = 'ОРУЖИЕ: ' + weapons[game.weaponIndex].name;
           tone(560, .12, 'square', .05);

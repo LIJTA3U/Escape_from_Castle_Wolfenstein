@@ -237,7 +237,7 @@ function drawBuildingDecor(b){
 
 
 
-function drawBuilding(b){
+function drawBuildingUncached(b){
  const x=b.x,w=b.w,top=b.top,upper=b.floorYs[1]??GROUND,ladderX=x+b.ladderOffset;if(x>W+180||x+w<-40)return;ctx.save();
  if(b.singleStorey){
   if(b.buildingType===8){
@@ -379,6 +379,11 @@ function drawBuilding(b){
  for (const gargoyle of (b.roofGargoyles || [])) {
   drawRoofGargoyle(ctx, x + gargoyle.x + gargoyle.w * 0.5, top + 18, 0.78);
  }
+ // Third-storey gargoyles perch on the two side walls of the Black Sun Keep.
+ for (const gargoyle of (b.thirdFloorGargoyles || [])) {
+  const floorY = b.floorYs?.[gargoyle.floor] ?? upper;
+  drawRoofGargoyle(ctx, x + gargoyle.x + gargoyle.w * 0.5, floorY - 14, 0.64);
+ }
  // Upper-floor slab and lower lintel.
  ctx.fillStyle='#5a6262';ctx.fillRect(x+26,upper,w-52,12);ctx.fillStyle='#858b80';ctx.fillRect(x+32,upper,w-64,3);ctx.fillStyle='#293238';ctx.fillRect(x+30,upper+12,w-60,5);
  ctx.fillStyle='#424e52';for(let px=x+60;px<x+w-40;px+=92){ctx.fillRect(px,top+28,9,upper-top-28);ctx.fillRect(px,upper+18,9,GROUND-upper-18);}
@@ -422,6 +427,70 @@ function drawBuilding(b){
  drawBuildingDecor(b);drawTreasureChests(b);
  ctx.restore();
 }
+const buildingBitmapCache = new WeakMap();
+const BUILDING_BITMAP_REFRESH_SECONDS = 0.12;
+
+function getBuildingBitmapSignature(building) {
+ return JSON.stringify({
+  floors: building.floorYs,
+  doors: (building.doors || []).map(door => [door.x, door.floor, door.open, door.width, door.height]),
+  chests: (building.chests || []).map(chest => [chest.x, chest.floor, chest.opened]),
+  brokenWindows: (building.brokenExteriorWindows || []).map(opening => [opening.localX, opening.y, opening.w, opening.h]),
+  decor: building.decor
+ });
+}
+
+function drawBuilding(b) {
+ // Black Sun Keep has the densest architecture in the game (three floors,
+ // arched glass, stair treads, room trim and gothic props). Rasterize that
+ // composition once and refresh at 8 Hz for small animated details.
+ if (b?.buildingType !== 6 || !document?.createElement || typeof ctx?.drawImage !== 'function') {
+  drawBuildingUncached(b);
+  return;
+ }
+ if (b.x > W + 180 || b.x + b.w < -40) return;
+ const margin = 48;
+ const cacheTop = (Number(b.top) || GROUND - 430) - 100;
+ const cacheLeft = b.x - margin;
+ const cacheWidth = Math.max(1, Math.ceil(b.w + margin * 2));
+ const cacheHeight = Math.max(1, Math.ceil(GROUND - cacheTop + 24));
+ const signature = getBuildingBitmapSignature(b);
+ let entry = buildingBitmapCache.get(b);
+ if (!entry || entry.width !== cacheWidth || entry.height !== cacheHeight) {
+  const canvas = document.createElement('canvas');
+  canvas.width = cacheWidth;
+  canvas.height = cacheHeight;
+  const cacheContext = canvas.getContext?.('2d');
+  if (!cacheContext) {
+   drawBuildingUncached(b);
+   return;
+  }
+  entry = { canvas, context: cacheContext, width: cacheWidth, height: cacheHeight,
+   signature: null, lastRender: -Infinity };
+  buildingBitmapCache.set(b, entry);
+ }
+ const now = Number.isFinite(gameClock) ? gameClock : 0;
+ const needsRefresh = entry.signature !== signature || now < entry.lastRender
+  || now - entry.lastRender >= BUILDING_BITMAP_REFRESH_SECONDS;
+ if (needsRefresh) {
+  const previousContext = ctx;
+  ctx = entry.context;
+  try {
+   ctx.setTransform?.(1, 0, 0, 1, 0, 0);
+   ctx.clearRect(0, 0, entry.width, entry.height);
+   ctx.save();
+   ctx.translate(margin - b.x, 12 - cacheTop);
+   drawBuildingUncached(b);
+   ctx.restore();
+   entry.signature = signature;
+   entry.lastRender = now;
+  } finally {
+   ctx = previousContext;
+  }
+ }
+ ctx.drawImage(entry.canvas, cacheLeft, cacheTop - 12);
+}
+
   return Object.freeze({ beginFrame() { frameActive = false; sync(); frameActive = true; }, endFrame() { frameActive = false; },      drawBarracksDoor( ...args ) { sync(); return drawBarracksDoor(...args); },
     drawTreasureChests( ...args ) { sync(); return drawTreasureChests(...args); },
     drawBuildingDecor( ...args ) { sync(); return drawBuildingDecor(...args); },

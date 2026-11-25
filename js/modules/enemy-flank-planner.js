@@ -1,7 +1,7 @@
 import { getCoverBounds, findPlayerCover, isCoveredFromEnemy } from './cover-system.js';
 
-/** Ground infantry may bypass field cover; dogs, SS squad tactics and specialist movement stay untouched. */
-export const FLANK_ELIGIBLE_TYPES = Object.freeze([0, 1, 2, 3, 12]);
+/** Ground infantry and Hunters may bypass field cover; dogs, SS squad tactics and other specialist movement stay untouched. */
+export const FLANK_ELIGIBLE_TYPES = Object.freeze([0, 1, 2, 3, 4, 12]);
 export const FLANK_MAX_VAULT_HEIGHT = 96;
 const APPROACH_SPEED = 92;
 const TAKEOFF_DURATION = 0.18;
@@ -40,13 +40,58 @@ function easing(value) {
   return t * t * (3 - 2 * t);
 }
 
+const NON_FLANKABLE_OBSTACLES = new Set([
+  'bypass_route', 'bonus_platform', 'gothic_step', 'vertical_platform',
+  'fortress_lift', 'clockwork_lift', 'secret_exit', 'exterior_window'
+]);
+
+function actorsOnOppositeSides(enemyCenter, playerCenter, bounds) {
+  return (enemyCenter < bounds.x - 2 && playerCenter > bounds.right + 2) ||
+    (enemyCenter > bounds.right + 2 && playerCenter < bounds.x - 2);
+}
+
+function findBlockingBarrier(enemy, playerRect, covers, obstacles, floorY, ground, isWorldBlocked) {
+  const enemyCenter = enemy.x + enemy.w * 0.5;
+  const playerCenter = playerRect.x + playerRect.w * 0.5;
+  const trace = bodyTrace(enemy, enemyCenter, floorY);
+  if (!isWorldBlocked(trace.x, trace.y, playerCenter, playerRect.y + playerRect.h * 0.5,
+    floorY, null, null, trace.halfWidth, trace.halfHeight)) return null;
+  const left = Math.min(enemyCenter, playerCenter), right = Math.max(enemyCenter, playerCenter);
+  let nearest = null, nearestDistance = Infinity;
+  const consider = (item, kind) => {
+    const bounds = getCoverBounds(item, ground);
+    if (!bounds || bounds.x >= right || bounds.right <= left ||
+        trace.y + trace.halfHeight < bounds.y || trace.y - trace.halfHeight > bounds.bottom ||
+        !actorsOnOppositeSides(enemyCenter, playerCenter, bounds)) return;
+    const distance = Math.abs((item.x + item.w * 0.5) - enemyCenter);
+    if (distance < nearestDistance) {
+      nearestDistance = distance;
+      nearest = { item, kind };
+    }
+  };
+  // Select the nearest relevant barrier in one pass instead of allocating, mapping,
+  // filtering and sorting a fresh candidate list for every enemy on every tick.
+  for (const cover of covers) {
+    if (cover && cover.blocksActors !== false) consider(cover, 'cover');
+  }
+  for (const obstacle of obstacles) {
+    if (obstacle && !obstacle.dead && !obstacle.buildingId &&
+        !NON_FLANKABLE_OBSTACLES.has(obstacle.type) && obstacle.blocksActors !== false) {
+      consider(obstacle, 'obstacle');
+    }
+  }
+  return nearest;
+}
+
 /**
- * Grounded cover-flank planner. Infantry approach a safe side edge of the cover
- * and stage there rather than vaulting over it. The 2D world has no depth lane,
- * so crossing the cover would require an artificial airborne shortcut.
+ * Collision-tested cover flank. Infantry approach a safe edge, perform a short
+ * vault only when the complete arc clears the cover, then land on the far side.
+ * High or blocked cover is held at a safe standoff rather than rammed forever.
  */
 export function createEnemyFlankPlanner({ ground = 590, isWorldBlocked = () => false } = {}) {
   if (typeof isWorldBlocked !== 'function') throw new TypeError('EnemyFlankPlanner requires a world-block test');
+
+  const coverSlots = new WeakMap();
 
   function clearPlan(enemy, cooldown = 0.9) {
     enemy.flankPlan = null;
@@ -161,7 +206,7 @@ export function createEnemyFlankPlanner({ ground = 590, isWorldBlocked = () => f
     plan.unsafeTime = 0;
   }
 
-  function update(enemy, { dt, player, playerBox = null, covers = [], sameLevel = true } = {}) {
+  function update(enemy, { dt, player, playerBox = null, covers = [], obstacles = [], sameLevel = true } = {}) {
     if (!enemy || !player || !Number.isFinite(dt) || dt < 0) return false;
     if (enemy.flankCooldown > 0) enemy.flankCooldown = Math.max(0, enemy.flankCooldown - dt);
     const eligible = FLANK_ELIGIBLE_TYPES.includes(enemy.type) && !enemy.buildingId
@@ -181,43 +226,79 @@ export function createEnemyFlankPlanner({ ground = 590, isWorldBlocked = () => f
     let plan = enemy.flankPlan;
     const playerCover = findPlayerCover(player, covers);
     if (enemy.flankClearedCover && playerCover !== enemy.flankClearedCover) enemy.flankClearedCover = null;
-    const cover = plan?.cover || playerCover;
+    const pathBarrier = !plan && !playerCover
+      ? findBlockingBarrier(enemy, playerRect, covers, obstacles, floorY, ground, isWorldBlocked) : null;
+    const barrier = plan?.cover || playerCover || pathBarrier?.item;
+    const barrierKind = plan?.barrierKind || (barrier && covers.includes(barrier) ? 'cover' : pathBarrier?.kind || null);
+    const barrierExists = barrierKind === 'cover' ? covers.includes(barrier) : obstacles.includes(barrier);
 
-    if (!plan && enemy.flankHoldCover && (!covers.includes(enemy.flankHoldCover)
-      || playerCover !== enemy.flankHoldCover)) {
-      enemy.flankHoldCover = null;
-      enemy.flankFailedCover = null;
+    if (!plan && enemy.flankHoldCover) {
+      const held = enemy.flankHoldCover;
+      const heldKind = covers.includes(held) ? 'cover' : 'obstacle';
+      const heldBounds = getCoverBounds(held, ground);
+      const stillSeparated = heldBounds && (heldKind === 'cover'
+        ? playerCenter >= heldBounds.x - 8 && playerCenter <= heldBounds.right + 8 &&
+          (enemyCenter < heldBounds.x || enemyCenter > heldBounds.right)
+        : actorsOnOppositeSides(enemyCenter, playerCenter, heldBounds));
+      if (!stillSeparated && heldBounds && overlaps(bodyBox(enemy, enemyCenter, floorY), safePlayerBox(playerRect))) {
+        const direction = Math.sign(enemyCenter - playerCenter || (enemy.flankSide || 1));
+        const escapeCenter = playerCenter + direction * (enemy.w * .5 + playerRect.w * .5 + PLAYER_CLEARANCE_X + 8);
+        if (!overlaps(bodyBox(enemy, escapeCenter, floorY), safePlayerBox(playerRect)) &&
+            worldSegmentClear(enemy, { x: enemyCenter, y: floorY }, { x: escapeCenter, y: floorY }, floorY, held)) {
+          enemy.x = escapeCenter - enemy.w * .5;
+        }
+        enemy.y = floorY;
+        enemy.walkBlend = 0;
+        enemy.flankHoldCover = null;
+        enemy.flankFailedCover = null;
+        enemy.flankCooldown = Math.max(enemy.flankCooldown || 0, .45);
+        return true;
+      }
+      if (!heldBounds || (heldKind === 'cover' ? !covers.includes(held) : !obstacles.includes(held)) || !stillSeparated) {
+        enemy.flankHoldCover = null;
+        enemy.flankFailedCover = null;
+      }
     }
 
-    const coveredByThisCover = !!cover && covers.includes(cover)
+    const bounds = barrier ? getCoverBounds(barrier, ground) : null;
+    const coveredByThisCover = barrierKind === 'cover' && !!barrier && covers.includes(barrier)
       && isCoveredFromEnemy(player, covers, enemyCenter, {
         peeking: !!player.peekState?.active, groundY: ground,
         ignoreCover: enemy.flankClearedCover || null
       });
-    const coverSeparatesActors = !!cover && covers.includes(cover)
-      && playerCenter >= cover.x - 8 && playerCenter <= cover.x + cover.w + 8
-      && ((enemyCenter < cover.x && playerCenter > enemyCenter)
-        || (enemyCenter > cover.x + cover.w && playerCenter < enemyCenter));
+    // When the player is crouched directly behind the cover, their centre is
+    // intentionally within its horizontal footprint. That is the classic
+    // cover-flank case and must not require the actors to be on opposite sides.
+    // For ordinary world obstacles, both actors must be on opposite sides.
+    const coverSeparatesActors = !!bounds && (barrierKind === 'cover'
+      ? playerCenter >= bounds.x - 8 && playerCenter <= bounds.right + 8 &&
+        ((enemyCenter < bounds.x && playerCenter > enemyCenter) ||
+         (enemyCenter > bounds.right && playerCenter < enemyCenter))
+      : actorsOnOppositeSides(enemyCenter, playerCenter, bounds));
+    const routeBlockedByBarrier = !!pathBarrier && pathBarrier.item === barrier && coverSeparatesActors;
 
-    // Do not re-attempt an impossible route every few frames: hold and fire until
-    // the player leaves that cover or it is removed from the world.
-    if (!plan && enemy.flankHoldCover === cover && coverSeparatesActors) return true;
-    if (!plan && (!coveredByThisCover || !coverSeparatesActors || enemy.flankCooldown > 0)) return false;
+    // A previous failed route waits safely until the player leaves or the barrier
+    // moves. A newly encountered world obstacle gets the same finite bypass plan
+    // even when the player is standing in the open rather than crouching in cover.
+    if (!plan && enemy.flankHoldCover === barrier && coverSeparatesActors) return true;
+    if (!plan && ((!coveredByThisCover && !routeBlockedByBarrier) || !coverSeparatesActors || enemy.flankCooldown > 0)) return false;
 
     if (!plan) {
-      const bounds = getCoverBounds(cover, ground);
       if (!bounds) return false;
       const fromRight = enemyCenter > bounds.right;
+      // Allocate staggered positions along the near-side edge. The actors walk
+      // around the end of cover and take a grounded firing angle; they never
+      // vault over it or suspend themselves in mid-air.
+      const slot = coverSlots.get(barrier) || 0;
+      coverSlots.set(barrier, (slot + 1) % 5);
+      const sideOffset = 10 + slot * Math.max(46, enemy.w * 0.82);
       const sourceCenter = fromRight
-        ? bounds.right + enemy.w * 0.5 + 10
-        : bounds.x - enemy.w * 0.5 - 10;
-      const targetCenter = fromRight
-        ? bounds.x - enemy.w * 0.5 - 10
-        : bounds.right + enemy.w * 0.5 + 10;
+        ? bounds.right + enemy.w * 0.5 + sideOffset
+        : bounds.x - enemy.w * 0.5 - sideOffset;
       plan = enemy.flankPlan = {
-        active: true, cover, bounds, fromRight,
-        phase: 'approach', progress: 0, attempts: 0,
-        sourceCenter, targetCenter, jumpHeight: chooseJumpHeight(enemy, bounds),
+        active: true, cover: barrier, barrierKind, bounds, fromRight,
+        phase: 'approach', progress: 0, attempts: 0, slot,
+        sourceCenter, targetCenter: sourceCenter, jumpHeight: 0,
         unsafeTime: 0, reason: null, resumePhase: null, lastBounds: bounds,
         recoverStage: null, recoverTargetCenter: null
       };
@@ -242,8 +323,29 @@ export function createEnemyFlankPlanner({ ground = 590, isWorldBlocked = () => f
     const currentCenter = enemy.x + enemy.w * 0.5;
     const currentFeet = enemy.y;
     const currentBox = bodyBox(enemy, currentCenter, currentFeet);
-    const playerStillAtCover = !!plan.bounds && isPlayerStillAtCover(player, plan.cover);
-    if ((!plan.bounds || !playerStillAtCover || !covers.includes(plan.cover))
+    const planBarrierExists = plan.barrierKind === 'cover' ? covers.includes(plan.cover) : obstacles.includes(plan.cover);
+    // Once an obstacle bypass has started, the enemy naturally passes through
+    // the barrier's X interval while airborne. Do not mistake that planned
+    // crossing for the player leaving the obstacle and abort the route mid-hop.
+    const playerStillAtCover = !!plan.bounds && (plan.barrierKind === 'cover'
+      ? isPlayerStillAtCover(player, plan.cover)
+      : planBarrierExists && sameLevel);
+    if (overlaps(currentBox, safePlayerBox(playerRect))) {
+      const direction = Math.sign(currentCenter - playerCenter || (plan.fromRight ? 1 : -1));
+      const escapeCenter = playerCenter + direction * (enemy.w * 0.5 + playerRect.w * 0.5 + PLAYER_CLEARANCE_X + 8);
+      const escape = { x: escapeCenter, y: floorY };
+      if (!overlaps(bodyBox(enemy, escapeCenter, floorY), safePlayerBox(playerRect)) &&
+          worldSegmentClear(enemy, { x: currentCenter, y: currentFeet }, escape, floorY, plan.cover)) {
+        enemy.x = escapeCenter - enemy.w * 0.5;
+      }
+      enemy.y = floorY;
+      enemy.walkBlend = 0;
+      clearPlan(enemy, 0.45);
+      enemy.flankHoldCover = plan.cover;
+      return true;
+    }
+
+    if ((!plan.bounds || !playerStillAtCover || !planBarrierExists)
       && plan.phase !== 'recover') {
       if (currentFeet >= floorY - 1 || plan.phase === 'approach') {
         clearPlan(enemy, 0.6);
@@ -254,37 +356,11 @@ export function createEnemyFlankPlanner({ ground = 590, isWorldBlocked = () => f
       beginRecovery(enemy, plan, floorY);
     }
 
-    if (plan.phase !== 'recover' && overlaps(currentBox, safePlayerBox(playerRect))) {
-      // If the player stands into an already-airborne flank, make one short
-      // lateral clearance step. It is a collision-tested sidestep, not an extra
-      // jump; avoid the player's expanded safety box before yielding.
-      const direction = Math.sign(currentCenter - playerCenter || (plan.fromRight ? 1 : -1));
-      const requiredCenter = playerCenter + direction
-        * (enemy.w * 0.5 + playerRect.w * 0.5 + PLAYER_CLEARANCE_X + 3);
-      const candidates = [requiredCenter, playerCenter - direction
-        * (enemy.w * 0.5 + playerRect.w * 0.5 + PLAYER_CLEARANCE_X + 3)];
-      const ignoredCover = currentFeet < floorY - 1 ? plan.cover : null;
-      for (const targetCenter of candidates) {
-        const targetBox = bodyBox(enemy, targetCenter, currentFeet);
-        if (overlaps(targetBox, safePlayerBox(playerRect))) continue;
-        if (!worldSegmentClear(enemy, { x: currentCenter, y: currentFeet },
-          { x: targetCenter, y: currentFeet }, floorY, ignoredCover)) continue;
-        enemy.x = targetCenter - enemy.w * 0.5;
-        break;
-      }
-      enemy.walkBlend = 0;
-      startYield(plan, 'player-overlap');
-      return true;
-    }
-    if (plan.jumpHeight == null) {
-      setHold(enemy, plan.cover);
-      return true;
-    }
-
     if (plan.phase === 'approach') {
       const delta = plan.sourceCenter - currentCenter;
       if (Math.abs(delta) > 3) {
-        const step = Math.sign(delta) * Math.min(Math.abs(delta), APPROACH_SPEED * dt);
+        const approachSpeed = enemy.type === 4 ? APPROACH_SPEED / 1.5 : APPROACH_SPEED;
+        const step = Math.sign(delta) * Math.min(Math.abs(delta), approachSpeed * dt);
         const nextCenter = currentCenter + step;
         if (!segmentClear(enemy, { x: currentCenter, y: floorY }, { x: nextCenter, y: floorY },
           floorY, playerRect)) {
@@ -297,13 +373,15 @@ export function createEnemyFlankPlanner({ ground = 590, isWorldBlocked = () => f
         enemy.y = floorY;
         enemy.facingPlayer = step < 0;
         enemy.walkBlend = Math.min(1, (enemy.walkBlend || 0) + dt * 4);
-        enemy.runPhase = (enemy.runPhase || 0) + dt * 7;
+        enemy.runPhase = (enemy.runPhase || 0) + dt * (enemy.type === 3 || enemy.type === 8 ? 10 : enemy.type === 4 ? 6.67 : 7);
         return true;
       }
       enemy.x = plan.sourceCenter - enemy.w * 0.5;
       enemy.y = floorY;
-      // Hold at the near-side edge. Never lift an actor over solid cover: this
-      // avoids mid-air stalls and lets normal combat resume if the player moves.
+      // Reaching the edge completes the side-flank attempt. Treat the cover as
+      // flanked for this enemy so it can pressure the player from the exposed
+      // angle, while keeping its feet on the ground.
+      if (plan.barrierKind === 'cover') enemy.flankClearedCover = plan.cover;
       setHold(enemy, plan.cover);
       return true;
     }
@@ -356,7 +434,7 @@ export function createEnemyFlankPlanner({ ground = 590, isWorldBlocked = () => f
       enemy.y = nextFeet;
       enemy.walkBlend = 0;
       if (nextProgress >= 1) {
-        enemy.flankClearedCover = plan.cover;
+        if (plan.barrierKind === 'cover') enemy.flankClearedCover = plan.cover;
         enemy.flankHoldCover = null;
         clearPlan(enemy, 1.15);
       }
@@ -423,7 +501,8 @@ export function createEnemyFlankPlanner({ ground = 590, isWorldBlocked = () => f
         if (!segmentClear(enemy, { x: currentCenter, y: currentFeet }, candidate, floorY, playerRect, plan.cover)) candidate = null;
       } else if (resume === 'approach') {
         const delta = plan.sourceCenter - currentCenter;
-        const step = Math.sign(delta) * Math.min(Math.abs(delta), APPROACH_SPEED * dt);
+        const approachSpeed = enemy.type === 4 ? APPROACH_SPEED / 1.5 : APPROACH_SPEED;
+        const step = Math.sign(delta) * Math.min(Math.abs(delta), approachSpeed * dt);
         candidate = { x: currentCenter + step, y: floorY };
         if (!segmentClear(enemy, { x: currentCenter, y: floorY }, candidate, floorY, playerRect)) candidate = null;
       }

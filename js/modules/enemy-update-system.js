@@ -27,7 +27,10 @@ export function createEnemyUpdateSystem({
   dogAISystem = createDogAISystem(),
   dogPerceptionSystem = null,
   dogPackSystem = createDogPackSystem(),
-  isWorldBlocked = () => false
+  isWorldBlocked = () => false,
+  width = 1280,
+  random = Math.random,
+  destroyObstacle = () => false
 } = {}) {
   const requiredCollections = ['enemies', 'buildings', 'covers', 'obstacles', 'enemyBullets', 'visualFx'];
   const requiredAttackMethods = [
@@ -47,6 +50,61 @@ export function createEnemyUpdateSystem({
   }
 
   const enemyFlankPlanner = createEnemyFlankPlanner({ ground, isWorldBlocked });
+  const rand = (min, max) => min + Math.max(0, Math.min(1, random())) * (max - min);
+
+  function updateGeistBlink(enemy, dt, visualFx = game.visualFx) {
+    if (!enemy.geistBlinkState) return false;
+    enemy.geistBlinkTimer = Math.max(0, (enemy.geistBlinkTimer || 0) - dt);
+    const floorY = enemy.floorY ?? ground;
+    if (enemy.geistBlinkState === 'vanish' && enemy.geistBlinkTimer <= 0) {
+      const player = game.player;
+      const playerCenter = player.x + player.w * 0.5;
+      const behind = (player.facing || 1) > 0 ? -1 : 1;
+      const firstSide = enemy.geistBlinkExitSide || behind;
+      const offset = player.w * 0.5 + enemy.w * 0.5 + 82;
+      const candidates = [firstSide, -firstSide].map(side =>
+        Math.max(36 + enemy.w * 0.5, Math.min(width - 36 - enemy.w * 0.5, playerCenter + side * offset)));
+      let destination = null;
+      for (const center of candidates) {
+        const blocked = isWorldBlocked(center, floorY - 58, center, floorY - 18, floorY, null, null, enemy.w * .27, enemy.h * .34);
+        const occupied = game.enemies.some(other => other !== enemy && !other.dead &&
+          Math.abs((other.floorY ?? ground) - floorY) < 60 &&
+          Math.abs((other.x + other.w * .5) - center) < (enemy.w + other.w) * .5 + 18);
+        if (!blocked && !occupied) { destination = center; break; }
+      }
+      if (destination == null) {
+        // Both flanking slots may be occupied or blocked. Return to the known
+        // safe origin rather than materializing inside masonry or another actor.
+        destination = Number.isFinite(enemy.geistBlinkOriginX)
+          ? enemy.geistBlinkOriginX + enemy.w * .5 : enemy.x + enemy.w * .5;
+      }
+      enemy.x = destination - enemy.w * .5;
+      enemy.y = floorY - 76;
+      enemy.facingPlayer = destination < playerCenter;
+      enemy.geistBlinkState = 'telegraph';
+      enemy.geistBlinkTimer = .42;
+      visualFx.push({ kind: 'geistDistortion', x: destination, y: floorY - 65, life: .46, max: .46, radius: 66 });
+      sfxGeist();
+      tone(620, .09, 'sawtooth', .034);
+      return true;
+    }
+    if (enemy.geistBlinkState === 'telegraph' && enemy.geistBlinkTimer <= 0) {
+      enemy.geistBlinkState = 'appear';
+      enemy.geistBlinkTimer = .22;
+      visualFx.push({ kind: 'geistAppear', x: enemy.x + enemy.w * .5, y: enemy.y - 34, life: .32, max: .32, radius: 46 });
+      sfxGeist();
+      tone(880, .065, 'square', .026);
+      return true;
+    }
+    if (enemy.geistBlinkState === 'appear' && enemy.geistBlinkTimer <= 0) {
+      enemy.geistBlinkState = null;
+      enemy.geistBlinkCooldown = rand(7.2, 10.5);
+      enemy.y = floorY - 76 + Math.sin(enemy.flightPhase) * 8;
+      enemy.fireCooldown = Math.max(enemy.fireCooldown || 0, .35);
+      return false;
+    }
+    return true;
+  }
 
   function update({ dt, scroll = 0, pb = playerBox() } = {}) {
     if (!Number.isFinite(dt) || dt < 0 || !Number.isFinite(scroll)) {
@@ -87,8 +145,12 @@ export function createEnemyUpdateSystem({
         if (enemy.stun <= 0) enemy.x -= scroll * .82;
       } else if (enemy.type === 10) {
         enemy.flightPhase += dt * 3.4;
+        enemy.geistBlinkCooldown = Math.max(0, (enemy.geistBlinkCooldown || 0) - dt);
         const geistFloor = enemy.floorY ?? ground;
-        if (enemy.diving) {
+        const blinkLocksMovement = updateGeistBlink(enemy, dt, visualFx);
+        if (blinkLocksMovement || enemy.geistBlinkState) {
+          // Vanishing/telegraph/materialization own the actor position and cannot be interrupted by a dive.
+        } else if (enemy.diving) {
           enemy.diveTime += dt;
           enemy.x -= 285 * dt;
           enemy.y = geistFloor - 72 - Math.sin(Math.min(1, enemy.diveTime / .72) * Math.PI) * 24;
@@ -179,7 +241,7 @@ export function createEnemyUpdateSystem({
       // building room routes and bespoke mutant movement remain owned by their
       // existing systems. The planner yields to normal AI as soon as cover clears.
       enemyFlankPlanner.update(enemy, {
-        dt, player, playerBox: pb, covers,
+        dt, player, playerBox: pb, covers, obstacles,
         sameLevel: isEnemyOnPlayerFloor(enemy, player, ground, 72),
         worldSpeed: game.worldSpeed || 0
       });
@@ -210,15 +272,52 @@ export function createEnemyUpdateSystem({
       if (updateEnemyOffscreenLifecycle(enemy, { dt, playerInsideHome })) enemy.dead = true;
       if (enemy.dead) continue;
 
-      if (!ai) ai = aiSystem.update(enemy, { dt, player, playerBox: pb, buildings });
+      if (!ai) ai = aiSystem.update(enemy, { dt, player, playerBox: pb, buildings, hidden: hiddenBeforeDecision });
       const { dx, sameLevel } = ai;
+      if (enemy.type === 10 && sameLevel && !ai.hidden && !enemy.diving &&
+          !enemy.geistBlinkState && (enemy.geistBlinkCooldown || 0) <= 0 &&
+          Math.abs(dx) > 145 && Math.abs(dx) < 620 && enemy.stun <= 0) {
+        const playerFacing = player.facing || 1;
+        const preferred = playerFacing > 0 ? -1 : 1;
+        enemy.geistBlinkExitSide = (enemy.geistBlinkExitSide || preferred) === preferred ? preferred : -preferred;
+        enemy.geistBlinkOriginX = enemy.x;
+        enemy.geistBlinkState = 'vanish';
+        enemy.geistBlinkTimer = .18;
+        enemy.attackPending = false;
+        enemy.attackTimer = 0;
+        enemy.aim = 0;
+        enemy.diving = false;
+        visualFx.push({ kind: 'geistVanish', x: enemy.x + enemy.w * .5, y: enemy.y - 44, life: .2, max: .2, radius: 58 });
+        sfxGeist();
+        tone(420, .12, 'sawtooth', .042);
+        state.notice = 'GEIST ИСЧЕЗАЕТ В ЭЛЕКТРИЧЕСКОМ ИСКАЖЕНИИ';
+      }
       if (enemy.type === 8) {
         updateSSSquadBehavior(enemy, ssRoles.get(enemy), { dt, ai, dx, sameLevel, player, pb, covers, enemyBullets, visualFx, state });
+      }
+      if (enemy.type === 3) {
+        const grenadeWindup = attackRuntime.updateGrenadierCoverGrenade?.(enemy, {
+          dt, player, covers, enemyBullets, visualFx, sameLevel, hidden: ai.hidden, state
+        }) ?? false;
+        enemy.grenadierGrenadeBusy = grenadeWindup;
       }
       if (enemy.type === 11) {
         attackRuntime.updateUberMutant(enemy, {
           dt, player, hidden: ai.hidden, damageCooldown, dx, sameLevel,
-          covers, obstacles, enemyBullets, visualFx, state, isCurrentlyHidden: () => hiddenByEnemy(enemy)
+          covers, obstacles, enemyBullets, visualFx, state, isCurrentlyHidden: () => hiddenByEnemy(enemy),
+          onObstacleDestroyed: (target, source) => {
+            const coverIndex = covers.indexOf(target);
+            if (coverIndex >= 0) {
+              covers.splice(coverIndex, 1);
+              const obstacleIndex = obstacles.indexOf(target);
+              if (obstacleIndex >= 0) obstacles.splice(obstacleIndex, 1);
+              visualFx.push({ kind: 'uberObstacleBreak', x: target.x + target.w * .5, y: ground - target.h * .5, life: .55, max: .55, radius: 54 });
+              addParticles(target.x + target.w * .5, ground - target.h * .5, '#b9a58a', 22);
+              tone(78, .18, 'sawtooth', .05);
+              return true;
+            }
+            return destroyObstacle(target, source);
+          }
         });
       }
 
@@ -284,12 +383,13 @@ export function createEnemyUpdateSystem({
         enemy.turretAimAngle += (clampedAngle - (enemy.turretAimAngle || 0)) * Math.min(1, dt * 8);
       }
       const enemyRange = enemyTypes[enemy.type].range;
-      const visible = enemy.type === 5 || enemy.type === 6
+      const geistBlinking = enemy.type === 10 && !!enemy.geistBlinkState;
+      const visible = !geistBlinking && (enemy.type === 5 || enemy.type === 6
         ? (!!enemy.turretAttackTarget && (turretCanAttackMemory || (sameLevel && Math.abs(dx) > 40 && Math.abs(dx) < enemyRange && !hidden)))
         : enemy.type !== 7 && enemy.type !== 9 && enemy.type !== 11 && enemy.type !== 13 &&
-          sameLevel && Math.abs(dx) > 40 && Math.abs(dx) < enemyRange && !hidden;
+          sameLevel && Math.abs(dx) > 40 && Math.abs(dx) < enemyRange && !hidden);
       attackRuntime.updateRanged(enemy, {
-        dt, visible, dx: (enemy.type === 5 || enemy.type === 6) && enemy.turretAttackTarget
+        dt, visible: visible && !(enemy.type === 3 && enemy.grenadierGrenadeBusy), dx: (enemy.type === 5 || enemy.type === 6) && enemy.turretAttackTarget
           ? (enemy.x + enemy.w * 0.5) - enemy.turretAttackTarget.x : dx,
         enemyType: enemyTypes[enemy.type]
       });
@@ -304,9 +404,9 @@ export function createEnemyUpdateSystem({
         floorTolerance: 58,
         padding: 2
       });
-      if (enemy.type !== 7 && sameLevel && !hiddenByEnemy(enemy) &&
+      if (enemy.type !== 7 && sameLevel && damageCooldown <= 0 &&
           rectHit(pb, { x: enemy.x, y: enemy.y - enemy.h, w: enemy.w, h: enemy.h }) &&
-          damageCooldown <= 0) {
+          !hiddenBeforeDecision) {
         hurt();
       }
       enemy.fireCooldown -= dt;

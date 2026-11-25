@@ -58,32 +58,61 @@ for(const [hx,hy] of [
  ctx.fill();
 }
 
-// Ножи верхних рук
-ctx.fillStyle='#282d2d';
-
-ctx.fillRect(x-4,y-91+arm*.25,8,17);
-ctx.fillRect(x+107,y-91-arm*.25,8,17);
-
-ctx.fillStyle='#c9cec7';
-
-ctx.beginPath();
-ctx.moveTo(x-10,y-78+arm*.25);
-ctx.lineTo(x-23,y-63+arm*.25);
-ctx.lineTo(x-2,y-70+arm*.25);
-ctx.closePath();
-ctx.fill();
-
-ctx.beginPath();
-ctx.moveTo(x+113,y-78-arm*.25);
-ctx.lineTo(x+126,y-63-arm*.25);
-ctx.lineTo(x+105,y-70-arm*.25);
-ctx.closePath();
-ctx.fill();
- // Lower hands and their short blades remain attached to the forearms.
- ctx.fillStyle='#bd9870';for(const [hx,hy] of [[3,-57+step],[109,-57-step]]){ctx.beginPath();ctx.arc(x+hx,y+hy,8,0,Math.PI*2);ctx.fill();}
- ctx.fillStyle='#30363a';ctx.fillRect(x-1,y-62+step,8,12);ctx.fillRect(x+106,y-62-step,8,12);
- ctx.fillStyle='#c9cec7';ctx.beginPath();ctx.moveTo(x-7,y-61+step);ctx.lineTo(x+3,y-82+step);ctx.lineTo(x+11,y-61+step);ctx.closePath();ctx.fill();
- ctx.beginPath();ctx.moveTo(x+101,y-61-step);ctx.lineTo(x+111,y-82-step);ctx.lineTo(x+119,y-61-step);ctx.closePath();ctx.fill();
+// Upper-arm knives disappear from the palm after their projectile is released.
+if(!e.uberKnifeLeftThrown){
+ ctx.fillStyle='#282d2d';ctx.fillRect(x-4,y-91+arm*.25,8,17);
+ ctx.fillStyle='#c9cec7';ctx.beginPath();ctx.moveTo(x-10,y-78+arm*.25);ctx.lineTo(x-23,y-63+arm*.25);ctx.lineTo(x-2,y-70+arm*.25);ctx.closePath();ctx.fill();
+}
+if(!e.uberKnifeRightThrown){
+ ctx.fillStyle='#282d2d';ctx.fillRect(x+107,y-91-arm*.25,8,17);
+ ctx.fillStyle='#c9cec7';ctx.beginPath();ctx.moveTo(x+113,y-78-arm*.25);ctx.lineTo(x+126,y-63-arm*.25);ctx.lineTo(x+105,y-70-arm*.25);ctx.closePath();ctx.fill();
+}
+ // Lower hands and their short blades remain attached to the forearms at rest.
+ // During the dedicated slash or smash animation, only the animated limbs/blades
+ // are drawn, preventing duplicate knives and frozen wrists under the moving pose.
+ if(!(e.uberLowerSlashTimer>0)&&!(e.uberBreakTimer>0)){
+  ctx.fillStyle='#bd9870';for(const [hx,hy] of [[3,-57+step],[109,-57-step]]){ctx.beginPath();ctx.arc(x+hx,y+hy,8,0,Math.PI*2);ctx.fill();}
+  ctx.fillStyle='#30363a';ctx.fillRect(x-1,y-62+step,8,12);ctx.fillRect(x+106,y-62-step,8,12);
+  ctx.fillStyle='#c9cec7';ctx.beginPath();ctx.moveTo(x-7,y-61+step);ctx.lineTo(x+3,y-82+step);ctx.lineTo(x+11,y-61+step);ctx.closePath();ctx.fill();
+  ctx.beginPath();ctx.moveTo(x+101,y-61-step);ctx.lineTo(x+111,y-82-step);ctx.lineTo(x+119,y-61-step);ctx.closePath();ctx.fill();
+ }
+ // The lower pair of knives gets its own wind-up, crossing sweep and recovery.
+ if((e.uberLowerSlashTimer||0)>0){
+  const duration=Math.max(.55,e.uberLowerSlashDuration||.82);
+  const progress=Math.max(0,Math.min(1,1-e.uberLowerSlashTimer/duration));
+  const face=(e.lookDir||1)<0?-1:1;
+  const ease=t=>t*t*(3-2*t);
+  const pull=ease(Math.max(0,Math.min(1,progress/.34)));
+  const slice=ease(Math.max(0,Math.min(1,(progress-.25)/.42)));
+  const settle=ease(Math.max(0,Math.min(1,(progress-.68)/.32)));
+  const pose=(base,back,front)=>base+(back-base)*pull+(front-back)*slice+(base-front)*settle;
+  const leftX=pose(3,-10,3+face*38),leftY=pose(-57,-91,-48);
+  const rightX=pose(109,120,109+face*30),rightY=pose(-57,-91,-66);
+  ctx.save();ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='#947047';ctx.lineWidth=14;
+  ctx.beginPath();ctx.moveTo(x+22,y-91);ctx.lineTo(x+14,y-77-pull*9);ctx.lineTo(x+leftX,y+leftY);
+  ctx.moveTo(x+89,y-91);ctx.lineTo(x+99,y-77-pull*9);ctx.lineTo(x+rightX,y+rightY);ctx.stroke();
+  ctx.fillStyle='#c29b70';for(const [hx,hy] of [[leftX,leftY],[rightX,rightY]]){ctx.beginPath();ctx.arc(x+hx,y+hy,8,0,Math.PI*2);ctx.fill();}
+  const lowerBlade=(hx,hy,side)=>{ctx.save();ctx.translate(x+hx,y+hy);ctx.rotate(face*.28+side*.25+(1-settle)*face*.14);ctx.fillStyle='#313b3d';ctx.fillRect(-3,-5,7,12);ctx.fillStyle='#dce5df';ctx.beginPath();ctx.moveTo(0,5);ctx.lineTo(face*13+side*3,30+slice*9);ctx.lineTo(face*3,10);ctx.closePath();ctx.fill();ctx.strokeStyle='#fff1c9';ctx.lineWidth=1.2;ctx.stroke();ctx.restore();};
+  lowerBlade(leftX,leftY,-1);lowerBlade(rightX,rightY,1);
+  if(progress>.28&&progress<.74){ctx.strokeStyle='#dceef0';ctx.globalAlpha=.48;ctx.lineWidth=2.8;ctx.beginPath();ctx.moveTo(x+leftX,y+leftY+6);ctx.quadraticCurveTo(x+48+face*37,y-89,x+rightX,y+rightY+7);ctx.stroke();}
+  ctx.restore();
+ }
+ // A four-arm smash: the lower pair rises above the shoulders and hammers down.
+ if((e.uberBreakTimer||0)>0){
+  const duration=Math.max(.6,e.uberBreakDuration||1.02);
+  const progress=Math.max(0,Math.min(1,1-e.uberBreakTimer/duration));
+  const raise=Math.max(0,Math.min(1,progress/.48));
+  const slam=Math.max(0,Math.min(1,(progress-.48)/.2));
+  const settle=Math.max(0,Math.min(1,(progress-.7)/.3));
+  const lift=raise*(1-slam)*76,drop=slam*48;
+  ctx.save();ctx.lineCap='round';ctx.strokeStyle='#9a714f';ctx.lineWidth=17;
+  ctx.beginPath();ctx.moveTo(x+24,y-92);ctx.lineTo(x+20,y-130-lift+drop);ctx.lineTo(x+9,y-65+drop*(1-settle));
+  ctx.moveTo(x+87,y-92);ctx.lineTo(x+92,y-130-lift+drop);ctx.lineTo(x+103,y-65+drop*(1-settle));ctx.stroke();
+  ctx.fillStyle='#c3a17e';ctx.beginPath();ctx.arc(x+9,y-65+drop*(1-settle),10,0,Math.PI*2);ctx.arc(x+103,y-65+drop*(1-settle),10,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='#e3ddd0';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(x+7,y-65+drop*(1-settle));ctx.lineTo(x-1,y-42+drop*(1-settle));ctx.moveTo(x+105,y-65+drop*(1-settle));ctx.lineTo(x+113,y-42+drop*(1-settle));ctx.stroke();
+  if(progress>.48&&progress<.78){ctx.globalAlpha=.48;ctx.strokeStyle='#e3d1ac';ctx.lineWidth=3;ctx.beginPath();ctx.arc(x+56,y-45,24+(progress-.48)*70,Math.PI*1.08,Math.PI*1.92);ctx.stroke();}
+  ctx.restore();
+ }
  // Chest-integrated rotary gun with six barrels.
  ctx.fillStyle='#182326';ctx.beginPath();ctx.arc(x+56,y-97,23,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#a7b5ad';ctx.lineWidth=3;ctx.stroke();ctx.fillStyle='#176b68';ctx.beginPath();ctx.arc(x+56,y-97,17,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#79d2c1';ctx.lineWidth=2;ctx.stroke();
  for(let i=0;i<6;i++){const a=i*Math.PI/3+gameClock*2.2;ctx.fillStyle='#0d1719';ctx.beginPath();ctx.arc(x+56+Math.cos(a)*10,y-97+Math.sin(a)*10,4,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#c0c9bd';ctx.lineWidth=1;ctx.stroke();}

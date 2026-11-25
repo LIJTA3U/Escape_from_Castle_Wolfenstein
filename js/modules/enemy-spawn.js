@@ -10,7 +10,7 @@ export function createEnemySpawnSystem({
 
   function chooseEnemyType() {
     const d = game.distance;
-    if (d > 900 && random() < 0.018) return 10;
+    if (d > 900 && random() < 0.028) return 10;
     if (d > 520 && random() < Math.min(0.075, 0.035 + d / 52000)) return 12;
     if (d > 900 && random() < 0.018) return 11;
     if (d > 1500 && random() < Math.min(0.16, 0.035 + d / 26000)) return 9;
@@ -54,6 +54,12 @@ export function createEnemySpawnSystem({
       && Math.abs((enemy.x + enemy.w * .5) - (candidate + centerOffset)) < minGap);
 
     let x = meta.x ?? (width + offset);
+    // World encounters must enter from beyond the camera edge with their full
+    // collision body. This prevents low-offset spawns appearing in the active
+    // firefight when the player is near the right side of a wide viewport.
+    if (!buildingId && meta.x == null && !meta.ignoreCap) {
+      x = Math.max(x, width + Math.max(150, dimensions.w + 72));
+    }
     if (insideDoor(x)) {
       const candidates = [room.x + 125, room.x + 205, room.x + 390,
         room.x + 490, room.x + room.w - 125];
@@ -129,12 +135,19 @@ export function createEnemySpawnSystem({
       buildingId, leapCooldown: rand(0.7, 1.8), leaping: false, leapTime: 0,
       teslaCooldown: rand(0.65, 1.5), charging: false, chargeTimer: 0,
       diving: false, diveTime: 0, diveCooldown: rand(0.7, 1.3), diveHit: false,
-      flightPhase: rand(0, 6), dogState: dog ? 'patrol' : 'approach', dogWindup: 0, dogLeap: 0,
+      flightPhase: rand(0, 6), geistBlinkCooldown: geist ? 6.5 : 0,
+      geistBlinkState: null, geistBlinkTimer: 0, geistBlinkExitSide: 0,
+      dogState: dog ? 'patrol' : 'approach', dogWindup: 0, dogLeap: 0,
       dogAlerted: false, dogSearchTimer: 0, dogRestTimer: 0, dogPatrolDirection: -1,
       dogLatch: 0, dogBite: 0, uberRage: false, uberKnifeCooldown: 0,
       uberMeleeTimer: 0, uberMeleeDuration: 0.76, uberMeleeCooldown: 0,
       uberMeleeHit: false, uberBurstCount: 0, uberApproach: false,
       uberOverheadTimer: 0, uberOverheadHit: false, uberDeathDrops: false,
+      uberKnifeThrowTimer: 0, uberKnifeThrowCooldown: uber ? rand(1.5, 3.2) : 0,
+      uberKnifeLeftThrown: false, uberKnifeRightThrown: false, uberKnifeRestoreTimer: 0,
+      uberLowerSlashTimer: 0, uberLowerSlashCooldown: uber ? rand(.8, 1.8) : 0, uberLowerSlashHit: false,
+      uberBreakTimer: 0, uberBreakCooldown: uber ? rand(1.2, 2.2) : 0, uberBreakHit: false, uberBreakTarget: null,
+      ...(type === 3 ? { grenadierGrenadeTimer: 0, grenadierGrenadeCooldown: rand(2.5, 4.5), grenadierGrenadeCover: null } : {}),
       ...(sniffer ? { snifferState: 'sniff', sniffPhase: rand(0, 6), sniffFacing: -1, sniffWindup: 0, sniffCooldown: rand(.45, .95), sniffRecover: 0, sniffVariant: null, dynamiteVariant: random() < .14, dynamiteFusing: false, dynamiteFuse: 0 } : {}),
       ...(type === 4 ? { meleeVariant: null, meleeWindup: 0, meleeCooldown: rand(.3, .9), meleeAnim: 0, meleeRecover: 0, meleeImpact: 0 } : {}),
       ...(dog ? { facing: -1 } : {}),
