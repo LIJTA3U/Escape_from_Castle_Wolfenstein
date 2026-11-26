@@ -29,14 +29,16 @@ export function createEnvironmentSpawnSystem({
 
   function spawnCover(offset = rand(20, 130)) {
     const roll = random(), bunker = roll < 0.14, bush = !bunker && roll < 0.48;
+    const armouredEmplacement = !bunker && !bush && roll >= 0.78 && roll < 0.92;
     const armouredWreck = roll >= 0.92;
-    const high = !bunker && !bush && random() < 0.38;
-    const w = armouredWreck ? 164 : bunker ? 136 : bush ? 92 : high ? 82 : 70;
+    const high = !bunker && !bush && !armouredEmplacement && !armouredWreck && random() < 0.38;
+    const w = armouredWreck ? 164 : armouredEmplacement ? 126 : bunker ? 136 : bush ? 92 : high ? 82 : 70;
     const x = width + offset;
     if (game.buildings.some(b => x < b.x + b.w && x + w > b.x) || !spawnAreaClear(x, w, 8)) return false;
-    game.covers.push({ x, y: ground, w, h: armouredWreck ? 86 : bunker ? 68 : bush ? 68 : high ? 118 : 48,
-      high: high || bunker || armouredWreck, blocksActors: true, blocksProjectiles: true, blocksSight: true,
-      kind: armouredWreck ? 'перевёрнутый бронетранспортёр' : bunker ? 'полевая огневая ниша' : bush ? 'кусты' : high ? 'бетонный блок' : 'низкий ящик', bunker, bush, armouredWreck });
+    game.covers.push({ x, y: ground, w, h: armouredWreck ? 86 : armouredEmplacement ? 84 : bunker ? 68 : bush ? 68 : high ? 118 : 48,
+      high: high || bunker || armouredEmplacement || armouredWreck, blocksActors: true, blocksProjectiles: true, blocksSight: true,
+      kind: armouredWreck ? 'перевёрнутый бронетранспортёр' : armouredEmplacement ? 'бронированная огневая позиция' : bunker ? 'полевая огневая ниша' : bush ? 'кусты' : high ? 'бетонный блок' : 'низкий ящик', bunker, bush, armouredWreck, armouredEmplacement,
+      type: armouredEmplacement ? 'field_emplacement' : undefined });
     return true;
   }
 
@@ -48,7 +50,9 @@ export function createEnvironmentSpawnSystem({
       if (d > 1180 && roll < 0.028) type = 'clockwork_lift';
       else if (d > 820 && roll < 0.035) type = 'fortress_lift';
       else if (d > 650 && roll < 0.045) type = 'gothic_step';
-      else if (d > 520 && roll < 0.055) type = 'vertical_platform';
+      // +1.5 percentage points for vertical lifts (the higher-tier branches
+      // above still reserve their own probability bands at later distances).
+      else if (d > 520 && roll < 0.07) type = 'vertical_platform';
       else if (d > 430 && roll < 0.15) type = 'bonus_platform';
       else {
         const pool = d < 250
@@ -67,7 +71,7 @@ export function createEnvironmentSpawnSystem({
     const phase = rand(0, Math.PI * 2);
     // A subset of vertical-platform encounters spawns as an ascending staircase.
     // Each tread is a separate collision surface with its own attached cache.
-    if (type === 'vertical_platform' && random() < 0.4) {
+    if (type === 'vertical_platform' && random() < 0.42) {
       const count = random() < 0.5 ? 3 : 4;
       const stepX = 112, rise = 48;
       const groupWidth = w + (count - 1) * stepX;

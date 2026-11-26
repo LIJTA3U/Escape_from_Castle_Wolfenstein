@@ -61,6 +61,23 @@ export function createAudioRuntime({
     sweepTone(380, 74, .12, 'triangle', .038);
     tone(58, .15, 'square', .026);
   }
+
+  function sfxDogBark() {
+    sweepTone(510, 175, .105, 'sawtooth', .038);
+    sweepTone(390, 120, .085, 'square', .026, .055);
+    tone(92, .055, 'triangle', .016, .018);
+  }
+  function sfxDogGrowl() {
+    sweepTone(145, 62, .28, 'sawtooth', .046);
+    sweepTone(205, 78, .22, 'triangle', .026, .035);
+    sweepTone(360, 115, .13, 'sawtooth', .014, .12);
+  }
+  function sfxDogBite() {
+    sweepTone(240, 68, .075, 'square', .04);
+    tone(56, .09, 'sawtooth', .036, .018);
+    tone(780, .018, 'triangle', .012, .04);
+  }
+
   function sfxExplosion() {
     sweepTone(92, 28, .46, 'sawtooth', .075);
     sweepTone(420, 58, .32, 'triangle', .035, .018);
@@ -71,6 +88,9 @@ export function createAudioRuntime({
     ensureAudio: () => audioSystem.ensure(), tone, sweepTone,
     sfxRailCannon, sfxShot, sfxTesla, sfxGeist, sfxGold, sfxDoor,
     sfxHeadshot, sfxLauncher, sfxPanzerLoad, sfxRocketFlight,
-    sfxRocketImpact, sfxExplosion
+    sfxRocketImpact, sfxExplosion, sfxDogBark, sfxDogGrowl, sfxDogBite,
+    sfxReloadStart: index => weaponAudio.reloadStart(index),
+    sfxMagazineSwap: index => weaponAudio.magazineSwap(index),
+    sfxEmptyClick: index => weaponAudio.emptyClick(index)
   });
 }

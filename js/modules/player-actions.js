@@ -43,6 +43,8 @@ export function createPlayerActions({
   sfxRocketFlight = () => {},
   sfxRailCannon = () => {},
   sfxShot = () => {},
+  sfxReloadStart = () => {},
+  sfxEmptyClick = () => {},
   sfxTesla = () => {},
   sfxGeist = () => {},
   tone = () => {},
@@ -194,6 +196,10 @@ export function createPlayerActions({
       (weaponIndex === 4 && actor.panzerLoadTimer > 0)) return;
     const weapon = weapons[weaponIndex];
     if (weapon.ammo <= 0) {
+      if ((actor.emptyClickCooldown || 0) <= 0) {
+        sfxEmptyClick(weaponIndex);
+        actor.emptyClickCooldown = .22;
+      }
       if (weaponIndex !== 4 && weaponIndex !== 5) reload();
       else melee();
       return;
@@ -373,6 +379,10 @@ export function createPlayerActions({
     if (game.state !== 'playing' || actor.reloadTimer > 0) return;
     const weapon = weapons[game.weaponIndex];
     if (weapon.ammo >= weapon.mag || weapon.reloads <= 0 || game.weaponIndex === 4 || game.weaponIndex === 5) {
+      if ((actor.emptyClickCooldown || 0) <= 0) {
+        sfxEmptyClick(game.weaponIndex);
+        actor.emptyClickCooldown = .22;
+      }
       setNotice('НЕТ ПАТРОНОВ — НАЖМИ X, ЧТОБЫ ВЫБРОСИТЬ ОРУЖИЕ');
       return;
     }
@@ -380,7 +390,8 @@ export function createPlayerActions({
     actor.reloadAnim = 0.82;
     actor.reloadTarget = game.weaponIndex;
     actor.reloadTimer = 0.82;
-    tone(340, 0.14, 'triangle', 0.04);
+    sfxReloadStart(game.weaponIndex);
+    tone(340, 0.14, 'triangle', 0.025);
     setNotice('ПЕРЕЗАРЯДКА…');
   }
 

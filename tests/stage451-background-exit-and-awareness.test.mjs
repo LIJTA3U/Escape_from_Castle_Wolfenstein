@@ -43,17 +43,18 @@ test('reverse movement remains stopped while the player presses into AUSGANG and
   assert.equal(game.worldSpeed, -14.4, 'reverse sprint is again available after releasing the wall');
 });
 
-test('enemy awareness badge is drawn beside the torso and flips side near the viewport edge', async () => {
+test('enemy awareness badge is drawn beside the head and flips side near the viewport edge', async () => {
   const source = await readFile(new URL('../js/modules/enemy-renderer.js', import.meta.url), 'utf8');
   assert.match(source, /const rightX=e\.x\+e\.w\+12;/);
   assert.match(source, /const x=rightX\+9<=W\?rightX:e\.x-12;/);
-  assert.match(source, /const y=e\.y-e\.h\*\.54;/);
+  assert.match(source, /const y=e\.y-e\.h\+21;/);
   assert.doesNotMatch(source, /const x=e\.x\+e\.w\*\.5,y=e\.y-e\.h-17/);
 });
 
-test('the prior 4.4.0 distant castle background is restored', async () => {
+test('the distant castle foundation aligns to the playable ground baseline', async () => {
   const source = await readFile(new URL('../js/modules/world-renderer-systems.js', import.meta.url), 'utf8');
-  assert.match(source, /drawCastle\(i\*1320\+160,431,\.9\)/);
+  assert.match(source, /drawCastle\(i\*1320\+160,GROUND,1\.08\)/);
+  assert.match(source, /castle foundation shares the playable ground baseline/);
   assert.doesNotMatch(source, /Deep footing overlaps the ridge top/);
 });
 

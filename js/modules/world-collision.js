@@ -12,7 +12,7 @@ function overlapsBounds(a, b) {
 
 function getObstacleBounds(obstacle, ground) {
   if (obstacle.type === 'overhang') return { left: obstacle.x, right: obstacle.x + obstacle.w, top: ground - 148, bottom: ground - 94 };
-  if (obstacle.type === 'exterior_window') return { left: obstacle.x, right: obstacle.x + obstacle.w, top: obstacle.y, bottom: obstacle.y + obstacle.h };
+  if (obstacle.type === 'exterior_window' || obstacle.type === 'radio_control_center') return { left: obstacle.x, right: obstacle.x + obstacle.w, top: obstacle.y, bottom: obstacle.y + obstacle.h };
   return { left: obstacle.x, right: obstacle.x + obstacle.w, top: ground - obstacle.h, bottom: ground };
 }
 

@@ -11,7 +11,7 @@ import { createEnemyRewardSystem } from '../js/modules/enemy-rewards.js';
 import { enemyTypes } from '../js/modules/game-config.js';
 import { createWorldCollisionSystem } from '../js/modules/world-collision.js';
 import { isMeleeTargetReachable } from '../js/modules/melee-targeting.js';
-import { createEnemyRenderer } from '../js/modules/enemy-renderer.js';
+import { createEnemyRenderer, HUNTER_VISUAL_PALETTE } from '../js/modules/enemy-renderer.js';
 import { createEnvironmentRenderer } from '../js/modules/environment-renderer.js';
 import { createWeaponRenderer } from '../js/modules/weapon-renderer.js';
 import { createPickupSystem } from '../js/modules/pickup-system.js';
@@ -88,6 +88,45 @@ test('Tesla Laboratory is a new single-storey archetype with the same three-guar
   assert.ok(spawned.some(enemy => enemy.type === 3 || enemy.type === 4), 'one mutant is guaranteed');
   assert.ok(spawned.every(enemy => enemy.garrison && enemy.floorY === 590 && enemy.buildingId === result.id));
   assert.ok(result.decor.includes('cable_tray') && result.decor.includes('radar_console'));
+});
+
+test('Hunter exposed skin uses the same base colour for the head, torso and arms', () => {
+  assert.equal(HUNTER_VISUAL_PALETTE.skin, '#bfa99d');
+  const game = emptyGame();
+  const { ctx, calls } = canvasSpy();
+  const renderer = createEnemyRenderer({ ctx, game, enemyTypes, rand: () => 0 });
+  renderer.drawMutant({ type: 4, x: 100, y: 590, w: 78, h: 150, floorY: 590,
+    dead: false, stun: 0, aim: 0, attackPhase: 0, runPhase: 0, walkBlend: 0 });
+  assert.ok(calls.some(call => call[0] === 'set' && call[1] === 'fillStyle' && call[2] === HUNTER_VISUAL_PALETTE.skin),
+    'the exposed torso and face base use the shared palette skin value');
+  assert.ok(calls.some(call => call[0] === 'set' && call[1] === 'strokeStyle' && call[2] === HUNTER_VISUAL_PALETTE.skin),
+    'the exposed arms use that same base skin colour');
+});
+
+test('vertical lift spawn chance is 7 percent above 520 units and staircase share is 42 percent', () => {
+  const makeSpawner = (distance, roll) => {
+    const game = emptyGame();
+    game.distance = distance;
+    const spawner = createEnvironmentSpawnSystem({ game, width: 640, ground: 590,
+      random: () => roll, rand: a => a, getObstacleDimensions, createVerticalCover,
+      spawnEnemy() {}, chooseEnemyType: () => 0 });
+    return { game, spawner };
+  };
+
+  const increasedLiftBand = makeSpawner(600, .06);
+  assert.equal(increasedLiftBand.spawner.spawnObstacle(90), true);
+  assert.ok(increasedLiftBand.game.obstacles.some(obstacle => obstacle.type === 'vertical_platform'),
+    'a 6% roll now enters the expanded vertical-platform band');
+
+  const stairAtNewThreshold = makeSpawner(900, .41);
+  assert.equal(stairAtNewThreshold.spawner.spawnObstacle(90, 'vertical_platform'), true);
+  assert.ok(stairAtNewThreshold.game.obstacles.some(obstacle => obstacle.staircase),
+    'a 41% roll selects a staircase under the new 42% threshold');
+
+  const platformAtOutsideThreshold = makeSpawner(900, .43);
+  assert.equal(platformAtOutsideThreshold.spawner.spawnObstacle(90, 'vertical_platform'), true);
+  assert.equal(platformAtOutsideThreshold.game.obstacles.some(obstacle => obstacle.staircase), false,
+    'a 43% roll remains a single moving lift');
 });
 
 test('vertical platform encounter can create a stable three-step staircase with an attached secret cache', () => {

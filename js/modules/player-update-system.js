@@ -87,8 +87,16 @@ export function createPlayerUpdateSystem({
     game.worldSpeed += (target - game.worldSpeed) * Math.min(1, dt * accel);
     if (Math.abs(game.worldSpeed) < .08 && !kRun && !kBack) game.worldSpeed = 0;
     player.crouch = kCrouch;
-    if (Math.abs(game.worldSpeed) > .55) player.facing = Math.sign(game.worldSpeed);
-    if (Math.abs(game.worldSpeed) > .5 && !player.crouch) player.walk += dt * Math.abs(game.worldSpeed) * .9;
+    // Backward movement is a retreat: keep the character looking forward and
+    // reverse the gait cycle instead of turning the sprite into a forward runner.
+    player.backpedal = kBack && !kRun && Math.abs(game.worldSpeed) > .5 && !player.crouch;
+    // Retreat keeps the player facing the threat; the renderer uses a distinct
+    // reverse-running pose instead of merely playing the forward gait backwards.
+    if (kBack && !kRun) player.facing = 1;
+    else if (Math.abs(game.worldSpeed) > .55) player.facing = Math.sign(game.worldSpeed);
+    if (Math.abs(game.worldSpeed) > .5 && !player.crouch) {
+      player.walk += dt * Math.abs(game.worldSpeed) * .9 * (player.backpedal ? -1 : 1);
+    }
 
     if (input.climb && !player.climbLatch) {
       tryClimb();
@@ -130,10 +138,13 @@ export function createPlayerUpdateSystem({
     if (typeof fire !== 'function') throw new TypeError('fire must be a function');
     const player = game.player;
 
+    player.emptyClickCooldown = Math.max(0, (player.emptyClickCooldown || 0) - dt);
+
     if (player.panzerLoadTimer > 0) {
       player.panzerLoadTimer = Math.max(0, player.panzerLoadTimer - dt);
       if (player.panzerLoadTimer === 0 && game.weaponIndex === 4) {
         game.notice = 'PANZERFAUST ГОТОВ · ' + formatRocketAmmo(game.weapons[4].ammo);
+        onReloadComplete(4); // Distinct breech/round seating cue for the launcher.
       }
     }
 
@@ -144,7 +155,7 @@ export function createPlayerUpdateSystem({
         const weapon = game.weapons[game.weaponIndex];
         weapon.ammo = Math.min(weapon.mag, Number.isFinite(weapon.maxAmmo) ? Math.max(0, weapon.maxAmmo) : weapon.mag);
         game.notice = 'МАГАЗИН ГОТОВ';
-        onReloadComplete();
+        onReloadComplete(game.weaponIndex);
       }
     }
 

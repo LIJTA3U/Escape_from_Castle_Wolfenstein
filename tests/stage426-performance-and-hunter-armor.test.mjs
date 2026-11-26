@@ -130,7 +130,8 @@ test('Hunter renderer exposes scarred arms and torso while retaining limited leg
     assert.ok(fills.includes(detail), `Hunter renders required clothing/armour layer ${detail}`);
   }
   assert.ok(calls.some(call => call[0] === 'strokeRect'), 'the chest plate, knee guards and boot fittings have visible hard edges');
-  assert.ok(fills.includes('#a77f72') && calls.some(call => call[0] === 'set' && call[1] === 'strokeStyle' && call[2] === '#bd9483'), 'bare torso and arms use visible scarred skin tones');
+  assert.ok(fills.includes(HUNTER_VISUAL_PALETTE.skin) && calls.some(call => call[0] === 'set' && call[1] === 'strokeStyle' && call[2] === HUNTER_VISUAL_PALETTE.skin), 'bare torso and arms share the head base skin tone');
+  assert.ok(calls.some(call => call[0] === 'set' && call[1] === 'strokeStyle' && call[2] === HUNTER_VISUAL_PALETTE.skinHighlight), 'arms retain a distinct highlight for volume');
   assert.ok(!calls.some(call => call[0] === 'set' && call[1] === 'strokeStyle' && call[2] === HUNTER_VISUAL_PALETTE.underSuit),
     'no closed uniform sleeves cover the upper arms');
   assert.ok(!fills.includes('#88736b'), 'the old exposed-flesh lower-body patch is no longer drawn');

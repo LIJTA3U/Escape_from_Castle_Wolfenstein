@@ -137,11 +137,15 @@ export function resolveActorCoverCollision(actor, covers, {
     if (!bounds || actor.x >= bounds.right || actor.x + width <= bounds.x) continue;
     // A grounded side-step may pass only the explicitly selected barrier while
     // crossing the foreground lane. Vertical position stays on the floor plane.
-    const passingInForegroundLane = actor.flankPlan?.active
-      && actor.flankPlan.phase === 'cross'
-      && actor.flankPlan.passThroughCover === cover
+    const plan = actor.flankPlan;
+    const passingInForegroundLane = plan?.active
+      && (plan.phase === 'cross' || plan.phase === 'return')
+      && plan.passThroughCover === cover
       && (actor.flankDepthOffset || 0) > 0;
-    if (passingInForegroundLane) continue;
+    const escapingSelectedCover = plan?.active && plan.phase === 'approach'
+      && plan.passThroughCover === cover
+      && (plan.fromRight ? plan.sourceCenter > actor.x + width * .5 : plan.sourceCenter < actor.x + width * .5);
+    if (passingInForegroundLane || escapingSelectedCover) continue;
     const center = actor.x + width * 0.5;
     let side = center < bounds.x + bounds.w * 0.5 ? -1 : 1;
     if (Math.abs(center - (bounds.x + bounds.w * 0.5)) < 0.001 && Number.isFinite(playerCenterX)) {

@@ -96,7 +96,17 @@ function drawCover(c){const y=GROUND-c.h;ctx.save();
   ctx.fillStyle='#171f20';for(let wheel=0;wheel<5;wheel++){ctx.beginPath();ctx.arc(c.x+23+wheel*29,GROUND-13,9,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#899184';ctx.lineWidth=2;ctx.stroke();}
   ctx.fillStyle='#a05b37';ctx.fillRect(c.x+73,y+17,15,5);
  }else if(c.bunker){ctx.fillStyle='#59625b';ctx.fillRect(c.x,y+13,c.w,c.h-13);ctx.fillStyle='#737e72';ctx.beginPath();ctx.moveTo(c.x-8,y+17);ctx.lineTo(c.x+8,y+5);ctx.lineTo(c.x+c.w-8,y+5);ctx.lineTo(c.x+c.w+8,y+17);ctx.closePath();ctx.fill();ctx.fillStyle='#171f20';ctx.fillRect(c.x+12,y+25,c.w-24,24);ctx.fillStyle='#a1a18c';ctx.fillRect(c.x+4,y+13,c.w-8,4);ctx.fillStyle='#3d4742';ctx.fillRect(c.x+15,GROUND-9,c.w-30,9);ctx.fillStyle='#202a27';ctx.fillRect(c.x+12,y+22,c.w-24,3);ctx.fillRect(c.x+12,y+48,c.w-24,3);}
- else if(c.bush){
+ else if(c.armouredEmplacement){
+  // New player cover: a compact, sloped steel firing position with a protected slit.
+  ctx.fillStyle='#192327';ctx.beginPath();ctx.moveTo(c.x+3,GROUND-5);ctx.lineTo(c.x+10,y+34);ctx.lineTo(c.x+31,y+7);ctx.lineTo(c.x+c.w-30,y+7);ctx.lineTo(c.x+c.w-9,y+34);ctx.lineTo(c.x+c.w-3,GROUND-5);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#465650';ctx.beginPath();ctx.moveTo(c.x+10,GROUND-8);ctx.lineTo(c.x+18,y+34);ctx.lineTo(c.x+36,y+14);ctx.lineTo(c.x+c.w-35,y+14);ctx.lineTo(c.x+c.w-17,y+34);ctx.lineTo(c.x+c.w-10,GROUND-8);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#182328';ctx.fillRect(c.x+28,y+28,c.w-56,17);ctx.fillStyle='#11191d';ctx.fillRect(c.x+33,y+32,c.w-66,8);
+  ctx.fillStyle='#9aa79d';ctx.fillRect(c.x+18,y+14,c.w-36,4);ctx.fillStyle='#2d393b';ctx.fillRect(c.x+13,y+47,c.w-26,7);
+  ctx.strokeStyle='#b0a47d';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(c.x+18,y+18);ctx.lineTo(c.x+25,y+42);ctx.moveTo(c.x+c.w-18,y+18);ctx.lineTo(c.x+c.w-25,y+42);ctx.stroke();
+  ctx.strokeStyle='#7d8b84';ctx.lineWidth=2;for(let rib=0;rib<4;rib++){const rx=c.x+35+rib*19;ctx.beginPath();ctx.moveTo(rx,y+16);ctx.lineTo(rx+5,y+29);ctx.stroke();}
+  ctx.fillStyle='#d1b878';for(const [rx,ry] of [[17,18],[c.w-17,18],[24,43],[c.w-24,43]]){ctx.beginPath();ctx.arc(c.x+rx,y+ry,2,0,Math.PI*2);ctx.fill();}
+  ctx.fillStyle='#252f30';ctx.fillRect(c.x+9,GROUND-12,c.w-18,8);ctx.fillStyle='#a59b7b';ctx.fillRect(c.x+17,GROUND-7,18,3);ctx.fillRect(c.x+c.w-35,GROUND-7,18,3);
+ }else if(c.bush){
   // A tall, irregular hedge of overlapping leaf masses; no box frame or rectangular backing.
   ctx.fillStyle='#1d2b25';ctx.beginPath();ctx.ellipse(c.x+c.w*.5,GROUND-17,c.w*.52,18,0,0,Math.PI*2);ctx.fill();
   const dark=[[-2,42,21],[18,29,24],[38,40,23],[58,25,25],[78,39,22],[96,31,18]];
@@ -107,10 +117,10 @@ function drawCover(c){const y=GROUND-c.h;ctx.save();
   ctx.strokeStyle='#87956a';ctx.lineWidth=1.5;ctx.globalAlpha=.7;for(let i=0;i<5;i++){ctx.beginPath();ctx.moveTo(c.x+12+i*17,GROUND-8);ctx.quadraticCurveTo(c.x+7+i*17,GROUND-25,c.x+15+i*17,GROUND-39);ctx.stroke();}ctx.globalAlpha=1;
  }
  else{ctx.fillStyle=c.high?'#58636a':'#75684f';ctx.fillRect(c.x,y,c.w,c.h);ctx.fillStyle=c.high?'#879197':'#a28d68';ctx.fillRect(c.x,y,c.w,7);ctx.fillStyle='#303a3e';for(let xx=c.x+12;xx<c.x+c.w-5;xx+=25)ctx.fillRect(xx,y+14,4,c.h-18);}
- if(!c.bush&&!c.bunker&&!c.armouredWreck&&!c.type){ctx.strokeStyle='#a9b0ab';ctx.globalAlpha=.16;ctx.beginPath();ctx.moveTo(c.x+4,y+1);ctx.lineTo(c.x+c.w-4,y+1);ctx.moveTo(c.x+4,GROUND-2);ctx.lineTo(c.x+c.w-4,GROUND-2);ctx.stroke();}ctx.restore();}
+ if(!c.bush&&!c.bunker&&!c.armouredWreck&&!c.armouredEmplacement&&!c.type){ctx.strokeStyle='#a9b0ab';ctx.globalAlpha=.16;ctx.beginPath();ctx.moveTo(c.x+4,y+1);ctx.lineTo(c.x+c.w-4,y+1);ctx.moveTo(c.x+4,GROUND-2);ctx.lineTo(c.x+c.w-4,GROUND-2);ctx.stroke();}ctx.restore();}
 
 function drawObstacle(o){
- const x=o.x,y=o.type==='exterior_window'?o.y:GROUND-o.h;ctx.save();
+ const x=o.x,y=(o.type==='exterior_window'||o.type==='radio_control_center')?o.y:GROUND-o.h;ctx.save();
  if(o.type==='exterior_window'){
   const hp=Math.max(0,Math.min(1,(o.hp??0)/(o.maxHp||2)));
   const frame=o.dead?'#465052':'#33454a';
@@ -128,6 +138,25 @@ function drawObstacle(o){
   ctx.fillStyle='#6e7974';ctx.fillRect(x-4,y+o.h-1,o.w+8,4);
   if(!o.dead&&hp<1){ctx.strokeStyle=`rgba(225,247,247,${.55+(1-hp)*.3})`;ctx.lineWidth=1.1;ctx.beginPath();ctx.moveTo(x+o.w*.55,y+o.h*.42);ctx.lineTo(x+o.w*.29,y+o.h*.22);ctx.lineTo(x+o.w*.19,y+o.h*.29);ctx.moveTo(x+o.w*.55,y+o.h*.42);ctx.lineTo(x+o.w*.8,y+o.h*.65);ctx.lineTo(x+o.w*.72,y+o.h*.78);ctx.stroke();}
   if(o.dead){ctx.strokeStyle='rgba(209,238,240,.72)';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x+4,y+5);ctx.lineTo(x+o.w*.4,y+o.h*.31);ctx.lineTo(x+o.w*.2,y+o.h*.58);ctx.moveTo(x+o.w*.78,y+o.h*.22);ctx.lineTo(x+o.w*.55,y+o.h*.56);ctx.lineTo(x+o.w*.88,y+o.h*.76);ctx.stroke();}
+ }else if(o.type==='radio_control_center'){
+  const health=Math.max(0,Math.min(1,(o.hp??0)/(o.maxHp||6)));
+  const pulse=.5+.5*Math.sin((o.phase||0)*3.1+(gameClock||0)*2.5);
+  // Armoured rooftop cabinet with a glass command console and a compact radio mast.
+  ctx.fillStyle='#10191d';ctx.fillRect(x+5,y+o.h-5,o.w-10,9);
+  ctx.fillStyle=o.dead?'#303a3b':'#35474b';ctx.beginPath();ctx.moveTo(x+7,y+o.h-5);ctx.lineTo(x+12,y+17);ctx.lineTo(x+25,y+5);ctx.lineTo(x+o.w-24,y+5);ctx.lineTo(x+o.w-10,y+17);ctx.lineTo(x+o.w-6,y+o.h-5);ctx.closePath();ctx.fill();
+  ctx.fillStyle=o.dead?'#46504e':'#788780';ctx.fillRect(x+16,y+12,o.w-32,5);ctx.fillRect(x+12,y+o.h-11,o.w-24,5);
+  ctx.fillStyle=o.dead?'#172124':'#101d23';ctx.fillRect(x+34,y+19,o.w-68,24);
+  ctx.fillStyle=o.dead?'#4b514c':`rgba(106,225,206,${.35+.48*pulse})`;ctx.shadowColor='#69d9d0';ctx.shadowBlur=o.dead?0:8;ctx.fillRect(x+40,y+23,o.w-80,6);ctx.shadowBlur=0;
+  ctx.fillStyle='#a5ad9e';ctx.fillRect(x+20,y+20,10,19);ctx.fillRect(x+o.w-30,y+20,10,19);
+  ctx.strokeStyle=o.dead?'#5c625b':'#b4c1b4';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+29,y+26);ctx.lineTo(x+39,y+30);ctx.moveTo(x+o.w-29,y+26);ctx.lineTo(x+o.w-39,y+30);ctx.stroke();
+  // Twin antenna loops and a coaxial cable are visibly tied to the command console.
+  ctx.strokeStyle=o.dead?'#424c4b':'#a6b1a3';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+o.w*.5,y+5);ctx.lineTo(x+o.w*.5,y-14);ctx.moveTo(x+o.w*.5-5,y+5);ctx.lineTo(x+o.w*.5-5,y-8);ctx.stroke();
+  ctx.beginPath();ctx.ellipse(x+o.w*.5,y-15,13,5,-.2,0,Math.PI*2);ctx.stroke();
+  ctx.strokeStyle='#c1a56d';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(x+o.w*.5+8,y+7);ctx.lineTo(x+o.w*.5+17,y+18);ctx.lineTo(x+o.w*.5+29,y+18);ctx.stroke();
+  for(const [lx,ly] of [[x+22,y+9],[x+o.w-22,y+9]]){ctx.fillStyle=o.dead?'#514c40':`rgba(255,185,91,${.42+.5*pulse})`;ctx.shadowColor='#ffb55b';ctx.shadowBlur=o.dead?0:7;ctx.beginPath();ctx.arc(lx,ly,3,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;}
+  ctx.fillStyle='#11191d';ctx.fillRect(x+13,y+o.h-8,o.w-26,4);ctx.fillStyle='#c19a55';ctx.fillRect(x+14,y+o.h-8,(o.w-28)*(1-health),4);
+  ctx.fillStyle='#c8c8a9';ctx.font='bold 7px Consolas';ctx.textAlign='center';ctx.fillText(o.dead?'RADIO OFFLINE':'RADIO COMMAND',x+o.w*.5,y+o.h-14);
+  if(o.dead){ctx.strokeStyle='rgba(236,174,103,.8)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+28,y+20);ctx.lineTo(x+57,y+41);ctx.lineTo(x+76,y+27);ctx.moveTo(x+o.w-25,y+16);ctx.lineTo(x+o.w-53,y+39);ctx.stroke();ctx.fillStyle='#d28a48';ctx.fillRect(x+o.w*.5-4,y+12,8,3);}
  }else if(o.type==='tesla_generator'){
   const pulse=.5+.5*Math.sin((o.phase||0)*3.3),health=Math.max(0,Math.min(1,(o.hp??0)/(o.maxHp||8)));
   ctx.fillStyle='#111b20';ctx.fillRect(x+5,GROUND-16,o.w-10,15);

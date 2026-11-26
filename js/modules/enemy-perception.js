@@ -40,6 +40,32 @@ export function reportEnemyUnderFire(enemy, player, { duration = 4.5, ground = 5
   return known;
 }
 
+
+/** Alert nearby allies when a squad member is hit or narrowly missed by fire. */
+export function reportNearbyEnemyFire(enemies, witness, player, {
+  radius = 420, duration = 4.2, ground = 590, floorTolerance = 72
+} = {}) {
+  if (!Array.isArray(enemies) || !witness || witness.dead || !player) return 0;
+  const wx = witness.x + (Number(witness.w) || 0) * 0.5;
+  const wy = witness.floorY ?? ground;
+  let alerted = 0;
+  for (const ally of enemies) {
+    if (!ally || ally === witness || ally.dead) continue;
+    const allyFloor = ally.floorY ?? ground;
+    if (Math.abs(allyFloor - wy) > floorTolerance) continue;
+    const ax = ally.x + (Number(ally.w) || 0) * 0.5;
+    if (Math.abs(ax - wx) > radius) continue;
+    if (Math.hypot(ax - wx, allyFloor - wy) > radius) continue;
+    if (reportEnemyUnderFire(ally, player, { duration, ground })) alerted++;
+  }
+  return alerted;
+}
+
+/** A bullet crossing close to an enemy is enough to trigger a search response. */
+export function reportEnemyNearMiss(enemy, player, { duration = 3.5, ground = 590 } = {}) {
+  return reportEnemyUnderFire(enemy, player, { duration, ground });
+}
+
 export function evaluateEnemyAwareness(enemy, {
   sameLevel, hidden, dx, range = 760, playerX, investigateDuration = 2.8, dt = null
 }) {

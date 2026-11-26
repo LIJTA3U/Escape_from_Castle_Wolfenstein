@@ -282,7 +282,9 @@ function drawBackground(){
  drawMountain([[0,414],[54,342],[111,375],[176,256],[232,347],[294,211],[352,328],[390,414]],'#778791',.045);
  drawMountain([[0,400],[95,240],[170,348],[275,190],[370,400]],'#61727f',.085);
  drawMountain([[0,420],[120,280],[210,360],[340,220],[390,420]],'#3a4b59',.14);
- ctx.save();ctx.translate(-worldOffset*.022,0);for(let i=-1;i<4;i++)drawCastle(i*1320+160,431,.9);ctx.restore();
+ // The castle foundation shares the playable ground baseline instead of
+ // stopping on the distant mountain ridge (which made the keep appear to float).
+ ctx.save();ctx.translate(-worldOffset*.022,0);for(let i=-1;i<4;i++)drawCastle(i*1320+160,GROUND,1.08);ctx.restore();
  drawCloudsAndFoliage();for(const e of enemies){if(e.aim>0&&e.x>-30&&e.x<W+30){const hidden=isHidden();ctx.save();ctx.globalAlpha=hidden?.035:.075;ctx.fillStyle='#f0ca73';ctx.beginPath();ctx.moveTo(e.x,e.y-e.h*.62);ctx.lineTo(PLAYER_X-20,player.y-130);ctx.lineTo(PLAYER_X-20,player.y+20);ctx.closePath();ctx.fill();ctx.restore();}}
 }
 

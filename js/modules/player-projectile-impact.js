@@ -10,7 +10,8 @@ export function createPlayerProjectileImpactSystem({
   addParticles,
   tone,
   damageTeslaGenerator = () => false,
-  damageExteriorWindow = () => false
+  damageExteriorWindow = () => false,
+  damageRadioControlCenter = () => false
 }) {
   if (!game || typeof detonatePanzerRocket !== 'function' ||
       typeof detonateBarrel !== 'function' || typeof addParticles !== 'function' ||
@@ -35,6 +36,9 @@ export function createPlayerProjectileImpactSystem({
       if (object?.type === 'tesla_generator' && !object.dead) {
         damageTeslaGenerator(object, projectile, { suppressEnemyBlast: true });
       }
+      if (object?.type === 'radio_control_center' && !object.dead) {
+        damageRadioControlCenter(object, projectile);
+      }
       if (object?.type === 'exterior_window' && !object.dead) {
         damageExteriorWindow(object, projectile, impact);
       }
@@ -45,6 +49,8 @@ export function createPlayerProjectileImpactSystem({
     projectile.life = 0;
     if (object?.type === 'tesla_generator' && !object.dead) {
       damageTeslaGenerator(object, projectile);
+    } else if (object?.type === 'radio_control_center' && !object.dead) {
+      damageRadioControlCenter(object, projectile);
     } else if (object?.type === 'exterior_window' && !object.dead) {
       damageExteriorWindow(object, projectile, impact);
     } else if (['searchlight','searchlight_arc'].includes(object?.type) && !object.dead) {

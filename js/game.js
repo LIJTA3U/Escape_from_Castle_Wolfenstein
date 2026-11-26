@@ -43,6 +43,7 @@ import { createExplosionSystem } from './modules/explosion-system.js';
 import { createPlayerDamageController } from './modules/player-damage-controller.js';
 import { createEnvironmentDestructionSystem, PANZER_BLAST_RADIUS } from './modules/environment-destruction.js';
 import { createTeslaGeneratorSystem } from './modules/tesla-generator-system.js';
+import { createRadioControlSystem } from './modules/radio-control-system.js';
 import { createExteriorWindowSystem } from './modules/exterior-window-system.js';
 import { createEnemyCombatController } from './modules/enemy-combat-controller.js';
 import { getPeekState, getPlayerCombatBox, isCoveredFromEnemy, isCoverFlankLocked, resolveActorCoverCollision, findPlayerCover, pointBlockedByCover, segmentBlockedByCover } from './modules/cover-system.js';
@@ -150,7 +151,8 @@ const gameState = createGameState({
 const audioRuntime = createAudioRuntime({ isEnabled: () => soundOn, visualRandomRange: visualRand });
 const { ensureAudio, tone, sweepTone, sfxRailCannon, sfxShot, sfxTesla, sfxGeist,
   sfxGold, sfxDoor, sfxHeadshot, sfxLauncher, sfxPanzerLoad, sfxRocketFlight,
-  sfxRocketImpact, sfxExplosion } = audioRuntime;
+  sfxRocketImpact, sfxExplosion, sfxDogBark, sfxDogGrowl, sfxDogBite,
+  sfxReloadStart, sfxMagazineSwap, sfxEmptyClick } = audioRuntime;
 
 function rectHit(a,b){return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y}
 function playerBox(){return getPlayerCombatBox(player,player.peekState||{active:false,offsetX:0})}
@@ -230,6 +232,8 @@ const teslaGeneratorSystem = createTeslaGeneratorSystem({
  addParticles, hurt, trackAchievement, tone
 });
 const damageTeslaGenerator = teslaGeneratorSystem.damageTeslaGenerator;
+const radioControlSystem = createRadioControlSystem({ game: gameState, addParticles, trackAchievement, tone });
+const damageRadioControlCenter = radioControlSystem.damageRadioControlCenter;
 
 const enemyProjectileSystem = createEnemyProjectileSystem({
  game: gameState, ground: GROUND, width: W, height: H, getPlayerBox: playerBox,
@@ -241,7 +245,8 @@ const enemyProjectileSystem = createEnemyProjectileSystem({
 });
 
 const playerProjectileImpactSystem = createPlayerProjectileImpactSystem({
- game: gameState, ground: GROUND, detonatePanzerRocket, detonateBarrel, addParticles, tone, damageTeslaGenerator, damageExteriorWindow
+ game: gameState, ground: GROUND, detonatePanzerRocket, detonateBarrel, addParticles, tone,
+ damageTeslaGenerator, damageExteriorWindow, damageRadioControlCenter
 });
 const resolvePlayerProjectileImpact = playerProjectileImpactSystem.resolveWorldImpact;
 const playerProjectileSystem = createPlayerProjectileSystem({
@@ -285,6 +290,7 @@ const enemyUpdateSystem = createEnemyUpdateSystem({
  game:gameState,enemyTypes,aiSystem:enemyAISystem,attackRuntime:enemyAttackRuntime,dogAISystem,dogPerceptionSystem,dogPackSystem,isWorldBlocked:(ax,ay,bx,by,floor,excludeObstacle,ignoredObjects,halfWidth,halfHeight)=>segmentBlockedByWorld(ax,ay,bx,by,floor,excludeObstacle,ignoredObjects,halfWidth,halfHeight),
  ground:GROUND,playerBox,hiddenBy:resolveEnemyHidden,
  hurt,addParticles,sfxGeist,tone,resolveActorCoverCollision,rectHit,
+ sfxDogBark,sfxDogGrowl,sfxDogBite,
  width: W, random, destroyObstacle
 });
 const playerUpdateSystem = createPlayerUpdateSystem({
@@ -294,7 +300,7 @@ const playerUpdateSystem = createPlayerUpdateSystem({
   tryClimb,
   advanceLadderTraversal: (actor, dt, speed, ground) => { const home=buildings.find(item=>item.id===actor.climbBuildingId); return advanceLadderTraversal(actor, dt, speed, ground, W, 16, home?.floorYs); },
   tone,
-  onReloadComplete: () => tone(470,.1,'triangle',.035)
+  onReloadComplete: weaponIndex => { sfxMagazineSwap(weaponIndex); tone(470,.1,'triangle',.025); }
 });
 const pickupSystem = createPickupSystem({
   game: gameState, rectHit, applyAmmoPickup, collectWeaponPickup,
@@ -417,7 +423,8 @@ const playerActions = createPlayerActions({
  getPlayerBox: playerBox, getBuildingFloorY,
  segmentBlockedByWorld,
  damageEnemy, damageTeslaGenerator, killEnemy,
- sfxLauncher, sfxPanzerLoad, sfxRocketFlight, sfxRailCannon, sfxShot, sfxTesla, sfxGeist,
+ sfxLauncher, sfxPanzerLoad, sfxRocketFlight, sfxRailCannon, sfxShot,
+ sfxReloadStart, sfxEmptyClick, sfxTesla, sfxGeist,
  tone: (...args) => tone(...args), sweepTone: (...args) => sweepTone(...args), addParticles,
  dogPerceptionSystem,
  onStart: () => startGame(),

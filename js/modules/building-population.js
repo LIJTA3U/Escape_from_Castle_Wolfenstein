@@ -25,6 +25,12 @@ export function createBuildingPopulationSystem({
     // Street-facing breakable glass is a world obstacle, independent of the
     // existing decorative windows rendered inside each room.
     game.obstacles.push(...createExteriorWindowObjects(building));
+    if (buildingType === 5) {
+      // Roof command cabin: an independent projectile target anchored to the bunker roof.
+      game.obstacles.push({ id: `radio-control-center-${id}`, type: 'radio_control_center',
+        x: x + building.w * 0.5 - 62, y: building.top - 54, w: 124, h: 54,
+        hp: 6, maxHp: 6, buildingId: id, floorY: ground, phase: rand(0, Math.PI * 2), dead: false });
+    }
     let spawned = 0;
 
     if (buildingType === 6) {

@@ -1,7 +1,7 @@
 import { getCoverBounds, findPlayerCover, isCoveredFromEnemy } from './cover-system.js';
 
 /** Infantry and Hunters use a grounded foreground sidestep to pass field cover. */
-export const FLANK_ELIGIBLE_TYPES = Object.freeze([0, 1, 2, 3, 4, 12]);
+export const FLANK_ELIGIBLE_TYPES = Object.freeze([0, 1, 2, 3, 4, 9, 12, 13]);
 /** Kept for old tools that import the former constant; the new manoeuvre never jumps. */
 export const FLANK_MAX_VAULT_HEIGHT = 0;
 const APPROACH_SPEED = 96;
@@ -145,6 +145,10 @@ export function createEnemyFlankPlanner({ ground = 590, isWorldBlocked = () => f
         : bounds.right + enemy.w * .5 + 5 + sideOffset;
       plan = enemy.flankPlan = { active: true, cover: barrier, barrierKind, bounds,
         fromRight, phase: 'approach', progress: 0, slot, sourceCenter, targetCenter,
+        // Remember the exact position before any approach movement. If a new
+        // obstacle closes the route midway through the manoeuvre, the actor can
+        // retreat instead of idling at the blocked waypoint.
+        originCenter: enemyCenter, returnDepthOffset: 0,
         unsafeTime: 0, lastBounds: bounds, passThroughCover: barrier };
     }
 
@@ -155,6 +159,7 @@ export function createEnemyFlankPlanner({ ground = 590, isWorldBlocked = () => f
       if (Math.abs(shift) > .001) {
         plan.sourceCenter += shift;
         plan.targetCenter += shift;
+        plan.originCenter += shift;
       }
       plan.lastBounds = currentBounds;
       plan.bounds = currentBounds;
@@ -188,9 +193,47 @@ export function createEnemyFlankPlanner({ ground = 590, isWorldBlocked = () => f
       clearPlan(enemy, 1.05);
       return true;
     };
+    const beginReturn = reason => {
+      plan.phase = 'return';
+      plan.returnReason = reason;
+      plan.returnDepthOffset = Math.max(0, Number(enemy.flankDepthOffset) || 0);
+      plan.progress = 0;
+      plan.unsafeTime = 0;
+      enemy.walkBlend = 0;
+      return true;
+    };
     if (plan.phase === 'yield') {
       plan.unsafeTime += dt;
       if (plan.unsafeTime > .5) { clearPlan(enemy, .7); return false; }
+      return true;
+    }
+    if (plan.phase === 'return') {
+      const delta = plan.originCenter - currentX;
+      if (Math.abs(delta) <= 1.5) {
+        enemy.x = plan.originCenter - enemy.w * .5;
+        enemy.y = floorY;
+        enemy.flankHoldCover = null;
+        clearPlan(enemy, .8);
+        return true;
+      }
+      const step = Math.sign(delta) * Math.min(Math.abs(delta), CROSS_SPEED * dt);
+      // The selected barrier is ignored only while retracing a foreground
+      // crossing. Other obstacles and the player's clearance box remain solid.
+      const ignoredBarrier = plan.returnDepthOffset > 0 ? plan.cover : null;
+      if (!segmentClear(enemy, currentX, currentX + step, floorY, playerRect,
+        ignoredBarrier, plan.returnDepthOffset > 0)) {
+        // No safe retreat corridor remains (for example, another wall appeared
+        // behind the actor). Drop the temporary plan at the last legal point so
+        // normal navigation can take over rather than pinning the enemy in AI.
+        clearPlan(enemy, .8);
+        return false;
+      }
+      enemy.x += step;
+      enemy.y = floorY;
+      enemy.flankDepthOffset = plan.returnDepthOffset;
+      enemy.facingPlayer = step < 0;
+      enemy.walkBlend = .56;
+      enemy.runPhase = (enemy.runPhase || 0) + dt * 6.4;
       return true;
     }
     if (plan.phase === 'approach') {
@@ -201,8 +244,13 @@ export function createEnemyFlankPlanner({ ground = 590, isWorldBlocked = () => f
         return true;
       }
       const step = Math.sign(delta) * Math.min(Math.abs(delta), APPROACH_SPEED * dt);
-      if (!segmentClear(enemy, currentX, currentX + step, floorY, playerRect)) {
-        plan.phase = 'yield'; plan.unsafeTime = 0; return true;
+      // An actor may already be touching/overlapping the selected barrier when
+      // the planner starts. During approach it only moves away from that barrier,
+      // so ignore that one collider until the body has cleared its near edge.
+      const movingAwayFromBarrier = plan.fromRight ? step > 0 : step < 0;
+      const approachIgnore = movingAwayFromBarrier ? plan.cover : null;
+      if (!segmentClear(enemy, currentX, currentX + step, floorY, playerRect, approachIgnore)) {
+        return beginReturn('approach-blocked');
       }
       enemy.x += step; enemy.y = floorY; enemy.facingPlayer = step < 0;
       enemy.walkBlend = Math.min(1, (enemy.walkBlend || 0) + dt * 3.2);
@@ -220,11 +268,11 @@ export function createEnemyFlankPlanner({ ground = 590, isWorldBlocked = () => f
       const delta = plan.targetCenter - currentX;
       const step = Math.sign(delta) * Math.min(Math.abs(delta), CROSS_SPEED * dt);
       if (!segmentClear(enemy, currentX, currentX + step, floorY, playerRect, plan.cover, true)) {
-        plan.phase = 'yield'; plan.unsafeTime = 0; enemy.flankDepthOffset = 0; return true;
+        return beginReturn('crossing-blocked');
       }
       enemy.x += step; enemy.y = floorY; enemy.facingPlayer = step < 0;
       enemy.walkBlend = .72; enemy.runPhase = (enemy.runPhase || 0) + dt * 7.1;
-      if (Math.abs(delta) <= step + .01) {
+      if (Math.abs(delta) <= Math.abs(step) + .01) {
         enemy.x = plan.targetCenter - enemy.w * .5;
         plan.phase = 'sidestep-in'; plan.progress = 0; enemy.walkBlend = 0;
       }

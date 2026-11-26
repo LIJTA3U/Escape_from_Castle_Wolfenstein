@@ -1,6 +1,13 @@
 import { createShieldRicochet, isShieldFrontProjectile, SHIELD_SOLDIER_TYPE } from './shield-soldier.js';
 import { getEnemyShieldHitbox, rectanglesIntersect } from './combat-hitboxes.js';
-import { reportEnemyUnderFire } from './enemy-perception.js';
+import { reportEnemyUnderFire, reportEnemyNearMiss, reportNearbyEnemyFire } from './enemy-perception.js';
+
+function pointSegmentDistance(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay;
+  const lengthSquared = dx * dx + dy * dy;
+  const t = lengthSquared > 0 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lengthSquared)) : 0;
+  return Math.hypot(px - (ax + dx * t), py - (ay + dy * t));
+}
 
 /**
  * Player projectile simulation, collision arbitration and enemy-hit resolution.
@@ -96,6 +103,25 @@ export function createPlayerProjectileSystem({
         break;
       }
 
+      if (!blockedByWorld && ['bullet', 'rail'].includes(projectile.kind)) {
+        const nearMissed = projectile.nearMissedEnemies || (projectile.nearMissedEnemies = new Set());
+        for (const enemy of enemies) {
+          if (!enemy || enemy.dead || nearMissed.has(enemy)) continue;
+          if (Math.abs((enemy.floorY ?? ground) - (projectile.floorY ?? ground)) > 76) continue;
+          const headX = enemy.x + enemy.w * .5;
+          const headY = enemy.y - enemy.h * .82;
+          const bodyY = enemy.y - enemy.h * .52;
+          const distance = Math.min(
+            pointSegmentDistance(headX, headY, previousX, previousY, projectile.x, projectile.y),
+            pointSegmentDistance(headX, bodyY, previousX, previousY, projectile.x, projectile.y)
+          );
+          if (distance > Math.max(30, enemy.w * .62)) continue;
+          nearMissed.add(enemy);
+          reportEnemyNearMiss(enemy, game.player, { duration: 3.5, ground });
+          reportNearbyEnemyFire(enemies, enemy, game.player, { radius: 300, duration: 3.2, ground });
+        }
+      }
+
       if (projectile.kind === 'rail') {
         const hittable = filterRailHitsBeforeImpact(railHits, projectile, blockedByWorld ? worldHit : null);
         for (const hit of hittable) {
@@ -105,6 +131,7 @@ export function createPlayerProjectileSystem({
             break;
           }
           reportEnemyUnderFire(enemy, game.player, { duration: 5.2, ground });
+          reportNearbyEnemyFire(enemies, enemy, game.player, { radius: 460, duration: 4.4, ground });
           damageEnemy(enemy, railDamage, 'rail');
           enemy.hit = .14;
           if (projectile.x < enemy.x + enemy.w * .5) {
@@ -152,6 +179,7 @@ export function createPlayerProjectileSystem({
         const uberBackstab = enemy.type === 11 && shotSide !== Math.sign(enemy.lookDir || 1);
         const dealt = projectile.damage * (headshot ? 2 : 1) * (uberBackstab ? 2 : 1);
         reportEnemyUnderFire(enemy, game.player, { duration: 4.8, ground });
+        reportNearbyEnemyFire(enemies, enemy, game.player, { radius: 460, duration: 4.4, ground });
         damageEnemy(enemy, dealt, 'bullet');
         enemy.hit = .1;
 

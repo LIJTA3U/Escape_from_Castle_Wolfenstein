@@ -97,20 +97,24 @@ test('an active flank plan bypasses only its selected cover during a grounded fo
 });
 
 
-test('a second solid wall safely blocks a horizontal flank route', () => {
+test('a second solid wall safely forces a blocked flank to retreat to its origin', () => {
   const wall = { x: 455, y: GROUND - 70, w: 34, h: 70, type: 'stone_wall', blocksActors: true, dead: false };
   const blocked = (x1, _y1, x2, _y2, _floor, _exclude, ignored, halfWidth = 0) =>
     !(ignored instanceof Set && ignored.has(wall)) && Math.min(x1, x2) - halfWidth < wall.x + wall.w && Math.max(x1, x2) + halfWidth > wall.x;
   const { cover, player, playerBox, enemy, planner } = flankFixture(blocked);
-  let yielded = false;
+  let returned = false, completedReturn = false;
   for (let frame = 0; frame < 360; frame += 1) {
     planner.update(enemy, { dt: 1 / 60, player, playerBox, covers: [cover], obstacles: [wall], sameLevel: true });
-    yielded ||= enemy.flankPlan?.phase === 'yield';
+    returned ||= enemy.flankPlan?.phase === 'return';
     assert.equal(enemy.y, GROUND, 'a blocked horizontal route never makes the enemy airborne');
     assert.ok(enemy.x + enemy.w <= wall.x + 0.01 || enemy.x >= wall.x + wall.w - 0.01,
       'the enemy body never clips into the second wall');
+    if (returned && !enemy.flankPlan) { completedReturn = true; break; }
   }
-  assert.equal(yielded, true, 'the planner explicitly yields when the second wall blocks its route');
+  assert.equal(returned, true, 'the planner explicitly enters its safe retreat state when the second wall blocks the route');
+  assert.equal(completedReturn, true, 'the retreat completes rather than repeatedly restarting the blocked manoeuvre');
+  assert.equal(enemy.flankPlan, null, 'the blocked manoeuvre is cleaned up after retreating');
+  assert.equal(enemy.x, 600, 'the enemy returns to the x-coordinate it occupied before starting the flank');
 });
 
 test('ground infantry sidestep a blocking world obstacle instead of forming a pile on its near side', () => {
@@ -138,14 +142,20 @@ test('navigation tolerates a cover hold when its plan is null', () => {
   assert.equal(enemy.walkBlend, 0);
 });
 
-test('dogs and SS squad specialists remain on their existing AI paths', () => {
-  for (const type of [7, 8, 9, 10, 11, 13]) {
+test('dogs, Geist, Ubermutant and SS specialists keep their bespoke movement; ranged mutants can flank', () => {
+  for (const type of [7, 8, 10, 11]) {
     const enemy = { type, x: 600, y: GROUND, w: 60, h: 90, floorY: GROUND };
     const { cover, player, playerBox, planner } = flankFixture();
     assert.equal(planner.update(enemy, { dt: 1 / 60, player, playerBox, covers: [cover], sameLevel: true }), false);
     assert.equal(enemy.flankPlan, undefined);
   }
-  assert.deepEqual(FLANK_ELIGIBLE_TYPES, [0, 1, 2, 3, 4, 12]);
+  for (const type of [9, 13]) {
+    const enemy = { type, x: 600, y: GROUND, w: 60, h: 90, floorY: GROUND };
+    const { cover, player, playerBox, planner } = flankFixture();
+    assert.equal(planner.update(enemy, { dt: 1 / 60, player, playerBox, covers: [cover], sameLevel: true }), true);
+    assert.ok(enemy.flankPlan, `type ${type} receives a safe cover route`);
+  }
+  assert.deepEqual(FLANK_ELIGIBLE_TYPES, [0, 1, 2, 3, 4, 9, 12, 13]);
 });
 
 test('interior stair treads and architectural objects keep clear of every doorway', () => {

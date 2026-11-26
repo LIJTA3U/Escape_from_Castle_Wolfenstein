@@ -70,8 +70,9 @@ test('Rail Cannon has a dedicated multi-layer discharge sound', () => {
 
   audio.railCannonShot();
 
-  assert.equal(calls.filter(([kind]) => kind === 'sweep').length, 4);
-  assert.equal(calls.filter(([kind]) => kind === 'tone').length, 1);
+  assert.equal(calls.filter(([kind]) => kind === 'sweep').length, 6);
+  assert.equal(calls.filter(([kind]) => kind === 'tone').length, 2);
   assert.ok(calls.some(call => call[0] === 'sweep' && call[1] === 210 && call[2] === 1450));
   assert.ok(calls.some(call => call[0] === 'sweep' && call[3] === 0.23));
+  assert.ok(calls.some(call => call[0] === 'sweep' && call[1] === 180 && call[6] === 0.235), 'the capacitor reseats after the discharge');
 });

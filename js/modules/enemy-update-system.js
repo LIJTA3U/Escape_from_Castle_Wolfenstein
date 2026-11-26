@@ -30,7 +30,10 @@ export function createEnemyUpdateSystem({
   isWorldBlocked = () => false,
   width = 1280,
   random = Math.random,
-  destroyObstacle = () => false
+  destroyObstacle = () => false,
+  sfxDogBark = () => {},
+  sfxDogGrowl = () => {},
+  sfxDogBite = () => {}
 } = {}) {
   const requiredCollections = ['enemies', 'buildings', 'covers', 'obstacles', 'enemyBullets', 'visualFx'];
   const requiredAttackMethods = [
@@ -45,6 +48,7 @@ export function createEnemyUpdateSystem({
       typeof sfxGeist !== 'function' || typeof tone !== 'function' ||
       typeof resolveActorCoverCollision !== 'function' || typeof rectHit !== 'function' ||
       typeof dogAISystem?.update !== 'function' || typeof dogPackSystem?.coordinate !== 'function' || typeof isWorldBlocked !== 'function' ||
+      typeof sfxDogBark !== 'function' || typeof sfxDogGrowl !== 'function' || typeof sfxDogBite !== 'function' ||
       (dogPerceptionSystem && (typeof dogPerceptionSystem.update !== 'function' || typeof dogPerceptionSystem.sense !== 'function'))) {
     throw new TypeError('Enemy update requires game collections and AI/attack/collision dependencies');
   }
@@ -182,6 +186,7 @@ export function createEnemyUpdateSystem({
       hiddenCache.delete(enemy);
       let ai = null;
       if (enemy.type === 7) {
+        enemy.dogSfxCooldown = Math.max(0, (enemy.dogSfxCooldown || 0) - dt);
         clampToBuilding(enemy, buildings, ground);
         resolveActorCoverCollision(enemy, covers, {
           groundY: ground, playerCenterX: pb.x + pb.w * .5, floorTolerance: 58, padding: 3
@@ -202,11 +207,17 @@ export function createEnemyUpdateSystem({
           isWorldBlocked
         }) || { heard: null, scent: null };
         const packRole = dogRoles.get(enemy) || { role: 'solo', targetX: null, canAttack: true };
+        const dogStateBeforeDecision = enemy.dogState;
         const dogDecision = dogAISystem.update(enemy, {
           dt, player, visible: visibleToDog, sameLevel: ai.sameLevel,
           scrollDelta, patrolBounds, heard: senses.heard, scent: senses.scent,
           packRole: packRole.role, packTargetX: packRole.targetX, packCanAttack: packRole.canAttack
         });
+        if (enemy.dogSfxCooldown <= 0 && enemy.dogState !== dogStateBeforeDecision &&
+            ['investigate', 'tracking', 'approach'].includes(enemy.dogState)) {
+          sfxDogBark();
+          enemy.dogSfxCooldown = 1.05;
+        }
         const blockedPortal = enemy.buildingNavBlockedDoor;
         const targetAcrossBlockedPortal = blockedPortal && !blockedPortal.open &&
           blockedPortal.floor === (enemy.floorIndex || 0) &&
@@ -214,6 +225,7 @@ export function createEnemyUpdateSystem({
             (enemy.buildingNavBlockedDirection || 1) > 0;
         const doorWait = (enemy.dogBlockedDoorCooldown || 0) > 0 || targetAcrossBlockedPortal;
         enemy.dogBlockedDoorCooldown = Math.max(0, (enemy.dogBlockedDoorCooldown || 0) - dt);
+        const dogStateBeforeAttack = enemy.dogState;
         attackRuntime.updateDog(enemy, {
           dt, player, hidden: !dogDecision.canAttack || doorWait, visible: dogDecision.visible && !doorWait,
           canAttack: dogDecision.canAttack && !doorWait,
@@ -221,6 +233,10 @@ export function createEnemyUpdateSystem({
           targetX: doorWait ? dogMovementStartX + enemy.w * 0.5 : dogDecision.targetX,
           sameLevel: ai.sameLevel, damageCooldown, state
         });
+        if (enemy.dogSfxCooldown <= 0 && enemy.dogState !== dogStateBeforeAttack) {
+          if (enemy.dogState === 'windup') { sfxDogGrowl(); enemy.dogSfxCooldown = .72; }
+          else if (enemy.dogState === 'latched') { sfxDogBite(); enemy.dogSfxCooldown = .72; }
+        }
         const dogStartCenter = dogMovementStartX + enemy.w * .5;
         const dogEndCenter = enemy.x + enemy.w * .5;
         if (Math.abs(dogEndCenter - dogStartCenter) > .01
@@ -239,9 +255,8 @@ export function createEnemyUpdateSystem({
       }
       const navigationStart = { x: enemy.x + enemy.w * .5, y: enemy.y - enemy.h * .5, floorY: enemy.floorY ?? ground };
       const hiddenBeforeDecision = hiddenByEnemy(enemy);
-      // Flanking is an optional ground-infantry overlay. Dogs, SS squad tactics,
-      // building room routes and bespoke mutant movement remain owned by their
-      // existing systems. The planner yields to normal AI as soon as cover clears.
+      // Flanking owns movement while active. Other AI/navigation layers must not
+      // overwrite its waypoints or roll its movement back against the same cover.
       const flankActive = enemyFlankPlanner.update(enemy, {
         dt, player, playerBox: pb, covers, obstacles,
         sameLevel: isEnemyOnPlayerFloor(enemy, player, ground, 72),
@@ -294,7 +309,7 @@ export function createEnemyUpdateSystem({
         tone(420, .12, 'sawtooth', .042);
         state.notice = 'GEIST ИСЧЕЗАЕТ В ЭЛЕКТРИЧЕСКОМ ИСКАЖЕНИИ';
       }
-      if (enemy.type === 8) {
+      if (enemy.type === 8 && !flankActive) {
         updateSSSquadBehavior(enemy, ssRoles.get(enemy), { dt, ai, dx, sameLevel, player, pb, covers, enemyBullets, visualFx, state });
       }
       if (enemy.type === 3 && !flankActive) {
@@ -329,7 +344,7 @@ export function createEnemyUpdateSystem({
         ? enemy.investigateFloorY : Number.isFinite(enemy.lastKnownPlayer?.floorY)
           ? enemy.lastKnownPlayer.floorY : null;
 
-      aiSystem.updateBuildingNavigation(enemy, {
+      if (!flankActive) aiSystem.updateBuildingNavigation(enemy, {
         dt,
         player,
         buildings,
@@ -349,7 +364,7 @@ export function createEnemyUpdateSystem({
       // Closed doors are solid to every archetype, not just the room-navigation
       // specialists. Roll back any attack/pursuit step that crossed a sealed portal.
       const navigationEnd = { x: enemy.x + enemy.w * .5, y: enemy.y - enemy.h * .5 };
-      if (Math.abs((enemy.floorY ?? ground) - navigationStart.floorY) < 48 &&
+      if (!flankActive && Math.abs((enemy.floorY ?? ground) - navigationStart.floorY) < 48 &&
           Math.abs(navigationEnd.x - navigationStart.x) > 0.5 &&
           isWorldBlocked(navigationStart.x, navigationStart.y, navigationEnd.x, navigationEnd.y, navigationStart.floorY, null, null, enemy.w * .34, enemy.h * .34)) {
         enemy.x = navigationStart.x - enemy.w * .5;
