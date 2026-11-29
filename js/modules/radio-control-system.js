@@ -3,7 +3,8 @@ export function createRadioControlSystem({
   game,
   addParticles = () => {},
   trackAchievement = () => {},
-  tone = () => {}
+  tone = () => {},
+  emitRadio = () => {}
 } = {}) {
   if (!game || !Array.isArray(game.obstacles)) {
     throw new TypeError('RadioControlSystem requires live game obstacles');
@@ -38,6 +39,7 @@ export function createRadioControlSystem({
     game.shake = Math.max(game.shake || 0, 3.8);
     tone(72, 0.24, 'sawtooth', 0.06);
     tone(480, 0.08, 'square', 0.022);
+    emitRadio({ kind: 'radio-control-destroyed', x: cx, y: cy, floorY: center.floorY ?? game.player?.y ?? 590, range: 1280, ttl: 7.5 });
     return true;
   }
 

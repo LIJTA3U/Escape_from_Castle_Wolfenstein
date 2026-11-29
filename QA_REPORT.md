@@ -1,11 +1,24 @@
-# Отчёт автоматизированной проверки — Stage 4.5.3
+# QA Report — 4.9.1 / R8
 
-- `npm run check`: успешно — проверены 105 JavaScript-файлов; загружены 103 runtime-модуля; относительные импорты разрешены, циклических зависимостей не найдено.
-- `npm test`: успешно — 320/320 тестов.
-- Регрессионные тесты Stage 4.5.3 дополнительно проверяют обратную анимацию, реакцию отряда на попадания и близкий пролёт пуль, собачьи звуковые события, профили перезарядки, разрушение радиопоста и новое бронированное укрытие. Регрессионные тесты Stage 4.5.2 дополнительно проверяют сброс `exitWallBlocked` через запечатанный фасад `createGameState` полным вызовом `runSession.reset()`, что предотвращает повторное появление ошибки при старте новой игры. Регрессионные тесты Stage 4.5.1 дополнительно проверяют восстановление дальнего фона 4.4.0, доступность обратного спринта с начала забега, твёрдую коллизию стартового AUSGANG без урона, снятие блокировки после отпускания движения назад и боковое расположение маркеров состояний.
-- Регрессионные тесты Stage 4.5 покрывают переходы `suspicion → alert → search`, мгновенную тревогу от попадания и второго луча прожектора, блокировку урона при движении по лестнице, блокировку выхода игрока из укрытия во время активного бокового прохода и корректный контур крыши.
-- Тесты обхода проверяют последовательность `approach → sidestep-out → cross → sidestep-in`, неизменную координату пола врага, ограниченную переднюю глубинную полосу, безопасное разведение игрока и врага и сохранение столкновений со всеми посторонними препятствиями.
-- Существующие регрессии остаются зелёными: враги/двери/лестницы, слух собак, оружие и подбираемые предметы, world collision, генерация уровня и seedable PRNG.
-- Ручная браузерная визуальная проверка в этой среде не выполнялась. Рекомендуется открыть игру в браузере и проверить композицию замка и крыш, силуэты Гренадёра и Охотника, прикрепление ушей собаки, боковой обход на реальных укрытиях и масштаб нового прожектора на разных разрешениях.
-- Ограничение журнала событий сохраняется: журнал фиксирует ключевые игровые события и seed, но не сериализует полную последовательность ввода; полноценный deterministic input replay не реализован.
-- Полноценная система трупов и взаимодействий с телами в Stage 4.5 не добавлялась. Она описана как отдельное направление развития в `STEALTH_AND_WOLF3D_DESIGN.md`, а не заявлена как готовая механика.
+- Automated tests: **493/493 PASS** (`npm test`).
+- Syntax check: **PASS (156 JavaScript files)** (`npm run check`).
+- Import check: **PASS (154 runtime modules loaded)**.
+- Relative imports: resolved.
+- Import cycles: none.
+- Combat floor dependency: `combat-system-graph.js` imports `getBuildingFloorY` as a safe default and accepts the configured floor resolver from the composition root. `getCombatPlayerFloor()` is tested for upper floors, an active ladder transition, and an absent `climbTargetY` field.
+- Canine movement ownership: the generic navigation stage skips type 7; patrol/chase/leap/latch locomotion has one owner in the dog systems. Regression test confirms a normal AI update does not add a second movement step.
+- Canine world collision: chase/leap/latch/recovery movement uses a swept collision query with body extents. A blocked leap/latch cannot snap through an obstacle or damage the player; blocked patrols pause/reverse rather than resetting their state every frame.
+- Cover spacing: `MIN_COVER_GAP = 240` px edge-to-edge is enforced against existing covers; a near-adjacent spawn is rejected and a spawn beyond the minimum gap is accepted.
+- Grenadier: the mutant renderer includes broad, layered shoulder plates on both sides. They remain inside the existing sprite envelope and do not alter hitboxes; the launcher arm still has no separate gripping hand.
+- Browser visual playtest: **not claimed**. The R8 fixes are covered by deterministic unit/regression tests and source/import checks; Canvas appearance and in-browser dog movement still need a manual browser playtest.
+
+## Focused regression coverage
+
+- Shared building floor resolver is available to hostile projectile collision.
+- Undefined `climbTargetY` does not count as an active climb.
+- Dogs are not moved by both generic navigation and their dedicated locomotion controller.
+- Blocked chase/leap movement is rejected by a swept body collision.
+- A blocked latched dog cannot follow or bite through a newly closed obstacle.
+- Patrol dogs pause at a blocked route instead of repeatedly resetting state.
+- Consecutive cover placements respect the 240 px clear gap.
+- Grenadier shoulder armor source contains both prominent layered shells.

@@ -53,6 +53,31 @@ export function createPickupSystem({
           tone(760, .16, 'triangle', .05);
           collected = true;
         }
+      } else if (pickup.kind === 'knife') {
+        if (!player.hasCombatKnife) {
+          player.hasCombatKnife = true;
+          player.meleeMode = 'knife';
+          player.knifeComboStep = 0;
+          player.knifeComboTimer = 0;
+          game.notice = 'БОЕВОЙ НОЖ SS ПОДОБРАН · B — КУЛАКИ / НОЖ';
+          tone(880, .09, 'triangle', .045);
+          addParticles(pickup.x + pickup.w * .5, pickup.y + pickup.h * .5, '#dce7e5', 12);
+        } else {
+          game.notice = 'БОЕВОЙ НОЖ УЖЕ ЕСТЬ';
+          tone(430, .055, 'sine', .02);
+        }
+        collected = true;
+      } else if (pickup.kind === 'luger_suppressor') {
+        const luger = weapons[0];
+        if (luger && !luger.suppressed) {
+          luger.suppressed = true;
+          game.notice = 'ГЛУШИТЕЛЬ УСТАНОВЛЕН · LUGER P08';
+          tone(620, .12, 'triangle', .045);
+          addParticles(pickup.x + pickup.w * .5, pickup.y + pickup.h * .5, '#aeb8ad', 9);
+          collected = true;
+        } else if (luger?.suppressed) {
+          collected = true;
+        }
       } else if (pickup.kind === 'weapon') {
         if (unlocked[pickup.weapon]) {
           // A world drop can have been created before another source granted
@@ -60,6 +85,7 @@ export function createPickupSystem({
           collected = true;
         } else if (collectWeaponPickup({ weaponIndex: pickup.weapon, weapons, unlocked, player })) {
           game.weaponIndex = pickup.weapon;
+          player.weaponPickupGlareTimer = 3.5;
           game.notice = 'ОРУЖИЕ: ' + weapons[game.weaponIndex].name;
           tone(560, .12, 'square', .05);
           collected = true;

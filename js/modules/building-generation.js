@@ -128,7 +128,7 @@ function decorFor(type) {
   if (type === 8) return ['signal_lamp', 'radar_console', 'cable_tray', 'steel_cabinet', 'iron_grille', 'wall_torch'];
   if (type === 3) return ['gothic_organ', 'strasser_portrait', 'ornate_mirror', 'stained_glass', 'stone_column', 'chandelier', 'tapestry', 'candelabra', 'gothic_arch', 'wall_torch'];
   if (type === 4) return ['gothic_organ', 'strasser_portrait', 'ornate_mirror', 'stone_column', 'iron_grille', 'painting', 'tapestry', 'candelabra', 'wall_torch', 'gothic_arch'];
-  if (type === 6) return ['gothic_organ', 'strasser_portrait', 'ornate_mirror', 'stained_glass', 'stone_column', 'gothic_arch', 'wall_torch', 'chandelier', 'tapestry'];
+  if (type === 6) return ['black_sun_reliquary', 'gothic_organ', 'strasser_portrait', 'ornate_mirror', 'stone_column', 'gothic_arch', 'wall_torch', 'chandelier', 'tapestry'];
   if (type === 1) return ['iron_grille', 'wall_torch', 'painting'];
   return ['wall_torch', 'painting', 'tapestry', 'stone_column'];
 }
@@ -200,7 +200,15 @@ export function createBuildingBlueprint(id, x, buildingType, ground, random = Ma
     doors: buildDoors(type, width).map(door => {
       const floorY = floorYs[door.floor] ?? ground;
       const clearHeight = floorY - (getBuildingTopY(ground, storeys - 1) + 42);
-      return { ...door, width: BUILDING_DOOR_WIDTH,
+      // Outer portals must cut through the actual masonry wall. Earlier anchor
+      // values (x≈52..92) placed doors deep inside the building shell, so the
+      // player could see the exit but never reach a usable portal.
+      // Keep the portal just inside the outer masonry: it overlaps the wall's
+      // inner edge while remaining ahead of an approaching player. A center at
+      // 14px was too far behind a player spawned beside the façade.
+      const outerPortalInset = 52;
+      const doorX = door.outer ? (door.x < width * .5 ? outerPortalInset : width - outerPortalInset) : door.x;
+      return { ...door, x: doorX, width: BUILDING_DOOR_WIDTH,
         // Keep upper-storey lintels below the roof slab instead of burying the
         // top of a full-height door in masonry/roof geometry.
         height: Math.min(BUILDING_DOOR_HEIGHT, Math.max(96, clearHeight)) };
@@ -230,14 +238,20 @@ export function createBuildingBlueprint(id, x, buildingType, ground, random = Ma
   // the façade, not to the decorative room-interior window coordinates.
   const outerWall = blueprint.geometry?.outerWall ?? 28;
   blueprint.exteriorWindowAnchors = blueprint.floorYs.flatMap((_floorY, floor) =>
-    ['left', 'right'].map((side, index) => ({
-      floor, side,
-      // The glazing is recessed into the masonry thickness, not mounted outside it.
-      center: side === 'left' ? outerWall * 0.5 : blueprint.w - outerWall * 0.5,
-      width: Math.min(18, Math.max(12, outerWall - 10)), height: 92, index
-    })).filter(anchor => !(blueprint.doors || []).some(door =>
-      door.floor === floor && Math.abs(door.x - anchor.center) <
-        (door.width ?? BUILDING_DOOR_WIDTH) * 0.5 + anchor.width * 0.5 + 40))
+    ['left', 'right'].map((side, index) => {
+      // Keep façade panes inside the 28px end-wall, well outside the 48px
+      // entrance/exit portals (centred 52px from either edge). The extra
+      // 2px pane-frame overdraw still leaves at least 7px of visible masonry.
+      const center = side === 'left' ? 8 : blueprint.w - 8;
+      const paneWidth = Math.min(12, outerWall - 8);
+      const frameRight = center + paneWidth * .5 + 2;
+      const door = (blueprint.doors || []).find(item => item.outer && item.floor === floor &&
+        (side === 'left' ? item.x < blueprint.w * .5 : item.x >= blueprint.w * .5) &&
+        Math.max(0, Math.max(center - paneWidth * .5 - 2 - (item.x + (item.width ?? BUILDING_DOOR_WIDTH) * .5 + 5),
+          item.x - (item.width ?? BUILDING_DOOR_WIDTH) * .5 - 5 - frameRight)) < 4);
+      if (door) return null;
+      return { floor, side, center, width: paneWidth, height: 92, index };
+    }).filter(Boolean)
   );
 
   const validation = validateBuildingBlueprint(blueprint);

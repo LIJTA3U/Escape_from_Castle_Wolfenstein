@@ -45,6 +45,13 @@ export function createEnemyRewardSystem({
       onDynamiteDeath(enemy);
     }
 
+    let ssKnifeDropped = false;
+    if (enemy.type === 8 && random() < 0.25) {
+      ssKnifeDropped = addPickup({ x: enemy.x + enemy.w * .5 - 15,
+        y: (enemy.floorY ?? 590) - 34, w: 30, h: 30, kind: 'knife', bob: randomRange(0, 6),
+        dropSource: 'ss-knife' }, enemy.floorY ?? 590);
+    }
+
     if (enemy.buildingId) {
       decrementBuildingPopulation(game, enemy.buildingId, {
         bonus: 500,
@@ -56,7 +63,7 @@ export function createEnemyRewardSystem({
       if (roll < 0.16) {
         addPickup({
           x: enemy.x + randomRange(-8, 12),
-          y: (enemy.floorY ?? 590) - randomRange(42, 95),
+          y: (enemy.floorY ?? 590) - 34,
           w: 30, h: 30, kind: 'grenade', bob: randomRange(0, 6)
         }, enemy.floorY ?? 590);
       } else if (roll < 0.21 && !game.pickups.some(pickup => Math.abs(pickup.x - enemy.x) < 95)) {
@@ -66,7 +73,7 @@ export function createEnemyRewardSystem({
           : [];
         if (available.length) addPickup({
           x: enemy.x,
-          y: (enemy.floorY ?? 590) - randomRange(48, 105),
+          y: (enemy.floorY ?? 590) - 34,
           w: 30, h: 30, kind: 'weapon',
           weapon: available[Math.floor(random() * available.length)],
           bob: randomRange(0, 6)
@@ -75,7 +82,7 @@ export function createEnemyRewardSystem({
         const itemRoll = random();
         addPickup({
           x: enemy.x,
-          y: (enemy.floorY ?? 590) - randomRange(48, 105),
+          y: (enemy.floorY ?? 590) - 34,
           w: 30, h: 30,
           kind: itemRoll < 0.58 ? 'ammo' : itemRoll < 0.82 ? 'health' : 'armor',
           bob: randomRange(0, 6)
@@ -100,6 +107,7 @@ export function createEnemyRewardSystem({
       game.notice = 'UBERMUTANT УНИЧТОЖЕН · ЖИЗНЬ + БРОНЯ';
     }
 
+    if (ssKnifeDropped) game.notice = 'СС УРОНИЛ БОЕВОЙ НОЖ';
     onEnemyKilled(enemy);
     return true;
   }

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { applyPlayerDamage } from '../js/modules/player-damage-system.js';
+import { createPlayerDamageController } from '../js/modules/player-damage-controller.js';
 
 test('armor absorbs one hit before health is reduced', () => {
   const player = { hp: 5, armor: 40, invuln: 0 };
@@ -34,4 +35,20 @@ test('missing or invalid player state is handled without throwing', () => {
   assert.equal(applyPlayerDamage(null).applied, false);
   const player = { hp: 0, armor: 0 };
   assert.equal(applyPlayerDamage(player).defeated, true);
+});
+
+
+test('lethal damage forces HP to zero and refreshes the HUD before game-over presentation', () => {
+  const player = { hp: 1, maxHp: 5, armor: 0, invuln: 0, x: 10, y: 590 };
+  const game = { player, damageCooldown: 0, score: 120, distance: 45, flash: 0, shake: 0, notice: '' };
+  const calls = [];
+  const controller = createPlayerDamageController({ game,
+    noDamageKillStreak: { reset() {} }, recordSystem: { save: () => ({ record: { score: 120 } }) },
+    getGameLifecycle: () => ({ gameOver() { calls.push('game-over'); } }),
+    updateHud() { calls.push(`hud:${player.hp}`); }, showOverlay() { calls.push('overlay'); },
+    navigatorRef: null, tone() {}, addParticles() {}
+  });
+  assert.equal(controller.hurt(1), true);
+  assert.equal(player.hp, 0);
+  assert.deepEqual(calls, ['game-over', 'hud:0', 'overlay']);
 });

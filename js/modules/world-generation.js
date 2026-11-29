@@ -14,7 +14,7 @@ export function createVerticalCover(type, x, dimensions, phase = 0) {
   if (!VERTICAL_COVER_TYPES.includes(type) || !Array.isArray(dimensions) || dimensions.length < 2) return null;
   const [w, h] = dimensions;
   if (![x, w, h].every(Number.isFinite) || w <= 0 || h <= 0) return null;
-  return { x, y: 0, w, h, type, phase, high: true, blocksActors: true, blocksProjectiles: true, blocksSight: true, kind: 'vertical-stone-cover' };
+  return { x, y: 0, w, h, type, phase, high: true, material: 'stone', hp: 18, maxHp: 18, blocksActors: true, blocksProjectiles: true, blocksSight: true, kind: 'vertical-stone-cover' };
 }
 
 export function getObstacleDimensions(type) {

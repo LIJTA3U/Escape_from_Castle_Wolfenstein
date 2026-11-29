@@ -1,4 +1,39 @@
-# Текущее состояние — Stage 4.5.3
+## Stage 4.9.1 — R8 runtime contracts and movement ownership
+
+- `combat-system-graph.js` imports `getBuildingFloorY` and accepts the configured implementation as an explicit `floorY` dependency. `getCombatPlayerFloor()` is a pure resolver used by hostile projectile collision. It treats only non-null `climbTargetY` or an active stair building as vertical traversal; an absent field is not a transition.
+- Canine locomotion has one owner. `enemy-ai.js` still computes targeting/perception/decision facts for dog actors, but skips the generic navigation stage for type `7`; `dog-ai.js` and `dog-attack-controller.js` exclusively own patrol/chase/leap movement.
+- `dog-attack-controller.js` validates each movement segment against world geometry using the dog's swept body extents. A blocked leap or latch is cancelled before the latch can damage the player. `enemy-update-dog-stage.js` retains alert/search state on blocked movement and uses a wait/reversal policy for patrol collisions.
+- `environment-spawn.js` exports `MIN_COVER_GAP = 240`. `spawnCover()` validates the clear edge-to-edge gap against all existing cover before inserting a new cover.
+- Grenadier shoulder pauldrons are drawn as prominent layered plates late in the upper-body render pass so they remain visible over the arm/launcher details. They do not change actor dimensions, hitboxes or arm endpoint geometry.
+
+## Stage 4.8.0 — state contract and HUD composition
+
+- `gameState` remains a sealed live facade. A mutable property must be part of `STATE_FIELDS`, have a binding in the coordinator, and pass the relevant validator before any subsystem can assign it. `secretWallBlocked` follows that contract.
+- `createWolfensteinHudController` is a presentation-only adapter: it reads the live game facade, paints the pixel portrait/weapon slot, updates status text, and switches `classic` / `field` modes. It does not own player or weapon state.
+- The classic HUD is independent from rendering/simulation and can be disabled without changing the existing field HUD. The selected mode is persisted in browser local storage.
+
+## Stage 4.7.0 — типизированное восприятие, тактический отход и боевой директор музыки
+
+`enemy-update-system.js` остаётся composition/coordinator layer: он собирает зависимости, подготавливает per-tick context, затем делегирует повторяющиеся части симуляции независимым стадиям. Подготовка и единый вызов сенсорного обновления собак принадлежат `enemy-update-preparation-stage.js`; сдвиг мира/состояние движения и препятствий — `enemy-update-movement-stage.js`; canine scent/hearing/decision — `enemy-update-dog-stage.js`; роли и групповое поведение СС — `enemy-update-ss-squad-stage.js`; компактизация завершённых акторов — `enemy-update-cleanup-stage.js`. Главный цикл связывает их с семейными атаками, этажной навигацией, флангами и турельными выстрелами, сохраняя один update per tick.
+
+`stealth-lighting-system.js` вычисляет exposure в мире из тёмного помещения, локальных источников света, активных огненных/электрических препятствий, тени укрытий, луча прожектора и кратковременных вспышек. `player-signature-system.js` использует exposure при расчёте visibility; `enemy-update-preparation-stage.js` превращает visibility в sight range scale для обычной визуальной AI-проверки. Собаки сохраняют независимые слух и обоняние: event bus передаёт шумовые события в `dog-perception.js`, а scent trail пополняется на каждом шаге сенсорного обновления.
+
+Наружное стекло опирается на исходную высотную привязку: `building-generation.js` объявляет 92px panes, `exterior-window-system.js` ставит их на 50px выше пола с поправкой на потолочный зазор. При разрушении стекла открывается нижняя стеновая апертура 54px от подоконника к полу; `building-update-system.js` пропускает только присевший player body, а `world-collision.js` вычитает эту апертуру из непрозрачной внешней стены.
+
+Глушитель хранится в runtime-статусе первого оружия, подбирается как `luger_suppressor`, меняет силу звукового и визуального импульса выстрела и сбрасывается при новом забеге. Щитоносец имеет отдельную голову над плитой: при обработке обычного снаряда/rail зона `head` проверяется до фронтального deflect, а зона `shield` сохраняет рикошет.
+
+
+
+## Изменения Stage 4.6.0
+
+- `combat-hitboxes.js`: хитбокс головы щитоносца соответствует открытой части шлема над щитом. Хитбокс щитовой плиты теперь повторяет вертикальный bob и текущий визуальный разворот, поэтому на шаге нет рассинхронизации, из-за которой попадание могло переклассифицироваться в щит. `player-projectile-system.js` пропускает head-hit через front-deflect и начисляет x2 damage; щит остаётся рикошетным.
+- Ближний нож использует те же command/damage/pickup слои, что и остальной combat: `enemy-rewards.js` делает 25%-й drop СС, `pickup-system.js` экипирует оружие, `player-actions.js` переключает режим `knife/fist` по `B` и считает таймер трёхударного комбо, `player-renderer.js` рисует взмах, `audio-manager.js` создаёт draw/swing/hit Foley.
+- `battle-music-director.js` рассчитывает только условие боя: 3+ врага в состоянии вовлечённости, тот же этаж, до 940 px, дольше 5 с, либо Ubermutant в пределах 1500 px. Он не владеет аудио; `audio-manager.js` переключает оригинальный `IRON_HORIZON_Breach_Protocol.mp3` и приглушает штатную музыку.
+- `building-generation.js` использует внешний портал с центром 52 px от фасадного края и исключает окно, попадающее в прямоугольник этого портала. `building-update-system.js` требует полного горизонтального/вертикального попадания тела игрока в движущийся дверной проём и не открывает для прохода остальную стену.
+- `environment-renderer.js` содержит разные силуэты семи видов оружия и отдельные пиктограммы ножа/глушителя. Глушитель размещается `building-population.js` в заводе или на верхнем этаже трёхэтажной цитадели.
+- Сюжетная позиция игры изменена: игрок уже сбежал из замка, текущая цель — покинуть его внешние окрестности. Визуальный замок движется как удалённый landmark с замедленным параллаксом.
+
+# Текущее состояние — Stage 4.7.0
 
 ## Исправление схемы состояния
 
@@ -6,16 +41,71 @@
 
 Ниже перечислены актуальные контракты текущей версии. Более ранние секции документа описывают исторические реализации на момент соответствующих этапов; при расхождении приоритет имеет этот раздел.
 
+## Stage 4.5.8 — сигнатура игрока и единый канал восприятия
+
+- `perception-event-bus.js` — единый синхронный канал immutable событий `noise`, `visual` и `supernatural`.
+- `player-signature-system.js` — производит события шагов с учётом стойки/материала поверхности, рассчитывает шкалы шума и заметности, сообщает X/этаж для HUD и выдаёт Geist отдельный импульс жизненной сигнатуры. `enemy-ai.js` масштабирует дальность обычного зрения множителем ×0,72–×1,40; dog/Geist не используют этот общий множитель.
+- `hud-system.js` — получает готовый signature snapshot и рендерит noise/visibility meters и position label; DOM не содержит правил симуляции.
+- `enemy-perception.js` — обычный слух переводит врага в расследование источника; зрительное подтверждение хранится отдельно и только оно даёт знание о позиции игрока для атак по укрытию. Дальность зрения обычных врагов масштабируется текущей заметностью игрока от ×0,72 до ×1,40; собаки и Geist остаются на специализированных сенсорных моделях.
+- `dog-perception.js` — отдельный запаховый след и буфер короткоживущих звуков; dog AI использует эти каналы независимо от пехоты.
+- Визуальные и звуковые источники создаются в игровых действиях/окружении, а игровой координатор подключает слушателей bus к соответствующим сенсорным системам.
+
+## Stage 4.5.7 — семейства врагов, тактическое окружение и наружные окна
+
+- `enemy-archetypes.js` — каноническая таблица типов и семейств. Солдаты: Wehrmacht rifle/assault/scout, SS elite (уникальный подтип), shield bearer. Мутанты: Grenadier, Hunter, Looper, Sniffer. Босс: Ubermutant. Турели: light/heavy. Сверхъестественный: Geist. Собаки выделены в звериное семейство. Старые числовые type ID сохранены для save/console API.
+- `enemy-family-controllers/` группирует боевые контроллеры soldier, mutant, boss, turret, supernatural и beast. `enemy-attack-runtime.js` остаётся фасадом совместимости; `enemy-update-system.js` вызывает семейный контроллер там, где он определён.
+- `enemy-tactical-surround-system.js` различает роль `pressure` и `flanker`. Обычная пехота может занять фланг только после подтверждённого зрительного контакта; собака может идти одна, если у неё есть звуковой/запаховый/зрительный след. Для одного активного укрытия назначается до трёх уникальных фланкеров; слоты сохраняются до ухода игрока с укрытия, даже если назначенный противник погибает. Геометрия скрытия учитывает этаж, дальность и наличие укрытия между угрозой и игроком.
+- Уличный враг, отделённый от игрока зданием на том же уровне, следует за мировым scroll вместе со стеной и удерживает позицию; после bespoke attack/navigation фазы x/y восстанавливаются к безопасной scroll-adjusted точке. `enemy-spawn.js` ограничивает число живых outdoor actor до 8; локальная близость ограничивает плотные группы. `world-spawn-system.js` применяет backoff после неудачного размещения и не принимает `null` за успех.
+- `building-generation.js` и `exterior-window-system.js` размещают внешние окна высотой 46 px с минимальным зазором 4 px от кровельной/межэтажной плиты. Разрушение создаёт апертуру 50 px (`window.h + 4`) на всю толщину стены; `building-update-system.js` проверяет полный hitbox и пропускает только присевшего игрока. Закрытое стекло/камень блокируют scroll. `glass-break` распространяет звуковой stimulus на собак и общую систему слуха врагов.
+- `cover-destruction.js`: дерево 7 HP, растительность 5 HP, мешки с бетоном 10 HP, бетон 16 HP, камень 18 HP, сталь 24 HP. `environment-renderer.js` вычисляет `floorY` до верхней координаты укрытия, исключая TDZ.
+- `game-config.js` задаёт Ubermutant 37 HP (ранее 34). `uber-mutant-renderer.js` подавляет resting-path верхней пары на время верхней атаки; активная поза подключается от тех же плечевых anchors.
+
+
 - `enemy-flank-planner.js` реализует наземный манёвр `approach → sidestep-out → cross → sidestep-in`. Враг сохраняет `y = floorY`; визуальный `flankDepthOffset` перемещает спрайт только в переднюю глубинную полосу, не меняя высоту/уровень пола. При пересечении временно игнорируется лишь выбранное укрытие, а остальные стены, двери и препятствия проверяются swept-коллизией.
-- Планировщик распределяет слоты фланга для нескольких врагов, учитывает ширину тела и останавливает маршрут перед дополнительной стеной. Если игрок покинул исходное укрытие или безопасный путь не найден, враг переходит в `yield`, разрывает пересечение и не продолжает движение через игрока.
+- Планировщик распределяет слоты фланга для нескольких врагов, учитывает ширину тела и останавливает маршрут перед дополнительной стеной; в отряде SS общий маршрут разрешён только назначенному фланкеру, остальные сохраняют роль командира-подавителя/поддержки. Если игрок покинул исходное укрытие или безопасный путь не найден, враг переходит в `yield`, разрывает пересечение и не продолжает движение через игрока.
 - `cover-system.js` разрешает обход только выбранного укрытия во время фазы `cross` при активном `flankDepthOffset`. `game.js` использует `isCoverFlankLocked()` для блокировки выглядывания и горизонтального перемещения игрока во время бокового прохода. `enemy-update-system.js` подавляет атаки и контактный урон на всём протяжении активного манёвра.
 - `enemy-perception.js` хранит состояния `patrol`, `suspicion`, `search`, `alert`. При обычном визуальном обнаружении враг около 0.58 с находится в подозрении и не атакует; потеря цели переводит его к расследованию последней известной позиции; подтверждённая тревога разрешает атаку. Попадание по врагу и обнаружение лучом прожектора поднимают тревогу немедленно. `enemy-renderer.js` размещает компактный маркер состояния сбоку от туловища и переносит его на левую сторону у правого края экрана.
 - `searchlight_arc` зарегистрирован в `world-generation.js`/`environment-spawn.js`, имеет две подвижные головы и два конуса в `effects-renderer.js`; `spotlight-system.js` вычисляет оба угла, `enemy-perception.js` проверяет каждый конус, а урон/разрушение проходит через общие пути взаимодействия с прожекторами.
 - `player-damage-system.js` является единым шлюзом входящего урона и блокирует его при `stairBuildingId`, `stairTravel`, незавершённом `stairProgress`, `climbTargetY` или `climbBuildingId`. Это защищает игрока на всём протяжении перехода между площадками.
-- `player-update-system.js` разрешает обратный спринт с начала забега. `environment-collision-system.js` обрабатывает стартовый `secret_exit` с `solidForPlayer`: при контакте ворота фиксируются перед игроком, `worldSpeed` останавливается, а удерживаемое движение назад блокируется до отпускания клавиши. Выход остаётся прозрачным для трассировки выстрелов, чтобы не менять прежние правила попаданий. `enemy-update-system.js` применяет `Math.abs(scroll)` к уличным сущностям, чтобы обратная прокрутка не уводила видимых врагов в неверную сторону; сущности интерьеров используют подписанный scroll.
+- `player-update-system.js` разрешает обратный спринт с начала забега. При движении назад игрок разворачивается (`facing = -1`) и использует обычный цикл походки без отдельной анимации пятящегося шага. `environment-update-system.js` и `enemy-update-system.js` применяют знаковую величину `scroll`: при отрицательной прокрутке уличные объекты и обычные враги перемещаются вправо, а не продолжают двигаться в сторону игрока. Сущности интерьеров используют полный подписанный scroll. `environment-collision-system.js` обрабатывает стартовый `secret_exit` с `solidForPlayer`: при контакте ворота фиксируются перед игроком, `worldSpeed` останавливается, а удерживаемое движение назад блокируется до отпускания клавиши.
 - `world-renderer-systems.js` восстановлен из Stage 4.4.0 для возврата прежней композиции дальнего фона, положения замка и силуэтов крыш/башен. Локальная геометрия зданий управляется отдельно в `building-renderer.js`.
 - `enemy-renderer.js` сохраняет исходный габарит Гренадёра и собаки: Гренадёр отрисовывает широкую органическую мускулатуру, следы экспериментов и открытые участки кожи внутри прежнего envelope; корни ушей собаки перекрывают верхний контур головы. Hunter получил открытые руки и участки торса при минимальной броне на груди и ногах; солдатам добавлено связующее перекрытие таза/верхних бёдер в том же transform-контексте, что и анимация ног.
 - Свободный обратный спринт, твёрдая коллизия AUSGANG, боковые маркеры состояний, трёхфазное восприятие и наземный фланг покрыты регрессионными тестами в `tests/stage450-grounded-stealth-and-stairs.test.mjs`, `tests/stage451-background-exit-and-awareness.test.mjs` и связанных тестовых файлах.
+
+
+## Stage 4.5.6 — разрушаемые укрытия, управление выходом гарнизона и декомпозиция модулей
+
+- `cover-destruction.js` отвечает за материал, прочность, попадания, урон взрывом, разрушение, debris FX и удаление укрытий из коллекций. Профили: дерево 5 HP, растительность 5, мешки с песком 8, бетон 16, камень 18, сталь 24. HUD-рендер укрытия показывает cracks/прочность.
+- Обычные ranged-контроллеры удлиняют aim/wind-up/recovery/fire cadence по укрытию в 1.25 раза относительно игрока. `enemy-cover-melee-controller.js` реализует удары Hunter/Sniffer с таким же множителем. Ubermutant наносит силовой удар по укрытию с отдельным tell. СС не ломают укрытия винтовкой: выделенный противотанковый бросок уничтожает свою цель; собака и Geist исключены из урона укрытиям.
+- `enemy-building-exit-queue.js` сериализует выпуск из конкретного дверного проёма и задаёт глобальный локальный pressure cap: одновременно не более четырёх outdoor enemies в радиусе игрока на том же уровне. Остальной гарнизон ждёт у внутреннего порога.
+- `enemy-flank-planner.js` больше не меняет `enemy.x` на рассчитанную позицию около игрока при выходе игрока из-за укрытия. Если тела пересекаются, враг физически отходит с ограниченной скоростью в `yield`; иначе обход отменяется на текущей координате.
+- `enemy-attack-runtime.js` — фасад, собирающий независимые контроллеры `dog`, `grenadier`, `hunter`, `sniffer`, `looper`, `uber-mutant`, `ranged` и `ss-knife` из `enemy-attack-controllers/`.
+- `enemy-renderer.js` — оркестратор отрисовки; модели разнесены в `enemy-renderer-humanoids.js`, `enemy-renderer-mutants.js`, `enemy-renderer-machines.js` и `enemy-renderer-beasts.js`.
+- Geist сохраняет способность к целевому телепортированию за спину игрока. Только обычный планировщик обхода препятствий лишён перемещения координат скачком.
+- Саундтрек получил название `Black Sun Citadel: Siege Overture` и длительность 96 секунд; генератор — `scripts/generate-original-soundtrack.py`.
+
+## Stage 4.5.5 — Audio Manager, адаптивная музыка, AI stages и безопасный спавн
+
+- `audio-manager.js` — единый browser-facing аудиофасад для музыки, Web Audio эффектов, weapon Foley, mute, громкости, pause/resume и cleanup. `audio-runtime.js` оставлен совместимым adapter API и делегирует создание менеджеру.
+- `music-state-director.js` — чистая read-only функция выбора `explore`/`alert`/`combat`/`boss` по живым врагам в пределах threat range и на текущем этаже. `game.js` обновляет её результат в HUD cadence, не на каждом render.
+- `assets/audio/Black_Sun_Citadel_Siege_Overture.mp3` — оригинальный 96-секундный циклический трек. `scripts/generate-original-soundtrack.py` генерирует полностью синтезированную композицию; MP3-конверсия выполняется FFmpeg. Пользовательский референс служил ориентиром общего тембра/настроения, но его семплы и мелодические фразы не включены.
+- `enemy-ai-targeting-stage.js`, `enemy-ai-perception-stage.js`, `enemy-ai-decision-stage.js`, `enemy-ai-navigation-stage.js` — четыре независимые части общего AI. `enemy-ai.js` сохраняет старый `update()` и объединяет их для существующего `enemy-update-system.js`.
+- `enemy-spawn.js` гарантирует минимальный player-relative gap для обычного и scripted outdoor spawn, сохраняя появление за границей камеры. `enemy-blink.js` сохраняет фирменный blink Geist за спину игрока с проверкой свободной посадочной зоны и минимальной дистанции; он не связан с обычным фланговым планировщиком.
+- `enemy-renderer.js` добавляет Гренадёру сегментированные рёберные щитки, короткий бронефартук, защиту бёдер и голеней; envelope и hitbox не увеличиваются.
+- `ARCHITECTURE_AUDIT.md` содержит анализ текущих модулей/механик, крупных точек концентрации кода, известных ограничений навигации и приоритетов следующих улучшений.
+- Автотесты проверяют четыре AI стадии, spawn gap, направление телепортации Geist, Audio Manager и выбор адаптивного музыкального состояния.
+
+## Stage 4.5.4 — исправления движения, восприятия и контента
+
+- Обратное движение разворачивает спрайт игрока и использует ту же фазу походки, что и обычное движение; флаг `backpedal` не управляет отдельной позой.
+- Подписанный scroll синхронно двигает уличные объекты, препятствия, добычу и неинтерьерных врагов. Увеличение координаты при отрицательном scroll покрыто регрессионным тестом.
+- Выстрел игрока создаёт событие `gunfire` в точке его корпуса, с радиусом, зависящим от оружия, и временем жизни 3.6 с. Система слуха собак допускает ослабленное обнаружение выстрела за укрытием; переход в `investigate` не разрешает слепую атаку.
+- Общий планировщик обхода доступен собакам, мобильной пехоте/мутантам и назначенному роли `flanker` бойцу SS. SS-командир и бойцы поддержки сохраняют `ss-squad-system`; тактическая тревога и гранатное предупреждение продолжают обновляться даже во время активного обхода SS-фланкера. Geist и Ubermutant используют собственные правила перемещения.
+- Индикатор осведомлённости смещён ближе к голове: справа на 5 px, с зеркальным размещением у края экрана; вертикальный отступ над головой уменьшен.
+- Бронированная огневая позиция увеличена до 142 × 96 игровых единиц. У Гренадёра добавлены плечевые, локтевые и наручные пластины на обе руки без изменения коллизионного envelope.
+- Black Sun Keep гарантированно резервирует `black_sun_reliquary` первым при построении интерьера, поэтому уникальный постамент с парящим осколком размещается на третьем этаже и не вытесняется предшествующим декором.
+- `WolfGame.spawnEnemyGroup(kind, count, spacing, options)` и псевдоним `spawnWave(...)` создают группы до 20 бойцов; `spawnCover` принимает указанный тип укрытия в обоих порядках аргументов. `help()` и `list()` отражают новые варианты.
+- Регрессионные проверки этих правок собраны в `tests/user-requested-regressions.test.mjs`; браузерная визуальная проверка по-прежнему требует ручного запуска.
 
 ---
 
@@ -110,7 +200,8 @@
 9. `playerProjectiles`
 10. `enemyProjectiles`
 11. `effects`
-12. `hud`
+12. `progression`
+13. `hud`
 
 Каждая фаза вызывается ровно один раз на успешный шаг. Обновление объектов и отрисовка остаются отдельными операциями. Системы, удаляющие сущности, по возможности уплотняют существующие массивы на месте, чтобы не менять идентичность живых коллекций, на которые могут ссылаться другие системы.
 
@@ -135,8 +226,9 @@
 
 - `enemy-spawn.js` — создание врагов и первоначальное состояние.
 - `building-population.js` — размещение гарнизонов в зданиях.
-- `enemy-ai.js` — координатор решений: объединяет выбор цели, восприятие и навигацию для одного врага.
-- `enemy-targeting-system.js` — факты выбора цели: этаж, дистанция, смещение и состояние скрытности.
+- `enemy-ai.js` — composition facade, объединяющий четыре отдельно вызываемые стадии и сохраняющий прежний `update()` contract.
+- `enemy-ai-targeting-stage.js`, `enemy-ai-perception-stage.js`, `enemy-ai-decision-stage.js`, `enemy-ai-navigation-stage.js` — независимые targeting, perception, intent selection и locomotion/navigation стадии.
+- `enemy-targeting-system.js` — базовый расчёт геометрических фактов выбора цели: этаж, дистанция, смещение и состояние скрытности.
 - `enemy-perception.js` — видимость, тревога и расследование последней известной позиции.
 - `enemy-navigation.js` — патрулирование, преследование, расследование, движение по зданиям и взаимодействие с дверями/лестницами.
 - `enemy-attack-runtime.js` — отдельные боевые машины состояний архетипов; их тайминги и значения урона сохранены.
@@ -209,7 +301,7 @@ AI не вычисляет урон и не выдаёт награды. Runtime
 
 ## Отрисовка и звук
 
-`world-renderer.js`, `world-renderer-systems.js`, `building-renderer.js`, `building-roof-renderer.js`, `enemy-renderer.js`, `player-renderer.js`, `weapon-renderer.js`, `environment-renderer.js` и `effects-renderer.js` отображают состояние, не обновляя симуляцию. Рендереры синхронизируют зависимости один раз в рамках кадра и сохраняют независимую синхронизацию для прямых вызовов. `audio-system.js` и `weapon-audio.js` обслуживают звуковые эффекты.
+`world-renderer.js`, `world-renderer-systems.js`, `building-renderer.js`, `building-roof-renderer.js`, `enemy-renderer.js`, `player-renderer.js`, `weapon-renderer.js`, `environment-renderer.js` и `effects-renderer.js` отображают состояние, не обновляя симуляцию. Рендереры синхронизируют зависимости один раз в рамках кадра и сохраняют независимую синхронизацию для прямых вызовов. `audio-manager.js` — единый фасад музыки/эффектов; `audio-system.js` — низкоуровневый Web Audio движок, `weapon-audio.js` — оружейный Foley, `music-state-director.js` — выбор музыкальной интенсивности. `audio-runtime.js` — совместимый adapter.
 
 ## Правила зависимостей
 
@@ -367,3 +459,13 @@ AI не вычисляет урон и не выдаёт награды. Runtime
 - `enemy-renderer.js` adds a waist/hip bridge to human infantry, broadens Grenadier greaves, shifts its exposed arm coloration toward flesh, removes Hunter arm plates/cuffs, and keeps the War Dog ear geometry unchanged.
 - `building-renderer.js` adds clipped local pools of light for interior lamps/torches. `world-renderer-systems.js` moves distant mountain/fortress silhouettes into the dynamic parallax pass and adds drifting smoke and layered searchlight beams. Rare weapon pickups receive a restrained pulse glow.
 - README is now an operator guide; historical release notes live only in the Russian CHANGELOG.
+
+
+## Stage 4.9 — независимые графы World / Combat / AI
+
+- `world-system-graph.js` владеет геометрией/генерацией мира, зданиями, окнами, дверями, лестницами, окружением, спавном и world collision.
+- `combat-system-graph.js` владеет боевыми снарядами, уроном, взрывами, разрушением укрытий, наградами и боевыми эффектами.
+- `ai-system-graph.js` владеет perception, enemy decision/navigation orchestration, семейными контроллерами, собаками и командным поведением.
+- `game-system-graph.js` — композиционный корень. Он создаёт World, затем передаёт его сервисы Combat, затем передаёт World/Combat callbacks в AI. Графы не импортируют друг друга напрямую; зависимости передаются через параметры фабрик.
+- `game.js` остаётся browser coordinator: Canvas/DOM, ввод, звук, HUD и lifecycle. Новые доменные системы следует подключать через graph factories, а не импортировать/создавать внутри browser coordinator.
+- Наружный вход использует точную ссылку `blockedOuterDoor` в запечатанном `gameState`; взаимодействие открывает именно дверь, остановившую фасадный scroll.

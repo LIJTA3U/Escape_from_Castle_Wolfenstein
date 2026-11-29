@@ -166,14 +166,7 @@ canvas{display:block;width:100%;height:100%;image-rendering:auto;outline:none;to
 .achievementProgress i{height:6px;overflow:hidden;border:1px solid #687a7d;background:#0a1115;}
 .achievementProgress u{display:block;height:100%;background:linear-gradient(90deg,#6d8a76,#d2ad63);box-shadow:0 0 10px #c5a05a66;text-decoration:none;}
 .recordList,.achievementList{display:grid;gap:7px;}
-.recordRow{display:grid;grid-template-columns:46px minmax(0,1fr) minmax(105px,.4fr);align-items:center;gap:12px;min-height:54px;padding:8px 13px;background:linear-gradient(90deg,#101b22ed,#1b2a30c9 52%,#101920e8);border:1px solid #71868c3d;border-left:3px solid #65787c;color:#d7e0dc;font-size:11px;transition:background .18s,border-color .18s;}
-.recordRow.rank-1{border-left-color:#e5c477;background:linear-gradient(90deg,#40351f99,#1c2a30e8 60%,#101920e8);}
-.recordRow.rank-2{border-left-color:#b9c7c9;}
-.recordRow.rank-3{border-left-color:#aa795b;}
-.recordRank{display:grid;place-items:center;width:34px;height:34px;border:1px solid #71868c66;background:#111c22;color:#9db0b1;font:16px Impact,sans-serif;}
-.rank-1 .recordRank{border-color:#d1b66d;color:#f1d58f;background:#42361f;}
-.rank-2 .recordRank{border-color:#9eafb0;color:#d7e0dc;}
-.rank-3 .recordRank{border-color:#a77d62;color:#d9a17e;}
+.recordRow{display:grid;grid-template-columns:minmax(0,1fr) minmax(105px,.4fr);align-items:center;gap:12px;min-height:54px;padding:8px 13px;background:linear-gradient(90deg,#101b22ed,#1b2a30c9 52%,#101920e8);border:1px solid #71868c3d;border-left:3px solid #65787c;color:#d7e0dc;font-size:11px;transition:background .18s,border-color .18s;}
 .recordMain{display:grid;gap:3px;}
 .recordMain b{font-size:15px;color:#e7e7dc;letter-spacing:.3px;}
 .recordMain b small{font-size:8px;color:#889b9e;letter-spacing:1px;}
@@ -193,4 +186,86 @@ canvas{display:block;width:100%;height:100%;image-rendering:auto;outline:none;to
 .achievementRow.unlocked .achievementCopy b{color:#e4c276;}
 .achievementRow.unlocked .achievementCopy small{color:#b4955a;}
 .emptyState{padding:22px;border:1px dashed #65777b;color:#9aabad;font-size:11px;text-align:center;letter-spacing:.7px;}
-@media(max-width:650px){.recordSummary{gap:5px}.recordSummary>div{padding:9px 7px}.recordSummary b{font-size:19px}.recordSummary small{font-size:7px;letter-spacing:.6px}.recordSummary span{font-size:8px}.achievementList{grid-template-columns:1fr}.recordRow{grid-template-columns:34px 1fr 70px;gap:8px;padding:7px 8px;font-size:9px}.recordRank{width:29px;height:29px}.recordsPanel{padding:16px;}.achievementRow{min-height:68px;}}
+@media(max-width:650px){.recordSummary{gap:5px}.recordSummary>div{padding:9px 7px}.recordSummary b{font-size:19px}.recordSummary small{font-size:7px;letter-spacing:.6px}.recordSummary span{font-size:8px}.achievementList{grid-template-columns:1fr}.recordRow{grid-template-columns:minmax(0,1fr) 70px;gap:8px;padding:7px 8px;font-size:9px}.recordsPanel{padding:16px;}.achievementRow{min-height:68px;}}
+
+
+/* Live stealth signature: sound, visual exposure and current world position. */
+#signaturePanel{position:absolute;top:auto;right:auto;left:16px;bottom:46px;z-index:4;display:flex;align-items:center;gap:12px;max-width:min(440px,calc(100% - 24px));padding:8px 11px;background:rgba(10,17,23,.88);border:1px solid rgba(126,157,166,.35);border-radius:7px;box-shadow:0 5px 18px rgba(0,0,0,.28);color:#e4e9e5;text-shadow:0 1px 2px #000;pointer-events:none;backdrop-filter:blur(4px)}
+.signatureMeter{width:102px;min-width:76px;display:grid;gap:4px}
+.signatureMeter>div{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.signatureMeter small{font-size:8px;letter-spacing:1.1px;color:#a8b8ba}
+.signatureMeter b{font-size:10px;font-variant-numeric:tabular-nums;color:#eef2e8}
+.signatureTrack{height:4px;display:block;overflow:hidden;background:#29343a;border-radius:4px}
+.signatureTrack i{display:block;width:0;height:100%;background:#c59b52;border-radius:4px;transition:width .12s linear}
+#visibilityBar{background:#83a78b}
+.signaturePosition{padding-left:10px;border-left:1px solid rgba(160,180,180,.28);font-size:9px;letter-spacing:.55px;white-space:nowrap;color:#c5d0c8;font-variant-numeric:tabular-nums}
+@media(max-width:700px){#signaturePanel{top:auto;right:auto;left:7px;bottom:45px;gap:7px;padding:5px 7px;max-width:calc(100% - 14px)}.signatureMeter{width:72px;min-width:58px;gap:3px}.signatureMeter small{font-size:7px;letter-spacing:.5px}.signatureMeter b{font-size:9px}.signatureTrack{height:3px}.signaturePosition{font-size:8px;padding-left:7px}}
+
+.gameoverPanel{width:min(1320px,99%);max-height:min(96dvh,1040px);padding:clamp(20px,3vw,34px);background:radial-gradient(ellipse at 14% 0%,#43545a55,transparent 54%),linear-gradient(145deg,#1c2a31fa,#0d151cfb 64%,#080f14fc);border-color:#9c8b68;box-shadow:0 32px 120px #000e,0 0 0 1px #d4b36b22,inset 0 1px #fff2;}
+.gameoverPanel:before{background:linear-gradient(90deg,#65777a,#cfaa60 30%,#f2d89a 50%,#9c7b43 72%,#556c6c);height:4px;}
+.gameoverPanel:after{content:'AFTER ACTION REVIEW / TOP SECRET';letter-spacing:1.6px;}
+.gameoverPanel .logo{font-size:clamp(39px,6.2vw,68px);letter-spacing:-1px;margin-bottom:12px;}
+.gameoverPanel .recordSummary{margin:18px 0 13px;grid-template-columns:repeat(2,minmax(0,1fr));}
+.gameoverPanel .recordSummary>div{background:linear-gradient(145deg,#26343b,#101a21);border-color:#a88b5666;box-shadow:inset 0 1px #fff1,0 7px 18px #0005;}
+.gameoverPanel .recordSummary b{font-size:clamp(22px,3.8vw,34px);}
+.recordBestLine{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 12px;margin:12px 0 18px;background:#0a141bd9;border:1px solid #71858c44;color:#95a8a9;font-size:8px;letter-spacing:1px;}
+.recordBestLine b{font-size:12px;color:#dfc17d;letter-spacing:.3px;}
+.recordBestLine i{height:16px;width:1px;background:#72858a66;margin:0 5px;}
+.gameoverRecords .recordRow{min-height:48px;}
+.gameoverRecords .recordRow.currentRun{border-color:#ddbd70;border-left-width:5px;background:linear-gradient(90deg,#574725b8,#263139 58%,#101920);box-shadow:inset 0 0 18px #d6b66b22,0 0 15px #d7b76b17;}
+.gameoverRecords .currentRun .recordMain>span{color:#f0d99d;font-weight:bold;}
+@media(max-width:650px){.gameoverPanel{width:calc(100% - 12px);max-height:96dvh;padding:14px;}.gameoverPanel .recordSummary{grid-template-columns:repeat(2,minmax(0,1fr));}.gameoverPanel .recordSummary b{font-size:17px;}.gameoverPanel .recordSummary small{font-size:7px;}.recordBestLine{gap:6px;padding:7px;font-size:7px;}.recordBestLine i{margin:0 2px;}}
+
+/* On touch layouts the controls hint is hidden; keep the signature panel above the left movement stick instead. */
+@media (pointer:coarse){#signaturePanel{left:10px;bottom:176px;max-width:min(440px,calc(100% - 20px));}}
+
+/* Classic Wolfenstein-style bottom status bar. It is an alternate live HUD,
+   not a screenshot: every field and the pixel portrait are rendered from game state. */
+#topbar .rightHudStack{display:flex;flex-direction:column;align-items:flex-end;gap:6px;pointer-events:auto}#hudModeToggle{pointer-events:auto;align-self:flex-end;margin-left:0;padding:8px 10px;min-width:105px;background:linear-gradient(180deg,#263f9c,#14276f);border:2px solid #6c8fe0;color:#e5eaff;border-radius:0;font:900 10px Consolas,monospace;letter-spacing:1px;text-shadow:0 1px #080f3c;box-shadow:inset 1px 1px #b4c6ff55,0 2px 6px #0008;white-space:nowrap}
+#hudModeToggle:hover{filter:brightness(1.2)}
+#classicHud{position:absolute;left:0;right:0;bottom:0;z-index:6;min-height:104px;padding:7px 8px calc(7px + env(safe-area-inset-bottom));display:grid;grid-template-columns:minmax(72px,.72fr) minmax(90px,.9fr) minmax(48px,.48fr) 80px minmax(88px,.9fr) minmax(52px,.52fr) minmax(52px,.52fr) minmax(46px,.46fr) minmax(62px,.64fr) minmax(82px,.82fr) minmax(132px,1.25fr) minmax(62px,.62fr);gap:3px;align-items:stretch;color:#f1f3ff;background:linear-gradient(180deg,#304bb1 0%,#1d328f 18%,#13236f 100%);border-top:4px solid #8aacf4;box-shadow:0 -4px 0 #07113c,0 -10px 24px #0009,inset 0 2px #d2e0ff66,inset 0 -5px #08134e;image-rendering:pixelated}
+#classicHud[hidden]{display:none}
+.retroHudCell,.retroFaceCell,.retroWeaponCell{min-width:0;position:relative;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;background:linear-gradient(180deg,#243d9d,#162775);border:2px solid #6688df;box-shadow:inset 1px 1px #a4bcff44,inset -2px -2px #08144f88;text-shadow:2px 2px #09144e,-1px -1px #09144e;overflow:hidden}
+.retroHudCell:before,.retroFaceCell:before,.retroWeaponCell:before{content:'';position:absolute;left:3px;right:3px;top:3px;height:2px;background:#a5bbff55;pointer-events:none}
+.retroHudCell small,.retroWeaponCell small{font:800 8px Consolas,monospace;letter-spacing:1.6px;color:#c1d0ff;text-shadow:1px 1px #07113c}
+.retroHudCell b{display:block;margin-top:4px;color:#fff;font:900 clamp(15px,1.6vw,22px) Consolas,monospace;letter-spacing:1px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.retroFloor b{font-size:clamp(12px,1.2vw,17px)}
+.retroFaceCell{display:flex;flex-direction:column;justify-content:center;gap:0;padding:2px;background:linear-gradient(180deg,#17245c,#0b164c);}
+.retroFaceCell canvas{width:60px;height:60px;max-width:100%;object-fit:contain;image-rendering:pixelated;border:2px solid #91aaf0;box-shadow:0 0 0 2px #08134d;}
+.retroFaceCell span{position:absolute;right:4px;bottom:3px;font:900 7px Consolas,monospace;color:#e8edff;letter-spacing:1px;text-shadow:1px 1px #000}
+.retroHealth{gap:2px}.retroSprint{gap:2px}.retroSprint b{font-size:clamp(12px,1.2vw,17px)!important;margin-top:1px!important}.retroSprint .retroSignalTrack i{background:#a7d6a0}.retroSprint #retroHudModeToggle{margin-top:5px;width:calc(100% - 8px);padding:3px 4px;min-height:20px;background:linear-gradient(180deg,#263f9c,#14276f);border:1px solid #8da7f5;color:#e5eaff;border-radius:0;font:800 clamp(5px,.55vw,7px) Consolas,monospace;letter-spacing:.4px;white-space:nowrap;cursor:pointer;box-shadow:inset 1px 1px #b4c6ff55}
+.retroSignal{gap:2px;padding:3px 4px}
+.retroSignal b{font-size:clamp(12px,1.2vw,17px)!important;margin-top:1px!important}
+.retroSignalTrack{display:block;width:82%;height:5px;margin-top:3px;border:1px solid #a9bdff;background:#091447;box-shadow:inset 0 1px 2px #0009}
+.retroSignalTrack i{display:block;width:0;height:100%;background:#a7d6a0;box-shadow:0 0 5px #a4f3a5;transition:width .12s linear}
+#classicHud[data-noise=medium] .retroNoise .retroSignalTrack i{background:#e5ca70}
+#classicHud[data-noise=high] .retroNoise b{color:#ffb1a0}
+#classicHud[data-noise=high] .retroNoise .retroSignalTrack i{background:#e45d53}
+#classicHud[data-visibility=medium] .retroVisibility .retroSignalTrack i{background:#e5ca70}
+#classicHud[data-visibility=high] .retroVisibility b{color:#ffb1a0}
+#classicHud[data-visibility=high] .retroVisibility .retroSignalTrack i{background:#e45d53}
+.retroHealth b{margin-top:0;font-size:21px}
+.retroHealthTrack{display:block;width:82%;height:5px;margin-top:4px;border:1px solid #a9bdff;background:#091447;box-shadow:inset 0 1px 2px #0009}
+.retroHealthTrack i{display:block;width:100%;height:100%;background:linear-gradient(90deg,#d3e67b,#f9f1a0);box-shadow:0 0 5px #d8f6a0;transition:width .12s linear}
+#classicHud[data-health=low] .retroHealth b{color:#ffdc80}
+#classicHud[data-health=critical] .retroHealth b{color:#ff8989;animation:retroCriticalPulse .5s steps(2,end) infinite}
+#classicHud[data-health=critical] .retroHealthTrack i{background:#e53e4a}
+@keyframes retroCriticalPulse{50%{opacity:.55}}
+.retroWeaponCell{flex-direction:row;gap:6px;padding:4px 7px;align-items:center}
+.retroWeaponCell canvas{width:74px;height:40px;image-rendering:pixelated;flex:0 0 auto}
+.retroWeaponCell div{min-width:0;display:grid;gap:4px;text-align:left}
+.retroWeaponCell b{color:#fff;font:900 10px Consolas,monospace;line-height:1.2;overflow-wrap:anywhere;text-shadow:2px 2px #08134b}
+body.classic-hud-active #topbar .statgroup,body.classic-hud-active #topbar .rightstats,body.classic-hud-active #topbar #hudModeToggle{display:none}
+body.classic-hud-active #topbar{justify-content:flex-end;z-index:7}body.classic-hud-active #topbar .rightHudStack{align-items:flex-end}
+body.classic-hud-active #signaturePanel,body.classic-hud-active #bottomHint{display:none!important}
+body.classic-hud-active #actionPad{bottom:calc(105px + env(safe-area-inset-bottom))}
+body.classic-hud-active #status{bottom:105px}
+@media(max-width:900px){#classicHud{min-height:94px;padding:5px 5px calc(5px + env(safe-area-inset-bottom));grid-template-columns:minmax(56px,.7fr) minmax(68px,.85fr) minmax(50px,.5fr) 64px minmax(65px,.8fr) minmax(46px,.5fr) minmax(46px,.5fr) minmax(48px,.5fr) minmax(58px,.62fr) minmax(68px,.72fr) minmax(92px,1.05fr) minmax(54px,.56fr);gap:2px}.retroHudCell small,.retroWeaponCell small{font-size:7px;letter-spacing:1px}.retroHudCell b{font-size:15px}.retroFaceCell canvas{width:52px;height:52px}.retroWeaponCell{gap:3px;padding:3px}.retroWeaponCell canvas{width:54px;height:34px}.retroWeaponCell b{font-size:8px}}
+@media(max-width:620px){#classicHud{min-height:86px;grid-template-columns:minmax(0,.8fr) 44px minmax(0,.9fr) minmax(0,.65fr) minmax(0,.65fr) minmax(0,.75fr) minmax(0,.75fr) minmax(0,.8fr) minmax(0,1.1fr) minmax(0,.6fr);gap:2px;padding:4px 3px calc(4px + env(safe-area-inset-bottom))}.retroFloor,.retroArmor{display:none}.retroHudCell{padding:2px}.retroHudCell small,.retroWeaponCell small{font-size:6px;letter-spacing:.45px}.retroSignal b{font-size:10px!important}.retroSignalTrack{width:88%;height:4px;margin-top:1px}.retroHudCell b{font-size:13px;margin-top:2px}.retroFaceCell canvas{width:44px;height:44px}.retroFaceCell span{font-size:6px}.retroWeaponCell{flex-direction:column;gap:0;padding:1px}.retroWeaponCell canvas{width:42px;height:23px}.retroWeaponCell b{font-size:7px;max-width:100%;text-align:center}.retroHealthTrack{margin-top:2px;height:4px}body.classic-hud-active #actionPad{bottom:calc(96px + env(safe-area-inset-bottom))}body.classic-hud-active #status{bottom:96px}}
+@media(max-width:370px){.retroHudCell small{font-size:5px}.retroHudCell b{font-size:11px}.retroWeaponCell canvas{width:32px}.retroWeaponCell b{font-size:6px}}
+@media(pointer:coarse){body.classic-hud-active #touchStick,body.classic-hud-active #touchAim{bottom:calc(96px + env(safe-area-inset-bottom))}body.classic-hud-active #touchActions{bottom:calc(96px + env(safe-area-inset-bottom))}}
+
+/* P4 HUD polish: slightly larger portrait area, slightly shorter grenade cell. */
+.retroFaceCell{min-width:88px}.retroFaceCell canvas{width:58px;height:58px}.retroFaceCell span{font-size:7px}
+@media(max-width:900px){.retroFaceCell{min-width:76px}.retroFaceCell canvas{width:56px;height:56px}}
+@media(max-width:620px){.retroFaceCell{min-width:52px}.retroFaceCell canvas{width:48px;height:48px}}

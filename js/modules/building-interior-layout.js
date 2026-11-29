@@ -16,7 +16,8 @@ const DECOR_HALF_WIDTH = Object.freeze({
   cable_tray: 44,
   gothic_organ: 36,
   strasser_portrait: 40,
-  ornate_mirror: 30
+  ornate_mirror: 30,
+  black_sun_reliquary: 18
 });
 
 const overlaps = (a, b) => a.left < b.right && b.left < a.right;
@@ -153,7 +154,7 @@ export function createInteriorLayout(building) {
 
   const decor = [];
   (building.decor || []).forEach((kind, index) => {
-    const preferredFloor = floors[index % floors.length];
+    const preferredFloor = kind === 'black_sun_reliquary' ? floors.length - 1 : floors[index % floors.length];
     const floorOrder = [preferredFloor, ...floors.filter(floor => floor !== preferredFloor)];
     const half = DECOR_HALF_WIDTH[kind] ?? 30;
     let placement = null;

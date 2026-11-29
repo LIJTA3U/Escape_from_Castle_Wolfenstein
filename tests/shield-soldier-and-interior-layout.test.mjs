@@ -7,7 +7,7 @@ import { createShieldRicochet, isShieldFrontProjectile, isShieldFrontSource, upd
 import { createPlayerProjectileSystem } from '../js/modules/player-projectile-system.js';
 import { advancePlayerProjectile } from '../js/modules/projectile-system.js';
 import { sweptRect } from '../js/modules/geometry.js';
-import { classifyEnemyHit, getEnemyShieldHitbox, rectanglesIntersect } from '../js/modules/combat-hitboxes.js';
+import { classifyEnemyHit, getEnemyHitboxes, getEnemyShieldHitbox, rectanglesIntersect } from '../js/modules/combat-hitboxes.js';
 import { getRailEnemyHits, filterRailHitsBeforeImpact, registerRailEnemyHit } from '../js/modules/rail-cannon.js';
 import { createExplosionSystem } from '../js/modules/explosion-system.js';
 import { createBuildingBlueprint, validateBuildingBlueprint } from '../js/modules/building-generation.js';
@@ -92,6 +92,25 @@ test('front projectile strikes the shield plate beyond the body and ricochets wi
   assert.equal(game.enemyBullets.length, 1);
   assert.equal(game.enemyBullets[0].type, 'shieldRicochet');
   assert.equal(game.enemyBullets[0].returnedToPlayer, true);
+});
+
+test('a precise frontal headshot damages a shield soldier above its frontal plate', () => {
+  const enemy = { x: 100, y: GROUND, w: 82, h: 126, type: 12, floorY: GROUND, shieldVisualScale: 0.8,
+    hp: 7, maxHp: 7, lookDir: -1, shieldFacingVisual: -1, runPhase: 0.85, dead: false, fireCooldown: 1 };
+  const headZone = getEnemyHitboxes(enemy).head;
+  const head = { x: headZone.x + headZone.w * .5 - 4, y: headZone.y + headZone.h * .5 - 2, w: 8, h: 4 };
+  assert.equal(classifyEnemyHit(head, enemy), 'head');
+  assert.equal(rectanglesIntersect(head, getEnemyShieldHitbox(enemy)), false,
+    'the animated exposed head remains above and separate from the animated shield plate');
+  const bullet = { x: head.x - 3, y: head.y, vx: 30, vy: 0, w: 8, h: 4, life: 1,
+    damage: 2, floorY: GROUND, color: '#fff', kind: 'bullet' };
+  const { game, system, damage } = createProjectileSystemForShield(enemy, bullet, () => 0);
+  system.update(0.1);
+  assert.equal(enemy.hp, 3, 'a precise headshot deals double damage despite frontal shield facing');
+  assert.equal(damage.length, 1);
+  assert.equal(damage[0].amount, 4);
+  assert.match(game.notice, /ГОЛОВУ/);
+  assert.equal(game.enemyBullets.length, 0, 'a headshot does not ricochet from the shield');
 });
 
 test('a projectile from the soldier back damages it instead of being deflected', () => {

@@ -5,6 +5,7 @@ export function createHudController({
   game,
   documentRef = globalThis.document,
   isHidden = () => false,
+  getSignature = () => ({}),
   buildSnapshot = buildHudSnapshot,
   renderSnapshot = renderHudSnapshot
 } = {}) {
@@ -21,7 +22,8 @@ export function createHudController({
       worldSpeed: game.worldSpeed,
       keys: game.keys,
       hidden: isHidden(),
-      notice: game.notice
+      notice: game.notice,
+      signature: getSignature() || {}
     });
     return renderSnapshot(snapshot, documentRef);
   }

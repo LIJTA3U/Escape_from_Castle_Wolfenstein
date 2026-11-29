@@ -8,8 +8,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="description" content="Escape from Castle Wolfenstein — browser action game">
+<meta name="application-version" content="4.9.1">
 <title>Escape from Castle Wolfenstein</title>
-<link rel="stylesheet" href="./styles.css">
+<link rel="stylesheet" href="./styles.css?v=4.9.1">
 </head>
 <body>
 <div id="shell">
@@ -20,21 +21,43 @@
   <div class="stat"><small>SCORE</small><b id="score">000000</b></div>
   <div class="stat"><small>VITALITY</small><b id="health">♥</b></div><div class="stat"><small>ARMOR</small><b id="armor">0</b></div><div class="stat"><small>GRENADES</small><b id="grenades">0 / 2</b></div>
  </div>
- <div class="rightstats">
-  <div class="stat"><small>WEAPON</small><b id="weapon">LUGER P08</b></div>
-  <div class="stat"><small>AMMO / RELOADS</small><b id="ammo">12 / ∞</b></div>
-  <div class="pill" id="mode">STANDING BY</div>
+ <div class="rightHudStack">
+  <div class="rightstats">
+   <div class="stat"><small>WEAPON</small><b id="weapon">LUGER P08</b></div>
+   <div class="stat"><small>AMMO / RELOADS</small><b id="ammo">12 / ∞</b></div>
+   <div class="pill" id="mode">STANDING BY</div>
+  </div>
+  <button id="hudModeToggle" type="button" aria-pressed="true" title="Переключить интерфейс (F2)">HUD: FIELD</button>
  </div>
 </div>
-<div id="bottomHint">E ДВЕРЬ / СУНДУК · C ВЫГЛЯНУТЬ · → ВПЕРЁД · ← НАЗАД · ↑ / SPACE ПРЫЖОК · SHIFT СПРИНТ · G ГРАНАТА · X БРОСИТЬ ПУСТОЕ ОРУЖИЕ · R ПЕРЕЗАРЯДКА · ESC ПАУЗА</div>
-<div id="touchStick" aria-label="Движение: левый джойстик"><div id="touchKnob"></div></div><div id="touchAim" aria-label="Прицел: правый джойстик"><div id="touchAimKnob"></div></div><div id="touchActions"><button data-touch="jump">ПРЫЖОК</button><button data-touch="fire">ОГОНЬ</button><button data-touch="melee">УДАР</button><button data-touch="peek">ВЫГЛЯНУТЬ</button></div><div id="actionPad" aria-label="Игровые действия"><button data-action="forward">ВПЕРЁД</button><button data-action="backward">НАЗАД</button><button data-action="jump">ПРЫЖОК</button><button data-action="crouch">ПРИСЕСТЬ</button><button data-action="peek">ВЫГЛЯНУТЬ</button><button data-action="fire">ОГОНЬ</button><button data-action="aimUp">↑ ПРИЦЕЛ</button><button data-action="aimDown">↓ ПРИЦЕЛ</button><button data-action="climb">ЛЕСТНИЦА</button><button data-action="descend">СПУСК ВНИЗ</button><button data-action="interact">E ДВЕРЬ</button><button data-action="melee">УДАР</button><button data-action="throw">БРОСИТЬ (X)</button><button data-action="reload">ПЕРЕЗАРЯДКА</button><button data-action="grenade">ГРАНАТА</button><button data-action="pause">ПАУЗА</button></div>
+<div id="classicHud" role="group" aria-label="Ретро HUD в стиле Wolfenstein 3D" hidden>
+ <div class="retroHudCell retroFloor"><small>DISTANCE</small><b id="retroDistance">0000 M</b></div>
+ <div class="retroHudCell retroScore"><small>SCORE</small><b id="retroScore">000000</b></div>
+ <div class="retroHudCell retroArmor"><small>ARMOR</small><b id="retroArmor">00</b></div>
+ <div class="retroFaceCell"><canvas id="classicHudFace" width="48" height="48" aria-label="Анимированный портрет Бласковица"></canvas><span>B.J.</span></div>
+ <div class="retroHudCell retroHealth"><small>HEALTH</small><b id="retroHealth">100%</b><i class="retroHealthTrack"><i id="retroHealthFill"></i></i></div>
+ <div class="retroHudCell retroAmmo"><small>AMMO</small><b id="retroAmmo">12</b></div>
+ <div class="retroHudCell retroClips"><small>CLIPS</small><b id="retroClips">4</b></div>
+ <div class="retroHudCell retroGrenades"><small>GRENADES</small><b id="retroGrenades">0/2</b></div>
+ <div class="retroHudCell retroSignal retroNoise"><small>NOISE</small><b id="retroNoise">0%</b><i class="retroSignalTrack"><i id="retroNoiseFill"></i></i></div>
+ <div class="retroHudCell retroSignal retroVisibility"><small>VISIBILITY</small><b id="retroVisibility">18%</b><i class="retroSignalTrack"><i id="retroVisibilityFill"></i></i></div>
+ <div class="retroWeaponCell"><canvas id="classicWeaponIcon" width="80" height="42" aria-hidden="true"></canvas><div><small>WEAPON</small><b id="retroWeaponName">LUGER P08</b></div></div>
+ <div class="retroHudCell retroSprint"><small>SPRINT</small><b id="retroSprint">100%</b><i class="retroSignalTrack"><i id="retroSprintFill"></i></i><button id="retroHudModeToggle" type="button" aria-pressed="true" title="Вернуться к полевому HUD">FIELD</button></div>
+</div>
+<div id="signaturePanel" aria-label="Сигнатура игрока">
+ <div class="signatureMeter"><div><small>ШУМ</small><b id="noiseValue">0%</b></div><span class="signatureTrack"><i id="noiseBar"></i></span></div>
+ <div class="signatureMeter"><div><small>ЗАМЕТНОСТЬ</small><b id="visibilityValue">18%</b></div><span class="signatureTrack"><i id="visibilityBar"></i></span></div>
+ <div class="signaturePosition" id="positionValue">X 0210 · FLOOR 1</div>
+</div>
+<div id="bottomHint">B НОЖ / КУЛАКИ · H КАМЕНЬ · E ДВЕРЬ / СУНДУК · C ВЫГЛЯНУТЬ · → ВПЕРЁД · ← НАЗАД · ↑ / SPACE ПРЫЖОК · SHIFT СПРИНТ · G ГРАНАТА · X БРОСИТЬ ПУСТОЕ ОРУЖИЕ · R ПЕРЕЗАРЯДКА · ESC ПАУЗА</div>
+<div id="touchStick" aria-label="Движение: левый джойстик"><div id="touchKnob"></div></div><div id="touchAim" aria-label="Прицел: правый джойстик"><div id="touchAimKnob"></div></div><div id="touchActions"><button data-touch="jump">ПРЫЖОК</button><button data-touch="fire">ОГОНЬ</button><button data-touch="melee">УДАР</button><button data-touch="knife">НОЖ / КУЛАКИ</button><button data-touch="stone">КАМЕНЬ</button><button data-touch="peek">ВЫГЛЯНУТЬ</button></div><div id="actionPad" aria-label="Игровые действия"><button data-action="forward">ВПЕРЁД</button><button data-action="backward">НАЗАД</button><button data-action="jump">ПРЫЖОК</button><button data-action="crouch">ПРИСЕСТЬ</button><button data-action="peek">ВЫГЛЯНУТЬ</button><button data-action="fire">ОГОНЬ</button><button data-action="aimUp">↑ ПРИЦЕЛ</button><button data-action="aimDown">↓ ПРИЦЕЛ</button><button data-action="climb">ЛЕСТНИЦА</button><button data-action="descend">СПУСК ВНИЗ</button><button data-action="interact">E ДВЕРЬ</button><button data-action="melee">УДАР</button><button data-action="knife">B НОЖ / КУЛАКИ</button><button data-action="throw">БРОСИТЬ (X)</button><button data-action="stone">КАМЕНЬ (H)</button><button data-action="reload">ПЕРЕЗАРЯДКА</button><button data-action="grenade">ГРАНАТА</button><button data-action="pause">ПАУЗА</button></div>
 <div id="status"></div>
 <div id="overlay">
  <div class="panel startPanel" id="menuPanel">
-  <div class="menuTopline"><span>CLASSIFIED FIELD DOSSIER</span><span class="menuSerial">1944&nbsp; // &nbsp;EUROPEAN THEATRE&nbsp; // &nbsp;FIELD BUILD 4.3.0</span></div>
+  <div class="menuTopline"><span>CLASSIFIED FIELD DOSSIER</span><span class="menuSerial">1944&nbsp; // &nbsp;EUROPEAN THEATRE&nbsp; // &nbsp;FIELD BUILD 4.9.1</span></div>
   <div class="menuHeading"><div class="menuEmblem" aria-hidden="true"><span>W</span></div><div class="menuTitleGroup"><div class="kicker">OPERATION WOLFENSTEIN&nbsp; · &nbsp;TOP SECRET</div><h1 class="logo">Escape from <span>Castle</span><em>Wolfenstein</em></h1></div></div>
-  <div class="subtitle">Б.Дж. Бласковиц пробивается через военные укрепления, готические здания и лаборатории Чёрного Солнца. Исследуй этажи, собирай оружие и реликвии, обходи укрытия и сражайся с мутантами и элитными отрядами СС. Следи за предупреждениями атак и не задерживайся за укрытием, когда командир СС готовит противотанковую гранату.</div>
-  <div class="menuMeta"><span>INFILTRATION</span><i></i><span>COMBAT</span><i></i><span>SURVIVAL</span><i></i><span>BUILD 4.3.0</span></div>
+  <div class="subtitle">Б.Дж. Бласковиц уже выбрался из замка и пытается покинуть его окрестности. Впереди — патрульные посты, заводские дворы, дорожные заграждения и радиосекторы. Используй темноту, укрытия, шумовые отвлечения и найденное оружие, чтобы уйти от преследования.</div>
+  <div class="menuMeta"><span>WITHDRAWAL</span><i></i><span>STEALTH</span><i></i><span>COMBAT</span><i></i><span>BUILD 4.9.1</span></div>
   <div class="menuFeatures" aria-label="Ключевые возможности">
    <div class="menuFeature"><b>НОВЫЙ ПРОТИВНИК</b><strong>НЮХАЧ</strong><span>Ползёт на четырёх конечностях · предупреждает перед ударом</span></div>
    <div class="menuFeature"><b>ЭЛИТНЫЙ ОТРЯД</b><strong>БОЙЦЫ СС</strong><span>Координация, обход с фланга и гранаты против укрытий</span></div>
@@ -47,18 +70,18 @@
    <div><span class="key">→ / D</span> вперёд</div><div><span class="key">← / A</span> назад</div>
    <div><span class="key">SPACE</span> прыжок</div><div><span class="key">SHIFT</span> спринт</div>
    <div><span class="key">S / ↓</span> присесть</div><div><span class="key">W / Z</span> подъём / спуск по лестнице</div>
-   <div><span class="key">J / K / ЛКМ</span> стрельба</div><div><span class="key">F / V</span> ближний бой / оттолкнуть собаку</div>
+   <div><span class="key">J / K / ЛКМ</span> стрельба</div><div><span class="key">F / V</span> ближний бой / оттолкнуть собаку</div><div><span class="key">B</span> переключить кулаки / боевой нож</div><div><span class="key">H</span> бросить камень для отвлечения врагов</div>
    <div><span class="key">1–7 / NUMPAD</span> выбрать оружие</div><div><span class="key">Q</span> следующее оружие</div>
    <div><span class="key">E</span> дверь / сундук</div><div><span class="key">C</span> выглянуть из укрытия</div>
    <div><span class="key">R</span> перезарядка</div><div><span class="key">G</span> граната</div>
-   <div><span class="key">ESC</span> пауза</div><div><span class="key">T</span> рестарт</div>
+   <div><span class="key">ESC</span> пауза</div><div><span class="key">T</span> рестарт</div><div><span class="key">F2</span> переключить ретро / полевой HUD</div>
   </div>
-  <div class="actions"><button id="startBtn">НАЧАТЬ ПРОРЫВ</button><button class="secondary" id="soundBtn">ЗВУК: ВКЛ</button></div>
+  <div class="actions"><button id="startBtn">НАЧАТЬ ОТХОД</button><button class="secondary" id="soundBtn">ЗВУК: ВКЛ</button></div>
   <div class="note">Совет: при появлении индикатора атаки уклоняйся до удара. Если боец СС заметит тебя в укрытии, через 8 секунд он бросит противотанковую гранату. Командир подавляет огнём, напарник пытается обойти с фланга. Консоль разработчика: <code>WolfGame.help()</code> — справка, <code>WolfGame.list()</code> — объекты и типы для спавна.</div>
  </div>
 </div>
 </div>
-<script type="module" src="./js/game.js"></script>
-<script type="module" src="./js/game-bootstrap.js"></script>
+<script type="module" src="./js/game.js?v=4.9.1"></script>
+<script type="module" src="./js/game-bootstrap.js?v=4.9.1"></script>
 </body>
 </html>

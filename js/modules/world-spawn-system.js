@@ -7,7 +7,8 @@ export function createWorldSpawnSystem({ getState, random, rand, spawnEncounter,
     throw new TypeError('WorldSpawnSystem requires state access and spawn callbacks');
   }
   let pickupTimer = rand(4.8, 6.4);
-  const succeeded = result => result !== false;
+  // Null/undefined means a placement was rejected; only concrete objects or true count as success.
+  const succeeded = result => result != null && result !== false;
 
   return {
     resetSpawning() { pickupTimer = rand(3.8, 5.2); },
@@ -16,7 +17,7 @@ export function createWorldSpawnSystem({ getState, random, rand, spawnEncounter,
       s.spawnTimer -= dt;
       if (s.spawnTimer <= 0) {
         const placed = succeeded(spawnEncounter());
-        s.spawnTimer = (placed ? rand(2.05, 3.05) : rand(.65, .95)) * .97 / (1 + Math.min(.28, s.distance / 11000));
+        s.spawnTimer = (placed ? rand(2.05, 3.05) : rand(2.6, 4.0)) * .97 / (1 + Math.min(.28, s.distance / 11000));
       }
       s.coverTimer -= dt;
       if (s.coverTimer <= 0) {

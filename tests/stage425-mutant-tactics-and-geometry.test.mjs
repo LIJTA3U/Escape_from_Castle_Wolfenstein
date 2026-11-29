@@ -63,7 +63,7 @@ test('Grenadier begins a readable wind-up only when the player is protected by c
   const enemyBullets = [], visualFx = [], state = { notice: '' };
   const runtime = createAttackRuntime({ playerBox: () => ({ x: player.x, y: player.y - 44, w: player.w, h: 44 }) });
   const started = runtime.updateGrenadierCoverGrenade(enemy, {
-    dt: 0, player, covers: [cover], enemyBullets, visualFx, sameLevel: true, hidden: true, state
+    dt: 0, player, covers: [cover], enemyBullets, visualFx, sameLevel: true, hidden: true, hasVisualKnowledge: true, state
   });
   assert.equal(started, true);
   assert.ok(enemy.grenadierGrenadeTimer > 1);
@@ -71,7 +71,7 @@ test('Grenadier begins a readable wind-up only when the player is protected by c
   assert.ok(tell);
   assert.equal('targetX' in tell || 'targetY' in tell, false, 'the warning carries no landing coordinates');
   runtime.updateGrenadierCoverGrenade(enemy, {
-    dt: 1.36, player, covers: [cover], enemyBullets, visualFx, sameLevel: true, hidden: true, state
+    dt: 1.36, player, covers: [cover], enemyBullets, visualFx, sameLevel: true, hidden: true, hasVisualKnowledge: true, state
   });
   assert.equal(enemyBullets.length, 1);
   assert.equal(enemyBullets[0].type, 'grenadierGrenade');
@@ -164,14 +164,14 @@ test('Grenadier grenade explodes at the preselected far-side landing point and f
   system.update(.5);
   assert.equal(grenade.dead, true);
   assert.equal(hurts, 1);
-  assert.equal(blasts, 1);
+  assert.equal(blasts, 0, 'Grenadier blast does not apply damage to enemy units');
   assert.ok(game.visualFx.some(fx => fx.kind === 'blast'));
   assert.match(game.notice, /СМЕНИТЕ ПОЗИЦИЮ/);
 });
 
 test('Ubermutant knife is damage-triggered only in rage and its projectile travels toward the player', () => {
   const player = { x: 400, y: GROUND, w: 42, h: 86, onGround: true };
-  const enemy = { type: 11, x: 100, y: GROUND, w: 112, h: 154, floorY: GROUND, hp: 34, maxHp: 34,
+  const enemy = { type: 11, x: 100, y: GROUND, w: 112, h: 154, floorY: GROUND, hp: 37, maxHp: 37,
     stun: 0, aim: 0, fireCooldown: 9, alerted: true, uberApproach: false, uberKnifeThrowCooldown: 0 };
   const enemyBullets = [], visualFx = [], state = { notice: '' };
   const runtime = createAttackRuntime({ playerBox: () => ({ x: player.x, y: player.y - player.h, w: player.w, h: player.h }) });
@@ -222,9 +222,24 @@ test('Ubermutant rage sprint decreases x when the player is to its left', () => 
   assert.equal(enemy.lookDir, -1);
 });
 
+
+test('Ubermutant overhead strike reuses the upper arm pair instead of drawing a third pair', () => {
+  const { ctx, calls } = createCanvasRecorder();
+  const enemy = { x: 100, y: GROUND, runPhase: 0, uberOverheadTimer: .3, uberMeleeTimer: 0,
+    uberKnifeLeftThrown: false, uberKnifeRightThrown: false, aim: 0 };
+  drawUberMutantSprite(ctx, enemy, 0);
+  const idleUpperArmStarts = calls.filter(call => call[0] === 'moveTo' &&
+    ((call[1] === enemy.x + 20 && call[2] === enemy.y - 119) ||
+     (call[1] === enemy.x + 91 && call[2] === enemy.y - 119)));
+  assert.equal(idleUpperArmStarts.length, 0, 'resting upper-arm paths are suppressed during the overhead pose');
+  assert.ok(calls.some(call => call[0] === 'moveTo' && call[1] === enemy.x + 25 && call[2] === enemy.y - 119),
+    'the existing upper shoulder anchors drive the overhead pose');
+  assert.equal(enemyTypes[11].hp, 37, 'Ubermutant health is increased by three from its previous 34 HP');
+});
+
 test('Ubermutant lower-hand knife attack has an animated tell, a contact frame and one damaging hit', () => {
   const player = { x: 220, y: GROUND, w: 42, h: 86, onGround: true };
-  const enemy = { type: 11, x: 100, y: GROUND, w: 112, h: 154, floorY: GROUND, hp: 34, maxHp: 34,
+  const enemy = { type: 11, x: 100, y: GROUND, w: 112, h: 154, floorY: GROUND, hp: 37, maxHp: 37,
     stun: 0, aim: 0, fireCooldown: 9, alerted: true, uberApproach: false };
   const enemyBullets = [], visualFx = [], state = { notice: '' };
   let hurts = 0;
@@ -250,7 +265,7 @@ test('Ubermutant breaks a mine in his approach lane and is damaged/stunned by it
   const mine = { type: 'mine', x: 210, y: GROUND - 24, w: 44, h: 24, dead: false };
   const player = { x: 360, y: GROUND, w: 42, h: 86, onGround: true, invuln: 0 };
   const game = { player, obstacles: [mine], visualFx: [], shake: 0, flash: 0, covers: [] };
-  const boss = { type: 11, x: 100, y: GROUND, w: 112, h: 154, floorY: GROUND, hp: 34, maxHp: 34,
+  const boss = { type: 11, x: 100, y: GROUND, w: 112, h: 154, floorY: GROUND, hp: 37, maxHp: 37,
     stun: 0, hit: 0, aim: 0, alerted: true, uberApproach: false, fireCooldown: 9 };
   const enemies = [boss];
   const explosions = createExplosionSystem({ getEnemies: () => enemies,
@@ -269,7 +284,7 @@ test('Ubermutant breaks a mine in his approach lane and is damaged/stunned by it
     covers: [], obstacles: game.obstacles, enemyBullets, visualFx, state,
     onObstacleDestroyed: (target, source) => destruction.destroyObstacle(target, source) });
   assert.equal(mine.dead, true);
-  assert.ok(boss.hp < 34, 'the blast damages the Ubermutant');
+  assert.ok(boss.hp < 37, 'the blast damages the Ubermutant');
   assert.ok(boss.stun > 0, 'the blast interrupts the Ubermutant');
   assert.ok(game.visualFx.some(fx => fx.kind === 'mineExplosion'));
 });
@@ -277,7 +292,7 @@ test('Ubermutant breaks a mine in his approach lane and is damaged/stunned by it
 test('Ubermutant does not attempt to destroy a building-owned obstacle', () => {
   const obstacle = { type: 'concrete', x: 210, y: GROUND - 70, w: 70, h: 70, buildingId: 12, dead: false };
   const player = { x: 360, y: GROUND, w: 42, h: 86, onGround: true };
-  const enemy = { type: 11, x: 100, y: GROUND, w: 112, h: 154, floorY: GROUND, hp: 34, maxHp: 34,
+  const enemy = { type: 11, x: 100, y: GROUND, w: 112, h: 154, floorY: GROUND, hp: 37, maxHp: 37,
     stun: 0, aim: 0, fireCooldown: 9, alerted: true, uberApproach: false };
   const runtime = createAttackRuntime({ blocked: () => true });
   runtime.updateUberMutant(enemy, { dt: .01, player, hidden: false, damageCooldown: 1,

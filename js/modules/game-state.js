@@ -7,15 +7,15 @@ const ARRAY_FIELDS = new Set([
   'enemies', 'covers', 'obstacles', 'pickups', 'bullets', 'enemyBullets',
   'hazards', 'particles', 'muzzleFlashes', 'visualFx', 'drops', 'buildings', 'unlocked', 'weapons'
 ]);
-const OBJECT_FIELDS = new Set(['player', 'mouseAim', 'keys']);
-const BOOLEAN_FIELDS = new Set(['mouseAimActive', 'exitWallBlocked']);
+const OBJECT_FIELDS = new Set(['player', 'mouseAim', 'keys', 'blockedOuterDoor']);
+const BOOLEAN_FIELDS = new Set(['mouseAimActive', 'exitWallBlocked', 'secretWallBlocked']);
 const NUMBER_FIELDS = new Set([
   'gameClock', 'hudTimer', 'nextBuildingDistance', 'buildingSerial',
   'distance', 'score', 'worldSpeed', 'worldOffset', 'runCharge', 'spawnTimer', 'coverTimer',
   'healthNext', 'flash', 'shake', 'weaponIndex', 'attackCooldown', 'meleeCooldown', 'damageCooldown'
 ]);
 const STATE_FIELDS = new Set([
-  'state', 'keys', 'mouseAim', 'mouseAimActive', 'exitWallBlocked', 'gameClock', 'hudTimer',
+  'state', 'keys', 'mouseAim', 'mouseAimActive', 'exitWallBlocked', 'secretWallBlocked', 'blockedOuterDoor', 'gameClock', 'hudTimer',
   'nextBuildingDistance', 'buildingSerial', 'distance', 'score', 'worldSpeed',
   'worldOffset', 'runCharge', 'spawnTimer', 'coverTimer', 'healthNext', 'flash', 'shake',
   'enemies', 'covers', 'obstacles', 'pickups', 'bullets', 'enemyBullets', 'hazards', 'particles',

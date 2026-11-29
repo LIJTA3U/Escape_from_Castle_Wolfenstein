@@ -43,14 +43,20 @@ export function createPlayerActions({
   sfxRocketFlight = () => {},
   sfxRailCannon = () => {},
   sfxShot = () => {},
+  sfxSuppressedShot = () => {},
   sfxReloadStart = () => {},
   sfxEmptyClick = () => {},
   sfxTesla = () => {},
   sfxGeist = () => {},
+  sfxKnifeDraw = () => {},
+  sfxKnifeSwing = () => {},
+  sfxKnifeHit = () => {},
   tone = () => {},
   sweepTone = () => {},
   addParticles = () => {},
   dogPerceptionSystem,
+  emitNoise = null,
+  emitVisual = null,
   onStart = () => {},
   onEvent = () => {},
   setNotice = (message, duration = 3.5) => { game.notice = message; },
@@ -62,6 +68,18 @@ export function createPlayerActions({
 
   const player = () => game.player;
   const weapons = game.weapons;
+  const markPlayerActivity = actor => {
+    if (!actor) return;
+    actor.idleTimer = 0; actor.idleGesture = null; actor.idleGestureTimer = 0; actor.idleGestureDuration = 0;
+  };
+  const publishPlayerNoise = event => {
+    const payload = { ...event, source: 'player' };
+    if (typeof emitNoise === 'function') emitNoise(payload);
+    else dogPerceptionSystem?.emitNoise(payload);
+  };
+  const publishPlayerVisual = event => {
+    if (typeof emitVisual === 'function') emitVisual({ ...event, source: 'player' });
+  };
 
   function getAimAngle() {
     const keys = game.keys;
@@ -131,8 +149,36 @@ export function createPlayerActions({
         !segmentBlockedByWorld(originX, originY, item.tx, item.ty, floor, item.generator))
       .sort((a, b) => a.projection - b.projection);
 
+    const lightCandidates = (game.obstacles || [])
+      .filter(obstacle => ['searchlight', 'searchlight_arc'].includes(obstacle.type) && !obstacle.dead &&
+        Math.abs((obstacle.floorY ?? floor) - floor) < 85)
+      .map(light => {
+        const tx = light.x + light.w * .5;
+        const ty = Number.isFinite(light.y) ? light.y + light.h * .42 : ground - light.h * .56;
+        const dx = tx - originX, dy = ty - originY;
+        const dist = Math.hypot(dx, dy);
+        const projection = dx * Math.cos(angle) + dy * Math.sin(angle);
+        const perp = Math.abs(dx * Math.sin(angle) - dy * Math.cos(angle));
+        return { light, tx, ty, dist, projection, perp };
+      })
+      .filter(item => item.dist < 390 && item.projection > 8 && item.perp < 82 &&
+        !segmentBlockedByWorld(originX, originY, item.tx, item.ty, floor, item.light))
+      .sort((a, b) => a.projection - b.projection);
+
     const firstGenerator = generatorCandidates[0];
-    const generatorFirst = !!firstGenerator && (!candidates.length || firstGenerator.projection < candidates[0].projection);
+    const firstLight = lightCandidates[0];
+    const nearestNonLight = Math.min(firstGenerator?.projection ?? Infinity, candidates[0]?.projection ?? Infinity);
+    if (firstLight && firstLight.projection < nearestNonLight) {
+      makeTeslaArc(originX, originY, firstLight.tx, firstLight.ty);
+      firstLight.light.dead = true; firstLight.light.hp = 0; firstLight.light.deadTimer = 1.2;
+      game.score += 35; game.notice = 'ПРОЖЕКТОР УНИЧТОЖЕН ТЕСЛА-РАЗРЯДОМ';
+      addParticles(firstLight.tx, firstLight.ty, '#8deeff', 22);
+      addParticles(firstLight.tx, firstLight.ty, '#f6d08a', 9);
+      game.visualFx.push({ kind: 'searchlightSpark', x: firstLight.tx, y: firstLight.ty, life: .45, max: .45 },
+        { kind: 'blast', x: firstLight.tx, y: firstLight.ty, life: .34, max: .34, radius: 34 });
+      sfxTesla(); return;
+    }
+    const generatorFirst = !!firstGenerator && firstGenerator.projection <= (candidates[0]?.projection ?? Infinity);
     if (generatorFirst) {
       makeTeslaArc(originX, originY, firstGenerator.tx, firstGenerator.ty);
       damageTeslaGenerator(firstGenerator.generator, { kind: 'tesla', damage: weapons[6].damage });
@@ -194,6 +240,7 @@ export function createPlayerActions({
     const attackCooldown = game.attackCooldown;
     if (game.state !== 'playing' || attackCooldown > 0 || actor.reloadTimer > 0 ||
       (weaponIndex === 4 && actor.panzerLoadTimer > 0)) return;
+    markPlayerActivity(actor);
     const weapon = weapons[weaponIndex];
     if (weapon.ammo <= 0) {
       if ((actor.emptyClickCooldown || 0) <= 0) {
@@ -206,43 +253,37 @@ export function createPlayerActions({
     }
     weapon.ammo--;
     game.attackCooldown = weapon.rate;
+    const suppressedLuger = weaponIndex === 0 && weapon.suppressed === true;
     if (weaponIndex === 4) { sfxLauncher(); sfxRocketFlight(); }
     else if (weaponIndex === 5) sfxRailCannon();
+    else if (suppressedLuger) sfxSuppressedShot();
     else sfxShot(weaponIndex);
 
-    const currentPlayerBox = getPlayerBox();
-    for (const foe of game.enemies) {
-      if (foe.dead || ![0, 1, 2, 8, 12].includes(foe.type)) continue;
-      const floorMatch = (foe.floorY ?? ground) < ground - 10
-        ? actor.floorIndex === 1 : actor.floorIndex === 0;
-      const distance = Math.hypot(
-        (foe.x + foe.w * 0.5) - (actor.x + actor.w * 0.5),
-        (foe.floorY ?? ground) - actor.y
-      );
-      if (floorMatch && distance < 520) {
-        foe.alerted = true;
-        foe.facingPlayer = true;
-        foe.aim = Math.max(foe.aim || 0, 0.35);
-        foe.investigateX = currentPlayerBox.x + currentPlayerBox.w * 0.5;
-        foe.investigateTimer = 2.8;
-      }
-    }
+    // Gunfire is propagated through the perception event bus below. Do not
+    // write the player's exact position directly into every nearby soldier:
+    // hearing should create an investigation point, not instant visual alert.
 
     if (weaponIndex !== 5) tone(
       weaponIndex === 2 ? 145 : weaponIndex === 4 ? 65 : weaponIndex === 1 ? 190 : 250,
-      0.055, 'square', 0.018
+      0.055, 'square', suppressedLuger ? 0.003 : 0.018
     );
     const angle = getAimAngle();
     const muzzlePose = muzzlePoseFor(actor, angle, weaponIndex);
     const { pivotX, pivotY, originX, originY } = muzzlePose;
     const soundFloor = actor.onGround && Number.isFinite(actor.y)
       ? actor.y : getBuildingFloorY(ground, actor.floorIndex || 0);
-    const gunshotRadius = weaponIndex === 4 || weaponIndex === 5 ? 820
-      : weaponIndex === 6 ? 680 : weaponIndex === 2 ? 620 : 520;
-    dogPerceptionSystem?.emitNoise({ x: originX, y: originY, floorY: soundFloor,
-      radius: gunshotRadius, kind: 'gunfire', life: 2.6 });
+    const gunshotRadius = suppressedLuger ? 205 : weaponIndex === 4 || weaponIndex === 5 ? 920
+      : weaponIndex === 6 ? 780 : weaponIndex === 2 ? 740 : 640;
+    // Dogs localize the shooter, not a muzzle point that can sit high above the
+    // floor or beyond a doorway. This makes nearby shots perceptible in every pose.
+    publishPlayerNoise({
+      x: actor.x + actor.w * .5, y: actor.y - 36, floorY: soundFloor,
+      radius: gunshotRadius, kind: suppressedLuger ? 'suppressed-gunfire' : weaponIndex === 4 ? 'panzerfaust' : weaponIndex === 5 ? 'rail-shot' : 'gunfire',
+      level: suppressedLuger ? 28 : 100, life: suppressedLuger ? 1.65 : 3.6, suppressed: suppressedLuger
+    });
+    publishPlayerVisual({ x: originX, y: originY, floorY: soundFloor, kind: 'muzzle-flash', level: suppressedLuger ? 12 : 100, life: suppressedLuger ? .12 : .7 });
     onEvent('shot', { weapon: weaponIndex, x: originX, y: originY, floorY: soundFloor });
-    game.muzzleFlashes.push({ x: originX, y: originY, angle, weapon: weaponIndex, life: 0.13, max: 0.13 });
+    game.muzzleFlashes.push({ x: originX, y: originY, angle, weapon: weaponIndex, suppressed: suppressedLuger, life: 0.13, max: 0.13 });
     if (![4, 5, 6].includes(weaponIndex) && game.visualFx.length < 90) {
       game.visualFx.push({
         kind: 'casing', x: pivotX - actor.facing * 3, y: pivotY + 2,
@@ -277,14 +318,58 @@ export function createPlayerActions({
     return muzzlePose(actor, angle, weaponIndex);
   }
 
+  function toggleMeleeWeapon() {
+    const actor = player();
+    if (game.state !== 'playing') return false;
+    if (!actor.hasCombatKnife) {
+      setNotice('БОЕВОЙ НОЖ НЕ НАЙДЕН · SS МОГУТ ЕГО УРОНИТЬ');
+      return false;
+    }
+    markPlayerActivity(actor);
+    actor.meleeMode = actor.meleeMode === 'knife' ? 'fist' : 'knife';
+    actor.knifeComboStep = 0;
+    actor.knifeComboTimer = 0;
+    if (actor.meleeMode === 'knife') sfxKnifeDraw();
+    else tone(185, .055, 'triangle', .025);
+    setNotice(actor.meleeMode === 'knife' ? 'БОЕВОЙ НОЖ В РУКЕ · B — КУЛАКИ'
+      : 'КУЛАКИ · B — БОЕВОЙ НОЖ');
+    return true;
+  }
+
   function melee() {
     const actor = player();
     if (game.state !== 'playing' || game.meleeCooldown > 0) return;
-    game.meleeCooldown = 0.58;
+    markPlayerActivity(actor);
+    const knifeMode = actor.hasCombatKnife === true && actor.meleeMode === 'knife';
+    let comboStep = 0;
+    if (knifeMode) {
+      comboStep = actor.knifeComboTimer > 0 ? (actor.knifeComboStep % 3) + 1 : 1;
+      actor.knifeComboStep = comboStep;
+      actor.knifeComboTimer = .82;
+      game.meleeCooldown = comboStep === 3 ? .48 : .39;
+      actor.meleeAnimKind = 'knife';
+      actor.meleeComboStep = comboStep;
+      sfxKnifeSwing(comboStep);
+    } else {
+      actor.knifeComboStep = 0;
+      actor.knifeComboTimer = 0;
+      game.meleeCooldown = 0.58;
+      actor.meleeAnimKind = 'fist';
+      actor.meleeComboStep = 0;
+      tone(125, 0.08, 'square', 0.035);
+    }
     actor.meleeAnim = 0.34;
     actor.meleeCooldownAnim = 0.34;
-    tone(125, 0.08, 'square', 0.035);
-    const reach = actor.facing === 1 ? actor.x + actor.w : actor.x - 105;
+    const meleeFloor = actor.onGround && Number.isFinite(actor.y) ? actor.y
+      : getBuildingFloorY(ground, actor.floorIndex || 0);
+    const baseRadius = knifeMode ? 175 : 150;
+    publishPlayerNoise({ x: actor.x + actor.w * .5, y: actor.y - 36, floorY: meleeFloor,
+      radius: baseRadius, kind: knifeMode ? 'knife-swing' : 'melee', level: knifeMode ? 31 : 26, life: .9 });
+    publishPlayerVisual({ x: actor.x + actor.w * .5 + (actor.facing || 1) * (knifeMode ? 42 : 34),
+      y: actor.y - 44, floorY: meleeFloor, kind: knifeMode ? 'knife-swing' : 'melee-swing',
+      level: knifeMode ? 34 : 24, life: .32 });
+    const reachDistance = knifeMode ? (comboStep === 3 ? 140 : 124) : 105;
+    const reach = actor.facing === 1 ? actor.x + actor.w : actor.x - reachDistance;
     const playerFloor = getBuildingFloorY(ground, actor.floorIndex || 0);
     const light = game.obstacles.find(item => ['searchlight','searchlight_arc'].includes(item.type) && !item.dead &&
       Math.abs((item.x + item.w * 0.5) - (actor.x + actor.w * 0.5)) < 112 &&
@@ -303,10 +388,25 @@ export function createPlayerActions({
 
     const target = game.enemies.find(enemy => !enemy.dead &&
       (actor.facing === 1
-        ? enemy.x > actor.x + 12 && enemy.x < reach + 75
-        : enemy.x < actor.x - 8 && enemy.x + enemy.w > reach - 20) &&
+        ? enemy.x > actor.x + 12 && enemy.x < reach + (knifeMode ? 98 : 75)
+        : enemy.x < actor.x - 8 && enemy.x + enemy.w > reach - (knifeMode ? 30 : 20)) &&
       canReachMeleeTarget({ player: actor, enemy, playerFloor, facing: actor.facing, segmentBlockedByWorld }));
     if (!target) return;
+
+    const applyKnifeHit = () => {
+      damageEnemy(target, 2, 'knife');
+      target.hit = 0.24;
+      if (target.type === 7) {
+        target.dogState = 'recover'; target.dogRecover = .9; target.dogLatch = 0; target.dogWindup = 0;
+        target.x += actor.facing * 66; target.y = target.floorY ?? ground;
+      }
+      sfxKnifeHit();
+      const targetX = target.x + target.w * .5;
+      const targetY = target.y - (target.type === 11 ? 82 : 48);
+      addParticles(targetX, targetY, '#d7e1d7', 9 + comboStep * 2);
+      game.visualFx.push({ kind: 'knifeHit', x: targetX, y: targetY, step: comboStep, life: .24, max: .24 });
+      setNotice(`БОЕВОЙ НОЖ · КОМБО ${comboStep}/3 · УРОН 2`);
+    };
 
     if (target.type === 12) {
       const sourceX = actor.x + actor.w * 0.5;
@@ -319,8 +419,10 @@ export function createPlayerActions({
           angle: facing > 0 ? 0 : Math.PI, returnedToPlayer: false, life: 0.3, max: 0.3 });
         addParticles(impactX, impactY, '#fff0ad', 9);
         addParticles(impactX, impactY, '#9ba9a5', 5);
-        tone(510, 0.075, 'square', 0.04);
+        if (knifeMode) sfxKnifeHit(); else tone(510, 0.075, 'square', 0.04);
         setNotice('УДАР ОТСКОЧИЛ ОТ ЩИТА · ОБОЙДИТЕ СЗАДИ');
+      } else if (knifeMode) {
+        applyKnifeHit();
       } else {
         damageEnemy(target, 2, 'melee');
         target.hit = 0.22;
@@ -329,6 +431,10 @@ export function createPlayerActions({
         setNotice('ЩИТОНОСЕЦ ПОЛУЧИЛ УДАР СО СПИНЫ');
         tone(92, 0.09, 'sawtooth', 0.035);
       }
+      return;
+    }
+    if (knifeMode) {
+      applyKnifeHit();
       return;
     }
     if (target.type === 11) {
@@ -361,6 +467,13 @@ export function createPlayerActions({
       tone(92, 0.12, 'sawtooth', 0.045);
       return;
     }
+    if (target.type === 5 || target.type === 6) {
+      damageEnemy(target, 1, 'melee');
+      target.hit = 0.18;
+      setNotice('УДАР ПО КОРПУСУ ТУРЕЛИ · ОГЛУШЕНИЯ НЕТ');
+      addParticles(target.x + target.w * .5, target.y - 42, '#d1bd77', 7);
+      return;
+    }
     if (target.type < 3) {
       killEnemy(target, 'melee');
     } else {
@@ -369,7 +482,7 @@ export function createPlayerActions({
       target.attackPending = false;
       target.charging = false;
       target.diving = false;
-      setNotice(target.type === 7 ? 'ОВЧАРКА ОГЛУШЕНА · 1,25 СЕК' : 'ВРАГ ОГЛУШЁН · 1,25 СЕК');
+      setNotice('ВРАГ ОГЛУШЁН · 1,25 СЕК');
       addParticles(target.x + 20, target.y - 45, '#d1bd77', 8);
     }
   }
@@ -377,6 +490,7 @@ export function createPlayerActions({
   function reload() {
     const actor = player();
     if (game.state !== 'playing' || actor.reloadTimer > 0) return;
+    markPlayerActivity(actor);
     const weapon = weapons[game.weaponIndex];
     if (weapon.ammo >= weapon.mag || weapon.reloads <= 0 || game.weaponIndex === 4 || game.weaponIndex === 5) {
       if ((actor.emptyClickCooldown || 0) <= 0) {
@@ -391,6 +505,12 @@ export function createPlayerActions({
     actor.reloadTarget = game.weaponIndex;
     actor.reloadTimer = 0.82;
     sfxReloadStart(game.weaponIndex);
+    const floorY = actor.onGround && Number.isFinite(actor.y) ? actor.y
+      : getBuildingFloorY(ground, actor.floorIndex || 0);
+    publishPlayerNoise({ x: actor.x + actor.w * .5, y: actor.y - 35, floorY,
+      radius: 260, kind: 'reload', level: 32, life: 1.6 });
+    publishPlayerVisual({ x: actor.x + actor.w * .5, y: actor.y - 42, floorY,
+      kind: 'weapon-handling', level: 24, life: .55 });
     tone(340, 0.14, 'triangle', 0.025);
     setNotice('ПЕРЕЗАРЯДКА…');
   }
@@ -402,6 +522,7 @@ export function createPlayerActions({
     if (game.state !== 'playing' || weaponIndex === 5 || !dropWeapon({
       weapon, weaponIndex, unlocked: game.unlocked, player: actor, allowDrop: weaponIndex !== 5
     })) return;
+    markPlayerActivity(actor);
     actor.throwAnim = 0.32;
     const direction = actor.facing || 1;
     game.bullets.push({
@@ -411,12 +532,46 @@ export function createPlayerActions({
       floorY: getBuildingFloorY(ground, actor.floorIndex || 0), thrown: true
     });
     setNotice('ОРУЖИЕ БРОШЕНО');
+    const floorY = actor.onGround && Number.isFinite(actor.y) ? actor.y
+      : getBuildingFloorY(ground, actor.floorIndex || 0);
+    publishPlayerNoise({ x: actor.x + actor.w * .5, y: actor.y - 42, floorY,
+      radius: 310, kind: 'weapon-throw', level: 44, life: 1.4 });
+    publishPlayerVisual({ x: actor.x + actor.w * .5 + direction * 34, y: actor.y - 48, floorY,
+      kind: 'weapon-throw', level: 42, life: .42 });
     tone(180, 0.12, 'triangle', 0.05);
+  }
+
+  function throwStone() {
+    const actor = player();
+    if (game.state !== 'playing') return false;
+    const now = Number(game.gameClock) || 0;
+    if (now - (actor.lastStoneAt ?? -10) < 1.05) return false;
+    actor.lastStoneAt = now;
+    markPlayerActivity(actor);
+    const direction = actor.facing || 1;
+    actor.stoneThrowAnim = 0.42;
+    actor.stoneThrowFacing = direction;
+    // The stone is attached to the palm during the wind-up. The projectile
+    // system releases it only when the throwing arm reaches the forward snap.
+    const handX = actor.x + actor.w * .5;
+    const handY = actor.y - (actor.crouch ? 43 : 66);
+    const floorY = actor.onGround && Number.isFinite(actor.y) ? actor.y : getBuildingFloorY(ground, actor.floorIndex || 0);
+    game.bullets.push({ kind: 'thrownStone', type: 'thrownStone', x: handX, y: handY,
+      vx: 0, vy: 0, gravity: .28, w: 11, h: 9, angle: direction * -.35, spin: direction * 8.5,
+      floorY, life: 3.2, damage: 0, bounces: 0, decoy: true, landed: false,
+      launched: false, releaseDelay: .32, launchFacing: direction });
+    publishPlayerNoise({ x: handX, y: handY, floorY, radius: 95, kind: 'stone-throw', level: 18, life: .65 });
+    publishPlayerVisual({ x: handX, y: handY, floorY, kind: 'stone-throw', level: 12, life: .18 });
+    tone(155, .09, 'triangle', .028);
+    tone(238, .07, 'sine', .016);
+    setNotice('КАМЕНЬ БРОШЕН · ОТВЛЕКАЮЩИЙ ШУМ', 1.8);
+    return true;
   }
 
   function throwGrenade() {
     const actor = player();
     if (game.state !== 'playing' || actor.grenades <= 0) return;
+    markPlayerActivity(actor);
     actor.grenades--;
     const direction = actor.facing || 1;
     const handX = direction > 0 ? actor.x + actor.w + 5 : actor.x - 5;
@@ -441,9 +596,8 @@ export function createPlayerActions({
       floorY, fallbackFloorY: supportPlatform ? ground : logicalFloorY, supportPlatformId, touchedGround: false
     });
     setNotice('ГРАНАТА БРОШЕНА · ВЗРЫВ ЧЕРЕЗ 1,7 С');
-    dogPerceptionSystem?.emitNoise({
-      x: handX, y: handY, floorY, radius: 390, kind: 'grenade', life: 1.8
-    });
+    publishPlayerNoise({ x: handX, y: handY, floorY, radius: 390, kind: 'grenade', level: 72, life: 1.8 });
+    publishPlayerVisual({ x: handX, y: handY, floorY, kind: 'grenade-throw', level: 58, life: .8 });
     tone(160, 0.1, 'triangle', 0.05);
     tone(95, 0.14, 'sine', 0.025);
   }
@@ -475,8 +629,10 @@ export function createPlayerActions({
     fireTesla,
     shoot,
     melee,
+    toggleMeleeWeapon,
     reload,
     throwWeapon,
+    throwStone,
     throwGrenade,
     selectWeapon,
     cycle

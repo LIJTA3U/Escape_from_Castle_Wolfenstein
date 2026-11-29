@@ -71,12 +71,14 @@ export function createWeaponRenderer({ ctx: canvasContext, game, width = 1280, h
     mouseAimActive = game.mouseAimActive;
   };
 
-function drawHeldWeapon(x,y,offsetY=0){
- const aim=getAimAngle(),localAngle=Math.atan2(Math.sin(aim),player.facing*Math.cos(aim));
+function drawHeldWeapon(x,y,offsetY=0,options={}){
+ const selectedWeaponIndex=Number.isInteger(options.weaponIndex)?Math.max(0,Math.min(6,options.weaponIndex)):weaponIndex;
+ const pickup=options.pickup===true;
+ const aim=pickup?0:getAimAngle(),localAngle=pickup?0:Math.atan2(Math.sin(aim),player.facing*Math.cos(aim));
  ctx.save();ctx.translate(x+39,y-50+offsetY);ctx.rotate(localAngle);
  const dark='#20282b',edge='#566367',metal='#a6b0ac',wood='#79563b';
- if(player.weaponThrown){ctx.restore();return;}
- if(weaponIndex===0){
+ if(player.weaponThrown&&!pickup){ctx.restore();return;}
+ if(selectedWeaponIndex===0){
   // Fully rebuilt Luger P08: octagonal barrel, toggle-knee, side plate, front sight and raked grip.
   ctx.scale(.70,.70);
   ctx.fillStyle='#12191d';ctx.beginPath();ctx.moveTo(-12,-6);ctx.lineTo(21,-6);ctx.lineTo(26,-4);ctx.lineTo(26,2);ctx.lineTo(-10,2);ctx.closePath();ctx.fill();
@@ -93,25 +95,32 @@ function drawHeldWeapon(x,y,offsetY=0){
   ctx.fillStyle='#805b3d';ctx.beginPath();ctx.moveTo(2,5);ctx.lineTo(8,6);ctx.lineTo(14,20);ctx.lineTo(10,22);ctx.closePath();ctx.fill();
   ctx.strokeStyle='#b18a5d';ctx.lineWidth=.9;for(let q=0;q<4;q++){ctx.beginPath();ctx.moveTo(3+q*1.6,8+q*2);ctx.lineTo(8+q*1.8,12+q*2);ctx.stroke();}
   ctx.fillStyle='#6d7776';ctx.fillRect(10,21,6,3);ctx.fillStyle='#aab5ad';ctx.fillRect(1,-9,2,3);ctx.fillRect(38,-6,3,2);
+  if(!pickup&&weapons?.[0]?.suppressed){
+   ctx.fillStyle='#101719';ctx.fillRect(39,-7,26,8);ctx.fillStyle='#344145';ctx.fillRect(42,-6,20,6);
+   ctx.fillStyle='#89948d';ctx.fillRect(44,-7,2,8);ctx.fillRect(59,-7,2,8);
+   ctx.fillStyle='#b89a65';ctx.fillRect(63,-6,2,6);ctx.fillStyle='#080d10';ctx.beginPath();ctx.ellipse(65,-3,1.8,3,0,0,Math.PI*2);ctx.fill();
+  }
   // Thumb and curled trigger fingers overlap the grip; wrist remains attached to the arm.
   ctx.fillStyle='#c39b79';ctx.beginPath();ctx.ellipse(4,5,5,4,-.2,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#8e6b52';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(1,5);ctx.lineTo(5,7);ctx.moveTo(3,3);ctx.lineTo(7,5);ctx.stroke();
- }else if(weaponIndex===1){
+  // Supporting palm wraps the front of the pistol grip for a genuine two-hand stance.
+  if(!pickup){ctx.fillStyle='#3a3028';ctx.beginPath();ctx.ellipse(18,9,5.8,4.2,-.34,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#8c9275';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(14,7);ctx.lineTo(18,8);ctx.lineTo(21,11);ctx.moveTo(15,10);ctx.lineTo(18,12);ctx.stroke();ctx.fillStyle='#6c7658';ctx.fillRect(12,5,4,3);}
+ }else if(selectedWeaponIndex===1){
   ctx.fillStyle=dark;ctx.fillRect(-12,-5,15,5);ctx.fillRect(0,-7,39,10);ctx.fillRect(34,-4,15,4);ctx.fillRect(8,2,8,13);
   ctx.fillStyle=metal;ctx.fillRect(6,-9,23,2);ctx.fillRect(39,-3,10,2);ctx.fillStyle='#34413f';
   ctx.beginPath();ctx.moveTo(18,3);ctx.lineTo(27,3);ctx.lineTo(30,17);ctx.lineTo(23,20);ctx.lineTo(17,9);ctx.closePath();ctx.fill();
   ctx.fillStyle=wood;ctx.fillRect(-13,-4,5,4);ctx.fillStyle=edge;ctx.fillRect(13,-12,3,5);ctx.fillRect(22,-12,3,5);
- }else if(weaponIndex===2){
+ }else if(selectedWeaponIndex===2){
   ctx.fillStyle=wood;ctx.fillRect(-13,-5,21,7);ctx.fillRect(12,-4,13,8);ctx.fillStyle=dark;ctx.fillRect(0,-7,56,7);ctx.fillRect(48,-5,17,4);
   ctx.fillStyle=metal;ctx.fillRect(8,-9,55,2);ctx.fillRect(47,0,17,2);ctx.fillStyle='#4a3023';ctx.fillRect(9,2,8,13);ctx.fillRect(25,1,16,5);
   ctx.strokeStyle='#a78a62';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(16,3);ctx.lineTo(39,3);ctx.stroke();
- }else if(weaponIndex===3){
+ }else if(selectedWeaponIndex===3){
   ctx.fillStyle=dark;ctx.fillRect(-12,-5,18,6);ctx.fillRect(1,-8,49,10);ctx.fillRect(46,-5,25,4);ctx.fillRect(13,2,8,15);
   ctx.fillStyle=metal;ctx.fillRect(35,-10,34,2);ctx.fillRect(61,-7,10,3);ctx.fillRect(5,-11,24,3);
   ctx.fillStyle='#303a39';ctx.beginPath();ctx.moveTo(24,2);ctx.lineTo(34,2);ctx.lineTo(38,18);ctx.lineTo(31,21);ctx.lineTo(24,9);ctx.closePath();ctx.fill();
   ctx.fillStyle=wood;ctx.fillRect(-12,-4,9,4);ctx.fillStyle=edge;ctx.fillRect(10,-13,3,5);ctx.fillRect(27,-13,3,5);
-  } else if (weaponIndex === 4) {
+  } else if (selectedWeaponIndex === 4) {
     // Dedicated PANZERFAUST 60: steel tube, shaped charge, rear venturi and wood grips.
-    const loaded=weapons[4].ammo>0;
+    const loaded=!!weapons?.[4]?.ammo;
     ctx.fillStyle='#182124';ctx.fillRect(-31,-12,97,24);
     ctx.fillStyle='#3f4b46';ctx.fillRect(-27,-10,88,20);
     ctx.fillStyle='#728077';ctx.fillRect(-22,-12,68,4);ctx.fillStyle='#9ca79d';ctx.fillRect(-16,-9,49,2);
@@ -122,8 +131,8 @@ function drawHeldWeapon(x,y,offsetY=0){
     // Front launch cup and the distinct shaped-charge head.
     ctx.fillStyle='#202a2b';ctx.fillRect(53,-13,14,26);ctx.fillStyle='#9ca79a';ctx.fillRect(53,-14,13,3);ctx.fillRect(53,11,13,3);
     if(loaded){
-      const loadProgress=player.panzerLoadTimer>0?1-player.panzerLoadTimer/.46:1;
-      const slide=player.panzerLoadTimer>0?10+(1-loadProgress)*25:0;
+      const loadProgress=!pickup&&player.panzerLoadTimer>0?1-player.panzerLoadTimer/.46:1;
+      const slide=!pickup&&player.panzerLoadTimer>0?10+(1-loadProgress)*25:0;
       ctx.save();ctx.translate(slide,0);ctx.fillStyle='#b7a985';ctx.beginPath();ctx.moveTo(54,-10);ctx.lineTo(77,-7);ctx.lineTo(85,0);ctx.lineTo(77,7);ctx.lineTo(54,10);ctx.closePath();ctx.fill();
       ctx.fillStyle='#dbb45c';ctx.beginPath();ctx.moveTo(77,-7);ctx.lineTo(91,0);ctx.lineTo(77,7);ctx.closePath();ctx.fill();
       ctx.fillStyle='#6b6653';ctx.fillRect(56,-8,6,16);ctx.fillStyle='#e8d59a';ctx.fillRect(81,-3,5,2);ctx.restore();
@@ -140,7 +149,7 @@ function drawHeldWeapon(x,y,offsetY=0){
     ctx.fillStyle='#6d5037';ctx.fillRect(2,9,13,20);ctx.fillRect(32,9,12,18);ctx.fillStyle='#a07a50';ctx.fillRect(4,12,3,13);ctx.fillRect(34,11,3,12);
     ctx.strokeStyle='#aab2a7';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(17,1);ctx.quadraticCurveTo(27,5,24,13);ctx.stroke();
     ctx.fillStyle='#d0b46d';ctx.fillRect(20,-10,2,3);ctx.fillRect(46,-10,2,3);ctx.fillStyle='#4b5550';ctx.fillRect(-7,-4,7,8);
-}else if(weaponIndex===6){
+}else if(selectedWeaponIndex===6){
   // RTCW-style Tesla Gun: insulated dark receiver, copper induction coils and a charged blue muzzle.
   ctx.fillStyle='#273237';ctx.fillRect(-15,-10,32,18);ctx.fillRect(9,-13,43,24);ctx.fillRect(48,-8,28,12);
   ctx.fillStyle='#536268';ctx.fillRect(-12,-13,20,3);ctx.fillRect(13,-17,39,4);ctx.fillStyle='#8b9a96';ctx.fillRect(53,-11,24,3);
@@ -155,11 +164,15 @@ function drawHeldWeapon(x,y,offsetY=0){
   ctx.fillStyle='#f2c76c';ctx.fillRect(64,-8,7,5);ctx.fillRect(64,2,7,4);
   ctx.fillStyle='#20292d';ctx.fillRect(-15,-6,8,8);ctx.fillRect(3,8,8,7);
  }
- // Hands grip only the receiver/grip area; they do not obscure the pistol silhouette.
- ctx.fillStyle='#3a3028';ctx.fillRect(1,4,9,6);
- ctx.fillStyle='#6c7658';ctx.fillRect(3,3,6,4);
- if(weaponIndex!==0){ctx.fillStyle='#3a3028';ctx.fillRect(34,-1,10,6);ctx.fillStyle='#6c7658';ctx.fillRect(36,-3,6,4);}
+ // Held weapon hands are omitted for pickups so the scaled full weapon silhouette stays clear.
+ if(!pickup){ctx.fillStyle='#3a3028';ctx.fillRect(1,4,9,6);ctx.fillStyle='#6c7658';ctx.fillRect(3,3,6,4);if(selectedWeaponIndex!==0){ctx.fillStyle='#3a3028';ctx.fillRect(34,-1,10,6);ctx.fillStyle='#6c7658';ctx.fillRect(36,-3,6,4);}}
  ctx.restore();
+}
+
+
+function drawWeaponPickupModel(index,x,y,scale=.32){
+ sync();ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);
+ drawHeldWeapon(-39,50,0,{weaponIndex:index,pickup:true});ctx.restore();
 }
 
 function drawMuzzleFlash(f){
@@ -170,7 +183,9 @@ function drawMuzzleFlash(f){
  const palettes=[['#fff2c7','#f5c36b'],['#d6fff0','#57dfb4'],['#f3fbff','#79b9f3'],
   ['#fff0ff','#bd8df0'],['#f8ffff','#69e8f4'],['#eaffff','#65dff6'],['#eaffff','#57dff7']];
  const lengths=[12,17,24,20,34,30,23],widths=[5,8,13,8,15,5,12];
- const palette=palettes[weapon]||palettes[0],len=lengths[weapon]||12,wid=widths[weapon]||5;
+ const palette=palettes[weapon]||palettes[0];
+ const flashScale=f?.suppressed?.34:1;
+ const len=(lengths[weapon]||12)*flashScale,wid=(widths[weapon]||5)*flashScale;
  const life=Number.isFinite(f?.life)?f.life:0,max=Number.isFinite(f?.max)&&f.max>0?f.max:1;
  const k=Math.max(0,Math.min(1,life/max));
  ctx.save();ctx.translate(Number(f?.x)||0,Number(f?.y)||0);ctx.rotate(Number(f?.angle)||0);ctx.globalAlpha=k;
@@ -182,6 +197,16 @@ function drawMuzzleFlash(f){
 
 function drawProjectile(b){
  ctx.save();ctx.translate(b.x,b.y);ctx.rotate(b.angle||0);
+ if(b.kind==='thrownStone'){
+  if(b.launched===false){ctx.restore();return;}
+  const rockW=Math.max(6,Number(b.w)||9),rockH=Math.max(5,Number(b.h)||8);
+  ctx.shadowColor='#080a09';ctx.shadowBlur=5;ctx.shadowOffsetY=2;
+  ctx.fillStyle='#595b53';ctx.beginPath();ctx.moveTo(-rockW*.55,rockH*.04);ctx.lineTo(-rockW*.34,-rockH*.48);ctx.lineTo(rockW*.12,-rockH*.58);ctx.lineTo(rockW*.55,-rockH*.22);ctx.lineTo(rockW*.48,rockH*.34);ctx.lineTo(rockW*.05,rockH*.56);ctx.lineTo(-rockW*.42,rockH*.38);ctx.closePath();ctx.fill();
+  ctx.shadowBlur=0;ctx.shadowOffsetY=0;ctx.strokeStyle='#242923';ctx.lineWidth=1.1;ctx.stroke();
+  ctx.fillStyle='#8d8d80';ctx.beginPath();ctx.moveTo(-rockW*.27,-rockH*.25);ctx.lineTo(rockW*.08,-rockH*.47);ctx.lineTo(rockW*.34,-rockH*.19);ctx.lineTo(rockW*.03,-rockH*.06);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#b0aa96';ctx.fillRect(-rockW*.19,-rockH*.18,rockW*.18,rockH*.1);
+  ctx.restore();return;
+ }
  if(b.kind==='panzerRocket'){
   ctx.shadowColor='#ff7a36';ctx.shadowBlur=13;
   // Afterburner and nozzle.
@@ -228,6 +253,7 @@ function drawEnemyProjectile(b){
  ctx.restore();
 }
   return Object.freeze({ beginFrame() { frameActive = false; sync(); frameActive = true; }, endFrame() { frameActive = false; },      drawHeldWeapon( ...args ) { sync(); return drawHeldWeapon(...args); },
+    drawWeaponPickupModel( ...args ) { sync(); return drawWeaponPickupModel(...args); },
     drawMuzzleFlash( ...args ) { sync(); return drawMuzzleFlash(...args); },
     drawProjectile( ...args ) { sync(); return drawProjectile(...args); },
     drawEnemyProjectile( ...args ) { sync(); return drawEnemyProjectile(...args); } });

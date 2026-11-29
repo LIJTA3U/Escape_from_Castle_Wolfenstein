@@ -1,6 +1,7 @@
 import { BUILDING_FLOOR_SPACING } from './building-geometry.js';
+import { drawPlayerDamageFeedback } from './player-damage-feedback-renderer.js';
 /** Coordinates independent Canvas renderers in the established draw order. */
-export function createWorldRenderer({ ctx, game, world, buildings, player, weapons, enemies, environment, effects, width = 1280, height = 720, ground = 590, rand = (a,b)=>a+Math.random()*(b-a) }) {
+export function createWorldRenderer({ ctx, game, world, buildings, player, weapons, enemies, environment, effects, lighting = null, width = 1280, height = 720, ground = 590, rand = (a,b)=>a+Math.random()*(b-a) }) {
   const W = width, H = height, GROUND = ground;
   const frameRenderers = [world, buildings, player, weapons, enemies, environment, effects];
   const render = () => {
@@ -54,7 +55,9 @@ export function createWorldRenderer({ ctx, game, world, buildings, player, weapo
       effects.drawVisualFx();
       for (const flashItem of muzzleFlashes) weapons.drawMuzzleFlash(flashItem);
       player.drawPlayer();
+      lighting?.draw?.();
       if (flash > 0) { ctx.fillStyle = `rgba(210,45,36,${flash * 1.3})`; ctx.fillRect(0, 0, W, H); }
+      drawPlayerDamageFeedback(ctx, currentPlayer, W, H, game.gameClock);
       ctx.restore();
       if (state === 'paused') { ctx.fillStyle = '#080f16aa'; ctx.fillRect(0, 0, W, H); ctx.fillStyle = '#f2e7cf'; ctx.textAlign = 'center'; ctx.font = 'bold 42px Consolas'; ctx.fillText('ПАУЗА', W / 2, H / 2); }
     } finally {

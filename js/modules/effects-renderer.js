@@ -103,13 +103,24 @@ function drawVisualFx(){
  for(const fx of visualFx){const k=Math.max(0,fx.life/fx.max);ctx.save();ctx.globalAlpha=k;
   if(fx.kind==='rocketSmoke'){const r=fx.radius||8;ctx.globalAlpha=k*.34;const cloud=ctx.createRadialGradient(fx.x,fx.y,1,fx.x,fx.y,r);cloud.addColorStop(0,'rgba(218,218,205,.5)');cloud.addColorStop(.55,'rgba(135,143,139,.28)');cloud.addColorStop(1,'rgba(95,105,104,0)');ctx.fillStyle=cloud;ctx.beginPath();ctx.arc(fx.x,fx.y,r,0,Math.PI*2);ctx.fill();}
   else if(fx.kind==='rocketFlame'){ctx.globalAlpha=k*.9;ctx.fillStyle='#ef5a2c';ctx.beginPath();ctx.moveTo(fx.x+10,fx.y);ctx.lineTo(fx.x- (fx.radius||8),fx.y-3);ctx.lineTo(fx.x-3,fx.y);ctx.lineTo(fx.x-(fx.radius||8),fx.y+3);ctx.closePath();ctx.fill();ctx.fillStyle='#ffd27a';ctx.fillRect(fx.x-4,fx.y-1.2,8,2.4);}
-  else if(fx.kind==='rocketFireball'){const r=(fx.radius||54)*(1-k*.6);const fire=ctx.createRadialGradient(fx.x,fx.y,1,fx.x,fx.y,r);fire.addColorStop(0,'#fff6c8');fire.addColorStop(.25,'#ffd06b');fire.addColorStop(.66,'#f05a2d');fire.addColorStop(1,'rgba(125,34,24,0)');ctx.globalAlpha=k*.85;ctx.fillStyle=fire;ctx.beginPath();ctx.arc(fx.x,fx.y,r,0,Math.PI*2);ctx.fill();}
+  else if(fx.kind==='rocketFireball'){const r=(fx.radius||54)*(1-k*.6);const fire=ctx.createRadialGradient(fx.x,fx.y,1,fx.x,fx.y,r);fire.addColorStop(0,'#fff6c8');fire.addColorStop(.25,'#ffd06b');fire.addColorStop(.66,'#f05a2d');fire.addColorStop(1,'rgba(125,34,24,0)');ctx.globalAlpha=k*.68;ctx.fillStyle=fire;ctx.beginPath();ctx.arc(fx.x,fx.y,r,0,Math.PI*2);ctx.fill();}
   else if(fx.kind==='chestSpark'){ctx.strokeStyle='#ffe5a0';ctx.lineWidth=2;for(let i=0;i<8;i++){const a=i*Math.PI/4,r=8+(1-k)*22;ctx.beginPath();ctx.moveTo(fx.x+Math.cos(a)*4,fx.y+Math.sin(a)*4);ctx.lineTo(fx.x+Math.cos(a)*r,fx.y+Math.sin(a)*r);ctx.stroke();}}
   else if(fx.kind==='casing'){ctx.translate(fx.x,fx.y);ctx.rotate(fx.rot);ctx.fillStyle='#7e4f20';ctx.fillRect(-3,-1.4,7,3);ctx.fillStyle='#e3bd62';ctx.fillRect(-2,-1,4,2);ctx.fillStyle='#fff0ad';ctx.fillRect(1,-1,2,1);}
   else if(fx.kind==='teslaArc'){ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='#73eaff';ctx.lineWidth=5;ctx.beginPath();fx.points.forEach((p,i)=>{if(i===0)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y)});ctx.stroke();ctx.strokeStyle='#f0ffff';ctx.lineWidth=1.8;ctx.beginPath();fx.points.forEach((p,i)=>{if(i===0)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y)});ctx.stroke();}
   else if(fx.kind==='teslaGeneratorBlast'){const t=1-k,r=12+t*(fx.radius||138);ctx.strokeStyle='#8ff7ff';ctx.lineWidth=3+3*k;ctx.shadowColor='#62e8f5';ctx.shadowBlur=18;ctx.beginPath();ctx.arc(fx.x,fx.y,r,0,Math.PI*2);ctx.stroke();ctx.shadowBlur=0;ctx.strokeStyle='#d9ffff';ctx.lineWidth=2;for(let i=0;i<12;i++){const a=i*Math.PI/6+t*.22,inner=r*.55,outer=r*(.78+.12*Math.sin(i*2+t*8));ctx.beginPath();ctx.moveTo(fx.x+Math.cos(a)*inner,fx.y+Math.sin(a)*inner);ctx.lineTo(fx.x+Math.cos(a+.08)*outer,fx.y+Math.sin(a+.08)*outer);ctx.stroke();}ctx.fillStyle='#dfffff';ctx.globalAlpha=k*.72;ctx.beginPath();ctx.arc(fx.x,fx.y,7+t*22,0,Math.PI*2);ctx.fill();}
-  else if(fx.kind==='headshot'){const t=1-k;ctx.strokeStyle='#fff0b6';ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(fx.x,fx.y,5+t*23,0,Math.PI*2);ctx.stroke();ctx.strokeStyle='#ffb45f';ctx.lineWidth=2;for(let i=0;i<12;i++){const a=i*Math.PI/6,r=8+t*17;ctx.beginPath();ctx.moveTo(fx.x+Math.cos(a)*r,fx.y+Math.sin(a)*r);ctx.lineTo(fx.x+Math.cos(a)*(r+7+4*t),fx.y+Math.sin(a)*(r+7+4*t));ctx.stroke();}ctx.fillStyle='#fff7d6';ctx.globalAlpha=k*.9;ctx.beginPath();ctx.arc(fx.x,fx.y,3+t*5,0,Math.PI*2);ctx.fill();}
-   else if(fx.kind==='headshotRing'){const t=1-k;ctx.strokeStyle='#fff8d4';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(fx.x,fx.y,4+t*31,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=k*.55;ctx.fillStyle='#ffd27a';ctx.beginPath();ctx.arc(fx.x,fx.y,2+t*9,0,Math.PI*2);ctx.fill();}
+  else if(fx.kind==='headshot'){
+    // Compact, bright confirmation at the hit point; the expanding ring below
+    // carries the distance cue so the two effects no longer compete visually.
+    const t=1-k;ctx.save();ctx.translate(fx.x,fx.y);ctx.rotate(Math.PI/8*t);
+    ctx.strokeStyle='#f6e2ad';ctx.lineWidth=1.8;ctx.beginPath();ctx.arc(0,0,4+t*12,0,Math.PI*2);ctx.stroke();
+    ctx.strokeStyle='#d99b5c';ctx.lineWidth=1.35;ctx.lineCap='round';
+    for(let i=0;i<8;i++){const a=i*Math.PI/4,r=7+t*9;ctx.beginPath();ctx.moveTo(Math.cos(a)*r,Math.sin(a)*r);ctx.lineTo(Math.cos(a)*(r+4+2*t),Math.sin(a)*(r+4+2*t));ctx.stroke();}
+    ctx.fillStyle='#fff7d6';ctx.globalAlpha=k*.72;ctx.beginPath();ctx.arc(0,0,2+t*2.5,0,Math.PI*2);ctx.fill();ctx.restore();
+  }
+  else if(fx.kind==='headshotRing'){
+    const t=1-k;ctx.strokeStyle='#eadfbd';ctx.lineWidth=1.05;ctx.beginPath();ctx.arc(fx.x,fx.y,5+t*28,0,Math.PI*2);ctx.stroke();
+    ctx.globalAlpha=k*.18;ctx.fillStyle='#d6b36e';ctx.beginPath();ctx.arc(fx.x,fx.y,2+t*5,0,Math.PI*2);ctx.fill();
+  }
   else if(fx.kind==='geistVanish' || fx.kind==='geistAppear' || fx.kind==='geistDistortion'){
     const t=1-k,r=(fx.radius||48)*(fx.kind==='geistDistortion'?.42+t*.58:.35+t*.8);
     ctx.save();ctx.translate(fx.x,fx.y);ctx.globalAlpha=k*.78;

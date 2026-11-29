@@ -22,7 +22,9 @@ export function createInputCommandBus({ keys, handlers = {} } = {}) {
     interact: () => trigger('interact'),
     switchWeapon: direction => trigger('switchWeapon', direction),
     grenade: () => trigger('grenade'),
-    melee: () => trigger('melee')
+    throwStone: () => trigger('throwStone'),
+    melee: () => trigger('melee'),
+    toggleMeleeWeapon: () => trigger('toggleMeleeWeapon')
   });
 
   function setHeld(control, source, active) {

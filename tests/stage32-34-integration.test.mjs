@@ -101,7 +101,7 @@ test('environment collision triggers a mine once and removes dead obstacles in p
 });
 
 test('enemy AI composes target selection, perception and navigation without mixing attacks', () => {
-  const enemy = { type: 0, x: 300, y: 590, w: 40, floorY: 590, alerted: false, stun: 0,
+  const enemy = { type: 0, x: 300, y: 590, w: 40, floorY: 590, guardLookDir: -1, alerted: false, stun: 0,
     runPhase: 0, walkBlend: 0 };
   const player = { x: 100, y: 590, w: 42, floorIndex: 0 };
   const playerBox = { x: 100, y: 530, w: 42, h: 58 };

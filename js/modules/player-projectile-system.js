@@ -1,6 +1,6 @@
 import { createShieldRicochet, isShieldFrontProjectile, SHIELD_SOLDIER_TYPE } from './shield-soldier.js';
 import { getEnemyShieldHitbox, rectanglesIntersect } from './combat-hitboxes.js';
-import { reportEnemyUnderFire, reportEnemyNearMiss, reportNearbyEnemyFire } from './enemy-perception.js';
+import { reportEnemyUnderFire, reportEnemyNearMiss, reportNearbyEnemyFire, reportNearbyEnemyNearMiss } from './enemy-perception.js';
 
 function pointSegmentDistance(px, py, ax, ay, bx, by) {
   const dx = bx - ax, dy = by - ay;
@@ -20,7 +20,7 @@ export function createPlayerProjectileSystem({
   getRailEnemyHits, classifyEnemyHit, damageEnemy, detonatePanzerRocket,
   canRailPenetrateWorldImpact, registerRailObstaclePenetration,
   filterRailHitsBeforeImpact, registerRailEnemyHit, railDamage = 7,
-  addParticles, onHeadshot = () => {}, onShieldRicochet = () => {}, visualRandom = Math.random, random = Math.random
+  addParticles, onHeadshot = () => {}, onShieldRicochet = () => {}, emitNoise = () => {}, visualRandom = Math.random, random = Math.random
 } = {}) {
   const required = {
     advanceProjectile, sweptRect, traceWorldImpact, resolveWorldImpact,
@@ -52,8 +52,43 @@ export function createPlayerProjectileSystem({
     const enemies = game.enemies;
 
     for (const projectile of bullets) {
-      const previous = advanceProjectile(projectile, dt);
+      let projectileDt = dt;
+      if (projectile.kind === 'thrownStone' && projectile.launched === false) {
+        const delayBefore = Math.max(0, Number(projectile.releaseDelay) || 0);
+        projectile.releaseDelay = Math.max(0, delayBefore - dt);
+        if (projectile.releaseDelay > 0) continue;
+        // Release from the hand at the end of the forward arm snap, not from
+        // the pistol muzzle or the edge of the player on the first frame.
+        const actor = game.player || {};
+        const direction = projectile.launchFacing || actor.facing || 1;
+        projectile.x = actor.x + (direction > 0 ? 49 : 19);
+        projectile.y = actor.y - (actor.crouch ? 43 : 54);
+        projectile.vx = direction * 7.0;
+        projectile.vy = -6.8;
+        projectile.launched = true;
+        projectileDt = Math.max(0, dt - delayBefore);
+      }
+      if (projectile.kind === 'thrownStone' && projectile.launched === false) continue;
+      const previous = advanceProjectile(projectile, projectileDt);
       const previousX = previous.x, previousY = previous.y;
+
+      if (projectile.kind === 'thrownStone') {
+        projectile.angle = (projectile.angle || 0) + (projectile.spin || 0) * projectileDt;
+        projectile.vy += (projectile.gravity || .28) * 60 * projectileDt;
+        projectile.angle = Math.atan2(projectile.vy, projectile.vx);
+        const impact = traceWorldImpact(previousX, previousY, projectile.x, projectile.y,
+          projectile.floorY ?? ground, projectile.w * .5, projectile.h * .5);
+        const floorHit = projectile.y + projectile.h * .5 >= (projectile.floorY ?? ground);
+        if (impact || floorHit) {
+          projectile.y = impact?.y ?? (projectile.floorY ?? ground) - projectile.h * .5;
+          projectile.life = 0;
+          emitNoise({ x: projectile.x, y: projectile.y, floorY: projectile.floorY ?? ground,
+            radius: 510, range: 510, kind: 'stone-impact', source: 'player', level: 54, life: 3.8, ttl: 3.8 });
+          game.visualFx.push({ kind: 'stoneImpact', x: projectile.x, y: projectile.y, life: .34, max: .34, radius: 16 });
+          addParticles(projectile.x, projectile.y, '#aaa69a', 5);
+        }
+        continue;
+      }
 
       if (projectile.kind === 'panzerRocket') {
         projectile.angle = Math.atan2(projectile.vy, projectile.vx);
@@ -103,10 +138,27 @@ export function createPlayerProjectileSystem({
         break;
       }
 
-      if (!blockedByWorld && ['bullet', 'rail'].includes(projectile.kind)) {
+      if (!blockedByWorld && ['bullet', 'rail', 'shotgunPellet'].includes(projectile.kind)) {
+        // Resolve direct collision candidates before acoustic near-miss reactions.
+        // A projectile can hit a target and pass close to its head/body in the
+        // same swept frame; treating that hit as a near miss used to zero `aim`
+        // just before damage was applied, visibly cancelling the target's attack.
+        const directHitEnemies = new Set();
+        if (projectile.kind === 'rail') {
+          for (const hit of railHits) if (hit?.enemy && !hit.enemy.dead) directHitEnemies.add(hit.enemy);
+        } else {
+          for (const enemy of enemies) {
+            if (!enemy || enemy.dead) continue;
+            const directPart = classifyEnemyHit(sweptBox, enemy);
+            const shieldSurfaceHit = enemy.type === SHIELD_SOLDIER_TYPE &&
+              isShieldFrontProjectile(enemy, projectile.vx, previousX) &&
+              rectanglesIntersect(sweptBox, getEnemyShieldHitbox(enemy));
+            if (directPart || shieldSurfaceHit) directHitEnemies.add(enemy);
+          }
+        }
         const nearMissed = projectile.nearMissedEnemies || (projectile.nearMissedEnemies = new Set());
         for (const enemy of enemies) {
-          if (!enemy || enemy.dead || nearMissed.has(enemy)) continue;
+          if (!enemy || enemy.dead || nearMissed.has(enemy) || directHitEnemies.has(enemy)) continue;
           if (Math.abs((enemy.floorY ?? ground) - (projectile.floorY ?? ground)) > 76) continue;
           const headX = enemy.x + enemy.w * .5;
           const headY = enemy.y - enemy.h * .82;
@@ -117,8 +169,12 @@ export function createPlayerProjectileSystem({
           );
           if (distance > Math.max(30, enemy.w * .62)) continue;
           nearMissed.add(enemy);
-          reportEnemyNearMiss(enemy, game.player, { duration: 3.5, ground });
-          reportNearbyEnemyFire(enemies, enemy, game.player, { radius: 300, duration: 3.2, ground });
+          reportEnemyNearMiss(enemy, game.player, { duration: 3.5, ground, shot: { x: projectile.x, y: projectile.y, vx: projectile.vx, vy: projectile.vy, floorY: projectile.floorY } });
+          reportNearbyEnemyNearMiss(enemies, enemy, game.player, { radius: 300, duration: 3.2, ground,
+            excludeEnemies: directHitEnemies,
+            shot: { x: projectile.x, y: projectile.y, vx: projectile.vx, vy: projectile.vy, floorY: projectile.floorY } });
+          emitNoise({ type: 'noise', source: 'player', kind: 'bullet-whizz', x: projectile.x, y: projectile.y,
+            floorY: projectile.floorY ?? ground, range: 420, ttl: 2.1, level: 76 });
         }
       }
 
@@ -126,7 +182,8 @@ export function createPlayerProjectileSystem({
         const hittable = filterRailHitsBeforeImpact(railHits, projectile, blockedByWorld ? worldHit : null);
         for (const hit of hittable) {
           const enemy = hit.enemy;
-          if (enemy.type === SHIELD_SOLDIER_TYPE && (hit.hitPart === 'shield' || isShieldFrontProjectile(enemy, projectile.vx, projectile.previousX))) {
+          if (enemy.type === SHIELD_SOLDIER_TYPE && (hit.hitPart === 'shield' ||
+              (hit.hitPart !== 'head' && isShieldFrontProjectile(enemy, projectile.vx, projectile.previousX)))) {
             deflectFromShield(enemy, projectile, projectile.x, projectile.y);
             break;
           }
@@ -149,19 +206,25 @@ export function createPlayerProjectileSystem({
       if (blockedByWorld) continue;
 
       let struck = false;
-      for (const enemy of enemies) {
-        // The projectile's live swept box is the source of truth for enemy
-        // collisions. A player's floorIndex can be stale while jumping off a
-        // bonus platform or lift, so floor-only filtering silently discarded
-        // otherwise valid hits in the air.
-        if (enemy.dead) continue;
+      const shotgunPellet = projectile.kind === 'shotgunPellet';
+      const hitEnemies = shotgunPellet ? (projectile.hitEnemies || (projectile.hitEnemies = new Set())) : null;
+      const orderedEnemies = shotgunPellet ? [...enemies].sort((a, b) => {
+        const ax = a.x + a.w * .5, bx = b.x + b.w * .5;
+        const ap = (ax - previousX) * projectile.vx + ((a.y - a.h * .5) - previousY) * projectile.vy;
+        const bp = (bx - previousX) * projectile.vx + ((b.y - b.h * .5) - previousY) * projectile.vy;
+        return ap - bp;
+      }) : enemies;
+      for (const enemy of orderedEnemies) {
+        // Shotgun pellets can pierce one target and hit one more, never a third.
+        if (enemy.dead || (hitEnemies && hitEnemies.has(enemy))) continue;
         const hitPart = classifyEnemyHit(sweptBox, enemy);
         const shieldSurfaceHit = enemy.type === SHIELD_SOLDIER_TYPE &&
           isShieldFrontProjectile(enemy, projectile.vx, previousX) &&
           rectanglesIntersect(sweptBox, getEnemyShieldHitbox(enemy));
         if (!hitPart && !shieldSurfaceHit) continue;
 
-        if (enemy.type === SHIELD_SOLDIER_TYPE && isShieldFrontProjectile(enemy, projectile.vx, previousX)) {
+        if (enemy.type === SHIELD_SOLDIER_TYPE && hitPart !== 'head' &&
+            isShieldFrontProjectile(enemy, projectile.vx, previousX)) {
           deflectFromShield(enemy, projectile, projectile.x, projectile.y);
           struck = true;
           break;
@@ -204,6 +267,14 @@ export function createPlayerProjectileSystem({
         }
         if (projectile.thrown) enemy.stun = Math.max(enemy.stun, .3);
         addParticles(projectile.x, projectile.y, projectile.color, 4);
+        if (shotgunPellet) {
+          hitEnemies.add(enemy);
+          projectile.enemyHitCount = (projectile.enemyHitCount || 0) + 1;
+          struck = true;
+          if (projectile.enemyHitCount >= 2) { projectile.life = 0; break; }
+          // Keep the pellet alive for the next nearest target on this swept segment.
+          continue;
+        }
         projectile.life = 0;
         struck = true;
         break;

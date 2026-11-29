@@ -7,16 +7,27 @@ export function createEnvironmentDestructionSystem({
   ground = 590,
   panzerBlastRadius = PANZER_BLAST_RADIUS,
   getDogPerceptionSystem = () => null,
+  emitNoise = null,
   addParticles = () => {},
   applyBlast = () => {},
   segmentBlockedByWorld = () => false,
   hurt = () => {},
   sfxRocketImpact = () => {},
   sfxExplosion = () => {},
-  tone = () => {}
+  tone = () => {},
+  damageCoversInBlast = () => []
 } = {}) {
   if (!game || !Array.isArray(game.obstacles) || !game.player || typeof applyBlast !== 'function') {
     throw new TypeError('EnvironmentDestructionSystem requires game state and blast dependencies');
+  }
+
+  // Keep environmental explosions on the same perception channel as player
+  // actions. The legacy dog adapter remains as a fallback for isolated users
+  // of this module, but the live game supplies the shared event-bus publisher.
+  function publishNoise(event) {
+    const payload = { ...event, source: event.source || 'player' };
+    if (typeof emitNoise === 'function') emitNoise(payload);
+    else getDogPerceptionSystem()?.emitNoise(payload);
   }
 
   function detonatePanzerRocket(rocket) {
@@ -29,9 +40,7 @@ export function createEnvironmentDestructionSystem({
     const x = rocket.x;
     const y = rocket.y;
     const floorY = rocket.floorY ?? ground;
-    getDogPerceptionSystem()?.emitNoise({
-      x, y, floorY, radius: 1250, kind: 'explosion', life: 3.2
-    });
+    publishNoise({ x, y, floorY, radius: 1250, kind: 'explosion', life: 3.2, source: 'player' });
 
     game.visualFx.push(
       { kind: 'blast', x, y, life: .66, max: .66, radius: panzerBlastRadius },
@@ -66,7 +75,7 @@ export function createEnvironmentDestructionSystem({
     return true;
   }
 
-  function detonateBarrel(obstacle) {
+  function detonateBarrel(obstacle, sourceEnemy = null) {
     if (!obstacle || obstacle.dead || obstacle.type !== 'barrel') return false;
     obstacle.dead = true;
 
@@ -79,6 +88,8 @@ export function createEnvironmentDestructionSystem({
     game.shake = Math.max(game.shake, 6);
     game.flash = Math.max(game.flash, .08);
     tone(58, .28, 'sawtooth', .065);
+    publishNoise({ x: cx, y: cy, floorY: ground, radius: 920,
+      kind: 'explosion', life: 2.8, source: sourceEnemy ? 'enemy' : 'player' });
 
     applyBlast({ x: cx, y: cy }, {
       radius,
@@ -99,7 +110,7 @@ export function createEnvironmentDestructionSystem({
     for (const other of game.obstacles) {
       if (other !== obstacle && other.type === 'barrel' && !other.dead &&
           Math.abs(other.x + other.w / 2 - cx) < radius * .72) {
-        detonateBarrel(other);
+        detonateBarrel(other, sourceEnemy);
       }
     }
 
@@ -112,7 +123,7 @@ export function createEnvironmentDestructionSystem({
 
   function destroyObstacle(obstacle, sourceEnemy = null) {
     if (!obstacle || obstacle.dead || obstacle.buildingId || obstacle.type === 'exterior_window') return false;
-    if (obstacle.type === 'barrel') return detonateBarrel(obstacle);
+    if (obstacle.type === 'barrel') return detonateBarrel(obstacle, sourceEnemy);
     const destructible = new Set(['mine','debris','concrete','sandbag','halftrack','pillar','electric','flame',
       'barbed','caltrops','searchlight','searchlight_arc','signal_mast','gothic_column','reliquary_arch','tesla_generator']);
     if (!destructible.has(obstacle.type)) return false;
@@ -135,7 +146,8 @@ export function createEnvironmentDestructionSystem({
       game.shake = Math.max(game.shake, 7);
       game.flash = Math.max(game.flash, .08);
       tone(56, .3, 'sawtooth', .068);
-      getDogPerceptionSystem()?.emitNoise({ x, y, floorY, radius: 1250, kind: 'explosion', life: 3.2 });
+      publishNoise({ x, y, floorY, radius: 1250, kind: 'explosion', life: 3.2,
+        source: sourceEnemy ? 'enemy' : 'player' });
       applyBlast({ x, y }, {
         radius, floorY, maxFloorDelta: 90, maxDamage: 9, minDamage: 2,
         damageType: 'explosion', particleColor: '#e7a75d', particleCount: 8,

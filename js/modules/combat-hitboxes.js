@@ -16,18 +16,20 @@ export function specialHeadHitbox(e) {
     return { x: e.x + 20, y: e.y - 133, w: 38, h: 37 };
   }
   if (e.type === 12) {
-    // The helmet/face is only a small exposed patch above the shield. Keep the
-    // critical zone deliberately tight so shots on the shield rim stay body hits.
+    // Match the exact exposed strip of the rendered helmet/face. The shield
+    // model is scaled around the body center and bobs vertically with runPhase.
+    // Its plate starts at local y=-123, so the 35px strip above it is the only
+    // frontal headshot region; shots touching the plate remain shield hits.
     const scale = Number.isFinite(e.shieldVisualScale) ? e.shieldVisualScale : 0.8;
     const center = e.x + e.w * 0.5;
-    // The renderer scales the sprite around its center, then mirrors it to face
-    // the target. A centered 43x30 local helmet zone therefore stays aligned
-    // for either facing direction and is deliberately much smaller than the body.
+    const bob = Math.sin((Number(e.runPhase) || 0) * 1.8) * 1.2 * scale;
     return {
-      x: center - 19 * scale,
-      y: e.y - 158 * scale,
+      x: center - 20 * scale,
+      y: e.y - 158 * scale + bob,
       w: 43 * scale,
-      h: 30 * scale
+      // Cover the complete visible helmet/face strip down to the physical shield
+      // rim. The two rectangles meet edge-to-edge and never overlap.
+      h: 35 * scale
     };
   }
   if (e.type === 13) {
@@ -45,12 +47,16 @@ export function getEnemyShieldHitbox(enemy) {
   if (enemy?.type !== 12 || !Number.isFinite(enemy.x) || !Number.isFinite(enemy.w)) return null;
   const scale = Number.isFinite(enemy.shieldVisualScale) ? enemy.shieldVisualScale : Number.isFinite(enemy.visualScale) ? enemy.visualScale : 0.8;
   const center = enemy.x + enemy.w * 0.5;
-  const facing = Math.sign(enemy.lookDir || enemy.facingDir || -1) || -1;
+  const facing = Math.sign(enemy.shieldFacingVisual ?? enemy.lookDir ?? enemy.facingDir ?? -1) || -1;
+  // The renderer bobs the complete soldier, helmet and slab together. Apply
+  // that same animated offset here so the head and shield hitboxes remain
+  // edge-aligned throughout the walking/turning animation.
+  const bob = Math.sin((Number(enemy.runPhase) || 0) * 1.8) * 1.2 * scale;
   // Original shield plate spans local x=47..102 around the soldier's center
-  // and y=-123..-14. Apply the same 0.8 sprite scale to its live hitbox.
+  // and y=-123..-14. Apply the same sprite scale and animated offset.
   const offsets = [47 - 41, 102 - 41].map(value => value * scale);
   const left = facing > 0 ? center + offsets[0] : center - offsets[1];
-  return { x: left, y: enemy.y - 123 * scale,
+  return { x: left, y: enemy.y - 123 * scale + bob,
     w: (102 - 47) * scale, h: (123 - 14) * scale };
 }
 
@@ -93,8 +99,8 @@ export function getEnemyHitboxes(e) {
       return { x: sensorX - 6, y: sensorY - 6, w: 12, h: 12 };
     })() },
     shield: { body: { x: x + w * 0.17, y: y - 111 * (e.shieldVisualScale ?? .8), w: w * 0.66, h: 104 * (e.shieldVisualScale ?? .8) },
-      head: { x: x + w * 0.5 - 19 * (e.shieldVisualScale ?? .8), y: y - 158 * (e.shieldVisualScale ?? .8),
-        w: 43 * (e.shieldVisualScale ?? .8), h: 30 * (e.shieldVisualScale ?? .8) } },
+      head: { x: x + w * 0.5 - 20 * (e.shieldVisualScale ?? .8), y: y - 158 * (e.shieldVisualScale ?? .8) + Math.sin((Number(e.runPhase) || 0) * 1.8) * 1.2 * (e.shieldVisualScale ?? .8),
+        w: 43 * (e.shieldVisualScale ?? .8), h: 35 * (e.shieldVisualScale ?? .8) } },
     // The broad lower silhouette covers torso and articulated legs; the
     // directional head zone above is the only region eligible for a headshot.
     dog: { body: { x: x - 7, y: y - 48, w: w + 14, h: 44 }, head: { x: x, y: y, w: 1, h: 1 } },

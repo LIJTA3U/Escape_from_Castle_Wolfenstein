@@ -12,7 +12,17 @@ export function createEnvironmentCollisionSystem({ game, ground = 590, rectHit, 
     }
     const player = game.player;
     const obstacles = game.obstacles;
+    let secretWallOverlap = false;
     for (const obstacle of obstacles) {
+      if (obstacle.type === 'secret_weak_wall') {
+        if (!obstacle.dead && (player.floorIndex || 0) === (obstacle.floorIndex || 0)
+          && rectHit(playerBox, { x: obstacle.x, y: obstacle.y, w: obstacle.w, h: obstacle.h })) {
+          secretWallOverlap = true;
+          game.secretWallBlocked = true;
+          game.worldSpeed = 0;
+        }
+        continue;
+      }
       // The starting AUSGANG is a solid stone/iron boundary, not a trigger or
       // decorative prop. Reverse movement scrolls it toward the player; clamp
       // it flush to the player's left side and hold reverse input until released.
@@ -55,6 +65,7 @@ export function createEnvironmentCollisionSystem({ game, ground = 590, rectHit, 
       }
     }
 
+    if (!secretWallOverlap) game.secretWallBlocked = false;
     let write = 0;
     for (let read = 0; read < obstacles.length; read += 1) {
       const obstacle = obstacles[read];

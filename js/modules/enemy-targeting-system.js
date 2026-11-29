@@ -1,10 +1,14 @@
 import { getPlayerLogicalFloorY } from './player-floor-utils.js';
+
+const DIRECTIONAL_GUARD_TYPES = new Set([0, 1, 2, 3, 8]);
 /**
  * Pure targeting facts for enemy decision systems. No world state is mutated.
  */
-export function getEnemyTargeting(enemy, playerBox, player, ground = 590, hidden = false, range = 760) {
+export function getEnemyTargeting(enemy, playerBox, player, ground = 590, hidden = false, range = 760, worldBlocked = () => false) {
   if (!enemy || !playerBox || !player) throw new TypeError('enemy targeting requires enemy, player box and player');
   const playerCenterX = playerBox.x + playerBox.w * 0.5;
+  const playerCenterY = playerBox.y + playerBox.h * 0.46;
+  const enemyEyeY = enemy.y - enemy.h * 0.78;
   const dx = (enemy.x + enemy.w * 0.5) - playerCenterX;
   const enemyFloor = enemy.floorY ?? ground;
   const enemyUpper = enemyFloor < ground - 10;
@@ -16,6 +20,10 @@ export function getEnemyTargeting(enemy, playerBox, player, ground = 590, hidden
   const sameLevel = traversing
     ? Math.abs(enemyFloor - playerFloorY) < 112
     : Math.abs(enemyFloor - playerFloorY) < 72;
-  const visible = sameLevel && !hidden && Math.abs(dx) < range && Math.abs(dx) > 40;
-  return Object.freeze({ playerCenterX, dx, enemyFloor, enemyUpper, sameLevel, hidden: !!hidden, visible });
+  const inRange = Math.abs(dx) < range && Math.abs(dx) > 40;
+  const eyeToTargetBlocked = DIRECTIONAL_GUARD_TYPES.has(enemy.type) && typeof worldBlocked === 'function'
+    ? !!worldBlocked(enemy.x + enemy.w * .5, enemyEyeY, playerCenterX, playerCenterY, enemyFloor)
+    : false;
+  const visible = sameLevel && !hidden && inRange && !eyeToTargetBlocked;
+  return Object.freeze({ playerCenterX, playerCenterY, enemyEyeY, dx, enemyFloor, enemyUpper, sameLevel, hidden: !!hidden, visible, eyeToTargetBlocked });
 }

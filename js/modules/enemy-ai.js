@@ -1,51 +1,53 @@
-import { evaluateEnemyAwareness } from './enemy-perception.js';
-import { getEnemyTargeting } from './enemy-targeting-system.js';
-import { advanceEnemyNavigation, advanceEnemyBuildingNavigation } from './enemy-navigation.js';
+import { createEnemyTargetingStage } from './enemy-ai-targeting-stage.js';
+import { createEnemyPerceptionStage } from './enemy-ai-perception-stage.js';
+import { createEnemyDecisionStage } from './enemy-ai-decision-stage.js';
+import { createEnemyNavigationStage } from './enemy-ai-navigation-stage.js';
 
 /**
- * Enemy decision coordinator: derives target facts, updates awareness and steers
- * patrol/investigation state. It deliberately does not mutate attacks or health.
+ * Composition root for the four independent enemy-AI stages. The public update
+ * method stays backwards compatible with EnemyUpdateSystem while the individual
+ * stages are exposed for tests, profiling and future archetype-specific policies.
  */
-export function createEnemyAISystem({ enemyTypes, ground = 590, hiddenBy } = {}) {
+export function createEnemyAISystem({ enemyTypes, ground = 590, hiddenBy, worldBlocked = () => false } = {}) {
   if (!Array.isArray(enemyTypes) || typeof hiddenBy !== 'function') {
     throw new TypeError('Enemy AI requires enemy definitions and a concealment resolver');
   }
 
-  function update(enemy, { dt, player, playerBox, buildings, hidden: hiddenOverride } = {}) {
+  const targetingStage = createEnemyTargetingStage({ ground });
+  const perceptionStage = createEnemyPerceptionStage();
+  const decisionStage = createEnemyDecisionStage();
+  const navigationStage = createEnemyNavigationStage();
+  const stages = Object.freeze({
+    targeting: targetingStage,
+    perception: perceptionStage,
+    decision: decisionStage,
+    navigation: navigationStage
+  });
+
+  function update(enemy, { dt, player, playerBox, buildings, hidden: hiddenOverride, sightRangeScale = 1 } = {}) {
     if (!enemy || !player || !playerBox || !Array.isArray(buildings) || !Number.isFinite(dt) || dt < 0) {
       throw new TypeError('Enemy AI update requires enemy, player, player box, buildings and dt');
     }
     const hidden = typeof hiddenOverride === 'boolean' ? hiddenOverride : !!hiddenBy(enemy, playerBox);
-    const range = enemyTypes[enemy.type]?.range || 760;
-    const targeting = getEnemyTargeting(enemy, playerBox, player, ground, hidden, range);
-    const awareness = evaluateEnemyAwareness(enemy, {
-      sameLevel: targeting.sameLevel,
-      hidden,
-      dx: targeting.dx,
-      range,
-      playerX: targeting.playerCenterX,
-      dt
-    });
-    advanceEnemyNavigation(enemy, {
-      dt,
-      sameLevel: targeting.sameLevel,
-      visible: awareness.visible,
-      playerX: targeting.playerCenterX,
-      player,
-      buildings
-    });
-    return Object.freeze({
-      ...targeting,
-      visible: awareness.visible,
-      alerted: awareness.alerted,
-      canAttack: awareness.canAttack,
-      awarenessState: awareness.state
-    });
+    const baseRange = enemyTypes[enemy.type]?.range || 760;
+    // Dogs rely on scent/sound and Geist on its supernatural pulse; ordinary
+    // visual perception is modulated by the player's live visibility signature.
+    const scale = enemy.type === 7 || enemy.type === 10 ? 1
+      : Math.max(0.7, Math.min(1.4, Number(sightRangeScale) || 1));
+    const range = baseRange * scale;
+    const targeting = targetingStage.update(enemy, { player, playerBox, hidden, range, worldBlocked });
+    const perception = perceptionStage.update(enemy, targeting, { dt });
+    const intent = decisionStage.update(enemy, targeting, perception);
+    // Canines have a dedicated patrol/chase/leap movement controller. Running
+    // generic navigation here moved them a second time before their attack
+    // controller, causing jitter and occasional jumps through thin blockers.
+    if (enemy.type !== 7) navigationStage.update(enemy, intent, { dt });
+    return Object.freeze({ ...targeting, ...perception, intent: intent.mode, targetX: intent.targetX });
   }
 
   function updateBuildingNavigation(enemy, options = {}) {
-    advanceEnemyBuildingNavigation(enemy, options);
+    navigationStage.updateBuilding(enemy, options);
   }
 
-  return Object.freeze({ update, updateBuildingNavigation });
+  return Object.freeze({ update, updateBuildingNavigation, stages });
 }

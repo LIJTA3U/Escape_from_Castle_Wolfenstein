@@ -1,7 +1,7 @@
 import { getCoverBounds, findPlayerCover, isCoveredFromEnemy } from './cover-system.js';
 
 /** Infantry and Hunters use a grounded foreground sidestep to pass field cover. */
-export const FLANK_ELIGIBLE_TYPES = Object.freeze([0, 1, 2, 3, 4, 9, 12, 13]);
+export const FLANK_ELIGIBLE_TYPES = Object.freeze([0, 1, 2, 3, 4, 7, 8, 9, 12, 13]);
 /** Kept for old tools that import the former constant; the new manoeuvre never jumps. */
 export const FLANK_MAX_VAULT_HEIGHT = 0;
 const APPROACH_SPEED = 96;
@@ -98,11 +98,12 @@ export function createEnemyFlankPlanner({ ground = 590, isWorldBlocked = () => f
       Math.max(a.halfWidth, b.halfWidth), Math.max(a.halfHeight, b.halfHeight));
   };
 
-  function update(enemy, { dt, player, playerBox = null, covers = [], obstacles = [], sameLevel = true } = {}) {
+  function update(enemy, { dt, player, playerBox = null, covers = [], obstacles = [], sameLevel = true, canShootDirect = null } = {}) {
     if (!enemy || !player || !Number.isFinite(dt) || dt < 0) return false;
     if (enemy.flankCooldown > 0) enemy.flankCooldown = Math.max(0, enemy.flankCooldown - dt);
-    const eligible = FLANK_ELIGIBLE_TYPES.includes(enemy.type) && !enemy.buildingId &&
-      !enemy.dead && (enemy.stun || 0) <= 0;
+    const eligible = FLANK_ELIGIBLE_TYPES.includes(enemy.type) &&
+      (enemy.type !== 8 || enemy.ssRole === 'flanker') &&
+      !enemy.buildingId && !enemy.worldOccludedByBuildingId && enemy.tacticalFlankAllowed !== false && !enemy.dead && (enemy.stun || 0) <= 0;
     if (!eligible) { if (enemy.flankPlan) clearPlan(enemy, .7); return false; }
     if (!sameLevel && !enemy.flankPlan) return false;
 
@@ -129,6 +130,17 @@ export function createEnemyFlankPlanner({ ground = 590, isWorldBlocked = () => f
          (enemyCenter > bounds.right && playerCenter < enemyCenter))
       : actorsOnOppositeSides(enemyCenter, playerCenter, bounds));
     const blockedByBarrier = !!pathBarrier && pathBarrier.item === barrier && separates;
+    // Ranged enemies should not waste time circling an obstacle that blocks
+    // their body trace but leaves a clear projectile lane. Prefer firing from
+    // the current position whenever the actual muzzle-to-player ray is open.
+    const directFireType = [0, 1, 2, 3, 5, 6, 8, 12].includes(enemy.type) &&
+      !(enemy.type === 8 && enemy.ssRole === 'flanker');
+    const directShotOpen = directFireType && typeof canShootDirect === 'function' &&
+      canShootDirect(enemy, player, playerRect) === true;
+    if (directShotOpen) {
+      if (plan) clearPlan(enemy, .35);
+      return false;
+    }
 
     if (!plan && ((!coveredByBarrier && !blockedByBarrier) || !separates || enemy.flankCooldown > 0)) return false;
     if (!plan) {
@@ -172,14 +184,20 @@ export function createEnemyFlankPlanner({ ground = 590, isWorldBlocked = () => f
       clearPlan(enemy, .55);
       return false;
     }
-    // If the player somehow leaves despite the movement lock, stop the manoeuvre
-    // and separate the actors instead of clearing the plan inside their collision boxes.
+    // The player has left the barrier: abandon the flank without snapping to a
+    // guessed destination. If the bodies now overlap, enter a short physical
+    // yield and walk out of the player's clearance box at normal movement speed.
     if (!playerStillCovered && plan.phase !== 'yield') {
-      const playerLeft = playerRect.x, playerRight = playerRect.x + playerRect.w;
-      enemy.x = playerCenter < currentX ? playerRight + PLAYER_CLEARANCE_X + 3 : playerLeft - enemy.w - PLAYER_CLEARANCE_X - 3;
-      plan.phase = 'yield'; plan.unsafeTime = 0;
-      enemy.flankDepthOffset = 0; enemy.walkBlend = 0;
-      return true;
+      enemy.flankDepthOffset = 0;
+      enemy.walkBlend = 0;
+      if (overlaps(bodyBox(enemy, currentX, floorY), safePlayerBox(playerRect))) {
+        plan.phase = 'yield';
+        plan.unsafeTime = 0;
+        plan.yieldDirection = plan.fromRight ? 1 : -1;
+      } else {
+        clearPlan(enemy, .65);
+        return false;
+      }
     }
     if (!['cross', 'yield'].includes(plan.phase) && overlaps(bodyBox(enemy, currentX, floorY), safePlayerBox(playerRect))) {
       plan.phase = 'yield'; plan.unsafeTime = 0;
@@ -203,8 +221,31 @@ export function createEnemyFlankPlanner({ ground = 590, isWorldBlocked = () => f
       return true;
     };
     if (plan.phase === 'yield') {
+      const safe = safePlayerBox(playerRect);
+      if (!overlaps(bodyBox(enemy, currentX, floorY), safe)) {
+        clearPlan(enemy, .65);
+        return false;
+      }
       plan.unsafeTime += dt;
-      if (plan.unsafeTime > .5) { clearPlan(enemy, .7); return false; }
+      const moveAway = direction => {
+        const edge = direction > 0 ? safe.x + safe.w : safe.x;
+        const target = direction > 0 ? edge + enemy.w * .5 + 2 : edge - enemy.w * .5 - 2;
+        const delta = target - currentX;
+        const step = Math.sign(delta) * Math.min(Math.abs(delta), APPROACH_SPEED * dt);
+        if (!step || !segmentClear(enemy, currentX, currentX + step, floorY, playerRect, null, true)) return false;
+        enemy.x += step;
+        enemy.y = floorY;
+        enemy.facingPlayer = step < 0;
+        if (enemy.guardLookDir != null) enemy.guardLookDir = Math.sign(step) || enemy.guardLookDir;
+        enemy.walkBlend = Math.min(.72, (enemy.walkBlend || 0) + dt * 3.2);
+        enemy.runPhase = (enemy.runPhase || 0) + dt * 5.2;
+        return true;
+      };
+      if (!moveAway(plan.yieldDirection || (plan.fromRight ? 1 : -1))) {
+        const otherDirection = -(plan.yieldDirection || (plan.fromRight ? 1 : -1));
+        if (moveAway(otherDirection)) plan.yieldDirection = otherDirection;
+      }
+      if (plan.unsafeTime > 1.8) { clearPlan(enemy, .7); return false; }
       return true;
     }
     if (plan.phase === 'return') {
@@ -232,6 +273,7 @@ export function createEnemyFlankPlanner({ ground = 590, isWorldBlocked = () => f
       enemy.y = floorY;
       enemy.flankDepthOffset = plan.returnDepthOffset;
       enemy.facingPlayer = step < 0;
+      if (enemy.guardLookDir != null) enemy.guardLookDir = Math.sign(step) || enemy.guardLookDir;
       enemy.walkBlend = .56;
       enemy.runPhase = (enemy.runPhase || 0) + dt * 6.4;
       return true;
@@ -253,6 +295,7 @@ export function createEnemyFlankPlanner({ ground = 590, isWorldBlocked = () => f
         return beginReturn('approach-blocked');
       }
       enemy.x += step; enemy.y = floorY; enemy.facingPlayer = step < 0;
+      if (enemy.guardLookDir != null) enemy.guardLookDir = Math.sign(step) || enemy.guardLookDir;
       enemy.walkBlend = Math.min(1, (enemy.walkBlend || 0) + dt * 3.2);
       enemy.runPhase = (enemy.runPhase || 0) + dt * 6.4;
       return true;
@@ -271,6 +314,7 @@ export function createEnemyFlankPlanner({ ground = 590, isWorldBlocked = () => f
         return beginReturn('crossing-blocked');
       }
       enemy.x += step; enemy.y = floorY; enemy.facingPlayer = step < 0;
+      if (enemy.guardLookDir != null) enemy.guardLookDir = Math.sign(step) || enemy.guardLookDir;
       enemy.walkBlend = .72; enemy.runPhase = (enemy.runPhase || 0) + dt * 7.1;
       if (Math.abs(delta) <= Math.abs(step) + .01) {
         enemy.x = plan.targetCenter - enemy.w * .5;

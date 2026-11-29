@@ -149,8 +149,10 @@ export function bindTouchInput({
       switch (action) {
         case 'fire': dispatch('fire'); break;
         case 'melee': dispatch('melee'); break;
+        case 'knife': dispatch('toggleMeleeWeapon'); break;
         case 'interact': dispatch('interact'); break;
         case 'throw': dispatch('throwWeapon'); break;
+        case 'stone': dispatch('throwStone'); break;
         case 'climb': dispatch('climb'); break;
         case 'descend': dispatch('descend'); break;
         case 'reload': dispatch('reload'); break;
@@ -186,6 +188,8 @@ export function bindTouchInput({
       if (ACTION_KEYS[action]) hold(ACTION_KEYS[action], `touch:${event.pointerId}`, true);
       if (action === 'fire') dispatch('fire');
       if (action === 'melee') dispatch('melee');
+      if (action === 'knife') dispatch('toggleMeleeWeapon');
+      if (action === 'stone') dispatch('throwStone');
     };
     listen(touchActions, 'pointerdown', startTouchPointer);
     listen(touchActions, 'pointerup', endTouchPointer);

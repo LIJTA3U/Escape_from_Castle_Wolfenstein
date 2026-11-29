@@ -13,24 +13,22 @@ import { createBuildingBlueprint } from '../js/modules/building-generation.js';
 
 const GROUND = 590;
 
-test('backward sprint keeps the player facing the threat and enables a dedicated retreat pose', () => {
+test('backward sprint turns the player around and reuses the normal walking gait', () => {
   const player = createPlayerState({ x: 210, y: GROUND });
   const keys = { backward: true, shift: true };
   const game = { player, keys, gameClock: 0, runCharge: 0, worldSpeed: 0, exitWallBlocked: false };
   const movement = createPlayerUpdateSystem({ game, keys, ground: GROUND });
   movement.updateMotion({ dt: .25 });
   assert.ok(game.worldSpeed < -1, 'reverse input moves the world in the opposite direction');
-  assert.equal(player.facing, 1, 'the player continues to face forward while retreating');
-  assert.equal(player.backpedal, true, 'backward travel selects the backpedal animation state');
-  assert.ok(player.walk < 0, 'the reverse gait phase moves in the opposite direction');
+  assert.equal(player.facing, -1, 'the player turns to face the direction of backward movement');
+  assert.equal(player.backpedal, false, 'there is no separate backpedal animation state');
+  assert.ok(player.walk > 0, 'the same forward gait clock advances while the player is turned around');
 });
 
-test('player renderer contains a separate bent-knee reverse-running pose', async () => {
+test('player renderer has no dedicated backward-walk pose and uses the ordinary gait cycle', async () => {
   const source = await readFile(new URL('../js/modules/player-renderer.js', import.meta.url), 'utf8');
-  assert.match(source, /backpedal=!!player\.backpedal/);
-  assert.match(source, /if\(backpedal\)/);
-  assert.match(source, /retreatStep=-gait\*8/);
-  assert.match(source, /heelLift=Math\.max\(0,-Math\.cos\(phase\)\)/);
+  assert.doesNotMatch(source, /backpedal|retreatStep|heelLift/);
+  assert.match(source, /const phase=player\.walk\*1\.25/);
 });
 
 test('near-missed bullets alert their target and nearby colleagues on the same floor', () => {
@@ -154,5 +152,6 @@ test('a new armoured emplacement is available as player cover', () => {
   assert.equal(cover.armouredEmplacement, true);
   assert.equal(cover.blocksActors, true);
   assert.equal(cover.blocksProjectiles, true);
-  assert.equal(cover.w, 126);
+  assert.equal(cover.w, 142);
+  assert.equal(cover.h, 96);
 });

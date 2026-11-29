@@ -12,7 +12,7 @@ function overlapsBounds(a, b) {
 
 function getObstacleBounds(obstacle, ground) {
   if (obstacle.type === 'overhang') return { left: obstacle.x, right: obstacle.x + obstacle.w, top: ground - 148, bottom: ground - 94 };
-  if (obstacle.type === 'exterior_window' || obstacle.type === 'radio_control_center') return { left: obstacle.x, right: obstacle.x + obstacle.w, top: obstacle.y, bottom: obstacle.y + obstacle.h };
+  if (obstacle.type === 'exterior_window' || obstacle.type === 'radio_control_center' || obstacle.type === 'secret_weak_wall') return { left: obstacle.x, right: obstacle.x + obstacle.w, top: obstacle.y, bottom: obstacle.y + obstacle.h };
   return { left: obstacle.x, right: obstacle.x + obstacle.w, top: ground - obstacle.h, bottom: ground };
 }
 
@@ -67,12 +67,21 @@ export function createWorldCollisionSystem({ game, ground = 590, pointBlockedByC
             && y >= (building.floorYs?.[door.floor] ?? ground - BUILDING_FLOOR_SPACING * door.floor) - (door.height ?? BUILDING_DOOR_HEIGHT)
             && y <= (building.floorYs?.[door.floor] ?? ground - BUILDING_FLOOR_SPACING * door.floor) + 5
             && Math.abs(x - (building.x + door.x)) <= (door.width ?? BUILDING_DOOR_WIDTH) + 18);
-          const inBrokenExteriorWindow = (building.brokenExteriorWindows || []).some(opening => {
+          const inExteriorWindowPortal = (game.obstacles || []).some(windowObject => {
+            if (!windowObject || windowObject.type !== 'exterior_window' || windowObject.buildingId !== building.id) return false;
+            const sideMatches = windowObject.wallSide === 'left' ? atLeftWall : atRightWall;
+            const horizontalOverlap = x + halfWidth >= windowObject.x - 2 &&
+              x - halfWidth <= windowObject.x + windowObject.w + 2;
+            const verticalOverlap = y + halfHeight >= windowObject.y - 2 &&
+              y - halfHeight <= windowObject.y + windowObject.h + 2;
+            return sideMatches && horizontalOverlap && verticalOverlap;
+          }) || (building.brokenExteriorWindows || []).some(opening => {
             const openingX = building.x + (Number(opening.localX) || 0);
-            return x + halfWidth >= openingX && x - halfWidth <= openingX + opening.w
-              && y + halfHeight >= opening.y && y - halfHeight <= opening.y + opening.h;
+            const horizontalOverlap = x + halfWidth >= openingX - 2 && x - halfWidth <= openingX + opening.w + 2;
+            const verticalOverlap = y + halfHeight >= opening.y - 2 && y - halfHeight <= opening.y + opening.h + 2;
+            return horizontalOverlap && verticalOverlap;
           });
-          if (!inOpenOuterDoor && !inBrokenExteriorWindow) return true;
+          if (!inOpenOuterDoor && !inExteriorWindowPortal) return true;
         }
       }
       if (upper != null) {

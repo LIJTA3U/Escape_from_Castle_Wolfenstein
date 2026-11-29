@@ -11,7 +11,10 @@ export function createPlayerProjectileImpactSystem({
   tone,
   damageTeslaGenerator = () => false,
   damageExteriorWindow = () => false,
-  damageRadioControlCenter = () => false
+  damageRadioControlCenter = () => false,
+  damageSecretWall = () => false,
+  damageCover = () => ({ damaged: false, destroyed: false }),
+  damageCoversInBlast = () => []
 }) {
   if (!game || typeof detonatePanzerRocket !== 'function' ||
       typeof detonateBarrel !== 'function' || typeof addParticles !== 'function' ||
@@ -39,6 +42,9 @@ export function createPlayerProjectileImpactSystem({
       if (object?.type === 'radio_control_center' && !object.dead) {
         damageRadioControlCenter(object, projectile);
       }
+      if (object?.type === 'secret_weak_wall' && !object.dead) {
+        damageSecretWall(object, projectile, impact);
+      }
       if (object?.type === 'exterior_window' && !object.dead) {
         damageExteriorWindow(object, projectile, impact);
       }
@@ -51,6 +57,8 @@ export function createPlayerProjectileImpactSystem({
       damageTeslaGenerator(object, projectile);
     } else if (object?.type === 'radio_control_center' && !object.dead) {
       damageRadioControlCenter(object, projectile);
+    } else if (object?.type === 'secret_weak_wall' && !object.dead) {
+      damageSecretWall(object, projectile, impact);
     } else if (object?.type === 'exterior_window' && !object.dead) {
       damageExteriorWindow(object, projectile, impact);
     } else if (['searchlight','searchlight_arc'].includes(object?.type) && !object.dead) {
@@ -67,8 +75,12 @@ export function createPlayerProjectileImpactSystem({
       }
     } else if (object?.type === 'barrel' && !object.dead) {
       detonateBarrel(object);
+    } else if (impact.kind === 'cover') {
+      // Field covers belong to the player. Small-arms, rail and rocket impacts
+      // may spark against them but never reduce their durability.
+      addParticles(impact.x, impact.y, '#9ba6a8', 4);
     } else {
-      addParticles(impact.x, impact.y, impact.kind === 'cover' ? '#9ba6a8' : '#b3a68b', 4);
+      addParticles(impact.x, impact.y, '#b3a68b', 4);
     }
     return true;
   }

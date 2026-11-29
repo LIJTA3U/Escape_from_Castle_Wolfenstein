@@ -6,7 +6,9 @@ export function createEnemyProjectileSystem({
   game, ground = 590, width = 1600, height = 900,
   getPlayerBox, getPlayerFloor, rectHit, advanceProjectile,
   segmentBlockedByWorld, segmentBlockedByCover, segmentBlockedByClosedDoor,
-  hurt, addParticles, tone, applyBlast, visualRandom = Math.random, onExplosion = () => {}
+  hurt, addParticles, tone, applyBlast, visualRandom = Math.random, onExplosion = () => {},
+  damageCover = () => ({ damaged: false, destroyed: false }),
+  damageCoversInBlast = () => [], findCoverOnSegment = null, destroyCover = () => false
 }) {
   const required = { getPlayerBox, getPlayerFloor, rectHit, advanceProjectile,
     segmentBlockedByWorld, segmentBlockedByCover, segmentBlockedByClosedDoor,
@@ -62,6 +64,8 @@ export function createEnemyProjectileSystem({
           const y = Number.isFinite(b.targetY) ? b.targetY : impactFloor - 10;
           b.x = x; b.y = y; b.dead = true;
           const blastRadius = 148;
+          damageCoversInBlast({ x, y }, blastRadius, { damage: 2, floorY: impactFloor, source: 'grenadier-grenade',
+            forceTarget: b.targetCover || null, targetDamage: 2.5 });
           const playerCenterX = player.x + player.w * .5;
           const playerCenterY = player.y - (player.crouch ? 28 : 42);
           const sameFloor = Math.abs(getPlayerFloor() - impactFloor) < floorTolerance;
@@ -76,12 +80,8 @@ export function createEnemyProjectileSystem({
           game.notice = 'ГРЕНАДА ВЗОРВАЛАСЬ ЗА УКРЫТИЕМ · СМЕНИТЕ ПОЗИЦИЮ';
           tone(68, .24, 'sawtooth', .058);
           onExplosion({ x, y, floorY: impactFloor, radius: 900, kind: 'grenadier-cover-grenade' });
-          applyBlast({ x, y }, {
-            radius: blastRadius, floorY: impactFloor, maxFloorDelta: 68,
-            damageType: 'grenadier-grenade', particleColor: '#d59d61', particleCount: 8,
-            damageForTarget: hit => Math.max(1, Math.ceil(5 * hit.falloff)),
-            onTarget: ({ enemy }) => { enemy.stun = Math.max(enemy.stun || 0, .85); enemy.hit = .18; }
-          });
+          // Grenadier ammunition is a player-threat/cover-pressure weapon only.
+          // It must never damage or stun allied/enemy units in the blast radius.
           // Intact cover blocks the direct blast path. The grenade still
           // pressures the position with debris and a close explosion, but it
           // cannot deal unavoidable point-blank damage through solid cover.
@@ -104,11 +104,18 @@ export function createEnemyProjectileSystem({
           const y = Number.isFinite(b.targetY) ? b.targetY : impactFloor - 18;
           b.x = x; b.y = y; b.dead = true;
           const targetCover = b.targetCover;
-          if (targetCover) {
-            const coverIndex = covers.indexOf(targetCover);
-            if (coverIndex >= 0) covers.splice(coverIndex, 1);
-            if (Array.isArray(game.obstacles)) {
-              const obstacleIndex = game.obstacles.indexOf(targetCover);
+          // SS anti-tank grenades are a dedicated cover-busting action: unlike
+          // their rifle fire, the grenade destroys its marked cover outright.
+          if (targetCover && covers.includes(targetCover)) {
+            const destroyed = destroyCover(targetCover, { source: 'ss-antitank-grenade' });
+            // Preserve the projectile system's standalone contract as well as
+            // the injected durability system used by the full game runtime.
+            if (!destroyed) {
+              targetCover.dead = true;
+              targetCover.hp = 0;
+              const coverIndex = covers.indexOf(targetCover);
+              if (coverIndex >= 0) covers.splice(coverIndex, 1);
+              const obstacleIndex = game.obstacles?.indexOf(targetCover) ?? -1;
               if (obstacleIndex >= 0) game.obstacles.splice(obstacleIndex, 1);
             }
           }
@@ -187,15 +194,23 @@ export function createEnemyProjectileSystem({
       }
       const r = b.r || 5;
       const box = { x: b.x - r, y: b.y - r, w: r * 2, h: r * 2 };
-      if (segmentBlockedByCover(previous.x, previous.y, b.x, b.y, covers,
+      const coverImpact = typeof findCoverOnSegment === 'function'
+        ? findCoverOnSegment(previous.x, previous.y, b.x, b.y, covers,
+            { floorY: impactFloor, halfWidth: r, halfHeight: r }) : null;
+      if (coverImpact || segmentBlockedByCover(previous.x, previous.y, b.x, b.y, covers,
           { groundY: ground, floorY: impactFloor, halfWidth: r, halfHeight: r })) {
+        // Dogs have no projectile weapon and Geist must phase through cover;
+        // SS infantry can only break cover with their dedicated grenade toss.
+        if (coverImpact?.cover && ![7, 8, 10].includes(b.ownerType)) {
+          damageCover(coverImpact.cover, 1, { source: 'enemy-projectile', impact: coverImpact });
+        }
         b.dead = true; addParticles(b.x, b.y, '#c3a46c', 3); continue;
       }
       if (segmentBlockedByClosedDoor(b.x - b.vx * f, b.y - b.vy * f, b.x, b.y, impactFloor)) {
         b.dead = true; addParticles(b.x, b.y, '#b7a98b', 4); continue;
       }
       if (player.invuln <= 0 && Math.abs(getPlayerFloor() - impactFloor) < floorTolerance && rectHit(box, playerBox)) {
-        b.dead = true; hurt();
+        b.dead = true; hurt(Number.isFinite(b.damage) ? b.damage : b.type === 'beam' ? 2 : 1);
         if (b.type === 'shieldRicochet' && b.returnedToPlayer) game.notice = 'РИКОШЕТ ОТ ЩИТА ПОПАЛ В ВАС';
         if (b.type === 'acid') game.hazards.push({ type: 'acid', x: b.x - 20, y: impactFloor - 8,
           w: 44, h: 9, life: 1.7, tick: 0, floorY: impactFloor });

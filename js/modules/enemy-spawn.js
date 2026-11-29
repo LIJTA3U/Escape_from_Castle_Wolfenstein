@@ -1,11 +1,14 @@
+import { getEnemyArchetype } from './enemy-archetypes.js';
 /** Enemy archetype selection and safe placement. All spawn rules live here. */
 export function createEnemySpawnSystem({
   game, enemyTypes, width = 1280, ground = 590,
-  random = Math.random, rand = (a, b) => a + random() * (b - a), onSpawn = () => {}
+  random = Math.random, rand = (a, b) => a + random() * (b - a), onSpawn = () => {}, maxActiveOutdoor = 8
 } = {}) {
   if (!game || !Array.isArray(enemyTypes)) throw new TypeError('enemy spawn system requires state and enemy types');
 
   const GEIST_SCALE = 1.5;
+  const outdoorLimit = Math.max(2, Math.floor(maxActiveOutdoor) || 8);
+  const activeOutdoorCount = () => game.enemies.reduce((count, enemy) => count + (!enemy.dead && !enemy.buildingId ? 1 : 0), 0);
   const GEIST_PAIR_SPACING = 72;
 
   function chooseEnemyType() {
@@ -38,6 +41,16 @@ export function createEnemySpawnSystem({
     return { buildingId, floorY, room };
   }
 
+  function minimumOutdoorSpawnX(type, meta = {}) {
+    const dimensions = getEnemyDimensions(type);
+    const minOffscreenX = width + Math.max(150, dimensions.w + 72);
+    const player = game.player;
+    const playerRight = Number.isFinite(player?.x)
+      ? player.x + Math.max(0, Number(player.w) || 0) : -Infinity;
+    const playerSafetyX = playerRight + Math.max(260, dimensions.w * 1.8);
+    return meta.allowVisibleSpawn ? playerSafetyX : Math.max(minOffscreenX, playerSafetyX);
+  }
+
   function resolveSpawnX(offset, type, meta = {}) {
     const { buildingId, floorY, room } = getRoomPlacementContext(meta);
     const dimensions = getEnemyDimensions(type);
@@ -54,15 +67,10 @@ export function createEnemySpawnSystem({
       && Math.abs((enemy.x + enemy.w * .5) - (candidate + centerOffset)) < minGap);
 
     let x = meta.x ?? (width + offset);
-    // World encounters must enter from beyond the camera edge with their full
-    // collision body. This prevents low-offset spawns appearing in the active
-    // firefight when the player is near the right side of a wide viewport.
-    const minOffscreenX = width + Math.max(150, dimensions.w + 72);
-    if (!buildingId && !meta.allowVisibleSpawn) {
-      // World enemies must always enter from beyond the camera edge. A caller-supplied
-      // x (or ignoreCap for scripted encounters) must not bypass this fairness gate.
-      x = Math.max(x, minOffscreenX);
-    }
+    // Outdoor enemies enter from the far side of the viewport and retain a
+    // player-relative safety buffer. Scripted x/ignoreCap values cannot place
+    // a fresh actor beside or behind the active player.
+    if (!buildingId) x = Math.max(x, minimumOutdoorSpawnX(type, meta));
     if (insideDoor(x)) {
       const candidates = [room.x + 125, room.x + 205, room.x + 390,
         room.x + 490, room.x + room.w - 125];
@@ -77,7 +85,7 @@ export function createEnemySpawnSystem({
         const step = Math.ceil(n / 2) * minGap;
         const direction = n % 2 === 1 ? 1 : -1;
         const candidate = x + step * direction;
-        if (!buildingId && !meta.allowVisibleSpawn && candidate < minOffscreenX) continue;
+        if (!buildingId && candidate < minimumOutdoorSpawnX(type, meta)) continue;
         if (room && (candidate < room.x + 32 || candidate > room.x + room.w - 90)) continue;
         if (!occupiedAt(candidate)) { x = candidate; placed = true; break; }
       }
@@ -85,6 +93,7 @@ export function createEnemySpawnSystem({
     }
 
     if (!meta.ignoreCap) {
+      if (!buildingId && activeOutdoorCount() >= outdoorLimit) return null;
       const nearby = game.enemies.reduce((count, enemy) => count + (!enemy.dead && !enemy.buildingId
         && Math.abs(enemy.x - x) < 260 && Math.abs((enemy.floorY ?? ground) - floorY) < 85 ? 1 : 0), 0);
       if (nearby >= 4) return null;
@@ -96,6 +105,7 @@ export function createEnemySpawnSystem({
 
   function canPlaceGeistPartner(x, partnerX, meta = {}) {
     const { buildingId, floorY, room } = getRoomPlacementContext(meta);
+    if (!buildingId && partnerX < minimumOutdoorSpawnX(10, meta)) return false;
     const center = candidate => candidate + 24;
     const floorIndex = room?.floorYs ? room.floorYs.reduce((best, value, index) => Math.abs(value - floorY) < Math.abs(room.floorYs[best] - floorY) ? index : best, 0) : (floorY < ground - 10 ? 1 : 0);
     const insideDoor = candidate => !!room && (room.doors || []).some(door =>
@@ -112,6 +122,7 @@ export function createEnemySpawnSystem({
     if (overlapsExisting) return false;
 
     if (!meta.ignoreCap) {
+      if (!buildingId && activeOutdoorCount() >= outdoorLimit) return null;
       const nearby = game.enemies.filter(enemy => !enemy.dead && !enemy.buildingId
         && Math.abs((enemy.floorY ?? ground) - floorY) < 85
         && (Math.abs(enemy.x - x) < 260 || Math.abs(enemy.x - partnerX) < 260));
@@ -132,10 +143,10 @@ export function createEnemySpawnSystem({
     return {
       x, y: floorY, floorY,
       w: dimensions.w, h: dimensions.h,
-      type, floorIndex, hp: enemyTypes[type].hp, maxHp: enemyTypes[type].hp,
+      type, ...getEnemyArchetype(type), floorIndex, hp: enemyTypes[type].hp, maxHp: enemyTypes[type].hp,
       aim: 0, fireCooldown: rand(0.25, 0.95), stun: 0, dead: false, hit: 0,
       runPhase: rand(0, 6), walkBlend: 0, attackPending: false, attackTimer: 0,
-      attackPhase: rand(0, 6), meleeWindup: 0, meleeCooldown: rand(0.4, 1.1), size,
+      attackPhase: rand(0, 6), poseVariant: Math.abs(Math.floor((Number(x) || 0) + type * 13)) % 3, meleeWindup: 0, meleeCooldown: rand(0.4, 1.1), size,
       buildingId, leapCooldown: rand(0.7, 1.8), leaping: false, leapTime: 0,
       teslaCooldown: rand(0.65, 1.5), charging: false, chargeTimer: 0,
       diving: false, diveTime: 0, diveCooldown: rand(0.7, 1.3), diveHit: false,
@@ -156,6 +167,10 @@ export function createEnemySpawnSystem({
       ...(sniffer ? { snifferState: 'sniff', sniffPhase: rand(0, 6), sniffFacing: -1, sniffWindup: 0, sniffCooldown: rand(.45, .95), sniffRecover: 0, sniffVariant: null, dynamiteVariant: random() < .14, dynamiteFusing: false, dynamiteFuse: 0 } : {}),
       ...(type === 4 ? { meleeVariant: null, meleeWindup: 0, meleeCooldown: rand(.3, .9), meleeAnim: 0, meleeRecover: 0, meleeImpact: 0 } : {}),
       ...(dog ? { facing: -1 } : {}),
+      ...([0, 1, 2, 3, 8].includes(type) ? { guardLookDir:
+        Number.isFinite(meta.guardLookDir) && meta.guardLookDir !== 0 ? Math.sign(meta.guardLookDir)
+          : Number.isFinite(game.player?.x) ? Math.sign((game.player.x + (game.player.w || 0) * .5) - (x + dimensions.w * .5)) || -1
+            : -1 } : {}),
       ...(turret ? { turretFacing: -1, turretAimAngle: 0, turretRecoil: 0, turretShotFlash: 0, turretCharge: 0 } : {}),
       ...(shield ? { lookDir: -1, shieldFacingVisual: -1, shieldVisualScale: 0.8, shieldFlash: 0, shieldTurnTimer: 0, shieldPendingDirection: null, shieldTurning: false, shieldShotPhase: 0 } : {})
     };
@@ -168,6 +183,7 @@ export function createEnemySpawnSystem({
     const buildingId = meta.buildingId ?? null;
     if (buildingId && game.enemies.filter(enemy => !enemy.dead && enemy.buildingId === buildingId).length > 4) return null;
 
+    if (!buildingId && !meta.ignoreCap && activeOutdoorCount() + 2 > outdoorLimit) return null;
     const firstX = resolveSpawnX(offset, 10, meta);
     if (firstX == null) return null;
 
@@ -218,5 +234,5 @@ export function createEnemySpawnSystem({
     return spawnSingleEnemy(offset, type, meta);
   }
 
-  return Object.freeze({ chooseEnemyType, spawnEnemy });
+  return Object.freeze({ chooseEnemyType, spawnEnemy, maxActiveOutdoor: outdoorLimit, getActiveOutdoorCount: activeOutdoorCount });
 }

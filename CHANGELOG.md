@@ -1,4 +1,253 @@
-# История изменений
+## 4.9.1 — R8: combat-floor dependency, canine collision and cover spacing
+
+- Fixed the `getBuildingFloorY is not defined` runtime error in `combat-system-graph.js` by importing the shared geometry fallback and injecting the configured floor resolver from the composition root. Added `getCombatPlayerFloor()` and corrected nullish ladder-transition detection.
+- Dogs no longer receive generic navigation movement in addition to their dedicated canine movement controller. This removes the per-frame double-step that caused jitter.
+- Dog chase, wind-up, leap, latch-follow and recovery movement now use swept body collision against world geometry with actor half-width/half-height. Blocked leaps/latches abort before damage or positional snap, so dogs cannot pass through walls or closed doors.
+- Replaced the old full dog-state reset on blocked movement with a preserved alert/search state and short blocked-path wait. Unalerted patrol dogs reverse and pause at solid geometry instead of twitching against it.
+- Added prominent, layered shoulder pauldrons to both Grenadier shoulders. No separate hand was added to the integrated launcher arm; model footprint and hitboxes are unchanged.
+- Added a 240px edge-to-edge minimum gap between independently spawned covers to prevent continuous back-to-back cover chains.
+- Updated README, architecture documentation, roadmap and QA report. Added regression tests for the runtime floor resolver, dog movement ownership/collision, and cover spacing.
+- QA: `npm test` and `npm run check` results are recorded in `QA_REPORT.md`. Browser visual playtest is not claimed.
+
+## Stage 4.9.0 — R7: entry flow, infantry rollback and domain graph split
+
+- Fixed exterior-door entry flow. When a closed facade door halts world scroll, `building-update-system.js` stores the exact `{ buildingId, floor, worldX }` reference in the sealed `gameState`; `interactDoor()` resolves that door before nearby chests/interior doors. Opening it clears the blocker and releases facade traversal on the matching floor.
+- Kept exterior-door interaction range bounded (86 px general search / 112 px for the stored blocker) to avoid opening distant doors accidentally.
+- Restored ordinary Wehrmacht rendering to its earlier appearance: original facial details, exposed hand anchors, weapon placement and walk sway. SS-specific rendering remains isolated in its own branch.
+- Raised the SS peaked-cap brim above the eye line, removed facial side hair and simplified the face into a clean-shaven compact pixel portrait with Wolf3D-like proportions. SS scale, hitboxes and AI behaviour are unchanged.
+- Reinforced both Grenadier shoulder guards with raised plate rims, seams and visible fasteners: an asymmetric organic-side pauldron and a layered cannon-side plate stack. The integrated cannon arm still terminates in the receiver; no extra hand is drawn.
+- Kept three domain graph factories in separate modules: world, combat and AI. `game-system-graph.js` is now only the top-level composition root. Domain graphs do not import peer graph modules; cross-domain services are passed as explicit callbacks/dependency objects.
+- Registered `blockedOuterDoor` in the sealed state contract and reset it at run start.
+- Regression coverage includes entry through five building archetypes, correct door selection when a chest is nearby, Wehrmacht appearance rollback, SS cap/face, Grenadier shoulder armour and graph dependency boundaries.
+- QA: `npm test` — 485/485; `npm run check` — 156 JavaScript files, 154 runtime modules, all relative imports resolved, no cycles. Full interactive browser playtest was not claimed.
+
+## Stage 4.8.9 — R6 P0–P2: window traversal, combat continuity, secret archive and architecture
+
+### P0 — регрессии геймплея
+- Восстановлен проход через наружные окна: `findExteriorWindowCrossing` находит именно ту панель, которая пересекает игрока на текущем шаге прокрутки, проверяет этаж и вертикальное перекрытие. Неподходящее окно на той же стене больше не открывает произвольный участок фасада; соседняя закрытая наружная дверь не блокирует корректное пересечение через окно. Внутренние двери не используются как уличные барьеры.
+- Попадание снаряда по врагу исключено из обработки «близкого пролёта». Прямое попадание наносит урон, но не сбрасывает прицеливание/фазу уже начатой атаки; реальные свидетели рядом по-прежнему могут реагировать на выстрел.
+- На руке, встроенной в гранатомёт, убрана кисть: конец конечности оформлен как часть приёмника пушки; противоположная органическая клешня сохранена.
+- Секретный портал Чёрной цитадели синхронизирован с верхним этажом и проёмом слабой стены; больше не используется Y-координата первого этажа.
+
+### P1 — визуальная и пространственная целостность
+- Рюкзак Бласковица оформлен как один центральный полевой ранец с клапаном, простроченной центральной панелью, боковыми швами, стяжками, нижним карманом, усиленным дном и двумя лямками, уходящими за корпус. Дополнительный боковой объём, который выглядел как второй рюкзак, не добавляется.
+- Архивный проход имеет проём шириной 46 px, его контур/порог рисуется по `secretRoom.top/bottom`, а не по базовому полу здания. Портал отрисовывается после фасадного декора и дверей, чтобы поздние проходы рендера не закрывали вход.
+- Для архива гарантированно размещаются документы на третьем этаже; есть безопасная детерминированная позиция на случай, когда общий placement resolver не находит свободную точку.
+
+### P2 — архитектура и разгрузка координатора
+- Составление игровых доменных систем вынесено из `js/game.js` в `js/modules/game-system-graph.js`. Граф владеет созданием и соединением подсистем боя, урона, врагов, зданий, окон, лестниц, секретного архива, снарядов, укрытий, освещения, стелса и спавна.
+- `game.js` оставлен браузерным composition root для Canvas/DOM, ввода, звука, состояния приложения, HUD, рендера и игрового цикла. Он передаёт живые зависимости в граф и использует возвращённые сервисы; gameplay-модули не получают доступ к DOM.
+- `game.js` сокращён с 579 до 372 строки (−207 строк, около 36%). Удалены ставшие ненужными прямые импорты фабрик и коллизий; зависимости графа передаются явно.
+- Добавлен интеграционный тест, который создаёт граф со всеми обязательными зависимостями и проверяет наличие ключевых runtime-систем.
+
+- HUD-макеты, портрет и таймер улыбки не менялись. Баланс оружия, здоровье, урон и характеристики врагов не менялись.
+- QA R6: `npm test` — 480/480; `npm run check` — 153 JavaScript-файла, 151 runtime-модуль, относительные импорты разрешены, циклов нет.
+
+## 4.8.8 — R5 Combat, Character & Browser Smoke Polish
+
+- Restored SS ranged-fire visibility path.
+- Reworked SS face readability and ranged weapon/hand presentation.
+- Removed the exposed pink palm from the Grenadier mechanical launcher hand.
+- Consolidated the player backpack into one centered silhouette.
+- Reduced hit/headshot/explosion/damage FX intensity.
+- Added deterministic humanoid idle/combat pose variants.
+- Increased enemy separation correction.
+- Repainted the secret archive portal after generic building passes.
+- Added `scripts/browser-smoke-test.html`.
+- Automated verification: 472/472 tests, import and syntax checks pass.
+
+# Changelog
+
+## 4.8.7 — P4 visual/gameplay correction pass
+
+- Restored the SS firearm in normal ranged combat; the shared combat knife appears only during SS melee wind-up.
+- Corrected the SS face: smaller natural eyes, restrained mouth and readable facial planes.
+- Added mechanical finger, palm and knuckle detail to the Grenadier launcher hand.
+- Reduced enemy hit-flash intensity.
+- Re-aligned the Black Sun archive entrance with its destructible wall and cache signature so the opened doorway remains visible.
+- Reworked the player backpack placement so it sits behind the torso with attached shoulder straps.
+- Wolfenstein 3D HUD now shows travelled distance instead of floor; the portrait artwork and reaction logic are unchanged.
+- Added a world line-of-sight check for directional guards, so walls and closed doors block normal visual acquisition.
+
+## 4.8.7 — R4 stealth foundations
+
+- Fixed dog scent perception: runtime scent is now event-driven, honours `autoScent: false`, and consumes stance-aware player events without creating a duplicate automatic trail.
+- Dog scent detection now considers each signal's strength, radius, remaining lifetime and floor. Weak crouched traces have less reach than running/sprinting traces; stale and cross-floor traces are ignored.
+- Ordinary Wehrmacht/SS guards now have a persistent forward-facing visual cone (±62°). The direction is updated by sight, sound investigation and movement, and the rendered humanoid model faces the same direction.
+- Ordinary infantry line-of-sight now checks eye height and world occlusion including closed doors and solid building geometry. Geist retains its separate supernatural perception.
+- Added R4 stealth regression tests including an end-to-end signature-bus-to-dog-scent integration check.
+- QA: 458/458 tests; 152 JavaScript files syntax-checked; 150 runtime modules loaded; relative imports resolved; no cycles.
+- No weapon damage, health, enemy sizes, or special-enemy perception balance changed.
+
+
+## 4.8.5 — R3 character, stairs and secret archive polish
+
+- Added subtle facial details to SS soldiers without changing model dimensions or behaviour.
+- Unified the player and SS combat knife through the same shared renderer; adjusted the SS hand placement and removed the obsolete separate weapon silhouette.
+- Set the new-weapon predatory grin duration to 3.5 seconds and corrected portrait draw order/eye openness. Damage and death expressions retain priority when appropriate.
+- Added articulated mechanical components to the Mutant Grenadier launcher arm without changing its size or combat behaviour.
+- Fixed stair traversal so active transitions continue and enemies cannot attack during the transition-start frame.
+- Fixed the guaranteed upper-floor secret archive in the three-storey Black Sun Keep; a destroyed weak-wall panel no longer occludes the doorway and the building render cache updates when the wall breaks.
+- Added `R3_REVIEW.md` and `STEALTH_REVIEW.md`. Stealth findings are analytical only; stealth balance was not changed in this release.
+- QA: 448/448 tests; 152 JavaScript files syntax-checked; 150 runtime modules loaded; relative imports resolved; no cycles.
+
+# CHANGELOG
+
+## Stage 4.8.4 — P2 polish
+
+- Добавлена отдельная экранная реакция на попадание по игроку: янтарная краевая вспышка при поглощении урона бронёй и красная — при потере здоровья. При критически низком здоровье появляется слабая пульсация края. Существующий `game.flash`, используемый также как сигнал портрету HUD, сохранён без изменений.
+- Тёмная форма СС получила сдержанные холодные контурные блики по внешним линиям кителя, фуражки и ног. Масштаб модели, основные цвета, хитбоксы и поведение не менялись.
+- Эффект хедшота стал менее перегруженным: центральная вспышка компактнее, а отдельное расширяющееся кольцо ослаблено. Урон и критический множитель не менялись.
+- Портрет Бласковица и `wolfenstein-retro-hud.js` не изменялись. HUD-макеты оставлены независимыми.
+- QA: `npm test` — 439/439; `npm run check` — 151 JS-файл, 149 runtime-модулей. Визуальный browser playtest в этой среде недоступен.
+
+
+## Stage 4.8.3 — P1 gameplay и visual polish
+
+- Вернули раздельные макеты Wolfenstein 3D и полевого HUD. В ретро-HUD восстановлены подробно прорисованные пиксельные силуэты всех семи видов оружия; финальный слой портрета рисует хищную улыбку после стандартного рта/выражения здоровья.
+- Исправлен смертельный урон: HP принудительно устанавливается в 0 и немедленно публикуется в существующие HUD до остановки игрового цикла и показа экрана поражения.
+- Уличные укрытия/препятствия больше не появляются в горизонтальном объёме зданий; здания при спавне обходят уже созданные укрытия с зазором.
+- Улучшен контакт обеих рук с оружием: плечо, локоть и запястье следуют за теми же локальными точками и углом, что кисти оружия; поддерживающая ладонь Luger оформлена отдельно. Пустая поза рук не остаётся при выброшенном оружии.
+- СС получили небольшую детализацию формы и фуражки без изменения масштаба модели, габаритов или AI.
+- Попадания по врагам дают яркий краткий impact flash вместо провала прозрачности; многоэтажные здания получили читаемые обозначения этажей.
+- Удалено поле/утверждение о месте забега в рейтинге. Таблица результатов сохраняет роль локального архива.
+- `scroll * .82` удалён: NPC, собаки и статичные объекты теперь живут в одной системе мировых координат и получают одинаковую прокрутку камеры. Собственная скорость AI и скриптовое движение остаются раздельными; оглушённая собака продолжает перемещаться вместе с миром.
+- QA: `npm test` — 432/432; `npm run check` — 150 JS-файлов, 148 runtime-модулей, относительные импорты разрешены, циклов нет. Полноценный браузерный playtest не подтверждён: headless Chromium зависает даже на `about:blank` в текущем окружении.
+
+
+## Stage 4.8.2 — безопасный спавн, боевая музыка и классический HUD
+
+- Исправлена ошибка запечатанного состояния `secretArchiveCreated`: флаг больше не записывается в `gameState`, существование единственного архива определяется по массиву зданий.
+- Добавлен resolver размещения зданий по мировым границам: конфликтующий корпус сдвигается за существующий с зазором 112 px.
+- Гранаты Гренадёра не могут уничтожить укрытие даже при 1 HP или при принудительном маршруте урона; они лишь повреждают и подавляют позицию.
+- Боевой трек запускается после пяти секунд боя с двумя и более вовлечёнными врагами; Ubermutant включает его немедленно. Audio manager повторяет заблокированный браузером `play()` раз в 900 мс, пока боевое состояние активно.
+- Шкала спринта классического HUD привязана к `sprintEnergy`; переключатель HUD расположен под ней. Ячейки оружия и спринта сохранены справа, переключение в полевом режиме доступно сверху и по `F2`.
+- Проверены idle-анимации Бласковица после 12 секунд бездействия и их отмена при возобновлении действий.
+- Добавлены сквозные тесты на sealed game state, overlap-free building placement, защиту укрытий, двух противников, audio retry и idle.
+
+## Stage 4.8.1 — согласованность портрета, рук и броска камня
+
+- Удалены все постоянные шрамы с лица Бласковица и красные отметины из портрета HUD. Повреждение отображается мимикой и миганием, без добавления лицевых рубцов.
+- Общая палитра `BLAZKOWICZ_HAIR` используется в мировом спрайте и портрете HUD.
+- Восстановлены прежние точки крепления и геометрия человеческих рук игрока; анимация броска работает как отдельный временный жест.
+- Ретро HUD дополнен числом запасных магазинов (`CLIPS`), шумом и уровнем заметности. Портрет меняется по диапазонам здоровья: нормальное, напряжённое, ранение, тяжёлое ранение, критическое и погибшее состояние.
+- Камень скрыт как отдельный снаряд во время подготовки: он находится в ладони на замахе, выпускается в момент выноса руки вперёд и затем летит по баллистической дуге, вращаясь.
+- Рука Гренадёра создана заново вручную на противоположном плече: анатомия металлической конечности, локтевой подшипник, гидравлика, интегрированный шестикамерный барабан и механическая кисть. Органическая клешня остаётся на своей стороне; ветка модели Гренадёра не использует зеркальное отражение рук.
+- Добавлены регрессионные проверки согласованности портрета/волос, полей HUD, человеческих рук, протеза и фазы выпуска камня.
+
+## Stage 4.8.0 — состояние без мутаций, возврат классического силуэта и ретро HUD
+
+- `secretWallBlocked` объявлен в `gameState` до `Object.seal`, валидируется как boolean, связан с игровым backing state и сбрасывается при старте забега. Исправлен `Uncaught TypeError: Cannot add property secretWallBlocked, object is not extensible`.
+- Замок возвращён к историческим параметрам Stage 4.5.9: `i * 1320 + 160`, `GROUND`, scale `1.08`, parallax `-worldOffset * .022`.
+- Бласковиц возвращён к предыдущему органическому полевому силуэту. Вместо жёстких металлических/роботизированных деталей добавлены умеренные тканевые детали и более выразительное человеческое лицо по визуальному ориентиру `The Old Blood`.
+- Добавлен анимированный нижний HUD, вдохновлённый компоновкой `Wolfenstein 3D`: этаж, счёт, броня, портрет, здоровье, боезапас, гранаты и текущая пушка. Портрет имеет циклическое моргание/движение глаз и меняется при уроне/критическом здоровье.
+- Кнопка в верхней панели и `F2` переключают классический HUD и прежний полевой HUD. Режим сохраняется в `localStorage`.
+- В меню рекордов окончательно убраны формулировки «топ-10/топ-5» и «лидерборд»: это история лучших личных результатов в локальном браузерном архиве.
+- Добавлены уникальные версии ресурсов в `index.html` для принудительного обновления локального браузерного кеша.
+
+
+## Stage 4.7.0 — тактическая читабельность, приманки и секретный архив
+
+- Металлический шестизарядный гранатомёт Гренадёра перенесён на противоположную руку; органическая клешня теперь на другой стороне, тело и голова остаются в исходной ориентации.
+- Замок возвращён к исходным мировым координатам и масштабу заднего плана.
+- Наружные окна остаются на прежней фасадной высоте; горизонтальное положение скорректировано на 2 px, а рамка/тень уменьшены до 2 px, чтобы весь видимый элемент оставался внутри наружной стойки и не перекрывал входные/выходные двери. Разбитая рама и проём используют одну опорную координату нижней кромки.
+- Проверено уничтожение прожекторов Tesla Gun при пересечении луча.
+- Детализирован Бласковиц: лицо, волосы/щетина, шрам, плоскости щёк и челюсти, ремень, радиостанция, подсумки, бирка и карабин.
+- Добавлен камень-приманка на `H`, включая отдельную кнопку touch UI. Бросок даёт тихий сигнал, удар камня о поверхность — более громкий звук с радиусом 510 px и TTL 3,8 с.
+- Трёхэтажная Чёрная цитадель получает одну секретную архивную комнату за слабой разрушаемой стеной; секретные документы гарантированы, а подбор открывает достижение «АРХИВ ЗА КАМЕННОЙ СТЕНОЙ».
+- Подобранный нож больше не заменяет огнестрельное оружие в руках; нож отображается как отдельный небольшой инструмент ближнего боя. Модели оружейных подборов — уменьшенные полноценные рендеры соответствующих видов оружия.
+- Обычные бонусы и выпадающее оружие проверяют свободное пространство и не появляются внутри препятствий/на неподходящих платформах.
+- Дробовая пеллета поражает не более двух разных врагов. Таблица результатов остаётся локальной; онлайн-рейтинг не заявляется.
+- Контакт врага с игроком не блокирует движение игрока: противник ищет безопасную позицию сбоку. Выделенная логика укуса собак не перезаписывается общей системой раздвижения акторов.
+- Враги реагируют на близкий пролёт пуль/снарядов и получают приблизительную область для расследования, а не точные координаты игрока.
+- Perception event bus передаёт типизированные события `noise`, `sight`, `scent`, `alarm`, `radio`, `supernatural` с координатами, этажом, источником, дальностью и временем жизни. Слух и запах остаются отдельными каналами.
+- Боевой трек обновлён на `IRON HORIZON — BREACH PROTOCOL` (160 BPM, около 48 с). Он быстрее, тяжелее и ритмически контрастнее исследовательской композиции; музыка оригинальная, без семплов или транскрипции мелодии референса.
+- Проверки релиза: `npm test` — 398/398; `npm run check` — 146 JS-файлов, 144 runtime-модуля, относительные импорты разрешены, циклов нет.
+
+## Stage 4.6.0 — отход из окрестностей, боевой нож и динамический саундтрек
+
+- Сюжет переключён с проникновения на отход: Бласковиц уже покинул замок и проходит через охраняемые внешние районы. Замок рисуется дальше позади и движется медленнее мира.
+- Исправлена обработка хедшота щитоносца: фронтальное попадание в отдельный хитбокс открытой части шлема обрабатывается раньше рикошета; щитовая плита остаётся защищённой.
+- Правая кибернетическая рука Гренадёра оформлена как оригинальный металлический протез в духе кинематографических сегментированных механических рук: шарниры, гидравлика, металлические накладки и интегрированный шестизарядный гранатомёт. Звезда/эмблема отсутствует.
+- Панель game-over расширена до 1320 px на широком экране с адаптивным поведением на мобильных устройствах.
+- Обновлены силуэты подбираемого оружия; нож и глушитель получили отдельные пиктограммы.
+- Добавлен боевой нож: гарантированная логика 25%-го броска у СС типа 8, 2 HP урона, отдельные взмах/удар, звуки, визуальные эффекты и комбо из трёх последовательных атак. `B` переключает нож/кулаки; сенсорные интерфейсы получили отдельное действие.
+- Исправлена геометрия входных/выходных дверей наружных стен: игрок должен полностью проходить через проём, окна не могут генерироваться внутри зоны двери, соседняя дверь не делает проходимой всю стену.
+- Звуковая сигнатура шагов учитывает стекло, гравий, металл, решётки, обломки и грунт. Восприятие собак сохраняет независимый слуховой и запаховый каналы.
+- Добавлен оригинальный 58,18-секундный индустриальный metal-трек `ASHEN PERIMETER — LAST CHECKPOINT` (132 BPM). Динамический директор запускает его после >5 секунд устойчивого боя с 3+ врагами или немедленно при Ubermutant; основная музыка приглушается и плавно возвращается.
+- Добавлены регрессионные тесты на хедшот и рикошет, нож/комбо/дроп, pickup-иконки, боевой музыкальный триггер/crossfade, тактильный переключатель и аудио/визуальную сигнатуру.
+- QA Stage 4.6.0: 384/384 теста; 145 JS-файлов прошли синтаксический аудит, 143 runtime-модуля загрузились, относительные импорты разрешены, циклов нет.
+
+## Stage 4.5.9 — окна, стелс, глушитель и тактическая модульность
+
+- Восстановлены прежние координаты фасадных окон: стекло высотой 92 px с приподнятым подоконником; отдельный нижний лаз при разрушении — 54 px, проход только в приседе.
+- Мутант-гренадёр: отчётливый встроенный наручный шестизарядный гранатомёт с дульным узлом и барабаном подачи поверх механизированной руки.
+- Мини-HUD сигнатуры перенесён в левую нижнюю область над подсказками; для touch-интерфейса не перекрывает джойстик.
+- Подтверждена стадийная схема enemy update: preparation, movement, dog update, SS squad behaviour и cleanup.
+- Добавлено динамическое освещение, реально меняющее заметность и дальность зрения врагов; прожекторы учитывают непрозрачные стены/укрытия.
+- Проверены оба независимых собачьих канала — слух через perception event bus и затухающий запаховый след.
+- Экран смерти стал послемиссионным отчётом с позицией в рейтинге, лучшими результатами и выделением текущего забега.
+- Глушитель Luger P08 появляется как редкий pickup на заводе или третьем этаже трёхэтажной Чёрной цитадели; приглушает звук/вспышку и сбрасывается с началом нового забега.
+- Фронтальный выстрел в отдельную хит-зону головы щитоносца наносит двойной урон; бронеплита спереди по-прежнему отражает попадания.
+- Регрессионный тест проверяет, что точный хедшот не перехватывается щитом.
+
+## Stage 4.5.8 — сигнатура игрока, восприятие и правила укрытий
+
+- Добавлены `perception-event-bus.js` и `player-signature-system.js`: общий поток шума/визуальных импульсов, расчёт звуковой и визуальной сигнатуры, запись координаты X/этажа для HUD.
+- Звуки удара, перезарядки, броска оружия и гранаты, двери, разбитого стекла, бочек, мин и Panzerfaust переведены на общий publisher; источник события сохраняется в цепных взрывах.
+- HUD показывает две живые шкалы — шум и заметность — и позицию игрока. Шаги учитывают стойку и материал поверхности; оружейная вспышка повышает заметность, временные сигналы затухают. Заметность управляет дальностью зрения обычных врагов: ×0,72–×1,40; собаки и Geist исключены из этой общей формулы.
+- Выстрелы больше не переводят ближайших солдат в alert прямой записью позиции. Обычный слух вызывает расследование источника, но не визуальное подтверждение и не слепую атаку.
+- Geist получает отдельную сверхъестественную сигнатуру; собаки продолжают использовать независимые каналы запаха и звука. Подтверждённая собачья цель допускает обход одиночной собакой, но не разрушение укрытия.
+- Фланговое окружение и атаки по укрытиям ограничены подтверждённым обнаружением игрока; Hunter, Sniffer, Grenadier, SS и Ubermutant не начинают разрушать укрытие по одному лишь звуковому следу. Полевые укрытия больше не получают урон от оружия/взрывов самого игрока.
+- Гренадёрская граната больше не применяет общий взрывной урон по другим врагам; тяжёлый луч турели наносит 2 HP игроку.
+- Исправлена отсутствующая зависимость `launchEnemyAttack` у Ubermutant; исправлен радиус взаимодействия с дверьми.
+- Наружный разбитый оконный проём теперь 50 px (стекло 46 px + 4 px зазор) и требует приседания. Hunter имеет открытые руки и ограниченную броню; Гренадёр сохраняет собственную шлемную палитру и встроенный гранатомёт.
+- Добавлены 17 regression tests. Проверки релиза: `npm test` (368/368) и `npm run check`.
+
+## Stage 4.5.7 — исправления окон, тактическое окружение и семейств врагов
+
+- Исправлен TDZ в `environment-renderer.js`: `floorY` объявляется до вычисления координаты верха укрытия.
+- Прочность профилей: дерево 7 HP, растительность 5 HP, мешки с бетоном 10 HP; прочие материалы не ниже 5 HP.
+- Введена явная таксономия `soldier` (СС уникальный подтип), `mutant`, `boss` (Ubermutant), `turret`, `supernatural` (Geist), а также отдельное звериное семейство собак. Добавлены family controllers; общий цикл выбирает нужное семейство, не теряя прежний API.
+- Ubermutant получил 37 HP вместо 34. Верхняя атака рисует действующую пару рук по тем же плечевым якорям и подавляет resting pose на время удара, устраняя визуальную третью пару.
+- `enemy-tactical-surround-system.js` назначает не более трёх фланкеров на одно укрытие за столкновение; один противник остаётся в роли давления. Слоты не освобождаются при гибели назначенного фланкера, чтобы не создавать бесконечную цепочку обходов.
+- Уличные враги по другую сторону здания замораживают погоню и остаются привязаны к прокрутке стены; bespoke lunges ограничены исходной позицией на время окклюзии. Глобальный outdoor cap — 8 живых врагов; неуспешный spawn откладывается, а `null` не считается успешным размещением.
+- Наружные окна высотой 92 px размещаются минимум в 4 px от потолочного/кровельного перекрытия. Разбитая апертура идёт от окна до пола по всей толщине наружной стены; игрок может пройти через неё, а шум стекла распространяет `glass-break` тревогу.
+- Добавлены регрессионные тесты на материал HP, классификацию врагов, Ubermutant HP/анимацию, лимит фланкеров, outdoor cap, окно/шум/проход и ошибку `floorY`.
+
+
+## Stage 4.5.6 — разрушаемые укрытия, безопасный фланг и выход гарнизона
+
+- Сохранена фирменная способность Geist телепортироваться за спину игрока. Обычный обход препятствий больше не переписывает `enemy.x` на рассчитанную точку около/за игроком; при пересечении тел враг отступает физически в `yield` с ограниченной скоростью.
+- Добавлен `enemy-building-exit-queue.js`: выпуск гарнизона по очереди с интервалом 1.15 с, локальным ограничением 2 бойца у одного выхода и общим лимитом 4 вышедших врага одного этажа в радиусе 640 px от игрока. Остальные ждут внутри.
+- Укрытия получили HP по материалу: дерево 5, растительность 5, мешки с песком 8, бетон 16, камень 18, сталь 24. Добавлены повреждения, трещины/индикатор прочности и визуальные эффекты разрушения.
+- Обычные вражеские выстрелы, гранатные взрывы и силовые удары разрушают укрытия; cadence атаки по укрытию замедлен в 1.25 раза. Hunter/Sniffer используют ближние атаки, Ubermutant — тяжёлый удар, СС — только противотанковую гранату. Собаки и Geist укрытия не повреждают.
+- `enemy-attack-runtime.js` разделён на восемь независимых контроллеров; `enemy-renderer.js` делегирует модели четырём отдельным renderer-модулям (гуманоиды, мутанты, машины, существа).
+- Саундтрек переименован в `Black Sun Citadel: Siege Overture` и удлинён до 96 секунд; MP3 и Python-генератор включены в проект.
+- Добавлены тесты на материалозависимую прочность, blast damage, темп атак, исключения dog/Geist/SS, гранату СС, физическое уступание и очередь выхода из зданий.
+
+## Stage 4.5.5 — Audio Manager, адаптивная музыка и декомпозиция AI
+
+- Audio Manager стал единственной browser-facing точкой звука: фоновая музыка, Web Audio эффекты, оружейный Foley, mute, громкость, pause/resume и cleanup проходят через него. `audio-runtime.js` сохранён как совместимый фасад.
+- Создан оригинальный 96-секундный циклический трек `Black_Sun_Citadel_Siege_Overture.mp3` на основе общих атмосферных характеристик приложенного референса. Мелодия и аудиосемплы оригинальной записи не копировались.
+- `music-state-director.js` независимо определяет музыкальные состояния `explore`, `alert`, `combat`, `boss` на основе живых угроз рядом с игроком и на том же этаже. Audio Manager меняет интенсивность фоновой композиции.
+- Общий мобильный AI разделён на независимо вызываемые стадии `targeting`, `perception`, `decision` и `navigation`; фасад `enemy-ai.js` сохраняет прежний API `update()` для системы врагов.
+- Исправлено появление врагов слишком близко или за игроком: обычный уличный и сценарный спавн сохраняет безопасный отступ и вход из-за границы камеры; Geist больше не телепортируется за спину и отменяет перемещение, если безопасная точка впереди заблокирована.
+- Гренадёру добавлены сегментированные рёберные пластины, абдоминальный фартук, броня бёдер и щитки голеней; размеры модели/хитбокса не увеличены.
+- Добавлен `ARCHITECTURE_AUDIT.md` с анализом текущих механик, границ модулей, крупных файлов и приоритетов следующего этапа.
+- Добавлены тесты адаптивного музыкального директора, стадий AI и блокировки спавна; `npm run check` и `npm test` являются release gates.
+
+## Stage 4.5.4 — движение назад, слух собак и навигация врагов
+
+- При движении назад игрок разворачивается, а не играет отдельную анимацию пятящегося шага; используется обычный цикл походки.
+- Исправлена знаковая прокрутка мира: при обратном движении дорожные объекты, препятствия, добыча и уличные враги смещаются в противоположную сторону, а не продолжают ехать к игроку.
+- Выстрелы создают звуковое событие в районе корпуса игрока; собаки слышат близкую стрельбу даже с ослаблением за укрытием и переходят к расследованию шума.
+- Планировщик обхода и распределения фланговых слотов распространён на собак и поддерживаемые мобильные архетипы; назначенный фланкер SS тоже обходит укрытие, сохраняя командирское подавление и восьмисекундное предупреждение о гранате. Geist и Ubermutant сохраняют собственную тактику.
+- Индикаторы патруля, подозрения и тревоги подняты ближе к голове противника.
+- У Гренадёра появились бронепластины на обеих руках. Бронированная огневая позиция увеличена до 142 × 96.
+- В трёхэтажную Чёрную Солнечную Цитадель добавлен верхнеэтажный реликварий Чёрного Солнца.
+- Dev-консоль получила групповой спавн `spawnEnemyGroup` / `spawnWave` и выбор типа укрытия в `spawnCover`.
+- Добавлены регрессионные тесты на обратное движение, слух собак, новый интерьерный объект, броню рук и команды WolfGame.
 
 ## Stage 4.5.3 — радиобункер, тактический слух и звуковые профили
 

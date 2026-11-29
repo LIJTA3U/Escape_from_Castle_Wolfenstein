@@ -71,7 +71,7 @@ export function createPlayerUpdateSystem({
       target = 0;
       input.forward = input.backward = false;
     } else if (kRun && !kBack) {
-      target = kCrouch ? 2.5 : (sprinting ? 28.8 : player.exhausted > 0 ? 7.2 : 14.4);
+      target = game.secretWallBlocked ? 0 : kCrouch ? 2.5 : (sprinting ? 28.8 : player.exhausted > 0 ? 7.2 : 14.4);
     } else if (kBack && !kRun) {
       // Reverse sprint is available from the beginning. The starting castle exit
       // is the actual boundary: its collision system sets exitWallBlocked while
@@ -79,6 +79,29 @@ export function createPlayerUpdateSystem({
       target = game.exitWallBlocked ? 0 : (kCrouch ? -2.0 : (kSprint ? -14.4 : -4.8));
     }
     if (!kBack) game.exitWallBlocked = false;
+    else game.secretWallBlocked = false;
+
+    const doingSomething = kRun || kBack || kCrouch || kSprint || !!input.jump || !!input.climb ||
+      !!input.fire || !!input.melee || !!input.reload || !!input.grenade || !!input.throwStone ||
+      Math.abs(game.worldSpeed) > .75 || (player.reloadTimer || 0) > 0 || (player.meleeAnim || 0) > 0 ||
+      (player.throwAnim || 0) > 0 || (player.stoneThrowAnim || 0) > 0 || (player.invuln || 0) > .12;
+    if (doingSomething) {
+      player.idleTimer = 0;
+      player.idleGesture = null;
+      player.idleGestureTimer = 0;
+      player.idleGestureDuration = 0;
+    } else if (!player.idleGesture) {
+      player.idleTimer = (Number(player.idleTimer) || 0) + dt;
+      if (player.idleTimer >= 12) {
+        const gestures = ['adjustBelt', 'lookAround', 'regrip'];
+        const index = (Number(player.idleGestureIndex) || 0) % gestures.length;
+        player.idleGesture = gestures[index];
+        player.idleGestureIndex = (index + 1) % gestures.length;
+        player.idleGestureDuration = player.idleGesture === 'lookAround' ? 1.45 : 1.15;
+        player.idleGestureTimer = player.idleGestureDuration;
+        player.idleTimer = 0;
+      }
+    }
 
     if (Math.abs(target) >= 14) game.runCharge = Math.min(1.5, game.runCharge + dt);
     else game.runCharge = Math.max(0, game.runCharge - dt * 1.8);
@@ -87,15 +110,13 @@ export function createPlayerUpdateSystem({
     game.worldSpeed += (target - game.worldSpeed) * Math.min(1, dt * accel);
     if (Math.abs(game.worldSpeed) < .08 && !kRun && !kBack) game.worldSpeed = 0;
     player.crouch = kCrouch;
-    // Backward movement is a retreat: keep the character looking forward and
-    // reverse the gait cycle instead of turning the sprite into a forward runner.
-    player.backpedal = kBack && !kRun && Math.abs(game.worldSpeed) > .5 && !player.crouch;
-    // Retreat keeps the player facing the threat; the renderer uses a distinct
-    // reverse-running pose instead of merely playing the forward gait backwards.
-    if (kBack && !kRun) player.facing = 1;
+    // Backward input turns the actor around; locomotion always uses the same
+    // forward gait. The signed world scroll moves scenery and enemies behind him.
+    player.backpedal = false;
+    if (kBack && !kRun) player.facing = -1;
     else if (Math.abs(game.worldSpeed) > .55) player.facing = Math.sign(game.worldSpeed);
     if (Math.abs(game.worldSpeed) > .5 && !player.crouch) {
-      player.walk += dt * Math.abs(game.worldSpeed) * .9 * (player.backpedal ? -1 : 1);
+      player.walk += dt * Math.abs(game.worldSpeed) * .9;
     }
 
     if (input.climb && !player.climbLatch) {
@@ -160,12 +181,23 @@ export function createPlayerUpdateSystem({
     }
 
     player.throwAnim = Math.max(0, (player.throwAnim || 0) - dt);
+    player.stoneThrowAnim = Math.max(0, (player.stoneThrowAnim || 0) - dt);
+    player.weaponPickupGlareTimer = Math.max(0, (player.weaponPickupGlareTimer || 0) - dt);
+    if (player.idleGestureTimer > 0) {
+      player.idleGestureTimer = Math.max(0, player.idleGestureTimer - dt);
+      if (player.idleGestureTimer === 0) { player.idleGesture = null; player.idleGestureDuration = 0; }
+    }
+    if (fireHeld) { player.idleTimer = 0; player.idleGesture = null; player.idleGestureTimer = 0; }
     game.attackCooldown = Math.max(0, game.attackCooldown - dt);
     if (fireHeld && game.attackCooldown <= 0) fire();
     game.meleeCooldown = Math.max(0, game.meleeCooldown - dt);
     player.meleeAnim = Math.max(0, (player.meleeAnim || 0) - dt);
+    player.knifeComboTimer = Math.max(0, (player.knifeComboTimer || 0) - dt);
+    if (player.knifeComboTimer === 0) player.knifeComboStep = 0;
     game.damageCooldown = Math.max(0, game.damageCooldown - dt);
     player.invuln = Math.max(0, player.invuln - dt);
+    player.damagePulse = Math.max(0, (player.damagePulse || 0) - dt);
+    if (player.damagePulse === 0) player.damagePulseKind = null;
     game.flash = Math.max(0, game.flash - dt);
     game.shake = Math.max(0, game.shake - dt * 24);
   }

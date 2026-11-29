@@ -46,43 +46,85 @@ export function createBuildingLootSystem({
     return true;
   }
 
-  function interactDoor() {
+  function toggleDoor(building, door) {
+    if (!building || !door) return false;
+    const floor = door.floor;
+    const dx = building.x + door.x;
+    door.open = !door.open;
+    if (door.outer && door.open) game.blockedOuterDoor = null;
+    sfxDoor();
+    const doorFloorY = building.floorYs?.[floor] ?? ground - BUILDING_FLOOR_SPACING * floor;
+    onNoise({ x: dx, y: doorFloorY - 42, floorY: doorFloorY, radius: 360, kind: 'door', life: 1.8 });
+    addParticles(dx + 18, doorFloorY - 30, '#c5b18b', 8);
+    effects.push({ kind: 'doorDust', x: dx + 20, y: doorFloorY - 65, life: 0.3, max: 0.3 });
+    game.notice = door.open ? 'ДВЕРЬ ОТКРЫТА · ПРОХОД ВНУТРЬ' : 'ДВЕРЬ ЗАКРЫТА';
+    return true;
+  }
+
+  function findNearestDoor({ outerOnly = false, maxEdgeDistance = 86 } = {}) {
     const floor = game.player.floorIndex;
     const playerX = game.player.x + game.player.w * 0.5;
+    let best = null;
+    let bestDistance = maxEdgeDistance;
+    for (const building of game.buildings) for (const door of (building.doors || [])) {
+      if (door.floor !== floor || (outerOnly && !door.outer)) continue;
+      const dx = building.x + door.x;
+      const centerDistance = Math.abs(dx - playerX);
+      const edgeDistance = Math.max(0, centerDistance - (door.width ?? 54) * 0.5);
+      const floorY = building.floorYs?.[floor] ?? ground - BUILDING_FLOOR_SPACING * floor;
+      if (edgeDistance <= bestDistance && Math.abs(game.player.y - floorY) < 52) {
+        best = { building, door, dx, edgeDistance };
+        bestDistance = edgeDistance;
+      }
+    }
+    return best;
+  }
+
+  function getBlockedOuterDoor() {
+    const reference = game.blockedOuterDoor;
+    if (!reference) return null;
+    const building = game.buildings.find(item => item.id === reference.buildingId);
+    const door = building?.doors?.find(item => item.outer && item.floor === reference.floor &&
+      Math.abs((building.x + item.x) - reference.worldX) < 1);
+    if (!door || door.open || door.floor !== game.player.floorIndex) return null;
+    const playerX = game.player.x + game.player.w * 0.5;
+    const edgeDistance = Math.max(0, Math.abs((building.x + door.x) - playerX) - (door.width ?? 54) * 0.5);
+    const floorY = building.floorYs?.[door.floor] ?? ground;
+    if (edgeDistance > 112 || Math.abs(game.player.y - floorY) >= 52) return null;
+    return { building, door, dx: building.x + door.x, edgeDistance };
+  }
+
+  function interactDoor() {
+    // If a closed exterior door stopped the world scroll, always operate that
+    // exact door first. Chests and interior doors must not steal the interaction.
+    const blockedDoor = getBlockedOuterDoor();
+    if (blockedDoor) return toggleDoor(blockedDoor.building, blockedDoor.door);
+    if (game.blockedOuterDoor) game.blockedOuterDoor = null;
+
+    // Exterior entry points take priority when the player is standing at the
+    // façade. This avoids opening a chest visible through the wall instead of
+    // the door that provides actual access to the building.
+    const outerDoor = findNearestDoor({ outerOnly: true, maxEdgeDistance: 86 });
+    if (outerDoor) return toggleDoor(outerDoor.building, outerDoor.door);
+
     let nearbyChest = null;
     let chestDistance = 78;
+    const playerX = game.player.x + game.player.w * 0.5;
     for (const building of game.buildings) for (const chest of (building.chests || [])) {
-      if (chest.opened || chest.floor !== floor) continue;
+      if (chest.opened || chest.floor !== game.player.floorIndex) continue;
       const chestX = building.x + chest.x;
       const floorY = building.floorYs?.[chest.floor] ?? ground;
       const distance = Math.abs(chestX - playerX);
       if (distance < chestDistance && Math.abs(game.player.y - floorY) < 48) {
-        nearbyChest = { building, chest, x: chestX, y: floorY };
+        nearbyChest = { building, chest };
         chestDistance = distance;
       }
     }
     if (nearbyChest) return openChest(nearbyChest.building, nearbyChest.chest);
 
-    let best = null;
-    let bestDistance = 76;
-    for (const building of game.buildings) for (const door of (building.doors || [])) {
-      if (door.floor !== floor) continue;
-      const dx = building.x + door.x;
-      const distance = Math.abs(dx + 20 - playerX);
-      if (distance < bestDistance && Math.abs(game.player.y - (building.floorYs?.[floor] ?? ground - BUILDING_FLOOR_SPACING * floor)) < 45) {
-        best = { building, door, dx };
-        bestDistance = distance;
-      }
-    }
-    if (!best) { game.notice = 'НЕТ ДВЕРИ РЯДОМ'; return false; }
-    best.door.open = !best.door.open;
-    sfxDoor();
-    const doorFloorY = best.building.floorYs?.[floor] ?? ground - BUILDING_FLOOR_SPACING * floor;
-    onNoise({ x: best.dx, y: doorFloorY - 42, floorY: doorFloorY, radius: 360, kind: 'door', life: 1.8 });
-    addParticles(best.dx + 18, floor ? ground - 175 : ground - 30, '#c5b18b', 8);
-    effects.push({ kind: 'doorDust', x: best.dx + 20, y: doorFloorY - 65, life: 0.3, max: 0.3 });
-    game.notice = best.door.open ? 'ДВЕРЬ ОТКРЫТА' : 'ДВЕРЬ ЗАКРЫТА';
-    return true;
+    const interiorDoor = findNearestDoor({ maxEdgeDistance: 86 });
+    if (!interiorDoor) { game.notice = 'НЕТ ДВЕРИ РЯДОМ'; return false; }
+    return toggleDoor(interiorDoor.building, interiorDoor.door);
   }
 
   return Object.freeze({ openChest, interactDoor });

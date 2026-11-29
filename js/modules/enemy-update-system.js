@@ -1,13 +1,21 @@
 import { BUILDING_EDGE_MARGIN } from './building-geometry.js';
 import { advanceEnemyStatus } from './enemy-status-system.js';
-import { createDogAISystem, DOG_AI_CONFIG } from './dog-ai.js';
+import { createDogAISystem } from './dog-ai.js';
 import { createDogPackSystem } from './dog-pack-system.js';
 import { updateShieldFacing } from './shield-soldier.js';
 import { isPlayerInsideEnemyBuilding, updateEnemyOffscreenLifecycle } from './enemy-lifecycle.js';
-import { findPlayerCover, isCoveredFromEnemy } from './cover-system.js';
-import { assignSSSquadRoles, getSSFlankTargetX } from './ss-squad-system.js';
-import { getPlayerLogicalFloorY, isEnemyOnPlayerFloor } from './player-floor-utils.js';
+import { findPlayerCover, isCoveredFromEnemy, resolveEnemyPlayerContact } from './cover-system.js';
 import { createEnemyFlankPlanner } from './enemy-flank-planner.js';
+import { createEnemyCoverMeleeController } from './enemy-cover-melee-controller.js';
+import { createEnemyTacticalSurroundSystem } from './enemy-tactical-surround-system.js';
+import { getEnemyFamily } from './enemy-archetypes.js';
+import { getPlayerLogicalFloorY, isEnemyOnPlayerFloor } from './player-floor-utils.js';
+import { createEnemyMovementStage } from './enemy-update-movement-stage.js';
+import { createEnemyDogUpdateStage } from './enemy-update-dog-stage.js';
+import { createEnemySSSquadBehaviorStage } from './enemy-update-ss-squad-stage.js';
+import { createEnemyUpdatePreparationStage } from './enemy-update-preparation-stage.js';
+import { cleanupEnemyActors } from './enemy-update-cleanup-stage.js';
+import { resolveEnemySeparation } from './enemy-separation.js';
 
 /** Per-enemy simulation coordinator; decisions and attack rules live in dedicated systems. */
 export function createEnemyUpdateSystem({
@@ -28,9 +36,12 @@ export function createEnemyUpdateSystem({
   dogPerceptionSystem = null,
   dogPackSystem = createDogPackSystem(),
   isWorldBlocked = () => false,
+  canShootDirect = null,
   width = 1280,
   random = Math.random,
   destroyObstacle = () => false,
+  buildingExitQueue = null,
+  damageCover = () => ({ damaged: false, destroyed: false }),
   sfxDogBark = () => {},
   sfxDogGrowl = () => {},
   sfxDogBite = () => {}
@@ -53,233 +64,111 @@ export function createEnemyUpdateSystem({
     throw new TypeError('Enemy update requires game collections and AI/attack/collision dependencies');
   }
 
+  const enemyTacticalSurround = createEnemyTacticalSurroundSystem({ ground, maxFlankers: 3, minThreats: 2 });
   const enemyFlankPlanner = createEnemyFlankPlanner({ ground, isWorldBlocked });
-  const rand = (min, max) => min + Math.max(0, Math.min(1, random())) * (max - min);
+  const coverMeleeController = createEnemyCoverMeleeController({ ground, damageCover, addParticles, tone });
+  const familyControllers = attackRuntime.families || {};
+  const runAttack = (family, familyMethod, legacyMethod, ...args) => {
+    const method = familyControllers[family]?.[familyMethod];
+    return typeof method === 'function' ? method(...args) : attackRuntime[legacyMethod](...args);
+  };
+  const hasDirectShot = (enemy, target, targetBox) => {
+    if (typeof canShootDirect !== 'function') return false;
+    const range = Number(enemyTypes[enemy.type]?.range) || 0;
+    const dx = Math.abs((targetBox.x + targetBox.w * .5) - (enemy.x + enemy.w * .5));
+    return range > 0 && dx <= range && canShootDirect(enemy, target, targetBox) === true;
+  };
+  const prepareTick = createEnemyUpdatePreparationStage({
+    game, ground, dogPerceptionSystem, enemyTacticalSurround, dogPackSystem, hiddenBy
+  });
+  const movementStage = createEnemyMovementStage({
+    game, ground, width, isWorldBlocked, findOccludingBuilding: findOutdoorBuildingBetween,
+    hurt, addParticles, sfxGeist, tone, random
+  });
+  const dogUpdateStage = createEnemyDogUpdateStage({
+    game, ground, aiSystem, dogAISystem, dogPerceptionSystem,
+    attack: (enemy, options) => runAttack('beast', 'updateDog', 'updateDog', enemy, options),
+    clampToBuilding, resolveActorCoverCollision, isWorldBlocked,
+    sfxDogBark, sfxDogGrowl, sfxDogBite
+  });
+  const updateSSSquadBehavior = createEnemySSSquadBehaviorStage({ ground, enemyTypes, addParticles, tone });
 
-  function updateGeistBlink(enemy, dt, visualFx = game.visualFx) {
-    if (!enemy.geistBlinkState) return false;
-    enemy.geistBlinkTimer = Math.max(0, (enemy.geistBlinkTimer || 0) - dt);
-    const floorY = enemy.floorY ?? ground;
-    if (enemy.geistBlinkState === 'vanish' && enemy.geistBlinkTimer <= 0) {
-      const player = game.player;
-      const playerCenter = player.x + player.w * 0.5;
-      const behind = (player.facing || 1) > 0 ? -1 : 1;
-      const firstSide = enemy.geistBlinkExitSide || behind;
-      const offset = player.w * 0.5 + enemy.w * 0.5 + 82;
-      const candidates = [firstSide, -firstSide].map(side =>
-        Math.max(36 + enemy.w * 0.5, Math.min(width - 36 - enemy.w * 0.5, playerCenter + side * offset)));
-      let destination = null;
-      for (const center of candidates) {
-        const blocked = isWorldBlocked(center, floorY - 58, center, floorY - 18, floorY, null, null, enemy.w * .27, enemy.h * .34);
-        const occupied = game.enemies.some(other => other !== enemy && !other.dead &&
-          Math.abs((other.floorY ?? ground) - floorY) < 60 &&
-          Math.abs((other.x + other.w * .5) - center) < (enemy.w + other.w) * .5 + 18);
-        if (!blocked && !occupied) { destination = center; break; }
-      }
-      if (destination == null) {
-        // Both flanking slots may be occupied or blocked. Return to the known
-        // safe origin rather than materializing inside masonry or another actor.
-        destination = Number.isFinite(enemy.geistBlinkOriginX)
-          ? enemy.geistBlinkOriginX + enemy.w * .5 : enemy.x + enemy.w * .5;
-      }
-      enemy.x = destination - enemy.w * .5;
-      enemy.y = floorY - 76;
-      enemy.facingPlayer = destination < playerCenter;
-      enemy.geistBlinkState = 'telegraph';
-      enemy.geistBlinkTimer = .42;
-      visualFx.push({ kind: 'geistDistortion', x: destination, y: floorY - 65, life: .46, max: .46, radius: 66 });
-      sfxGeist();
-      tone(620, .09, 'sawtooth', .034);
-      return true;
-    }
-    if (enemy.geistBlinkState === 'telegraph' && enemy.geistBlinkTimer <= 0) {
-      enemy.geistBlinkState = 'appear';
-      enemy.geistBlinkTimer = .22;
-      visualFx.push({ kind: 'geistAppear', x: enemy.x + enemy.w * .5, y: enemy.y - 34, life: .32, max: .32, radius: 46 });
-      sfxGeist();
-      tone(880, .065, 'square', .026);
-      return true;
-    }
-    if (enemy.geistBlinkState === 'appear' && enemy.geistBlinkTimer <= 0) {
-      enemy.geistBlinkState = null;
-      enemy.geistBlinkCooldown = rand(7.2, 10.5);
-      enemy.y = floorY - 76 + Math.sin(enemy.flightPhase) * 8;
-      enemy.fireCooldown = Math.max(enemy.fireCooldown || 0, .35);
-      return false;
-    }
-    return true;
-  }
 
-  function update({ dt, scroll = 0, pb = playerBox() } = {}) {
+  function update({ dt, scroll = 0, pb = playerBox(), signature = null } = {}) {
     if (!Number.isFinite(dt) || dt < 0 || !Number.isFinite(scroll)) {
       throw new RangeError('Enemy update requires finite dt and scroll');
     }
-    const player = game.player;
-    const enemies = game.enemies;
-    const buildings = game.buildings;
-    const covers = game.covers;
-    const obstacles = game.obstacles;
-    const enemyBullets = game.enemyBullets;
-    const visualFx = game.visualFx;
-    const state = { meleeCooldown: game.meleeCooldown, notice: game.notice };
-    const damageCooldown = game.damageCooldown;
-    const enemyWorldDrift = Math.abs(scroll);
-    const hiddenCache = new Map();
-    const hiddenByEnemy = enemy => {
-      if (!hiddenCache.has(enemy)) hiddenCache.set(enemy, !!hiddenBy(enemy, pb));
-      return hiddenCache.get(enemy);
-    };
-    const playerFloorY = getPlayerLogicalFloorY(player, ground);
-    dogPerceptionSystem?.update(dt, player, { scroll, floorY: playerFloorY });
-    const ssRoles = assignSSSquadRoles(enemies);
-    const dogRoles = dogPackSystem.coordinate(enemies, player, {
-      ground,
-      canSee: enemy => isEnemyOnPlayerFloor(enemy, player, ground, 72) &&
-        Math.abs((enemy.x + enemy.w * 0.5) - (player.x + player.w * 0.5)) < DOG_AI_CONFIG.sightRange &&
-        !hiddenByEnemy(enemy)
-    });
+    const tick = prepareTick({ dt, scroll, pb, signature });
+    const { player, enemies, buildings, covers, obstacles, enemyBullets, visualFx, state,
+      damageCooldown, sightRangeScale, enemyWorldScroll, hiddenCache, hiddenByEnemy,
+      ssRoles, dogRoles, playerFloorY } = tick;
 
     for (const enemy of enemies) {
       // A claimed death must stop all simulation immediately; otherwise a dog
       // latch or a pending Hunter wind-up can still damage the player this tick.
       if (!enemy || enemy.dead) continue;
 
-      if (enemy.buildingId) {
-        enemy.x -= scroll;
-      } else if (enemy.type === 7) {
-        if (enemy.stun <= 0) enemy.x -= enemyWorldDrift * .82;
-      } else if (enemy.type === 10) {
-        enemy.flightPhase += dt * 3.4;
-        enemy.geistBlinkCooldown = Math.max(0, (enemy.geistBlinkCooldown || 0) - dt);
-        const geistFloor = enemy.floorY ?? ground;
-        const blinkLocksMovement = updateGeistBlink(enemy, dt, visualFx);
-        if (blinkLocksMovement || enemy.geistBlinkState) {
-          // Vanishing/telegraph/materialization own the actor position and cannot be interrupted by a dive.
-        } else if (enemy.diving) {
-          enemy.diveTime += dt;
-          enemy.x -= 285 * dt;
-          enemy.y = geistFloor - 72 - Math.sin(Math.min(1, enemy.diveTime / .72) * Math.PI) * 24;
-          if (!enemy.diveHit && Math.abs(enemy.x - player.x) < 64 &&
-              Math.abs((enemy.y - 12) - (player.y - 48)) < 55) {
-            if (damageCooldown <= 0) hurt();
-            enemy.diveHit = true;
-            addParticles(enemy.x + 14, enemy.y - 15, '#8ef7ef', 18);
-            sfxGeist();
-          }
-          if (enemy.diveTime > .72) {
-            enemy.diving = false;
-            enemy.diveCooldown = 2.7;
-            enemy.diveHit = false;
-            enemy.x -= 35;
-            enemy.y = geistFloor - 76;
-          }
-        } else {
-          enemy.x -= enemyWorldDrift * .72 + 11 * dt;
-          enemy.y = geistFloor - 76 + Math.sin(enemy.flightPhase) * 13;
-        }
-      } else {
-        enemy.x -= enemyWorldDrift * .82;
-      }
+      movementStage.update(enemy, { dt, scroll, enemyWorldScroll, player, buildings, visualFx, damageCooldown });
 
+      enemy.enemyFamily = getEnemyFamily(enemy.type);
       advanceEnemyStatus(enemy, dt);
+      enemy.geistSenseTimer = Math.max(0, (enemy.geistSenseTimer || 0) - dt);
+      // Stair travel owns the actor for its full interpolation. Advance it before
+      // perception/attack controllers and suppress attacks until a landing is reached.
+      if (enemy.buildingNavTransition) {
+        aiSystem.updateBuildingNavigation(enemy, { dt, player, buildings, ground, holdFirePosition: false });
+        enemy.aim = 0;
+        enemy.attackPending = false;
+        enemy.walkBlend = enemy.buildingNavTransition ? 0.82 : 0;
+        enemy.runPhase = (enemy.runPhase || 0) + dt * 5.2;
+        if (enemy.type === 8) { enemy.knifeWindup = 0; enemy.knifeSwing = 0; }
+        if (enemy.type === 3) enemy.grenadierGrenadeBusy = false;
+        continue;
+      }
       // Enemy has been scrolled/moved for this tick; refresh any pack prepass concealment.
       hiddenCache.delete(enemy);
       let ai = null;
-      if (enemy.type === 7) {
-        enemy.dogSfxCooldown = Math.max(0, (enemy.dogSfxCooldown || 0) - dt);
-        clampToBuilding(enemy, buildings, ground);
-        resolveActorCoverCollision(enemy, covers, {
-          groundY: ground, playerCenterX: pb.x + pb.w * .5, floorTolerance: 58, padding: 3
-        });
-        const dogMovementStartX = enemy.x;
-        const dogMovementFloor = enemy.floorY ?? ground;
-        ai = aiSystem.update(enemy, { dt, player, playerBox: pb, buildings, hidden: hiddenByEnemy(enemy) });
-        const visibleToDog = ai.sameLevel && !ai.hidden && Math.abs(ai.dx) < DOG_AI_CONFIG.sightRange;
-        const scrollDelta = enemy.buildingId ? scroll : (enemy.stun <= 0 ? enemyWorldDrift * .82 : 0);
-        const dogRoom = enemy.buildingId
-          ? buildings.find(building => building.id === enemy.buildingId)
-          : null;
-        const patrolBounds = dogRoom ? {
-          minX: dogRoom.x + 34,
-          maxX: dogRoom.x + dogRoom.w - enemy.w - 34
-        } : null;
-        const senses = dogPerceptionSystem?.sense(enemy, {
-          isWorldBlocked
-        }) || { heard: null, scent: null };
-        const packRole = dogRoles.get(enemy) || { role: 'solo', targetX: null, canAttack: true };
-        const dogStateBeforeDecision = enemy.dogState;
-        const dogDecision = dogAISystem.update(enemy, {
-          dt, player, visible: visibleToDog, sameLevel: ai.sameLevel,
-          scrollDelta, patrolBounds, heard: senses.heard, scent: senses.scent,
-          packRole: packRole.role, packTargetX: packRole.targetX, packCanAttack: packRole.canAttack
-        });
-        if (enemy.dogSfxCooldown <= 0 && enemy.dogState !== dogStateBeforeDecision &&
-            ['investigate', 'tracking', 'approach'].includes(enemy.dogState)) {
-          sfxDogBark();
-          enemy.dogSfxCooldown = 1.05;
-        }
-        const blockedPortal = enemy.buildingNavBlockedDoor;
-        const targetAcrossBlockedPortal = blockedPortal && !blockedPortal.open &&
-          blockedPortal.floor === (enemy.floorIndex || 0) &&
-          (dogDecision.targetX - ((dogRoom?.x ?? 0) + blockedPortal.x)) *
-            (enemy.buildingNavBlockedDirection || 1) > 0;
-        const doorWait = (enemy.dogBlockedDoorCooldown || 0) > 0 || targetAcrossBlockedPortal;
-        enemy.dogBlockedDoorCooldown = Math.max(0, (enemy.dogBlockedDoorCooldown || 0) - dt);
-        const dogStateBeforeAttack = enemy.dogState;
-        attackRuntime.updateDog(enemy, {
-          dt, player, hidden: !dogDecision.canAttack || doorWait, visible: dogDecision.visible && !doorWait,
-          canAttack: dogDecision.canAttack && !doorWait,
-          // A closed portal is a navigation boundary, not a target to push into.
-          targetX: doorWait ? dogMovementStartX + enemy.w * 0.5 : dogDecision.targetX,
-          sameLevel: ai.sameLevel, damageCooldown, state
-        });
-        if (enemy.dogSfxCooldown <= 0 && enemy.dogState !== dogStateBeforeAttack) {
-          if (enemy.dogState === 'windup') { sfxDogGrowl(); enemy.dogSfxCooldown = .72; }
-          else if (enemy.dogState === 'latched') { sfxDogBite(); enemy.dogSfxCooldown = .72; }
-        }
-        const dogStartCenter = dogMovementStartX + enemy.w * .5;
-        const dogEndCenter = enemy.x + enemy.w * .5;
-        if (Math.abs(dogEndCenter - dogStartCenter) > .01
-          && isWorldBlocked(dogStartCenter, dogMovementFloor - 34,
-            dogEndCenter, dogMovementFloor - 34, dogMovementFloor)) {
-          enemy.x = dogMovementStartX;
-          enemy.y = dogMovementFloor;
-          enemy.dogBlockedDoorCooldown = Math.max(enemy.dogBlockedDoorCooldown || 0, 1.25);
-          enemy.dogState = 'search';
-          enemy.dogAlerted = false;
-          enemy.dogWindup = 0;
-          enemy.dogLeap = 0;
-          enemy.dogLeapTargetX = null;
-          enemy.dogLatch = 0;
-        }
-      }
+      if (enemy.type === 8) enemy.ssRole = ssRoles.get(enemy)?.role ?? 'commander-suppressor';
+      let flankActive = (enemy.type === 7 || enemy.type === 8) && !!enemy.flankPlan?.active;
+      const dogStageResult = dogUpdateStage.update(enemy, {
+        dt, scroll, enemyWorldScroll, player, buildings, covers, pb, hiddenByEnemy,
+        dogRoles, damageCooldown, state, sightRangeScale
+      });
+      if (dogStageResult) ai = dogStageResult.ai;
+
       const navigationStart = { x: enemy.x + enemy.w * .5, y: enemy.y - enemy.h * .5, floorY: enemy.floorY ?? ground };
       const hiddenBeforeDecision = hiddenByEnemy(enemy);
       // Flanking owns movement while active. Other AI/navigation layers must not
       // overwrite its waypoints or roll its movement back against the same cover.
-      const flankActive = enemyFlankPlanner.update(enemy, {
+      flankActive = enemyFlankPlanner.update(enemy, {
         dt, player, playerBox: pb, covers, obstacles,
         sameLevel: isEnemyOnPlayerFloor(enemy, player, ground, 72),
-        worldSpeed: game.worldSpeed || 0
+        worldSpeed: game.worldSpeed || 0,
+canShootDirect: hasDirectShot
       });
       if (!ai && (enemy.type === 4 || enemy.type === 9 || enemy.type === 13)) {
         // These archetypes need floor-aware targeting before their bespoke attack
         // runtime. Reuse this decision below rather than calculating AI twice.
-        ai = aiSystem.update(enemy, { dt, player, playerBox: pb, buildings, hidden: hiddenBeforeDecision });
+        ai = aiSystem.update(enemy, { dt, player, playerBox: pb, buildings, sightRangeScale,
+          hidden: enemy.type === 10 && enemy.geistSenseTimer > 0 ? false : hiddenBeforeDecision });
       }
-      if (enemy.type === 4 && !flankActive) {
-        attackRuntime.updateHunter(enemy, {
+      const coverMeleeActive = !flankActive && coverMeleeController.update(enemy, {
+        dt, player, covers, sameLevel: ai?.sameLevel ?? true, state,
+        hasVisualKnowledge: !!ai?.recentVisualContact
+      });
+      if (enemy.type === 4 && !flankActive && !coverMeleeActive) {
+        runAttack('mutant', 'updateHunter', 'updateHunter', enemy, {
           dt, player, hidden: ai.hidden || !ai.canAttack, sameLevel: ai.sameLevel, damageCooldown, state
         });
       }
-      if (enemy.type === 13 && !flankActive) {
-        attackRuntime.updateSniffer(enemy, {
+      if (enemy.type === 13 && !flankActive && !coverMeleeActive) {
+        runAttack('mutant', 'updateSniffer', 'updateSniffer', enemy, {
           dt, player, hidden: hiddenBeforeDecision || ai.hidden || !ai.canAttack, sameLevel: ai.sameLevel,
           damageCooldown, state, visualFx
         });
       }
       if (enemy.type === 9 && !flankActive) {
-        attackRuntime.updateLooper(enemy, {
+        runAttack('mutant', 'updateLooper', 'updateLooper', enemy, {
           dt, player, hidden: ai.hidden, sameLevel: ai.sameLevel, damageCooldown, enemyBullets, state
         });
       }
@@ -289,14 +178,15 @@ export function createEnemyUpdateSystem({
       if (updateEnemyOffscreenLifecycle(enemy, { dt, playerInsideHome })) enemy.dead = true;
       if (enemy.dead) continue;
 
-      if (!ai) ai = aiSystem.update(enemy, { dt, player, playerBox: pb, buildings, hidden: hiddenBeforeDecision });
+      if (!ai) ai = aiSystem.update(enemy, { dt, player, playerBox: pb, buildings, sightRangeScale,
+        hidden: enemy.type === 10 && enemy.geistSenseTimer > 0 ? false : hiddenBeforeDecision });
       const { dx, sameLevel } = ai;
       if (enemy.type === 10 && sameLevel && !ai.hidden && !enemy.diving &&
           !enemy.geistBlinkState && (enemy.geistBlinkCooldown || 0) <= 0 &&
           Math.abs(dx) > 145 && Math.abs(dx) < 620 && enemy.stun <= 0) {
+        // Geist deliberately rematerializes behind the player's facing direction.
         const playerFacing = player.facing || 1;
-        const preferred = playerFacing > 0 ? -1 : 1;
-        enemy.geistBlinkExitSide = (enemy.geistBlinkExitSide || preferred) === preferred ? preferred : -preferred;
+        enemy.geistBlinkExitSide = playerFacing > 0 ? -1 : 1;
         enemy.geistBlinkOriginX = enemy.x;
         enemy.geistBlinkState = 'vanish';
         enemy.geistBlinkTimer = .18;
@@ -309,27 +199,30 @@ export function createEnemyUpdateSystem({
         tone(420, .12, 'sawtooth', .042);
         state.notice = 'GEIST ИСЧЕЗАЕТ В ЭЛЕКТРИЧЕСКОМ ИСКАЖЕНИИ';
       }
-      if (enemy.type === 8 && !flankActive) {
-        updateSSSquadBehavior(enemy, ssRoles.get(enemy), { dt, ai, dx, sameLevel, player, pb, covers, enemyBullets, visualFx, state });
+      if (enemy.type === 8) {
+        updateSSSquadBehavior(enemy, ssRoles.get(enemy), {
+          dt, ai, dx, sameLevel, player, pb, covers, enemyBullets, visualFx, state,
+          allowSquadMovement: !flankActive && !enemy.worldOccludedByBuildingId
+        });
       }
       if (enemy.type === 3 && !flankActive) {
-        const grenadeWindup = attackRuntime.updateGrenadierCoverGrenade?.(enemy, {
-          dt, player, covers, enemyBullets, visualFx, sameLevel, hidden: ai.hidden, state
+        const grenadeWindup = runAttack('mutant', 'updateGrenadier', 'updateGrenadierCoverGrenade', enemy, {
+          dt, player, covers, enemyBullets, visualFx, sameLevel, hidden: ai.hidden, state,
+          hasVisualKnowledge: !!ai.recentVisualContact
         }) ?? false;
         enemy.grenadierGrenadeBusy = grenadeWindup;
       }
       if (enemy.type === 11) {
-        attackRuntime.updateUberMutant(enemy, {
+        runAttack('boss', 'updateUbermutant', 'updateUberMutant', enemy, {
           dt, player, hidden: ai.hidden, damageCooldown, dx, sameLevel,
-          covers, obstacles, enemyBullets, visualFx, state, isCurrentlyHidden: () => hiddenByEnemy(enemy),
+          covers, obstacles, enemyBullets, visualFx, state, hasVisualKnowledge: !!ai?.recentVisualContact,
+          isCurrentlyHidden: () => hiddenByEnemy(enemy),
           onObstacleDestroyed: (target, source) => {
-            const coverIndex = covers.indexOf(target);
-            if (coverIndex >= 0) {
-              covers.splice(coverIndex, 1);
-              const obstacleIndex = obstacles.indexOf(target);
-              if (obstacleIndex >= 0) obstacles.splice(obstacleIndex, 1);
+            if (covers.includes(target)) {
+              const result = damageCover(target, 1, { source: 'uber-mutant-melee',
+                impact: { x: target.x + target.w * .5, y: ground - target.h * .5 } });
               visualFx.push({ kind: 'uberObstacleBreak', x: target.x + target.w * .5, y: ground - target.h * .5, life: .55, max: .55, radius: 54 });
-              addParticles(target.x + target.w * .5, ground - target.h * .5, '#b9a58a', 22);
+              addParticles(target.x + target.w * .5, ground - target.h * .5, '#b9a58a', result.destroyed ? 22 : 8);
               tone(78, .18, 'sawtooth', .05);
               return true;
             }
@@ -344,6 +237,9 @@ export function createEnemyUpdateSystem({
         ? enemy.investigateFloorY : Number.isFinite(enemy.lastKnownPlayer?.floorY)
           ? enemy.lastKnownPlayer.floorY : null;
 
+      const directFireLock = !flankActive && !enemy.worldOccludedByBuildingId &&
+        enemy.type !== 7 && enemy.type !== 9 && enemy.type !== 10 && enemy.type !== 11 && enemy.type !== 13 &&
+        !!ai.canAttack && !!ai.visible && hasDirectShot(enemy, player, pb);
       if (!flankActive) aiSystem.updateBuildingNavigation(enemy, {
         dt,
         player,
@@ -355,14 +251,38 @@ export function createEnemyUpdateSystem({
         targetFloorY: enemy.type === 7 && enemy.dogAlerted ? enemy.dogLastSeenY
           : enemy.type === 8 && enemy.ssRole === 'flanker' && enemy.ssSquadAlerted ? (player.floorIndex > 0 ? player.y : ground)
             : followingLastKnownPosition ? rememberedFloorY : null,
+        holdFirePosition: directFireLock,
         onDoorOpened: (room, door) => {
           state.notice = enemy.type === 8 ? 'БОЕЦ СС ОТКРЫВАЕТ ДВЕРЬ' : 'СОЛДАТ ОТКРЫВАЕТ ДВЕРЬ';
           visualFx.push({ kind: 'doorDust', x: room.x + door.x, y: enemy.floorY - 28, life: .24, max: .24 });
         },
-        playDoorSound: () => game.playDoorSound?.()
+        playDoorSound: () => game.playDoorSound?.(),
+        canExitBuilding: (actor, building, door, direction) => buildingExitQueue?.canRelease(actor, building, door, direction) ?? true
       });
+      // Navigation may begin a stair interpolation in this very update. Do not
+      // let the actor fire once from the first stair tread before the next tick's
+      // committed-transition branch takes ownership of it.
+      if (enemy.buildingNavTransition) {
+        enemy.aim = 0;
+        enemy.attackPending = false;
+        enemy.walkBlend = 0.82;
+        enemy.runPhase = (enemy.runPhase || 0) + dt * 5.2;
+        if (enemy.type === 8) { enemy.knifeWindup = 0; enemy.knifeSwing = 0; }
+        if (enemy.type === 3) enemy.grenadierGrenadeBusy = false;
+        continue;
+      }
       // Closed doors are solid to every archetype, not just the room-navigation
       // specialists. Roll back any attack/pursuit step that crossed a sealed portal.
+      if (enemy.worldOccludedByBuildingId) {
+        // Bespoke attack controllers can contain short pursuit lunges. While a
+        // building separates this patrol from the player, keep the actor anchored
+        // to the scroll-adjusted starting position instead of letting those
+        // lunges produce visible back-and-forth wall jitter.
+        enemy.x = navigationStart.x - enemy.w * .5;
+        enemy.y = navigationStart.floorY;
+        enemy.walkBlend = 0;
+        enemy.aim = 0;
+      }
       const navigationEnd = { x: enemy.x + enemy.w * .5, y: enemy.y - enemy.h * .5 };
       if (!flankActive && Math.abs((enemy.floorY ?? ground) - navigationStart.floorY) < 48 &&
           Math.abs(navigationEnd.x - navigationStart.x) > 0.5 &&
@@ -376,6 +296,7 @@ export function createEnemyUpdateSystem({
 
       if (enemy.type === 12) updateShieldFacing(enemy, pb.x + pb.w * 0.5, dt);
       const hidden = hiddenByEnemy(enemy);
+      const enemyRange = ai?.range ?? enemyTypes[enemy.type].range * (enemy.type === 7 || enemy.type === 10 ? 1 : sightRangeScale);
       let turretCanAttackMemory = false;
       let turretTargetX = pb.x + pb.w * 0.5;
       let turretTargetY = pb.y + pb.h * 0.5;
@@ -385,7 +306,7 @@ export function createEnemyUpdateSystem({
         if (enemy.turretTargetTimer <= 0) enemy.turretKnownTarget = null;
         const centerX = enemy.x + enemy.w * 0.5;
         const muzzleY = enemy.y - (enemy.type === 6 ? 64 : 58);
-        const directlyVisible = sameLevel && Math.abs(dx) > 40 && Math.abs(dx) < enemyTypes[enemy.type].range && !hidden;
+        const directlyVisible = sameLevel && Math.abs(dx) > 40 && Math.abs(dx) < enemyRange && !hidden;
         const remembered = enemy.turretTargetTimer > 0 ? enemy.turretKnownTarget : null;
         if (!directlyVisible && remembered) {
           turretTargetX = remembered.x;
@@ -393,7 +314,7 @@ export function createEnemyUpdateSystem({
           turretTargetFloor = remembered.floorY;
           const targetDistance = Math.hypot(turretTargetX - centerX, turretTargetY - muzzleY);
           turretCanAttackMemory = Math.abs((enemy.floorY ?? ground) - turretTargetFloor) < 76 &&
-            targetDistance < enemyTypes[enemy.type].range &&
+            targetDistance < enemyRange &&
             !isWorldBlocked(centerX, muzzleY, turretTargetX, turretTargetY, turretTargetFloor);
         }
         if (directlyVisible || turretCanAttackMemory) {
@@ -409,18 +330,27 @@ export function createEnemyUpdateSystem({
         const clampedAngle = Math.max(-0.42, Math.min(0.42, desiredAngle));
         enemy.turretAimAngle += (clampedAngle - (enemy.turretAimAngle || 0)) * Math.min(1, dt * 8);
       }
-      const enemyRange = enemyTypes[enemy.type].range;
       const geistBlinking = enemy.type === 10 && !!enemy.geistBlinkState;
       const visible = !flankActive && !geistBlinking && (enemy.type === 5 || enemy.type === 6
         ? (!!enemy.turretAttackTarget && (turretCanAttackMemory || (sameLevel && Math.abs(dx) > 40 && Math.abs(dx) < enemyRange && !hidden)))
-        : enemy.type !== 7 && enemy.type !== 9 && enemy.type !== 11 && enemy.type !== 13 &&
-          sameLevel && Math.abs(dx) > 40 && Math.abs(dx) < enemyRange && !hidden && (ai.canAttack ?? true));
-      attackRuntime.updateRanged(enemy, {
-        dt, visible: visible && !flankActive && !(enemy.type === 3 && enemy.grenadierGrenadeBusy), dx: (enemy.type === 5 || enemy.type === 6) && enemy.turretAttackTarget
+        : enemy.type === 8
+          ? sameLevel && Math.abs(dx) > 40 && Math.abs(dx) < enemyRange && !hidden && (ai.canAttack ?? true)
+          : enemy.type !== 7 && enemy.type !== 9 && enemy.type !== 10 && enemy.type !== 11 && enemy.type !== 13 &&
+            sameLevel && Math.abs(dx) > 40 && Math.abs(dx) < enemyRange && !hidden && (ai.canAttack ?? true));
+      const blockingPlayerCover = findPlayerCover(player, covers);
+      const coverAttackVisible = !flankActive && !geistBlinking && enemy.type !== 7 && enemy.type !== 8 &&
+        enemy.type !== 10 && enemy.type !== 11 && enemy.type !== 13 && enemy.type !== 4 &&
+        !!blockingPlayerCover && !!enemy.alerted && !!ai.recentVisualContact && sameLevel &&
+        Math.abs(dx) > 40 && Math.abs(dx) < enemyRange &&
+        isCoveredFromEnemy(player, covers, enemy.x + enemy.w * .5, { groundY: ground });
+      runAttack((enemy.type === 5 || enemy.type === 6) ? 'turret' : 'soldier', 'updateRanged', 'updateRanged', enemy, {
+        dt, visible: (visible || coverAttackVisible) && !flankActive && !(enemy.type === 3 && enemy.grenadierGrenadeBusy),
+        attackCover: coverAttackVisible,
+        dx: (enemy.type === 5 || enemy.type === 6) && enemy.turretAttackTarget
           ? (enemy.x + enemy.w * 0.5) - enemy.turretAttackTarget.x : dx,
         enemyType: enemyTypes[enemy.type]
       });
-      if (!flankActive) attackRuntime.updateSSKnife(enemy, {
+      if (!flankActive) runAttack('soldier', 'updateSSKnife', 'updateSSKnife', enemy, {
         dt, sameLevel, hidden, dx, player, damageCooldown, state, visualFx
       });
 
@@ -429,135 +359,62 @@ export function createEnemyUpdateSystem({
         groundY: ground,
         playerCenterX: pb.x + pb.w * .5,
         floorTolerance: 58,
-        padding: 2
+        padding: 2,
+        isPositionOccupied: (box, source) => (game.enemies || []).some(other => other && other !== source && !other.dead &&
+          Math.abs((other.floorY ?? ground) - (source.floorY ?? ground)) < 44 &&
+          box.x < other.x + other.w - 3 && box.x + box.w > other.x + 3) ||
+          (game.player && Math.abs((game.player.y ?? ground) - (source.floorY ?? ground)) < 44 &&
+          box.x < game.player.x + game.player.w - 3 && box.x + box.w > game.player.x + 3)
+      });
+      // Dogs use their dedicated latch/bite state machine; do not push them away
+      // from the player after that state machine has committed to a bite.
+      const enemyTouchedPlayer = enemy.type === 7 ? false : resolveEnemyPlayerContact(enemy, pb, {
+        covers, enemies, groundY: ground, padding: 8, maxSearch: 480
       });
       if (!flankActive && enemy.type !== 7 && sameLevel && damageCooldown <= 0 &&
-          rectHit(pb, { x: enemy.x, y: enemy.y - enemy.h, w: enemy.w, h: enemy.h }) &&
-          !hiddenBeforeDecision) {
+          enemyTouchedPlayer && !hiddenBeforeDecision) {
         hurt();
       }
       enemy.fireCooldown -= dt;
     }
 
-    // Remove dead actors after the stable iteration pass without replacing the live collection.
-    let write = 0;
-    for (let read = 0; read < enemies.length; read += 1) {
-      const enemy = enemies[read];
-      if (enemy && !enemy.dead) enemies[write++] = enemy;
-    }
-    enemies.length = write;
+    // R0: resolve local crowding after all individual AI decisions. This never
+    // overrides a committed flank crossing or a player-contact state.
+    resolveEnemySeparation(enemies, { ground, player, isWorldBlocked });
+
+    // Independent cleanup stage keeps the shared enemy array identity intact.
+    cleanupEnemyActors(enemies);
     game.meleeCooldown = state.meleeCooldown;
     game.notice = state.notice;
   }
 
-  return Object.freeze({ update });
+  return Object.freeze({ update, tacticalSurround: enemyTacticalSurround });
 
 
-  function updateSSSquadBehavior(enemy, team, { dt, ai, dx, sameLevel, player, pb, covers, enemyBullets, visualFx, state }) {
-    if (!enemy || enemy.dead || enemy.stun > 0) return;
-    const playerCenter = player.x + player.w * .5;
-    const enemyCenter = enemy.x + enemy.w * .5;
-    const hidden = !!ai.hidden;
-    const visible = sameLevel && !hidden && Math.abs(dx) < (enemyTypes[8]?.range ?? 760);
-    const members = team?.members ?? [enemy];
-    enemy.ssRole = team?.role ?? 'commander-suppressor';
 
-    enemy.ssCoverGrenadeCooldown = Math.max(0, (enemy.ssCoverGrenadeCooldown || 0) - dt);
-    enemy.ssSignalPulse = Math.max(0, (enemy.ssSignalPulse || 0) - dt);
-    enemy.ssSquadAlertTimer = Math.max(0, (enemy.ssSquadAlertTimer || 0) - dt);
-    if (visible) {
-      const firstSignal = !members.some(member => member.ssSquadAlerted && member.ssSquadAlertTimer > 0);
-      for (const member of members) {
-        member.alerted = true;
-        member.ssSquadAlerted = true;
-        member.ssSquadAlertTimer = Math.max(member.ssSquadAlertTimer || 0, 5.5);
-        member.ssSawPlayer = true;
-        member.ssLastSeenX = playerCenter;
-        member.ssLastSeenFloor = player.floorIndex || 0;
-      }
-      if (firstSignal) {
-        const commander = team?.commander ?? enemy;
-        commander.ssSignalPulse = .62;
-        visualFx.push({ kind: 'ssSquadSignal', x: commander.x + commander.w * .5, y: commander.y - commander.h - 12, life: .52, max: .52 });
-        tone(290, .075, 'square', .024);
-        state.notice = 'БОЙЦЫ СС: КОМАНДНАЯ КООРДИНАЦИЯ';
-      }
-    } else {
-      enemy.ssSquadAlerted = (enemy.ssSquadAlertTimer || 0) > 0;
-    }
+}
 
-    const playerCover = player.crouch ? findPlayerCover(player, covers) : null;
-    const behindCover = !!playerCover && sameLevel && isCoveredFromEnemy(player, covers, enemyCenter, {
-      peeking: !!player.peekState?.active, groundY: ground
-    });
 
-    // The commander-suppressor announces the anti-armour grenade after seeing
-    // the player enter cover. The full eight-second tell gives time to relocate.
-    let grenadeWindupStartedThisTick = false;
-    if (enemy.ssRole === 'commander-suppressor' && behindCover && enemy.ssSawPlayer &&
-        !(enemy.ssCoverGrenadeTimer > 0) && enemy.ssCoverGrenadeCooldown <= 0) {
-      enemy.ssCoverGrenadeTarget = playerCover;
-      enemy.ssCoverGrenadeTimer = 8;
-      grenadeWindupStartedThisTick = true;
-      enemy.ssSawPlayer = false;
-      enemy.ssCoverGrenadeState = 'windup';
-      visualFx.push({ kind: 'ssGrenadeTell', x: enemyCenter, y: enemy.y - 92, life: .5, max: .5 });
-      addParticles(enemyCenter, enemy.y - 72, '#d6a04c', 7);
-      tone(430, .08, 'square', .032);
-      state.notice = 'БОЕЦ СС ГОТОВИТ ПРОТИВОТАНКОВУЮ ГРАНАТУ · 8 СЕК';
-    }
-
-    if (enemy.ssCoverGrenadeTimer > 0) {
-      const targetCover = enemy.ssCoverGrenadeTarget;
-      if (!targetCover || !covers.includes(targetCover)) {
-        enemy.ssCoverGrenadeTimer = 0;
-        enemy.ssCoverGrenadeTarget = null;
-        enemy.ssCoverGrenadeState = '';
-      } else {
-        if (!grenadeWindupStartedThisTick) {
-          enemy.ssCoverGrenadeTimer = Math.max(0, enemy.ssCoverGrenadeTimer - dt);
-        }
-        if (enemy.ssCoverGrenadeTimer <= 0) {
-          const targetX = targetCover.x + targetCover.w * .5;
-          const targetY = ground - targetCover.h * .52;
-          const startX = enemyCenter;
-          const startY = enemy.y - 78;
-          const travelTime = Math.max(.5, Math.min(1.15, Math.abs(targetX - startX) / 520));
-          const frames = travelTime * 60;
-          const gravity = .19;
-          const deltaX = targetX - startX;
-          const deltaY = targetY - startY;
-          enemyBullets.push({ type: 'ssATGrenade', x: startX, y: startY,
-            vx: deltaX / frames, vy: (deltaY - .5 * gravity * frames * frames) / frames,
-            gravity, r: 10, life: travelTime + .25, fuse: travelTime,
-            targetX, targetY, targetCover, floorY: ground, launched: true });
-          enemy.ssCoverGrenadeState = 'thrown';
-          enemy.ssCoverGrenadeTarget = null;
-          enemy.ssCoverGrenadeCooldown = 17;
-          visualFx.push({ kind: 'ssGrenadeLaunch', x: startX, y: startY, life: .34, max: .34 });
-          addParticles(startX, startY, '#b4aa8c', 7);
-          tone(180, .12, 'sawtooth', .035);
-          state.notice = 'БОЕЦ СС БРОСИЛ ПРОТИВОТАНКОВУЮ ГРАНАТУ!';
-        }
-      }
-    }
-
-    // A second fighter peels toward the near edge of the player's cover while
-    // the commander-suppressor maintains pressure with a faster firing cadence.
-    enemy.ssSuppressing = enemy.ssRole !== 'flanker' && visible && Math.abs(dx) > 125;
-    if (enemy.ssRole === 'flanker' && enemy.ssSquadAlerted && enemy.stun <= 0) {
-      const coverTarget = playerCover && behindCover ? playerCover : null;
-      enemy.ssFlankTargetX = getSSFlankTargetX(enemy, player, coverTarget);
-      if (!enemy.buildingId && sameLevel && !enemy.attackPending && Math.abs(dx) > 115) {
-        const delta = enemy.ssFlankTargetX - enemyCenter;
-        if (Math.abs(delta) > 18) {
-          enemy.x += Math.sign(delta) * Math.min(Math.abs(delta), 76 * dt);
-          enemy.runPhase = (enemy.runPhase || 0) + dt * 5.2;
-          enemy.walkBlend = Math.min(1, (enemy.walkBlend || 0) + dt * 2.5);
-        }
-      }
-    }
+export function findOutdoorBuildingBetween(enemy, player, buildings, ground = 590) {
+  if (!enemy || !player || !Array.isArray(buildings) || enemy.buildingId) return null;
+  const enemyFloor = Number.isFinite(enemy.floorY) ? enemy.floorY : ground;
+  const playerFloor = getPlayerLogicalFloorY(player, ground);
+  if (Math.abs(enemyFloor - playerFloor) > 72) return null;
+  const enemyCenter = enemy.x + enemy.w * .5;
+  const playerCenter = player.x + player.w * .5;
+  const low = Math.min(enemyCenter, playerCenter), high = Math.max(enemyCenter, playerCenter);
+  for (const building of buildings) {
+    if (!building || building.dead || enemy.buildingId === building.id) continue;
+    const left = building.x + 2, right = building.x + building.w - 2;
+    // Both actors must be outdoors on opposite sides. Being inside the same
+    // building is handled by building navigation, not by this hold state.
+    if (!(enemyCenter < left && playerCenter > right) && !(playerCenter < left && enemyCenter > right)) continue;
+    if (right <= low || left >= high) continue;
+    const floors = building.floorYs || [ground];
+    if (!floors.some(floor => Math.abs(floor - enemyFloor) <= 72 && Math.abs(floor - playerFloor) <= 72)) continue;
+    return building;
   }
+  return null;
 }
 
 export function clampEnemyToBuildingFloor(enemy, buildings, ground = 590) {
@@ -586,5 +443,5 @@ export function clampEnemyToBuildingFloor(enemy, buildings, ground = 590) {
   enemy.y = enemy.floorY;
 }
 
-// Backward-compatible local alias used by the update loop.
+// Shared building-floor clamp used by dedicated actor stages.
 const clampToBuilding = clampEnemyToBuildingFloor;

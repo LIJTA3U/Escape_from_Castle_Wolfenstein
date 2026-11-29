@@ -47,7 +47,7 @@ test('world spawn system requires explicit dependencies', () => {
 test('world spawning works with the same live validated state view used by the game coordinator', async () => {
   const { createGameState } = await import('../js/modules/game-state.js');
   const values = {
-    state: 'playing', keys: {}, mouseAim: null, mouseAimActive: false, exitWallBlocked: false, gameClock: 0, hudTimer: 0,
+    state: 'playing', keys: {}, mouseAim: null, mouseAimActive: false, exitWallBlocked: false, secretWallBlocked: false, blockedOuterDoor: null, gameClock: 0, hudTimer: 0,
     nextBuildingDistance: 700, buildingSerial: 1, distance: 800, score: 0, worldSpeed: 0,
     worldOffset: 0, runCharge: 0, spawnTimer: 0, coverTimer: 0, healthNext: 500,
     flash: 0, shake: 0, enemies: [], covers: [], obstacles: [], pickups: [], bullets: [],
@@ -86,7 +86,7 @@ test('world spawning retries blocked encounters and supplies random roadside pic
     spawnBuilding: () => true });
   system.updateSpawning(7);
   assert.deepEqual(calls, ['blocked-encounter', 'supply']);
-  assert.ok(state.spawnTimer < 1, 'a blocked encounter retries promptly rather than waiting for the full interval');
+  assert.ok(state.spawnTimer >= 2.6 && state.spawnTimer < 4.0, 'a blocked encounter backs off to avoid an endless rapid retry loop');
   system.resetSpawning();
 });
 

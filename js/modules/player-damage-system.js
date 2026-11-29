@@ -8,7 +8,8 @@ export function applyPlayerDamage(player, {
   invulnerability = 0,
   cooldownDuration = 1.1,
   invulnerabilityDuration = 1.2,
-  armorDamage = 25
+  armorDamage = 25,
+  healthDamage = 1
 } = {}) {
   const traversing = !!player && (player.stairBuildingId != null || player.stairTravel != null ||
     (Number(player.stairProgress) > 0 && Number(player.stairProgress) < 1) ||
@@ -25,7 +26,7 @@ export function applyPlayerDamage(player, {
     player.armor = Math.max(0, armorBefore - Math.max(0, armorDamage));
     armorAbsorbed = true;
   } else {
-    player.hp = Math.max(0, hpBefore - 1);
+    player.hp = Math.max(0, hpBefore - Math.max(1, Math.floor(Number(healthDamage) || 1)));
   }
 
   player.invuln = Math.max(0, invulnerabilityDuration);

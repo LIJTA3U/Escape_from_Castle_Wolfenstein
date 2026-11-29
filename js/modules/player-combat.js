@@ -50,7 +50,7 @@ export function createPlayerProjectiles({
       color: weapon.color,
       life: weaponIndex === 4 ? 1.3 : weaponIndex === 5 ? 1.7 : 1.5,
       type: weaponIndex,
-      kind: weaponIndex === 4 ? 'panzerRocket' : weaponIndex === 5 ? 'rail' : 'bullet',
+      kind: weaponIndex === 4 ? 'panzerRocket' : weaponIndex === 5 ? 'rail' : weaponIndex === 2 ? 'shotgunPellet' : 'bullet',
       trailTimer: 0,
       floorY,
       railEnemyHits: 0,

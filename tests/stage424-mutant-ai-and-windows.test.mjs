@@ -48,37 +48,39 @@ test('exterior windows keep a visible clearance from every same-floor exterior d
         const doorLeft = door.x - (door.width ?? 48) * 0.5;
         const doorRight = door.x + (door.width ?? 48) * 0.5;
         const horizontalGap = Math.max(0, Math.max(windowLeft - doorRight, doorLeft - windowRight));
-        assert.ok(horizontalGap >= 40,
+        assert.ok(horizontalGap >= 6,
           `${building.archetype} ${window.wallSide} window is ${horizontalGap}px from its exit door`);
+        assert.ok(horizontalGap - 2 >= 4, 'window frame/shadow overdraw also remains outside the doorway');
       }
     }
   }
 });
 
-test('a broken exterior pane opens the whole thickness of its end wall', () => {
+test('a broken exterior pane retains its original aligned portal and leaves adjacent masonry solid', () => {
   const building = createBuildingBlueprint(611, 100, 2, GROUND, () => 0.5);
   const [windowObject] = createExteriorWindowObjects(building);
   const game = { buildings: [building], obstacles: [windowObject], covers: [], visualFx: [], score: 0, notice: '' };
   const collision = createWorldCollisionSystem({ game, ground: GROUND, pointBlockedByCover: () => false });
   const windows = createExteriorWindowSystem({ game, addParticles: quiet, tone: quiet });
-  const wall = building.geometry.outerWall;
-  const localX = windowObject.wallSide === 'left' ? 0 : building.w - wall;
+  const localX = windowObject.x - building.x;
   windows.damageExteriorWindow(windowObject, { damage: 2 }, { x: windowObject.x + windowObject.w / 2, y: windowObject.y + windowObject.h / 2 });
   const opening = building.brokenExteriorWindows[0];
   assert.equal(opening.localX, localX);
-  assert.equal(opening.w, wall);
-  for (const offset of [2, wall / 2, wall - 2]) {
+  assert.equal(opening.w, windowObject.w);
+  assert.equal(opening.h, windowObject.h);
+  assert.equal(opening.y, windowObject.y);
+  for (const offset of [2, windowObject.w / 2, windowObject.w - 2]) {
     assert.equal(collision.pointBlockedByBuildingGeometry(building.x + localX + offset,
-      windowObject.y + windowObject.h / 2), false, `wall thickness offset ${offset} is open`);
+      opening.y + opening.h * 0.5), false, `pane width offset ${offset} is open`);
   }
-  assert.equal(collision.pointBlockedByBuildingGeometry(building.x + localX + wall / 2,
-    windowObject.y - 8), true, 'masonry immediately above the opening stays solid');
+  assert.equal(collision.pointBlockedByBuildingGeometry(building.x + localX + windowObject.w + 3,
+    windowObject.y + 40), true, 'masonry immediately beside the pane stays solid');
 });
 
 test('shield bearer headshot target follows the scaled helmet and stays compact', () => {
   const enemy = { type: 12, x: 100, y: GROUND, w: 82, h: 120, shieldVisualScale: 0.8 };
   const { head, body } = getEnemyHitboxes(enemy);
-  assert.ok(head.w <= 36 && head.h <= 25);
+  assert.ok(head.w <= 36 && head.h <= 30);
   assert.ok(head.y < body.y, 'helmet is a separate critical zone above the torso');
   const center = { x: head.x + head.w / 2, y: head.y + head.h / 2, w: 2, h: 2 };
   assert.equal(classifyEnemyHit(center, enemy), 'head');

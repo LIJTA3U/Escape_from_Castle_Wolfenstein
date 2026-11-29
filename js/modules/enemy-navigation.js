@@ -17,6 +17,7 @@ export function advanceEnemyInvestigation(enemy, { dt, sameLevel, visible, playe
       const step = Math.min(pace * dt, Math.abs(delta) - 34);
       enemy.x += Math.sign(delta) * step;
       enemy.facingPlayer = delta < 0;
+      if (enemy.guardLookDir != null) enemy.guardLookDir = Math.sign(delta) || enemy.guardLookDir;
       enemy.runPhase = (enemy.runPhase || 0) + dt * (enemy.type === 3 ? 10 : enemy.type === 4 ? 6.67 : enemy.type === 8 ? 10 : 8.5);
       enemy.walkBlend = Math.min(1, (enemy.walkBlend || 0) + dt * 5);
     } else {
@@ -33,10 +34,14 @@ export function advanceEnemyInvestigation(enemy, { dt, sameLevel, visible, playe
 }
 
 export function advanceEnemyNavigation(enemy, {
-  dt, sameLevel, visible, playerX
+  dt, sameLevel, visible, playerX, holdFirePosition = false
 } = {}) {
   // While the flank planner owns a finite cover maneuver, generic pursuit and
   // investigation must not keep steering into the same solid object.
+  if (holdFirePosition) {
+    enemy.walkBlend = Math.max(0, (enemy.walkBlend || 0) - dt * 4);
+    return;
+  }
   if (enemy?.flankPlan?.active || enemy?.flankHoldCover) {
     enemy.walkBlend = enemy.flankPlan?.phase === 'approach' ? (enemy.walkBlend || 0) : 0;
     return;
@@ -56,6 +61,7 @@ export function advanceEnemyNavigation(enemy, {
     const pace = enemy.type === 3 ? 84 : enemy.type === 4 ? 56
       : enemy.type === 12 ? 48 : enemy.type === 8 ? 84 : enemy.type === 1 ? 78 : 70;
     enemy.x -= Math.sign(dx) * pace * dt;
+    if (enemy.guardLookDir != null) enemy.guardLookDir = Math.sign(playerX - (enemy.x + enemy.w * .5)) || enemy.guardLookDir;
     enemy.runPhase = (enemy.runPhase || 0) + dt * (enemy.type === 3 || enemy.type === 8 ? 10 : enemy.type === 4 ? 6.67 : 8.5);
     enemy.walkBlend = Math.min(1, (enemy.walkBlend || 0) + dt * 5);
     enemy.facingPlayer = dx > 0;
@@ -228,14 +234,21 @@ function updateStairTransition(enemy, building, dt, ground) {
  */
 export function advanceEnemyBuildingNavigation(enemy, {
   dt, player, buildings, ground = 590, onDoorOpened = () => {}, playDoorSound = () => {},
-  targetX: overrideTargetX = null, targetFloorY: overrideTargetY = null
+  canExitBuilding = () => true,
+  targetX: overrideTargetX = null, targetFloorY: overrideTargetY = null, holdFirePosition = false
 } = {}) {
   if (!enemy?.buildingId || !player || !Array.isArray(buildings) || !Number.isFinite(dt) || dt < 0) return false;
-  // Mounted gun emplacements keep their assigned firing position inside a building.
-  if (enemy.type === 5 || enemy.type === 6) return false;
+  // A committed stair traversal is a non-interruptible movement state. Resolve
+  // it before any hold-fire decision so LOS cannot freeze an actor mid-flight.
   const building = buildings.find(item => item.id === enemy.buildingId);
   if (!building) { enemy.buildingId = null; enemy.buildingNavTransition = null; return false; }
   if (updateStairTransition(enemy, building, dt, ground)) return true;
+  if (holdFirePosition) {
+    enemy.walkBlend = Math.max(0, (enemy.walkBlend || 0) - dt * 4);
+    return false;
+  }
+  // Mounted gun emplacements keep their assigned firing position inside a building.
+  if (enemy.type === 5 || enemy.type === 6) return false;
 
   const dog = enemy.type === 7;
   const engaged = dog ? !!enemy.dogAlerted : !!enemy.alerted;
@@ -298,7 +311,10 @@ export function advanceEnemyBuildingNavigation(enemy, {
     const step = Math.min(Math.abs(delta), speed * dt);
     enemy.x += Math.sign(delta) * step;
     if (dog) enemy.facing = Math.sign(delta) || enemy.facing || -1;
-    else enemy.facingPlayer = delta < 0;
+    else {
+      enemy.facingPlayer = delta < 0;
+      if (enemy.guardLookDir != null) enemy.guardLookDir = Math.sign(delta) || enemy.guardLookDir;
+    }
     const gaitRate = dog ? 8.5 : enemy.type === 3 || enemy.type === 8 ? 10 : enemy.type === 4 ? 6.67 : 7.5;
     enemy.runPhase = (enemy.runPhase || 0) + dt * gaitRate;
     enemy.walkBlend = Math.min(1, (enemy.walkBlend || 0) + dt * 4);
@@ -364,6 +380,13 @@ export function advanceEnemyBuildingNavigation(enemy, {
         ? center <= exitBoundaryCenter + 1
         : center >= exitBoundaryCenter - 1;
       if (reachedBoundary) {
+        // A queue serializes the garrison through this doorway. While waiting,
+        // the actor remains at the threshold rather than spilling into a crowd.
+        if (!canExitBuilding(enemy, building, edge.door, direction)) {
+          enemy.doorOpenTimer = 0;
+          enemy.walkBlend = Math.max(0, (enemy.walkBlend || 0) - dt * 3);
+          return true;
+        }
         enemy.buildingId = null;
         enemy.buildingNavExitSide = edge.side || (direction < 0 ? 'left' : 'right');
         enemy.walkBlend = Math.max(0, (enemy.walkBlend || 0) - dt * 2);

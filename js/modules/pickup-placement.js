@@ -21,7 +21,7 @@ export function isPickupPlacementClear(pickup, {
       && box.y + box.h <= obstacle.platformY - 2) continue;
 
     let bounds;
-    if (obstacle.type === 'exterior_window') {
+    if (obstacle.type === 'exterior_window' || obstacle.type === 'secret_weak_wall') {
       bounds = { x: obstacle.x, y: obstacle.y, w: obstacle.w, h: obstacle.h };
     } else if (obstacle.type === 'bypass_route') {
       // A bypass is an occupied sloped gantry envelope; reserve the whole volume.

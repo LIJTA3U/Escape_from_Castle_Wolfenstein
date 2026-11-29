@@ -87,19 +87,9 @@ export function getPeekState(player, covers, requested = false) {
 }
 
 
-/** Prevent peeking while an enemy is actively sidestepping the same cover lane. */
-export function isCoverFlankLocked(player, enemies = [], covers = []) {
-  const cover = findPlayerCover(player, covers);
-  if (!cover || !Array.isArray(enemies)) return false;
-  const playerCenter = player.x + player.w * 0.5;
-  return enemies.some(enemy => {
-    const plan = enemy?.flankPlan;
-    if (!plan?.active || plan.cover !== cover || ['approach', 'recover'].includes(plan.phase)) return false;
-    const left = Math.min(plan.sourceCenter, plan.targetCenter) - enemy.w * 0.5;
-    const right = Math.max(plan.sourceCenter, plan.targetCenter) + enemy.w * 0.5;
-    return playerCenter >= left - 12 && playerCenter <= right + 12;
-  });
-}
+/** Flanking is an enemy navigation action and must never freeze player input.
+ * Real collision checks are handled by the player/enemy and actor/cover solvers. */
+export function isCoverFlankLocked() { return false; }
 
 export function isCoveredFromEnemy(player, covers, enemyX, { peeking = false, groundY = 590, ignoreCover = null } = {}) {
   if (!player || !Array.isArray(covers) || peeking) return false;
@@ -124,7 +114,8 @@ export function resolveActorCoverCollision(actor, covers, {
   groundY = 590,
   playerCenterX = null,
   floorTolerance = 58,
-  padding = 2
+  padding = 2,
+  isPositionOccupied = () => false
 } = {}) {
   if (!actor || actor.dead || actor.buildingId || actor.type === 10 || !Array.isArray(covers)) return false;
   const floorY = Number(actor.floorY ?? actor.y ?? groundY);
@@ -147,14 +138,100 @@ export function resolveActorCoverCollision(actor, covers, {
       && (plan.fromRight ? plan.sourceCenter > actor.x + width * .5 : plan.sourceCenter < actor.x + width * .5);
     if (passingInForegroundLane || escapingSelectedCover) continue;
     const center = actor.x + width * 0.5;
-    let side = center < bounds.x + bounds.w * 0.5 ? -1 : 1;
-    if (Math.abs(center - (bounds.x + bounds.w * 0.5)) < 0.001 && Number.isFinite(playerCenterX)) {
-      side = playerCenterX < center ? 1 : -1;
+    const coverCenter = bounds.x + bounds.w * 0.5;
+    let preferred = center < coverCenter ? -1 : 1;
+    if (Math.abs(center - coverCenter) < 0.001 && Number.isFinite(playerCenterX)) preferred = playerCenterX < center ? 1 : -1;
+    const candidates = [
+      preferred < 0 ? bounds.x - width - padding : bounds.right + padding,
+      preferred < 0 ? bounds.right + padding : bounds.x - width - padding
+    ];
+    // Never push an enemy through another enemy or the player. If both immediate
+    // exits are occupied, search farther along the cover edge instead of leaving
+    // the actor embedded in the obstacle.
+    let safeX = candidates.find(candidate => {
+      const actorBox = { x: candidate, y: floorY - (Number(actor.h) || 70), w: width, h: Number(actor.h) || 70 };
+      if (isPositionOccupied(actorBox, actor)) return false;
+      return !covers.some(other => {
+        if (!other || other === cover || other.blocksActors === false) return false;
+        const otherBounds = getCoverBounds(other, groundY);
+        return otherBounds && actorBox.x < otherBounds.right && actorBox.x + width > otherBounds.x;
+      });
+    });
+    if (!Number.isFinite(safeX)) {
+      for (let distance = 18; distance <= 480 && !Number.isFinite(safeX); distance += 18) {
+        for (const direction of [preferred, -preferred]) {
+          const candidate = direction < 0 ? bounds.x - width - padding - distance : bounds.right + padding + distance;
+          const actorBox = { x: candidate, y: floorY - (Number(actor.h) || 70), w: width, h: Number(actor.h) || 70 };
+          if (isPositionOccupied(actorBox, actor)) continue;
+          if (covers.some(other => { if (!other || other === cover || other.blocksActors === false) return false; const b=getCoverBounds(other,groundY); return b && actorBox.x < b.right && actorBox.x+width > b.x; })) continue;
+          safeX = candidate; break;
+        }
+      }
     }
-    actor.x = side < 0 ? bounds.x - width - padding : bounds.right + padding;
-    collided = true;
+    if (Number.isFinite(safeX)) { actor.x = safeX; collided = true; }
   }
   return collided;
+}
+
+
+/**
+ * Resolve a ground-level enemy/player overlap without constraining player input.
+ * Returns true when contact occurred (so the caller can still apply contact damage),
+ * while moving the enemy to the nearest free side whenever a legal position exists.
+ */
+export function resolveEnemyPlayerContact(enemy, playerBox, {
+  covers = [], enemies = [], groundY = 590, padding = 8, maxSearch = 480
+} = {}) {
+  if (!enemy || enemy.dead || !playerBox || ![enemy.x, enemy.w, enemy.h, playerBox.x,
+    playerBox.y, playerBox.w, playerBox.h].every(Number.isFinite)) return false;
+  const floorY = Number(enemy.floorY ?? enemy.y ?? groundY);
+  if (!Number.isFinite(floorY) || Math.abs(floorY - groundY) > 58) return false;
+  const height = Math.max(1, Number(enemy.h) || 1);
+  const width = Math.max(1, Number(enemy.w) || 1);
+  const current = { x: enemy.x, y: floorY - height, w: width, h: height };
+  const overlaps = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x
+    && a.y < b.y + b.h && a.y + a.h > b.y;
+  if (!overlaps(current, playerBox)) return false;
+
+  const playerCenter = playerBox.x + playerBox.w * .5;
+  const enemyCenter = enemy.x + width * .5;
+  const preferred = enemyCenter <= playerCenter ? -1 : 1;
+  const isFree = x => {
+    const box = { ...current, x };
+    if (overlaps(box, playerBox)) return false;
+    if ((Array.isArray(enemies) ? enemies : []).some(other => other && other !== enemy && !other.dead
+      && Math.abs(Number(other.floorY ?? other.y ?? groundY) - floorY) < 44
+      && overlaps(box, { x: other.x, y: (Number(other.floorY ?? other.y ?? groundY) - (Number(other.h) || 1)),
+        w: Number(other.w) || 1, h: Number(other.h) || 1 }))) return false;
+    if ((Array.isArray(covers) ? covers : []).some(cover => cover?.blocksActors !== false
+      && overlaps(box, getCoverBounds(cover, groundY) || { x: Infinity, y: Infinity, w: 0, h: 0 }))) return false;
+    return true;
+  };
+
+  const candidates = [
+    playerBox.x - width - padding,
+    playerBox.x + playerBox.w + padding
+  ].sort((a, b) => Math.abs(a - enemy.x) - Math.abs(b - enemy.x));
+  let safeX = candidates.find(isFree);
+  for (let distance = 16; !Number.isFinite(safeX) && distance <= maxSearch; distance += 16) {
+    for (const direction of [preferred, -preferred]) {
+      const candidate = direction < 0
+        ? playerBox.x - width - padding - distance
+        : playerBox.x + playerBox.w + padding + distance;
+      if (isFree(candidate)) { safeX = candidate; break; }
+    }
+  }
+  if (Number.isFinite(safeX)) {
+    enemy.x = safeX;
+    enemy.contactSeparationCooldown = .12;
+  } else if (enemy.flankPlan?.active) {
+    // Do not keep retrying a route through an occupied lane indefinitely.
+    enemy.flankPlan.active = false;
+    enemy.flankPlan.phase = 'recover';
+    enemy.flankPlan.passThroughCover = null;
+    enemy.flankPlan.recoverTimer = .35;
+  }
+  return true;
 }
 
 export function getPlayerCombatBox(player, peekState = { active: false, offsetX: 0 }) {

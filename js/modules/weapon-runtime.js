@@ -11,7 +11,8 @@ export function createWeaponRuntime(definition, overrides = {}) {
   return {
     ...definition,
     ammo: overrides.ammo ?? definition.ammo ?? definition.mag ?? 0,
-    reloads: overrides.reloads ?? definition.reloads ?? 0
+    reloads: overrides.reloads ?? definition.reloads ?? 0,
+    suppressed: Boolean(overrides.suppressed ?? false)
   };
 }
 
@@ -23,5 +24,6 @@ export function resetWeaponRuntime(runtime, definition, overrides = {}) {
 
   runtime.ammo = overrides.ammo ?? definition.mag ?? 0;
   runtime.reloads = overrides.reloads ?? definition.reloads ?? 0;
+  runtime.suppressed = Boolean(overrides.suppressed ?? false);
   return runtime;
 }

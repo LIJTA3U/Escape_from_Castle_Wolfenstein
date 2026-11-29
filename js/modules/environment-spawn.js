@@ -1,4 +1,8 @@
 import { isPickupPlacementClear } from './pickup-placement.js';
+import { ensureCoverDurability } from './cover-destruction.js';
+
+/** Minimum clear road distance between independent cover placements (pixels). */
+export const MIN_COVER_GAP = 240;
 
 /** Runtime population for road-side cover, hazards, set pieces and pickups. */
 export function createEnvironmentSpawnSystem({
@@ -13,6 +17,7 @@ export function createEnvironmentSpawnSystem({
 
   function spawnAreaClear(x, w, gap = 0) {
     const overlaps = object => x - gap < object.x + object.w && x + w + gap > object.x;
+    if ((game.buildings || []).some(overlaps)) return false;
     if (game.obstacles.some(o => o.type === 'bypass_route' && overlaps(o))) return false;
     if (game.obstacles.some(o => o.type !== 'bypass_route' && overlaps(o))) return false;
     if (game.covers.some(overlaps)) return false;
@@ -27,18 +32,33 @@ export function createEnvironmentSpawnSystem({
     return true;
   }
 
-  function spawnCover(offset = rand(20, 130)) {
-    const roll = random(), bunker = roll < 0.14, bush = !bunker && roll < 0.48;
-    const armouredEmplacement = !bunker && !bush && roll >= 0.78 && roll < 0.92;
-    const armouredWreck = roll >= 0.92;
-    const high = !bunker && !bush && !armouredEmplacement && !armouredWreck && random() < 0.38;
-    const w = armouredWreck ? 164 : armouredEmplacement ? 126 : bunker ? 136 : bush ? 92 : high ? 82 : 70;
+  function spawnCover(offset = rand(20, 130), forcedKind = null) {
+    const aliases = {
+      emplacement: 'armoured_emplacement', armoured_emplacement: 'armoured_emplacement',
+      armored_emplacement: 'armoured_emplacement', field_emplacement: 'armoured_emplacement',
+      bunker: 'bunker', field_niche: 'bunker', bush: 'bush', wreck: 'wreck',
+      armoured_wreck: 'wreck', armored_wreck: 'wreck', concrete: 'high', high: 'high',
+      crate: 'low', low: 'low'
+    };
+    const requested = forcedKind == null ? null : aliases[String(forcedKind).toLowerCase().replace(/[ -]/g, '_')];
+    if (forcedKind != null && !requested) throw new Error('Unknown cover type: ' + forcedKind);
+    const roll = requested ? (requested === 'bunker' ? .05 : requested === 'bush' ? .3 :
+      requested === 'armoured_emplacement' ? .85 : requested === 'wreck' ? .96 : .6) : random();
+    const bunker = requested ? requested === 'bunker' : roll < 0.14;
+    const bush = requested ? requested === 'bush' : (!bunker && roll < 0.48);
+    const armouredEmplacement = requested ? requested === 'armoured_emplacement' : (!bunker && !bush && roll >= 0.78 && roll < 0.92);
+    const armouredWreck = requested ? requested === 'wreck' : roll >= 0.92;
+    const high = requested ? requested === 'high' : (!bunker && !bush && !armouredEmplacement && !armouredWreck && random() < 0.38);
+    const w = armouredWreck ? 164 : armouredEmplacement ? 142 : bunker ? 136 : bush ? 92 : high ? 82 : 70;
     const x = width + offset;
-    if (game.buildings.some(b => x < b.x + b.w && x + w > b.x) || !spawnAreaClear(x, w, 8)) return false;
-    game.covers.push({ x, y: ground, w, h: armouredWreck ? 86 : armouredEmplacement ? 84 : bunker ? 68 : bush ? 68 : high ? 118 : 48,
+    const coverGapClear = game.covers.every(existing =>
+      x + w + MIN_COVER_GAP <= existing.x || x >= existing.x + existing.w + MIN_COVER_GAP);
+    if (!coverGapClear || game.buildings.some(b => x < b.x + b.w && x + w > b.x) || !spawnAreaClear(x, w, 8)) return false;
+    const cover = ensureCoverDurability({ x, y: ground, w, h: armouredWreck ? 86 : armouredEmplacement ? 96 : bunker ? 68 : bush ? 68 : high ? 118 : 48,
       high: high || bunker || armouredEmplacement || armouredWreck, blocksActors: true, blocksProjectiles: true, blocksSight: true,
       kind: armouredWreck ? 'перевёрнутый бронетранспортёр' : armouredEmplacement ? 'бронированная огневая позиция' : bunker ? 'полевая огневая ниша' : bush ? 'кусты' : high ? 'бетонный блок' : 'низкий ящик', bunker, bush, armouredWreck, armouredEmplacement,
       type: armouredEmplacement ? 'field_emplacement' : undefined });
+    game.covers.push(cover);
     return true;
   }
 
@@ -104,7 +124,7 @@ export function createEnvironmentSpawnSystem({
       : type === 'gothic_step' ? ground - 154
       : isLift ? platformBaseY - (0.5 + 0.5 * Math.sin(phase)) * platformTravel : null;
     const verticalCover = createVerticalCover(type, spawnAt, [w, h], phase);
-    if (verticalCover) { game.covers.push(verticalCover); return true; }
+    if (verticalCover) { game.covers.push(ensureCoverDurability(verticalCover)); return true; }
     const isElevatedPlatform = ['bonus_platform', 'gothic_step', 'vertical_platform', 'fortress_lift', 'clockwork_lift'].includes(type);
     const placedObstacle = { id: isElevatedPlatform ? `platform-${Math.floor(d)}-${game.obstacles.length}` : undefined,
       x: spawnAt, y: ground, w, h, type, platformY,
@@ -156,7 +176,7 @@ export function createEnvironmentSpawnSystem({
     // actor/set-piece anchor within its safe lane so openings do not repeat at
     // identical coordinates even when the same encounter family is selected.
     let placed = false;
-    const mark = result => { if (result !== false) placed = true; };
+    const mark = result => { if (result != null && result !== false) placed = true; };
     if (pattern === 0) { mark(spawnEnemy(rand(48, 122))); if (random() < 0.45 + difficulty * 0.15) mark(spawnObstacle(rand(260, 370))); }
     else if (pattern === 1) { const type = chooseEnemyType(); mark(spawnEnemy(rand(48, 112), type)); mark(spawnEnemy(rand(270, 392), random() < 0.22 ? 7 : chooseEnemyType())); }
     else if (pattern === 2) { mark(spawnObstacle(rand(35, 82))); mark(spawnObstacle(rand(205, 270), random() < 0.5 ? 'barbed' : 'debris')); if (random() < 0.35) mark(spawnEnemy(rand(390, 475))); }
@@ -184,7 +204,7 @@ export function createEnvironmentSpawnSystem({
     const x = width + 80;
     if (game.pickups.some(p => Math.abs((p.x + p.w * 0.5) - (x + 15)) < 105)) return false;
     if (kind !== 'weapon') {
-      const item = { x, y: ground - rand(48, 112), w: 30, h: 30, kind,
+      const item = { x, y: ground - 34, w: 30, h: 30, kind,
         value: kind === 'secret_documents' ? 6000 : undefined, bob: rand(0, 6) };
       return addPickupSafely(item);
     }
@@ -205,7 +225,7 @@ export function createEnvironmentSpawnSystem({
       ticket -= entry.weight;
       if (ticket < 0) { weapon = entry.index; break; }
     }
-    return addPickupSafely({ x, y: ground - rand(48, 112), w: 30, h: 30,
+    return addPickupSafely({ x, y: ground - 34, w: 30, h: 30,
       kind: 'weapon', weapon, bob: rand(0, 6), unique: weapon === 6 });
   }
 

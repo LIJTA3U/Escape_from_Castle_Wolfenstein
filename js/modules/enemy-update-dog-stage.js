@@ -1,0 +1,104 @@
+import { DOG_AI_CONFIG } from './dog-ai.js';
+
+/** Dedicated dog perception/decision/attack stage. Smell and hearing remain independent of sight. */
+export function createEnemyDogUpdateStage({
+  game, ground = 590, aiSystem, dogAISystem, dogPerceptionSystem, attack,
+  clampToBuilding = () => {}, resolveActorCoverCollision = () => {}, isWorldBlocked = () => false,
+  sfxDogBark = () => {}, sfxDogGrowl = () => {}, sfxDogBite = () => {}
+} = {}) {
+  if (!aiSystem || typeof aiSystem.update !== 'function' || !dogAISystem || typeof dogAISystem.update !== 'function') {
+    throw new TypeError('Dog update stage requires generic and canine AI systems');
+  }
+
+  function update(enemy, context = {}) {
+    const { dt = 0, scroll = 0, enemyWorldScroll = scroll, player = game.player,
+      buildings = game.buildings, covers = game.covers, pb, hiddenByEnemy = () => false,
+      dogRoles = new Map(), damageCooldown = game.damageCooldown, state = { notice: game.notice } } = context;
+    if (!enemy || enemy.type !== 7 || enemy.flankPlan?.active || enemy.worldOccludedByBuildingId) return null;
+
+    enemy.dogSfxCooldown = Math.max(0, (enemy.dogSfxCooldown || 0) - dt);
+    clampToBuilding(enemy, buildings, ground);
+    resolveActorCoverCollision(enemy, covers, {
+      groundY: ground, playerCenterX: pb.x + pb.w * .5, floorTolerance: 58, padding: 3
+    });
+    const dogMovementStartX = enemy.x;
+    const dogMovementFloor = enemy.floorY ?? ground;
+    const ai = aiSystem.update(enemy, { dt, player, playerBox: pb, buildings,
+      hidden: hiddenByEnemy(enemy), sightRangeScale: context.sightRangeScale ?? 1 });
+    const visibleToDog = ai.sameLevel && !ai.hidden && Math.abs(ai.dx) < DOG_AI_CONFIG.sightRange;
+    // Patrol bounds stay anchored to the scrolling world even while the dog is stunned.
+    const scrollDelta = enemy.buildingId ? scroll : enemyWorldScroll;
+    const dogRoom = enemy.buildingId ? buildings.find(building => building.id === enemy.buildingId) : null;
+    const patrolBounds = dogRoom ? {
+      minX: dogRoom.x + 34,
+      maxX: dogRoom.x + dogRoom.w - enemy.w - 34
+    } : null;
+    const senses = dogPerceptionSystem?.sense(enemy, { isWorldBlocked }) || { heard: null, scent: null };
+    const packRole = dogRoles.get(enemy) || { role: 'solo', targetX: null, canAttack: true };
+    const dogStateBeforeDecision = enemy.dogState;
+    const dogDecision = dogAISystem.update(enemy, {
+      dt, player, visible: visibleToDog, sameLevel: ai.sameLevel,
+      scrollDelta, patrolBounds, heard: senses.heard, scent: senses.scent,
+      packRole: packRole.role, packTargetX: packRole.targetX, packCanAttack: packRole.canAttack
+    });
+    if (enemy.dogSfxCooldown <= 0 && enemy.dogState !== dogStateBeforeDecision &&
+        ['investigate', 'tracking', 'approach'].includes(enemy.dogState)) {
+      sfxDogBark();
+      enemy.dogSfxCooldown = 1.05;
+    }
+    const blockedPortal = enemy.buildingNavBlockedDoor;
+    const targetAcrossBlockedPortal = blockedPortal && !blockedPortal.open &&
+      blockedPortal.floor === (enemy.floorIndex || 0) &&
+      (dogDecision.targetX - ((dogRoom?.x ?? 0) + blockedPortal.x)) *
+        (enemy.buildingNavBlockedDirection || 1) > 0;
+    const doorWait = (enemy.dogBlockedDoorCooldown || 0) > 0 || targetAcrossBlockedPortal;
+    enemy.dogBlockedDoorCooldown = Math.max(0, (enemy.dogBlockedDoorCooldown || 0) - dt);
+    const dogStateBeforeAttack = enemy.dogState;
+    attack(enemy, {
+      dt, player, hidden: !dogDecision.canAttack || doorWait, visible: dogDecision.visible && !doorWait,
+      canAttack: dogDecision.canAttack && !doorWait,
+      targetX: doorWait ? dogMovementStartX + enemy.w * .5 : dogDecision.targetX,
+      sameLevel: ai.sameLevel, damageCooldown, state
+    });
+    if (enemy.dogSfxCooldown <= 0 && enemy.dogState !== dogStateBeforeAttack) {
+      if (enemy.dogState === 'windup') { sfxDogGrowl(); enemy.dogSfxCooldown = .72; }
+      else if (enemy.dogState === 'latched') { sfxDogBite(); enemy.dogSfxCooldown = .72; }
+    }
+    const dogStartCenter = dogMovementStartX + enemy.w * .5;
+    const dogEndCenter = enemy.x + enemy.w * .5;
+    const dogEndCenterY = enemy.y - enemy.h * .48;
+    const dogStartCenterY = dogMovementFloor - enemy.h * .48;
+    const dogMoved = Math.abs(dogEndCenter - dogStartCenter) > .01 ||
+      Math.abs(dogEndCenterY - dogStartCenterY) > .01;
+    if (dogMoved && isWorldBlocked(dogStartCenter, dogStartCenterY,
+        dogEndCenter, dogEndCenterY, dogMovementFloor, null, null,
+        Math.max(8, enemy.w * .32), Math.max(9, enemy.h * .38))) {
+      // Stop at the last known safe position. Do not clear the alert or restart
+      // the whole state machine every frame; that old reset caused visible
+      // twitching at a wall and repeated leap attempts through the same blocker.
+      enemy.x = dogMovementStartX;
+      enemy.y = dogMovementFloor;
+      enemy.dogBlockedDoorCooldown = Math.max(enemy.dogBlockedDoorCooldown || 0, .9);
+      enemy.dogWorldBlocked = true;
+      if (['leap', 'latched'].includes(enemy.dogState)) {
+        enemy.dogState = 'recover';
+        enemy.dogRecover = Math.max(enemy.dogRecover || 0, .62);
+        enemy.dogWindup = 0;
+        enemy.dogLeap = 0;
+        enemy.dogLeapTargetX = null;
+        enemy.dogLatch = 0;
+      } else if (!enemy.dogAlerted) {
+        enemy.dogState = 'patrol';
+        enemy.dogPatrolDirection = -(enemy.dogPatrolDirection || enemy.facing || -1);
+        enemy.dogBlockedWait = Math.max(enemy.dogBlockedWait || 0, .72);
+      } else {
+        enemy.dogState = 'search';
+        enemy.dogSearchTimer = Math.max(enemy.dogSearchTimer || 0, .8);
+      }
+      enemy.aim = 0;
+    }
+    return { ai, handled: true };
+  }
+
+  return Object.freeze({ update });
+}

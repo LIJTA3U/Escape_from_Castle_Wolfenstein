@@ -57,15 +57,15 @@ test('player cannot take contact or projectile damage while a stair traversal ow
   }
 });
 
-test('player movement lock covers the flank phases but not the enemy approach', () => {
+test('enemy flank planning never locks player movement; physical collision remains separate', () => {
   const cover = { x: 200, w: 120, h: 56 };
   const player = { x: 232, y: 590, w: 42, h: 86, crouch: true };
   const enemy = { w: 62, flankPlan: { active: true, cover, sourceCenter: 370, targetCenter: 150, phase: 'approach' } };
   assert.equal(isCoverFlankLocked(player, [enemy], [cover]), false);
   enemy.flankPlan.phase = 'sidestep-out';
-  assert.equal(isCoverFlankLocked(player, [enemy], [cover]), true);
+  assert.equal(isCoverFlankLocked(player, [enemy], [cover]), false);
   enemy.flankPlan.phase = 'cross';
-  assert.equal(isCoverFlankLocked(player, [enemy], [cover]), true);
+  assert.equal(isCoverFlankLocked(player, [enemy], [cover]), false);
 });
 
 test('building roofs use matching fill and stroke contours without a second offset gable', async () => {

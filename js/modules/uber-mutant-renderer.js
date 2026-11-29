@@ -2,6 +2,7 @@ export function drawUberMutantSprite(ctx,e,gameClock){
  // Spear of Destiny (MS-DOS) Ubermutant-inspired silhouette: hulking brown mutant, pale square face,
  // four cleaver arms and a six-port chest chaingun. Animation cycles between stance and gait.
  const x=e.x,y=e.y,p=e.runPhase||0,step=Math.sin(p*3.1)*5,arm=e.uberRage?Math.sin(gameClock*17)*8:Math.sin(p*2)*3;
+ const upperAttackActive=(e.uberOverheadTimer||0)>0||(e.uberMeleeTimer||0)>0;
  ctx.save();ctx.imageSmoothingEnabled=false;
  // Boots and bulky brown trousers.
  ctx.fillStyle='#171a1a';ctx.fillRect(x+10,y-17,37,15);ctx.fillRect(x+68,y-17,36,15);
@@ -24,46 +25,43 @@ ctx.lineCap='round';
 
 ctx.beginPath();
 
-// Верхние руки опущены до уровня плеч
-ctx.moveTo(x+20,y-119);
-ctx.lineTo(x+5,y-111+arm*.25);
-ctx.lineTo(x+1,y-91+arm*.25);
-
-ctx.moveTo(x+91,y-119);
-ctx.lineTo(x+106,y-111-arm*.25);
-ctx.lineTo(x+110,y-91-arm*.25);
-
-// Нижние руки
+// Upper arms are drawn in their resting pose only when no overhead/melee
+// animation owns them. The attack pose below replaces these same two limbs;
+// it must never be rendered as an extra third pair.
+if(!upperAttackActive){
+ ctx.moveTo(x+20,y-119);
+ ctx.lineTo(x+5,y-111+arm*.25);
+ ctx.lineTo(x+1,y-91+arm*.25);
+ ctx.moveTo(x+91,y-119);
+ ctx.lineTo(x+106,y-111-arm*.25);
+ ctx.lineTo(x+110,y-91-arm*.25);
+}
+// Lower pair remains independently articulated at the waist.
 ctx.moveTo(x+22,y-91);
 ctx.lineTo(x-2,y-75+step);
 ctx.lineTo(x+3,y-57+step);
-
 ctx.moveTo(x+89,y-91);
 ctx.lineTo(x+113,y-75-step);
 ctx.lineTo(x+109,y-57-step);
-
 ctx.stroke();
 
-// Кисти
+// Hands: the raised pair belongs to the active attack pose; lower hands stay visible.
 ctx.fillStyle='#bd9870';
-
-for(const [hx,hy] of [
- [1,-91+arm*.25],
- [110,-91-arm*.25],
- [3,-57+step],
- [109,-57-step]
-]){
- ctx.beginPath();
- ctx.arc(x+hx,y+hy,8,0,Math.PI*2);
- ctx.fill();
+if(!upperAttackActive){
+ for(const [hx,hy] of [[1,-91+arm*.25],[110,-91-arm*.25]]){
+  ctx.beginPath();ctx.arc(x+hx,y+hy,8,0,Math.PI*2);ctx.fill();
+ }
+}
+for(const [hx,hy] of [[3,-57+step],[109,-57-step]]){
+ ctx.beginPath();ctx.arc(x+hx,y+hy,8,0,Math.PI*2);ctx.fill();
 }
 
 // Upper-arm knives disappear from the palm after their projectile is released.
-if(!e.uberKnifeLeftThrown){
+if(!upperAttackActive&&!e.uberKnifeLeftThrown){
  ctx.fillStyle='#282d2d';ctx.fillRect(x-4,y-91+arm*.25,8,17);
  ctx.fillStyle='#c9cec7';ctx.beginPath();ctx.moveTo(x-10,y-78+arm*.25);ctx.lineTo(x-23,y-63+arm*.25);ctx.lineTo(x-2,y-70+arm*.25);ctx.closePath();ctx.fill();
 }
-if(!e.uberKnifeRightThrown){
+if(!upperAttackActive&&!e.uberKnifeRightThrown){
  ctx.fillStyle='#282d2d';ctx.fillRect(x+107,y-91-arm*.25,8,17);
  ctx.fillStyle='#c9cec7';ctx.beginPath();ctx.moveTo(x+113,y-78-arm*.25);ctx.lineTo(x+126,y-63-arm*.25);ctx.lineTo(x+105,y-70-arm*.25);ctx.closePath();ctx.fill();
 }

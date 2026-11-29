@@ -30,7 +30,7 @@ export function createEnemyCombatController({
     );
     const direction = attack.dir;
     enemy.lookDir = direction;
-    game.enemyBullets.push(...attack.projectiles);
+    game.enemyBullets.push(...attack.projectiles.map(projectile => ({ ...projectile, ownerType: enemy.type, ownerId: enemy.id ?? null })));
 
     if (enemy.type === 12) {
       const mx = direction < 0 ? enemy.x - 12 : enemy.x + enemy.w + 12;

@@ -241,7 +241,7 @@ function drawCastle(x,baseY,scale=1){
 function drawBackgroundStatic(){
  const sky=ctx.createLinearGradient(0,0,0,GROUND);sky.addColorStop(0,'#101b2b');sky.addColorStop(.52,'#455562');sky.addColorStop(1,'#879096');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
  const moon=ctx.createRadialGradient(1030,108,8,1030,108,150);moon.addColorStop(0,'#f0e8d4aa');moon.addColorStop(1,'#e2e6ed00');ctx.fillStyle=moon;ctx.fillRect(860,-40,340,300);ctx.fillStyle='#d7d7c5';ctx.globalAlpha=.35;ctx.beginPath();ctx.arc(1030,108,31,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;
- // Distant alpine silhouettes and fortress towers are drawn in the dynamic parallax pass.
+ // Distant alpine silhouettes and the receding castle landmark are drawn in the parallax pass.
  for(let i=-1;i<6;i++){let x=i*360;ctx.fillStyle='#29343c';ctx.fillRect(x,385,260,GROUND-385);ctx.fillStyle='#66747a';ctx.fillRect(x+16,385,210,8);ctx.fillStyle='#3b484e';ctx.fillRect(x+35,397,5,GROUND-397);ctx.fillRect(x+228,397,5,GROUND-397);}
  // Broken stone causeway: irregular flagstones, chipped edges, rubble and dark joints.
  ctx.fillStyle='#55564e';ctx.fillRect(0,GROUND-8,W,18);
@@ -282,9 +282,11 @@ function drawBackground(){
  drawMountain([[0,414],[54,342],[111,375],[176,256],[232,347],[294,211],[352,328],[390,414]],'#778791',.045);
  drawMountain([[0,400],[95,240],[170,348],[275,190],[370,400]],'#61727f',.085);
  drawMountain([[0,420],[120,280],[210,360],[340,220],[390,420]],'#3a4b59',.14);
- // The castle foundation shares the playable ground baseline instead of
- // stopping on the distant mountain ridge (which made the keep appear to float).
- ctx.save();ctx.translate(-worldOffset*.022,0);for(let i=-1;i<4;i++)drawCastle(i*1320+160,GROUND,1.08);ctx.restore();
+ // Restore the original fortress landmark anchor, ground baseline and scale.
+ // The original layout repeats at 1320 world pixels and uses the full 1.08 scale.
+ ctx.save();ctx.translate(-worldOffset*.022,0);
+ for(let i=-1;i<4;i++)drawCastle(i*1320+160,GROUND,1.08);
+ ctx.restore();
  drawCloudsAndFoliage();for(const e of enemies){if(e.aim>0&&e.x>-30&&e.x<W+30){const hidden=isHidden();ctx.save();ctx.globalAlpha=hidden?.035:.075;ctx.fillStyle='#f0ca73';ctx.beginPath();ctx.moveTo(e.x,e.y-e.h*.62);ctx.lineTo(PLAYER_X-20,player.y-130);ctx.lineTo(PLAYER_X-20,player.y+20);ctx.closePath();ctx.fill();ctx.restore();}}
 }
 
@@ -304,7 +306,7 @@ function drawCloudsAndFoliage(){
   ctx.fillStyle=i%2?'#344b3b':'#3d513d';ctx.beginPath();ctx.arc(x,crownY,crownR,0,Math.PI*2);ctx.arc(x-18,crownY+15,crownR*.72,0,Math.PI*2);ctx.arc(x+19,crownY+16,crownR*.78,0,Math.PI*2);ctx.arc(x,crownY+20,crownR*.76,0,Math.PI*2);ctx.fill();
   ctx.fillStyle='#526447';ctx.globalAlpha=.48;ctx.beginPath();ctx.arc(x-8,crownY-8,crownR*.48,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;
  }
- for(let i=0;i<42;i++){const x=((i*37-worldOffset*.58)%(W+100)+W+100)%(W+100)-50;const spread=10+(i%4)*3;ctx.fillStyle=i%2?'#46513d':'#596246';ctx.beginPath();ctx.ellipse(x,GROUND-4,spread,6,-.12,0,Math.PI*2);ctx.fill();ctx.strokeStyle=i%2?'#78845a':'#68774d';ctx.lineWidth=2;ctx.beginPath();for(let b=0;b<5;b++){const bx=x-8+b*4,lean=((i+b)%3-1)*4;ctx.moveTo(bx,GROUND-4);ctx.lineTo(bx+lean,GROUND-14-(b%3)*3);}ctx.stroke();}
+ for(let i=0;i<112;i++){const x=((i*17-worldOffset*.58)%(W+100)+W+100)%(W+100)-50;const spread=10+(i%4)*3;ctx.fillStyle=i%2?'#46513d':'#596246';ctx.beginPath();ctx.ellipse(x,GROUND-4,spread,6,-.12,0,Math.PI*2);ctx.fill();ctx.strokeStyle=i%2?'#78845a':'#68774d';ctx.lineWidth=2;ctx.beginPath();for(let b=0;b<7;b++){const bx=x-10+b*3.2,lean=((i+b)%3-1)*4;ctx.moveTo(bx,GROUND-4);ctx.lineTo(bx+lean,GROUND-14-(b%3)*3);}ctx.stroke();}
 }
 
 function drawIronCross(x,y,size=10){

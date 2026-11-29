@@ -1,4 +1,6 @@
 import { createExteriorWindowObjects } from './exterior-window-system.js';
+import { findPickupPlacement } from './pickup-placement.js';
+import { resolveBuildingSpawnX } from './building-placement.js';
 
 /** Building garrison and guaranteed item placement, preserving the v12 tables. */
 export function createBuildingPopulationSystem({
@@ -10,6 +12,12 @@ export function createBuildingPopulationSystem({
     throw new TypeError('building population system requires state, blueprint and enemy-spawn dependencies');
   }
 
+  function pushPickupSafely(pickup, floorY = ground) {
+    const item = { ...pickup, y: Math.min(pickup.y, floorY - pickup.h - 4) };
+    const placed = findPickupPlacement(item, { obstacles: game.obstacles || [], covers: game.covers || [], ground: floorY, searchRadius: 144, searchStep: 12 });
+    if (!placed) return false; game.pickups.push(placed); return true;
+  }
+
   function spawnBuilding(forcedType = null, xOffset = 220) {
     game.obstacles ||= [];
     if (!Number.isFinite(xOffset)) throw new TypeError('building spawn offset must be finite');
@@ -17,11 +25,44 @@ export function createBuildingPopulationSystem({
     if (!Number.isInteger(buildingType) || buildingType < 0 || buildingType > 8) throw new RangeError('unknown building archetype: ' + forcedType);
     const id = game.buildingSerial++;
     const single = buildingType === 2 || buildingType === 5 || buildingType === 7 || buildingType === 8;
-    const x = width + xOffset;
-    const building = createBuildingBlueprint(id, x, buildingType, ground, random);
+    const proposedX = width + xOffset;
+    const building = createBuildingBlueprint(id, proposedX, buildingType, ground, random);
+    const x = resolveBuildingSpawnX(proposedX, building.w, game.buildings || [], 112, game.covers || []);
+    building.x = x;
     const w = building.w;
     const floorYs = building.floorYs;
     game.buildings.push(building);
+    const archiveAlreadySpawned = (game.buildings || []).some(item => item !== building && item.buildingType === 6 && item.secretRoom);
+    if (buildingType === 6 && !archiveAlreadySpawned) {
+      const floorIndex = 2, floorY = floorYs[floorIndex];
+      const portalWidth = 46;
+      const wall = { id: `secret-archive-wall-${id}`, type: 'secret_weak_wall', x: x + 179 - portalWidth * .5,
+        y: floorY - 122, w: portalWidth, h: 122, hp: 9, maxHp: 9, floorY, floorIndex,
+        buildingId: id, dead: false, hitFlash: 0, secretArchive: true, portalWidth };
+      building.secretRoom = { id: `black-sun-archive-${id}`, floor: floorIndex,
+        left: 28, right: 230, wallX: 179, portalWidth, top: floorY - 126, bottom: floorY,
+        wallId: wall.id, wallDestroyed: false, rewardGuaranteed: true };
+      game.obstacles.push(wall);
+      const archiveReward = { x: x + 92, y: floorY - 30, w: 28, h: 26, kind: 'secret_documents',
+        value: 6000, bob: rand(0, 6), buildingId: id, floorIndex,
+        secretArchiveId: building.secretRoom.id, guaranteed: true };
+      // Placement helpers may legitimately reject every candidate in a crowded
+      // room. The archive is a guaranteed objective, so retain a deterministic
+      // fallback on its clear central lectern-side floor rather than omit it.
+      if (!pushPickupSafely(archiveReward, floorY)) {
+        game.pickups.push({ ...archiveReward, x: x + 92, y: floorY - archiveReward.h - 4, forcedArchivePlacement: true });
+      }
+    }
+    // A single Luger suppressor is hidden in the factory or on the upper floor
+    // of the three-storey keep. Once picked up, later eligible buildings won't duplicate it.
+    const suppressorAvailable = game.weapons?.[0]?.suppressed !== true &&
+      !game.pickups.some(item => item.kind === 'luger_suppressor' && !item.gone);
+    if (suppressorAvailable && (buildingType === 1 || buildingType === 6)) {
+      const floorIndex = buildingType === 6 ? 2 : 1;
+      const localX = buildingType === 6 ? 770 : 670;
+      pushPickupSafely({ x: x + localX, y: floorYs[floorIndex] - 42, w: 30, h: 24,
+        kind: 'luger_suppressor', bob: rand(0, 6), buildingId: id }, floorYs[floorIndex]);
+    }
     // Street-facing breakable glass is a world obstacle, independent of the
     // existing decorative windows rendered inside each room.
     game.obstacles.push(...createExteriorWindowObjects(building));
@@ -37,17 +78,15 @@ export function createBuildingPopulationSystem({
       const garrison = [
         { type: 0, dx: 145, floor: 0 }, { type: 1, dx: 900, floor: 0 },
         { type: 5, dx: 165, floor: 1 }, { type: 4, dx: 500, floor: 1 }, { type: 8, dx: 970, floor: 1 },
-        { type: 2, dx: 165, floor: 2 }, { type: 1, dx: 930, floor: 2 }
+        { type: 2, dx: 252, floor: 2 }, { type: 1, dx: 930, floor: 2 }
       ];
       for (const guard of garrison) {
         const enemy = spawnEnemy(0, guard.type, { x: x + guard.dx, floorY: floorYs[guard.floor], floorIndex: guard.floor, buildingId: id, ignoreCap: true });
         if (enemy) { enemy.garrison = true; spawned++; }
       }
-      game.pickups.push(
-        { x: x + 235, y: floorYs[0] - 48, w: 28, h: 28, kind: 'ammo', bob: rand(0, 6), buildingId: id },
-        { x: x + 840, y: floorYs[1] - 48, w: 28, h: 28, kind: 'health', bob: rand(0, 6), buildingId: id },
-        { x: x + 600, y: floorYs[2] - 48, w: 28, h: 28, kind: 'armor', bob: rand(0, 6), buildingId: id }
-      );
+      pushPickupSafely({ x: x + 235, y: floorYs[0] - 30, w: 28, h: 28, kind: 'ammo', bob: rand(0, 6), buildingId: id }, floorYs[0]);
+      pushPickupSafely({ x: x + 840, y: floorYs[1] - 30, w: 28, h: 28, kind: 'health', bob: rand(0, 6), buildingId: id }, floorYs[1]);
+      pushPickupSafely({ x: x + 600, y: floorYs[2] - 30, w: 28, h: 28, kind: 'armor', bob: rand(0, 6), buildingId: id }, floorYs[2]);
       game.notice = 'ЧЁРНАЯ ЦИТАДЕЛЬ · 7 ЗАЩИТНИКОВ · ТУРЕЛЬ И МУТАНТ';
     } else if (single) {
       const mutantTypes = [3, 4];
@@ -69,7 +108,7 @@ export function createBuildingPopulationSystem({
             phase: rand(0, Math.PI * 2), buildingId: id, floorY: ground, dead: false });
         }
       }
-      game.pickups.push({ x: x + 220, y: ground - 45, w: 28, h: 28, kind: 'ammo', bob: rand(0, 6), buildingId: id });
+      pushPickupSafely({ x: x + 220, y: ground - 45, w: 28, h: 28, kind: 'ammo', bob: rand(0, 6), buildingId: id }, ground);
       game.notice = buildingType === 5
         ? 'РАДИОБУНКЕР · ДО 3 ЗАЩИТНИКОВ · МУТАНТЫ ОБНАРУЖЕНЫ'
         : buildingType === 7
@@ -108,10 +147,8 @@ export function createBuildingPopulationSystem({
         });
         if (enemy) { enemy.garrison = true; spawned++; }
       }
-      game.pickups.push(
-        { x: x + 170, y: ground - 48, w: 28, h: 28, kind: 'health', bob: rand(0, 6), buildingId: id },
-        { x: x + 360, y: floorYs[1] - 48, w: 28, h: 28, kind: 'ammo', bob: rand(0, 6), buildingId: id }
-      );
+      pushPickupSafely({ x: x + 170, y: ground - 30, w: 28, h: 28, kind: 'health', bob: rand(0, 6), buildingId: id }, ground);
+      pushPickupSafely({ x: x + 360, y: floorYs[1] - 30, w: 28, h: 28, kind: 'ammo', bob: rand(0, 6), buildingId: id }, floorYs[1]);
       game.notice = (buildingType === 1 ? 'ПРОМЫШЛЕННЫЙ КОРПУС'
         : buildingType === 3 ? 'ГОТИЧЕСКАЯ ЧАСОВНЯ'
           : buildingType === 4 ? 'КОМАНДНЫЙ СКЛЕП' : 'КАЗАРМЫ') + ' · ' + spawned + ' ЗАЩИТНИКОВ';
@@ -124,7 +161,7 @@ export function createBuildingPopulationSystem({
         : roll < 0.52 ? { kind: 'gold_watch', value: 540 }
           : roll < 0.69 ? { kind: 'gold_reliquary', value: 760 }
             : roll < 0.86 ? { kind: 'gold_crown', value: 980 } : { kind: 'gold_black_sun', value: 1320 };
-    game.pickups.push({ x: x + w * 0.58, y: floorYs[0] - 48, w: 30, h: 30,
+    pushPickupSafely({ x: x + w * 0.58, y: floorYs[0] - 30, w: 30, h: 30,
       ...treasure, bob: rand(0, 6), buildingId: id });
     return building;
   }

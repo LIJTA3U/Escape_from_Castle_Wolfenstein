@@ -35,6 +35,7 @@ export function bindKeyboardInput({ commands, getState = () => 'playing', window
       held(code, 'fire'); if (!event.repeat) commands.trigger('fire');
     }
     if (['KeyF', 'KeyV'].includes(code) || ['f', 'v', 'а'].includes(key)) { if (!event.repeat) commands.trigger('melee'); }
+    if (code === 'KeyB' && !event.repeat) commands.trigger('toggleMeleeWeapon');
     if (['KeyX'].includes(code) || ['x', 'ч'].includes(key)) { if (!event.repeat) commands.trigger('throwWeapon'); }
     if (code === 'Escape' && !event.repeat) commands.trigger('pause');
     if (code === 'KeyT' && ['gameover', 'playing'].includes(getState())) commands.trigger('restart');
@@ -42,6 +43,7 @@ export function bindKeyboardInput({ commands, getState = () => 'playing', window
     if (['KeyE'].includes(code) || ['e', 'у'].includes(key)) { if (!event.repeat) commands.trigger('interact'); }
     if (code === 'KeyR' && !event.repeat) commands.trigger('reload');
     if (code === 'KeyG' && !event.repeat) commands.trigger('grenade');
+    if (code === 'KeyH' && !event.repeat) commands.trigger('throwStone');
     if (code === 'KeyZ' && !event.repeat) commands.trigger('descend');
   };
   const onKeyUp = event => release(event.code || (event.key || '').toLowerCase());

@@ -106,6 +106,13 @@ export function createDogAISystem({ random = Math.random, config = DOG_AI_CONFIG
       }
     }
 
+    enemy.dogBlockedWait = Math.max(0, (enemy.dogBlockedWait || 0) - dt);
+    if (enemy.dogBlockedWait > 0 && !enemy.dogAlerted && enemy.dogState === 'patrol') {
+      enemy.y = enemy.floorY ?? 590;
+      return Object.freeze({ alerted: false, visible: false, heard: false, scent: false,
+        targetX: null, canAttack: false, packRole: 'solo', blockedWait: true });
+    }
+
     if (enemy.stun > 0) {
       enemy.dogState = 'stunned';
       enemy.dogWindup = 0;

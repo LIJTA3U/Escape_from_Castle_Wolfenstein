@@ -57,18 +57,23 @@ test('multiple enemies use staggered far-side landing positions around the same 
   assert.ok(Math.abs(first.x - second.x) >= 40, 'the enemies do not stack at one landing waypoint');
 });
 
-test('if the player leaves cover into the flank lane, the enemy yields without overlapping or becoming airborne', () => {
+test('if the player leaves cover into the flank lane, the enemy physically yields without teleporting or becoming airborne', () => {
   const { cover, player, playerBox, enemy, planner } = flankFixture();
   for (let frame = 0; frame < 20; frame += 1) planner.update(enemy, { dt: 1 / 60, player, playerBox, covers: [cover], sameLevel: true });
   player.x = enemy.x + enemy.w * .5 - player.w * .5;
   player.crouch = false;
   const liveBox = { x: player.x, y: player.y - player.h, w: player.w, h: player.h };
-  for (let frame = 0; frame < 4; frame += 1) {
+  let separated = false;
+  let previousX = enemy.x;
+  for (let frame = 0; frame < 120; frame += 1) {
     planner.update(enemy, { dt: 1 / 60, player, playerBox: liveBox, covers: [cover], sameLevel: true });
     assert.equal(enemy.y, GROUND, 'the enemy stays on the floor while yielding');
-    assert.ok(enemy.x + enemy.w <= liveBox.x || enemy.x >= liveBox.x + liveBox.w,
-      'the enemy is separated from the player body');
+    assert.ok(Math.abs(enemy.x - previousX) <= 96 / 60 + .01,
+      'the enemy walks out at normal approach speed instead of snapping beside the player');
+    previousX = enemy.x;
+    if (enemy.x + enemy.w <= liveBox.x || enemy.x >= liveBox.x + liveBox.w) { separated = true; break; }
   }
+  assert.equal(separated, true, 'the enemy eventually clears the player body');
 });
 
 test('an active flank plan bypasses only its selected cover during a grounded foreground crossing', () => {
@@ -142,20 +147,27 @@ test('navigation tolerates a cover hold when its plan is null', () => {
   assert.equal(enemy.walkBlend, 0);
 });
 
-test('dogs, Geist, Ubermutant and SS specialists keep their bespoke movement; ranged mutants can flank', () => {
-  for (const type of [7, 8, 10, 11]) {
-    const enemy = { type, x: 600, y: GROUND, w: 60, h: 90, floorY: GROUND };
-    const { cover, player, playerBox, planner } = flankFixture();
-    assert.equal(planner.update(enemy, { dt: 1 / 60, player, playerBox, covers: [cover], sameLevel: true }), false);
-    assert.equal(enemy.flankPlan, undefined);
-  }
-  for (const type of [9, 13]) {
+test('dogs and mobile infantry can flank cover; only the SS squad-designated flanker joins the shared route', () => {
+  for (const type of [7, 9, 12, 13]) {
     const enemy = { type, x: 600, y: GROUND, w: 60, h: 90, floorY: GROUND };
     const { cover, player, playerBox, planner } = flankFixture();
     assert.equal(planner.update(enemy, { dt: 1 / 60, player, playerBox, covers: [cover], sameLevel: true }), true);
     assert.ok(enemy.flankPlan, `type ${type} receives a safe cover route`);
   }
-  assert.deepEqual(FLANK_ELIGIBLE_TYPES, [0, 1, 2, 3, 4, 9, 12, 13]);
+  const ssCommander = { type: 8, ssRole: 'commander-suppressor', x: 600, y: GROUND, w: 60, h: 90, floorY: GROUND };
+  const ssFlanker = { type: 8, ssRole: 'flanker', x: 600, y: GROUND, w: 60, h: 90, floorY: GROUND };
+  for (const enemy of [ssCommander, { type: 10, x: 600, y: GROUND, w: 60, h: 90, floorY: GROUND },
+    { type: 11, x: 600, y: GROUND, w: 60, h: 90, floorY: GROUND }]) {
+    const { cover, player, playerBox, planner } = flankFixture();
+    assert.equal(planner.update(enemy, { dt: 1 / 60, player, playerBox, covers: [cover], sameLevel: true }), false);
+    assert.equal(enemy.flankPlan, undefined);
+  }
+  {
+    const { cover, player, playerBox, planner } = flankFixture();
+    assert.equal(planner.update(ssFlanker, { dt: 1 / 60, player, playerBox, covers: [cover], sameLevel: true }), true);
+    assert.ok(ssFlanker.flankPlan, 'only the squad-designated flanker gets a shared obstacle route');
+  }
+  assert.deepEqual(FLANK_ELIGIBLE_TYPES, [0, 1, 2, 3, 4, 7, 8, 9, 12, 13]);
 });
 
 test('interior stair treads and architectural objects keep clear of every doorway', () => {
@@ -191,11 +203,15 @@ test('all nine building archetypes create distinct exterior glass-window anchors
     assert.ok(windows.every(item => item.type === 'exterior_window' && item.external));
     assert.ok(windows.every(item => item.w <= 30 && item.h === 92 && item.hp === 2));
     assert.ok(windows.every(item => item.wallSide === 'left' || item.wallSide === 'right'));
-    assert.ok(windows.every(item => item.y === building.floorYs[item.floorIndex] - item.h - 50));
+    assert.ok(windows.every(item => item.y >= (item.floorIndex < building.floorYs.length - 1
+      ? building.floorYs[item.floorIndex + 1] + 21 : (building.top ?? item.floorY - 160) + 24)));
+    assert.ok(windows.every(item => item.y + item.h <= item.floorY - 4));
     assert.ok(windows.some(item => item.x < building.x + 12), 'left window sits on the narrow exterior wall');
     assert.ok(windows.some(item => item.x > building.x + building.w - 42), 'right window sits on the opposite exterior wall');
     assert.ok(windows.every(item => item.floorIndex >= 0 && item.floorIndex < building.floorYs.length));
-    assert.ok(windows.every(item => item.y === building.floorYs[item.floorIndex] - item.h - 50));
+    assert.ok(windows.every(item => item.y >= (item.floorIndex < building.floorYs.length - 1
+      ? building.floorYs[item.floorIndex + 1] + 21 : (building.top ?? item.floorY - 160) + 24)));
+    assert.ok(windows.every(item => item.y + item.h <= item.floorY - 4));
     assert.ok(new Set(windows.map(item => item.id)).size === windows.length);
   }
 });
@@ -241,7 +257,7 @@ test('roadside pickup generation can never create secret documents', () => {
   assert.equal(game.pickups.some(item => item.kind === 'secret_documents'), false);
 });
 
-test('destroying a façade window opens only its wall aperture for world collision', () => {
+test('façade windows are pass-through portals while intact glass remains an optional projectile target', () => {
   const building = createBuildingBlueprint(902, 100, 1, GROUND, () => 0.4);
   const [windowObject] = createExteriorWindowObjects(building);
   const game = { buildings: [building], obstacles: [windowObject], covers: [], visualFx: [], score: 0, notice: '' };
@@ -249,14 +265,24 @@ test('destroying a façade window opens only its wall aperture for world collisi
   const system = createExteriorWindowSystem({ game, addParticles() {}, tone() {} });
   const centerX = windowObject.x + windowObject.w * 0.5;
   const centerY = windowObject.y + windowObject.h * 0.5;
-  assert.equal(collision.pointBlockedByBuildingGeometry(centerX, centerY), true,
-    'intact façade glass is still part of the wall');
-  system.damageExteriorWindow(windowObject, { damage: 1 }, { x: centerX, y: centerY });
-  system.damageExteriorWindow(windowObject, { damage: 1 }, { x: centerX, y: centerY });
+  const openingY = windowObject.y + windowObject.h + 27;
   assert.equal(collision.pointBlockedByBuildingGeometry(centerX, centerY), false,
-    'the wall opening persists after the broken glass obstacle is removed');
+    'characters can pass through an intact window opening');
+  assert.equal(collision.traceWorldImpact(0, centerY, 200, centerY, GROUND)?.object, windowObject,
+    'intact glass remains a damageable projectile target');
+  system.damageExteriorWindow(windowObject, { damage: 1 }, { x: centerX, y: centerY });
+  system.damageExteriorWindow(windowObject, { damage: 1 }, { x: centerX, y: centerY });
+  const opening = building.brokenExteriorWindows[0];
+  assert.equal(opening.localX, windowObject.x - building.x);
+  assert.equal(opening.y, windowObject.y);
+  assert.equal(opening.w, windowObject.w);
+  assert.equal(opening.h, windowObject.h);
+  assert.equal(collision.pointBlockedByBuildingGeometry(centerX, centerY), false,
+    'the broken pane remains the same pass-through portal');
   assert.equal(collision.pointBlockedByBuildingGeometry(centerX, windowObject.y - 6), true,
-    'the wall remains solid immediately above the broken opening');
+    'the wall remains solid immediately above the original pane');
+  assert.equal(collision.pointBlockedByBuildingGeometry(centerX, openingY), true,
+    'the wall below the pane is not accidentally opened');
 });
 
 test('developer console exposes sidewall windows and only permits documents inside top-floor rooms', async () => {

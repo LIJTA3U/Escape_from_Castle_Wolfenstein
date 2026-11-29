@@ -17,6 +17,41 @@ export function getInteriorDecorBounds(building, floor = 0, ground = 590) {
    height: Math.max(1, safeBottom - safeTop), clearance: 24 };
 }
 
+/** Draw the hidden archive's single masonry portal at its actual floor anchor.
+ * Kept separate so the final foreground pass and the room interior share the
+ * exact same world coordinates and cannot drift to the ground floor.
+ */
+export function drawSecretArchivePortal(ctx, building) {
+ const room=building?.secretRoom;if(!ctx||!room||!Number.isFinite(room.top)||!Number.isFinite(room.bottom))return false;
+ const portalX=building.x+(room.wallX??179),half=Math.max(18,Math.min(24,(room.portalWidth??46)*.5));
+ const springY=room.top+43,apexY=room.top+16,bottomY=room.bottom-8;
+ ctx.save();
+ if(room.wallDestroyed){
+  ctx.fillStyle='#07151a';ctx.beginPath();ctx.moveTo(portalX-half,bottomY);ctx.lineTo(portalX-half,springY);
+  ctx.quadraticCurveTo(portalX-half,apexY,portalX,apexY);ctx.quadraticCurveTo(portalX+half,apexY,portalX+half,springY);
+  ctx.lineTo(portalX+half,bottomY);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='#84e8e8';ctx.lineWidth=2.6;ctx.shadowColor='#61dce7';ctx.shadowBlur=13;
+  ctx.beginPath();ctx.moveTo(portalX-half-2,bottomY);ctx.lineTo(portalX-half-2,springY);
+  ctx.quadraticCurveTo(portalX-half-2,apexY-3,portalX,apexY-3);
+  ctx.quadraticCurveTo(portalX+half+2,apexY-3,portalX+half+2,springY);ctx.lineTo(portalX+half+2,bottomY);ctx.stroke();
+  ctx.shadowBlur=0;ctx.fillStyle='rgba(112,229,235,.16)';ctx.fillRect(portalX-half+4,springY,half*2-8,Math.max(0,bottomY-springY));
+  ctx.fillStyle='#b9f4e9';ctx.fillRect(portalX-2,apexY+6,4,3);
+  ctx.fillStyle='#9b8b68';ctx.fillRect(portalX-half-4,bottomY-5,half*2+8,5);
+  ctx.strokeStyle='#d5bd85';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(portalX-half-4,bottomY-5);ctx.lineTo(portalX+half+4,bottomY-5);ctx.stroke();
+ }else{
+  // A sealed stone seam and matching brass pins suggest the secret without
+  // drawing an open doorway before the weak wall has actually collapsed.
+  ctx.strokeStyle='#75664f';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(portalX-half+4,bottomY);ctx.lineTo(portalX-half+4,springY);
+  ctx.quadraticCurveTo(portalX-half+4,apexY+5,portalX,apexY+5);
+  ctx.quadraticCurveTo(portalX+half-4,apexY+5,portalX+half-4,springY);ctx.lineTo(portalX+half-4,bottomY);ctx.stroke();
+  ctx.fillStyle='#9a8358';ctx.fillRect(portalX-2,apexY+13,4,2);
+  ctx.fillStyle='#c2a36a';ctx.beginPath();ctx.arc(portalX-half+4,springY+7,1.5,0,Math.PI*2);ctx.arc(portalX+half-4,springY+7,1.5,0,Math.PI*2);ctx.fill();
+ }
+ ctx.restore();
+ return { x:portalX, top:apexY, bottom:bottomY, width:half*2, open:!!room.wallDestroyed };
+}
+
+
 /** Canvas-only renderer. It reads the live game view and owns no gameplay state. */
 export function createBuildingRenderer({ ctx: canvasContext, game, width = 1280, height = 720, ground = 590, playerX = 210, documentRef = globalThis.document, rand = (a,b)=>a+Math.random()*(b-a), getAimAngle = ()=>0, getSearchlightPose = null, isHidden = ()=>false, drawUberMutantSprite = null }) {
   let ctx = canvasContext;
@@ -235,6 +270,21 @@ function drawBuildingDecor(b){
    ctx.fillStyle='#bca36e';ctx.fillRect(px+33,py+67,12,5);ctx.fillStyle='#dfd2a4';ctx.fillRect(px+36,py+68,5,3);
    ctx.fillStyle='#151d20';ctx.fillRect(px+10,py+85,52,7);ctx.fillStyle='#d4bd88';ctx.font='bold 5px Consolas';ctx.textAlign='center';ctx.fillText('GENERAL W. STRASSE',px+36,py+90);
    ctx.restore();
+  }else if(kind==='black_sun_reliquary'){
+   // A narrow wall reliquary: obsidian plinth, bronze cage and a suspended rune shard.
+   // Its silhouette deliberately fits the 36px interior-layout reservation.
+   const by=fy-78;
+   const glow=ctx.createRadialGradient(cx,by+19,2,cx,by+19,37);
+   glow.addColorStop(0,'rgba(100,220,232,.3)');glow.addColorStop(.55,'rgba(75,115,155,.13)');glow.addColorStop(1,'rgba(0,0,0,0)');
+   ctx.fillStyle=glow;ctx.fillRect(cx-38,by-22,76,108);
+   ctx.fillStyle='#12191e';ctx.beginPath();ctx.moveTo(cx-16,by+74);ctx.lineTo(cx-11,by+49);ctx.lineTo(cx+11,by+49);ctx.lineTo(cx+16,by+74);ctx.closePath();ctx.fill();
+   ctx.fillStyle='#485052';ctx.fillRect(cx-20,by+73,40,6);ctx.fillStyle='#b69a62';ctx.fillRect(cx-15,by+69,30,2);
+   ctx.fillStyle='#26353b';ctx.fillRect(cx-12,by+25,24,22);ctx.strokeStyle='#b89a5c';ctx.lineWidth=1.5;ctx.strokeRect(cx-12,by+25,24,22);
+   ctx.strokeStyle='#967d4d';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(cx-10,by+26);ctx.lineTo(cx-8,by-12);ctx.lineTo(cx,by-23);ctx.lineTo(cx+8,by-12);ctx.lineTo(cx+10,by+26);ctx.stroke();
+   ctx.fillStyle='#15252d';ctx.beginPath();ctx.moveTo(cx,by-25);ctx.lineTo(cx+8,by-6);ctx.lineTo(cx+4,by+17);ctx.lineTo(cx,by+21);ctx.lineTo(cx-4,by+17);ctx.lineTo(cx-8,by-6);ctx.closePath();ctx.fill();
+   ctx.fillStyle='#7fe3e6';ctx.shadowColor='#69d9e8';ctx.shadowBlur=10;ctx.beginPath();ctx.moveTo(cx,by-20);ctx.lineTo(cx+4,by-5);ctx.lineTo(cx,by+12);ctx.lineTo(cx-4,by-5);ctx.closePath();ctx.fill();ctx.shadowBlur=0;
+   ctx.strokeStyle='#d3b66f';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(cx-17,by+39);ctx.lineTo(cx+17,by+39);ctx.moveTo(cx-13,by+51);ctx.lineTo(cx+13,by+51);ctx.stroke();
+   ctx.fillStyle='#d5bc78';for(const dx of [-16,16]){ctx.beginPath();ctx.arc(cx+dx,by+72,1.8,0,Math.PI*2);ctx.fill();}
   }else if(kind==='ornate_mirror'){
    const mx=cx-24,my=wallY-79;ctx.fillStyle='#33252b';ctx.beginPath();ctx.moveTo(mx,my+76);ctx.lineTo(mx,my+21);ctx.quadraticCurveTo(mx+24,my-15,mx+48,my+21);ctx.lineTo(mx+48,my+76);ctx.closePath();ctx.fill();ctx.strokeStyle='#c0a36a';ctx.lineWidth=5;ctx.stroke();ctx.strokeStyle='#e1ca8f';ctx.lineWidth=1.5;ctx.strokeRect(mx+7,my+25,34,45);ctx.fillStyle='rgba(143,190,194,.34)';ctx.fillRect(mx+9,my+27,30,40);ctx.strokeStyle='#b9a16d';ctx.lineWidth=2;for(const yy of [my+8,my+77]){ctx.beginPath();ctx.arc(mx+24,yy,9,0,Math.PI*2);ctx.stroke();}ctx.fillStyle='#e0c38a';ctx.beginPath();ctx.arc(mx+24,my+3,4,0,Math.PI*2);ctx.fill();
   }else if(kind==='cable_tray'){
@@ -245,6 +295,44 @@ function drawBuildingDecor(b){
 }
 
 
+
+
+function drawSecretArchiveRoom(building){
+ const room=building?.secretRoom;if(!room)return;
+ const x=building.x+(room.left??28),right=building.x+(room.right??174),top=room.top,bottom=room.bottom;
+ const w=right-x,h=bottom-top;if(!(w>0&&h>0))return;
+ ctx.save();
+ // A sealed basalt reliquary, visually unlike the ordinary barracks floors.
+ ctx.fillStyle='#0a1118';ctx.fillRect(x,top,w,h);
+ ctx.fillStyle='#17252b';ctx.fillRect(x+3,top+3,w-6,h-6);
+ ctx.fillStyle='#283c40';ctx.fillRect(x+5,top+7,w-10,4);ctx.fillRect(x+5,bottom-12,w-10,5);
+ ctx.strokeStyle='#a9824c';ctx.lineWidth=1.5;ctx.strokeRect(x+7,top+10,w-14,h-22);
+ // Recessed shelves with sealed canisters and copper filing tubes.
+ for(const sx of [x+13,x+w-24]){
+  ctx.fillStyle='#10191d';ctx.fillRect(sx,top+24,12,65);
+  ctx.fillStyle='#6b604b';ctx.fillRect(sx-2,top+25,16,3);ctx.fillRect(sx-2,top+53,16,3);ctx.fillRect(sx-2,top+84,16,3);
+  for(let n=0;n<3;n++){
+   const sy=top+31+n*18;ctx.fillStyle=n%2?'#8a7049':'#526a68';ctx.fillRect(sx+2,sy,8,14);
+   ctx.fillStyle='#c2a36a';ctx.fillRect(sx+3,sy+2,6,2);ctx.fillStyle='#172226';ctx.fillRect(sx+4,sy+6,4,5);
+  }
+ }
+ // Central sealed-document lectern and pale cyan illumination.
+ const cx=x+w*.5,cy=bottom-36;
+ ctx.fillStyle='rgba(68,204,217,.16)';ctx.beginPath();ctx.ellipse(cx,cy-2,31,16,0,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#11191d';ctx.fillRect(cx-20,cy-17,40,17);
+ ctx.fillStyle='#38494b';ctx.fillRect(cx-24,cy-21,48,5);ctx.fillStyle='#9a8358';ctx.fillRect(cx-17,cy-25,34,4);
+ ctx.fillStyle='#d5d9c7';ctx.fillRect(cx-8,cy-33,16,10);ctx.fillStyle='#8c3834';ctx.fillRect(cx-7,cy-30,14,3);
+ ctx.fillStyle='#89eaf0';ctx.shadowColor='#69dfea';ctx.shadowBlur=10;ctx.fillRect(cx-2,cy-38,4,5);ctx.shadowBlur=0;
+ // Abstract eight-ray celestial compass: no political or historical insignia.
+ ctx.save();ctx.translate(cx,top+47);ctx.strokeStyle='#c79d58';ctx.lineWidth=1.7;ctx.beginPath();ctx.arc(0,0,19,0,Math.PI*2);ctx.stroke();
+ for(let k=0;k<8;k++){const a=k*Math.PI/4;ctx.beginPath();ctx.moveTo(Math.cos(a)*7,Math.sin(a)*7);ctx.lineTo(Math.cos(a)*16,Math.sin(a)*16);ctx.stroke();}
+ ctx.fillStyle='#79e0e6';ctx.beginPath();ctx.arc(0,0,3.2,0,Math.PI*2);ctx.fill();ctx.restore();
+ ctx.fillStyle='#cbb27a';ctx.font='bold 6px Consolas';ctx.textAlign='center';ctx.fillText('ARCHIVUM NOCTIS',cx,bottom-14);
+ ctx.fillStyle='rgba(114,222,229,.48)';ctx.fillRect(x+26,top+13,7,2);ctx.fillRect(right-34,top+13,7,2);
+ // The same portal geometry is drawn again by the foreground pass after doors/decor.
+ drawSecretArchivePortal(ctx,building);
+ ctx.restore();
+}
 
 function drawBuildingUncached(b){
  const x=b.x,w=b.w,top=b.top,upper=b.floorYs[1]??GROUND,ladderX=x+b.ladderOffset;if(x>W+180||x+w<-40)return;ctx.save();
@@ -360,8 +448,13 @@ function drawBuildingUncached(b){
   ctx.fillStyle='#4a3b3e';ctx.fillRect(x+18,top+57,w-36,f0-top-60);
   for(const fy of [f1,f2]){ctx.fillStyle='#655a57';ctx.fillRect(x+18,fy,w-36,13);ctx.fillStyle='#b6a17a';ctx.fillRect(x+24,fy+2,w-48,3);ctx.fillStyle='#282c33';ctx.fillRect(x+22,fy+13,w-44,6);}
   for(let level=0;level<3;level++){const fy=floors[level],ceiling=level===2?top+22:floors[level+1]+15;ctx.fillStyle=level===2?'#1b2028':'#22252e';ctx.fillRect(x+28,ceiling,w-56,Math.max(20,fy-ceiling));for(let q=0;q<5;q++){const px=x+72+q*220;ctx.fillStyle='#6a5b52';ctx.fillRect(px,ceiling,8,fy-ceiling-9);ctx.fillStyle='#b49a6b';ctx.fillRect(px-2,ceiling+17,12,4);}}
+  // Floor plaques stay outside the archive chamber on the uppermost storey.
+  for(let level=0;level<floors.length;level++){const fy=floors[level],plaqueX=level===2&&b.secretRoom?x+198:x+34;ctx.fillStyle='#11171d';ctx.fillRect(plaqueX,fy-13,38,10);ctx.fillStyle='#c2ad80';ctx.fillRect(plaqueX-1,fy-14,40,1);ctx.fillStyle='#d1c19b';ctx.font='bold 7px Consolas';ctx.textAlign='left';ctx.fillText(`F${level+1}`,plaqueX+7,fy-5);}
   // Pointed lancet windows and cold red/cyan glass at every level.
   for(let level=0;level<3;level++){const fy=floors[level],wy=level===2?top+49:floors[level+1]+37;for(const px of [x+120,x+480,x+850,x+w-150]){ctx.fillStyle='#0b141c';ctx.beginPath();ctx.moveTo(px,fy-21);ctx.lineTo(px,wy+17);ctx.quadraticCurveTo(px+24,wy-23,px+48,wy+17);ctx.lineTo(px+48,fy-21);ctx.closePath();ctx.fill();ctx.fillStyle='#604050';ctx.fillRect(px+6,wy+22,13,fy-wy-44);ctx.fillStyle='#397080';ctx.fillRect(px+24,wy+22,17,fy-wy-44);ctx.strokeStyle='#b29b73';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(px+24,wy+3);ctx.lineTo(px+24,fy-21);ctx.moveTo(px+4,fy-44);ctx.lineTo(px+44,fy-44);ctx.stroke();}}
+  // The archive data is populated for this building archetype, but its special
+  // renderer returns before the generic multi-storey branch. Draw the chamber here.
+  drawSecretArchiveRoom(b);
   // Render the same stair-link endpoints used by player and enemy traversal.
   for(const link of (b.stairLinks||[])){
    const treads=getStairFlightTreads({worldX:x,link,floorYs:floors,steps:12,treadHeight:8,minimumWidth:14});
@@ -372,7 +465,11 @@ function drawBuildingUncached(b){
   ctx.fillStyle='#c8a46a';ctx.font='bold 12px Consolas';ctx.textAlign='center';ctx.fillText('SCHWARZE SONNE  ·  FESTUNG',x+w*.5,top+18);
   for(const room of b.rooms||[]){const fy=floors[room.floor];ctx.fillStyle='#d0bd95';ctx.globalAlpha=.55;ctx.font='bold 8px Consolas';ctx.fillText(room.name,x+(room.x0+room.x1)*.5,fy-85);ctx.globalAlpha=1;}
   for(const door of b.doors||[]){const fy=floors[door.floor]??f0;drawBarracksDoor(x+door.x-(door.width??BUILDING_DOOR_WIDTH)*.5,fy,door.outer?'FORTRESS':'HALL',door.open,door);}
-  drawBuildingDecor(b);drawTreasureChests(b);ctx.restore();return;
+  drawBuildingDecor(b);drawTreasureChests(b);
+  // Repaint the archive portal last: generic doors/decor may otherwise overdraw
+  // its narrow opening and make the secret entrance appear to disappear.
+  if(b.secretRoom) drawSecretArchivePortal(ctx,b);
+  ctx.restore();return;
  }
  // Open-front multi-level building with type-specific industrial or barracks interior:
  // Broken roofline, exposed two-level rooms, beams and stonework.
@@ -413,6 +510,7 @@ function drawBuildingUncached(b){
  }
  // Upper-floor slab and lower lintel.
  ctx.fillStyle='#5a6262';ctx.fillRect(x+26,upper,w-52,12);ctx.fillStyle='#858b80';ctx.fillRect(x+32,upper,w-64,3);ctx.fillStyle='#293238';ctx.fillRect(x+30,upper+12,w-60,5);
+ if((b.floorYs||[]).length>1){for(let level=0;level<b.floorYs.length;level++){const fy=b.floorYs[level];ctx.fillStyle='#10171c';ctx.fillRect(x+36,fy-13,34,10);ctx.fillStyle='#bba67b';ctx.fillRect(x+35,fy-14,36,1);ctx.fillStyle='#d1c19b';ctx.font='bold 7px Consolas';ctx.textAlign='left';ctx.fillText(`F${level+1}`,x+42,fy-5);}}
  ctx.fillStyle='#424e52';for(let px=x+60;px<x+w-40;px+=92){ctx.fillRect(px,top+28,9,upper-top-28);ctx.fillRect(px,upper+18,9,GROUND-upper-18);}
  // Stairs rise from the ground floor to the upper gallery; the ladder is a second route.
  const groundStair=b.stairLinks?.find(link=>link.fromFloor===0&&link.toFloor===1);
@@ -435,6 +533,8 @@ function drawBuildingUncached(b){
   drawInteriorWindow(wx,fy,58,72,windowIndex++ + b.buildingType*2);
   if(windowIndex%3===0){ctx.fillStyle='#555d5a';ctx.fillRect(wx-7,fy+70,72,4);ctx.fillStyle='#9b7549';ctx.fillRect(wx+25,fy+19,4,31);}
  }
+ // The hidden upper-floor archive is a separate, illuminated room behind its weak wall.
+ drawSecretArchiveRoom(b);
  // Door geometry is the foreground architectural layer: windows cannot show
  // through it, and the opening remains visually distinct while closed or open.
  for (const door of (b.doors || [])) {
@@ -454,6 +554,32 @@ function drawBuildingUncached(b){
  drawBuildingDecor(b);drawTreasureChests(b);
  ctx.restore();
 }
+function drawBrokenExteriorOpenings(building) {
+ const openings=building?.brokenExteriorWindows||[];
+ if(!openings.length)return;
+ for(const opening of openings){
+  const x=building.x+(Number(opening.localX)||0),y=opening.y,w=opening.w,h=opening.h;
+  ctx.save();
+  // The shattered glass occupies the original pane rectangle exactly. The
+  // masonry and door jamb remain owned by the building shell beneath it.
+  ctx.fillStyle='rgba(6,12,16,.68)';ctx.fillRect(x,y,w,h);
+  ctx.strokeStyle='#657a7a';ctx.lineWidth=1.5;ctx.strokeRect(x+.5,y+.5,Math.max(1,w-1),Math.max(1,h-1));
+  ctx.strokeStyle='rgba(173,209,211,.78)';ctx.lineWidth=1.25;
+  ctx.beginPath();
+  ctx.moveTo(x+w*.48,y+h*.06);ctx.lineTo(x+w*.58,y+h*.24);ctx.lineTo(x+w*.34,y+h*.43);
+  ctx.lineTo(x+w*.54,y+h*.58);ctx.lineTo(x+w*.4,y+h*.88);
+  ctx.moveTo(x+w*.58,y+h*.24);ctx.lineTo(x+w*.88,y+h*.12);
+  ctx.moveTo(x+w*.34,y+h*.43);ctx.lineTo(x+w*.08,y+h*.34);
+  ctx.moveTo(x+w*.54,y+h*.58);ctx.lineTo(x+w*.94,y+h*.73);
+  ctx.stroke();
+  ctx.fillStyle='rgba(206,239,239,.8)';
+  ctx.beginPath();ctx.moveTo(x+w*.58,y+h*.24);ctx.lineTo(x+w*.93,y+h*.18);ctx.lineTo(x+w*.72,y+h*.37);ctx.closePath();ctx.fill();
+  ctx.beginPath();ctx.moveTo(x+w*.34,y+h*.43);ctx.lineTo(x+w*.07,y+h*.55);ctx.lineTo(x+w*.25,y+h*.69);ctx.closePath();ctx.fill();
+  ctx.beginPath();ctx.moveTo(x+w*.54,y+h*.58);ctx.lineTo(x+w*.81,y+h*.86);ctx.lineTo(x+w*.6,y+h*.78);ctx.closePath();ctx.fill();
+  ctx.restore();
+ }
+}
+
 const buildingBitmapCache = new WeakMap();
 const BUILDING_BITMAP_REFRESH_SECONDS = 0.12;
 
@@ -463,6 +589,7 @@ function getBuildingBitmapSignature(building) {
   doors: (building.doors || []).map(door => [door.x, door.floor, door.open, door.width, door.height]),
   chests: (building.chests || []).map(chest => [chest.x, chest.floor, chest.opened]),
   brokenWindows: (building.brokenExteriorWindows || []).map(opening => [opening.localX, opening.y, opening.w, opening.h]),
+  secretRoom: building.secretRoom ? [building.secretRoom.id, building.secretRoom.wallDestroyed, building.secretRoom.wallX, building.secretRoom.portalWidth, building.secretRoom.top, building.secretRoom.bottom] : null,
   decor: building.decor
  });
 }
@@ -473,6 +600,7 @@ function drawBuilding(b) {
  // composition once and refresh at 8 Hz for small animated details.
  if (b?.buildingType !== 6 || !document?.createElement || typeof ctx?.drawImage !== 'function') {
   drawBuildingUncached(b);
+  drawBrokenExteriorOpenings(b);
   return;
  }
  if (b.x > W + 180 || b.x + b.w < -40) return;
@@ -490,6 +618,7 @@ function drawBuilding(b) {
   const cacheContext = canvas.getContext?.('2d');
   if (!cacheContext) {
    drawBuildingUncached(b);
+   drawBrokenExteriorOpenings(b);
    return;
   }
   entry = { canvas, context: cacheContext, width: cacheWidth, height: cacheHeight,
@@ -508,6 +637,7 @@ function drawBuilding(b) {
    ctx.save();
    ctx.translate(margin - b.x, 12 - cacheTop);
    drawBuildingUncached(b);
+   drawBrokenExteriorOpenings(b);
    ctx.restore();
    entry.signature = signature;
    entry.lastRender = now;

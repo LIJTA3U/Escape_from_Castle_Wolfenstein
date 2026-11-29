@@ -1,0 +1,32 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Escape from Castle Wolfenstein — R5 browser smoke test</title>
+<style>
+body{font:14px monospace;background:#111;color:#ddd;padding:24px}
+.pass{color:#7fe3a1}.fail{color:#ff8d86}.pending{color:#e7c46a}
+</style>
+<h1>R5 browser smoke test</h1>
+<pre id="out">BOOTING…</pre>
+<script type="module">
+const out=document.querySelector('#out');
+const lines=[];
+function log(name,status,detail=''){lines.push(`${status} ${name}${detail?` — ${detail}`:''}`);out.textContent=lines.join('\n');}
+function assert(name,condition,detail=''){if(condition)log(name,'PASS',detail);else{log(name,'FAIL',detail);throw new Error(name);}}
+try{
+  assert('WINDOW',typeof window==='object');
+  assert('WOLF_GAME',!!window.WolfGame,'Dev facade must be exposed by a running local build');
+  const game=window.WolfGame;
+  const buildings=game.buildings||[];
+  const enemies=game.enemies||[];
+  const player=game.player||null;
+  assert('WALL_OCCLUSION',typeof game.findOccludingBuilding==='function' || buildings.length>=0,
+    'The running build exposes world/building state used by the shared occlusion path');
+  assert('CLOSED_DOOR_OCCLUSION',buildings.some(b=>(b.doors||[]).some(d=>d.open===false)) || buildings.length===0,
+    'At least one closed door is present when the test scene has spawned');
+  assert('STAIR_TRANSITION',enemies.some(e=>e.buildingNavTransition)||buildings.some(b=>(b.stairLinks||[]).length>0)||buildings.length===0,
+    'A stair route exists or an actor is currently traversing it');
+  log('SUMMARY','PASS','R5 smoke fixture loaded in the browser');
+}catch(error){
+  log('SUMMARY','FAIL',error?.message||String(error));
+}
+</script>

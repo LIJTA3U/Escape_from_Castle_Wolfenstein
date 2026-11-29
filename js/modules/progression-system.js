@@ -23,6 +23,7 @@ export const ACHIEVEMENT_DEFINITIONS = Object.freeze([
   Object.freeze({ id: 'full_arsenal', title: 'ПОЛНЫЙ АРСЕНАЛ', description: 'Собрать все семь видов оружия', action: 'full_arsenal' }),
   Object.freeze({ id: 'untouchable', title: 'БЕЗ ЕДИНОЙ ЦАРАПИНЫ', description: 'Уничтожить 10 противников подряд, не получив урона', action: 'clean_streak' }),
   Object.freeze({ id: 'keep_treasure', title: 'ТАЙНА ЧЁРНОЙ ЦИТАДЕЛИ', description: 'Найти реликвию в сундуке на третьем этаже', action: 'third_floor_relic' }),
+  Object.freeze({ id: 'secret_archive', title: 'АРХИВ ЗА КАМЕННОЙ СТЕНОЙ', description: 'Найти секретные документы в скрытом помещении Чёрной цитадели', action: 'secret_documents' }),
   ...DISTANCE_MILESTONES.map(milestone => Object.freeze({
     id: milestone.id, title: milestone.title, description: `Достичь дистанции ${milestone.distance} м`, distance: milestone.distance
   }))

@@ -11,7 +11,8 @@ export function buildHudSnapshot({
   worldSpeed = 0,
   keys = {},
   hidden = false,
-  notice = ''
+  notice = '',
+  signature = {}
 }) {
   const currentHp = Math.max(0, player?.hp || 0);
   const maxHp = Math.max(0, player?.maxHp || 0);
@@ -44,16 +45,25 @@ export function buildHudSnapshot({
         ? `${Math.max(0, Math.floor(Number(weapon?.ammo) || 0))} / ${Math.max(1, Math.floor(Number(weapon?.maxAmmo) || 4))} ВЫСТРЕЛА`
         : `${weapon?.ammo ?? 0} / ${weapon?.reloads === 0 ? '—' : (weapon?.reloads ?? 0)}`, 
     mode: mode + aimLabel,
-    status: notice || coverStatus
+    status: notice || coverStatus,
+    noiseLevel: Math.max(0, Math.min(100, Math.round(signature.noiseLevel || 0))),
+    visibilityLevel: Math.max(0, Math.min(100, Math.round(signature.visibilityLevel || 0))),
+    position: signature.position || 'POS —'
   };
 }
 
 /** Render a previously computed HUD snapshot. No gameplay calculations occur here. */
 export function renderHudSnapshot(snapshot, documentRef = document) {
   if (!snapshot || !documentRef?.getElementById) return false;
-  const fields = ['distance', 'score', 'grenades', 'armor', 'health', 'weapon', 'ammo', 'mode', 'status'];
+  const fields = ['distance', 'score', 'grenades', 'armor', 'health', 'weapon', 'ammo', 'mode', 'status', 'noiseValue', 'visibilityValue', 'positionValue'];
   const elements = Object.fromEntries(fields.map(id => [id, documentRef.getElementById(id)]));
   for (const id of fields) if (elements[id]) elements[id].textContent = snapshot[id] ?? '';
   if (elements.weapon) elements.weapon.style.color = snapshot.weaponColor || '#fff';
+  if (elements.noiseValue) elements.noiseValue.textContent = `${snapshot.noiseLevel ?? 0}%`;
+  if (elements.visibilityValue) elements.visibilityValue.textContent = `${snapshot.visibilityLevel ?? 0}%`;
+  const noiseBar = documentRef.getElementById('noiseBar');
+  const visibilityBar = documentRef.getElementById('visibilityBar');
+  if (noiseBar) noiseBar.style.width = `${snapshot.noiseLevel ?? 0}%`;
+  if (visibilityBar) visibilityBar.style.width = `${snapshot.visibilityLevel ?? 0}%`;
   return true;
 }

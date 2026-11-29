@@ -251,7 +251,7 @@ test('closed-door collision cancels the proposed world scroll instead of moving 
 
   // Opening the same door lets the complete world resume as one transaction.
   building.doors[0].open = true;
-  const nextFrame = { dt: 0.05 };
+  const nextFrame = { dt: 0.1 };
   motion.updateMotion(nextFrame);
   buildingUpdate.update(nextFrame);
   assert.ok(nextFrame.scroll > 0);

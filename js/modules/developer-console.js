@@ -84,6 +84,30 @@ export function createDeveloperConsole({
     return enemy;
   };
 
+  api.spawnEnemyGroup = function (kind = 'wehrmacht', count = 4, spacing = 86, options = {}) {
+    if (count && typeof count === 'object') {
+      options = count;
+      count = Number.isInteger(options.count) ? options.count : 4;
+      spacing = Number.isFinite(options.spacing) ? options.spacing : 86;
+    }
+    options ||= {};
+    if (!Number.isInteger(count) || count < 1 || count > 20) {
+      throw new RangeError('enemy group count must be an integer from 1 to 20');
+    }
+    if (!Number.isFinite(spacing) || spacing < 32 || spacing > 320) {
+      throw new RangeError('enemy group spacing must be between 32 and 320');
+    }
+    const startOffset = Number.isFinite(options.xOffset) ? options.xOffset : 90;
+    const spawned = [];
+    for (let index = 0; index < count; index += 1) {
+      const enemy = api.spawnEnemy(kind, startOffset + index * spacing, options);
+      if (enemy) spawned.push(enemy);
+    }
+    if (!spawned.length) throw new Error('Enemy group could not be placed');
+    return spawned;
+  };
+  api.spawnWave = api.spawnEnemyGroup;
+
   api.spawnWeapon = function (kind = 'shotgun', xOffset = 95) {
     if (!Number.isFinite(xOffset)) throw new TypeError('weapon spawn offset must be finite');
     const key = String(kind).toLowerCase().replace(/[ _-]/g, '');
@@ -162,10 +186,15 @@ export function createDeveloperConsole({
     return game.obstacles.at(-1) || null;
   };
 
-  api.spawnCover = function (offset = 90) {
+  api.spawnCover = function (offset = 90, kind = null) {
+    if (typeof offset === 'string') {
+      const requestedKind = offset;
+      offset = Number.isFinite(kind) ? kind : 90;
+      kind = requestedKind;
+    }
     if (!Number.isFinite(offset)) throw new TypeError('cover offset must be finite');
     const before = game.covers.length;
-    if (!spawnCover(offset)) throw new Error('Cover placement is blocked');
+    if (!spawnCover(offset, kind)) throw new Error('Cover placement is blocked');
     return game.covers.length > before ? game.covers.at(-1) : null;
   };
 
@@ -255,12 +284,14 @@ export function createDeveloperConsole({
       buildingId: item.buildingId, floor: item.floorIndex, index: item.anchorIndex,
       side: item.wallSide, hp: item.hp, maxHp: item.maxHp, dead: item.dead
     })),
-    pickups: [...PICKUP_KINDS]
+    pickups: [...PICKUP_KINDS],
+    interiorDecor: ['gothic_organ', 'strasser_portrait', 'ornate_mirror', 'stained_glass',
+      'stone_column', 'gothic_arch', 'wall_torch', 'chandelier', 'tapestry', 'black_sun_reliquary']
   });
   api.help = () => ({
-    spawnCover: "WolfGame.spawnCover(90) | WolfGame.spawnObstacle('gothic_column', 120) | WolfGame.spawnObstacle('reliquary_arch', 180)",
+    spawnCover: "WolfGame.spawnCover(90) | WolfGame.spawnCover('armoured_emplacement', 90) | WolfGame.spawnCover(90, 'bunker') | WolfGame.spawnObstacle('gothic_column', 120) | WolfGame.spawnObstacle('reliquary_arch', 180)",
     spawnWindow: "const b = WolfGame.spawnBuilding('factory', 220); WolfGame.spawnWindow(b.id, 0, 0) // left wall; index 1 = right wall",
-    spawnEnemy: "WolfGame.spawnEnemy('sniffer'|'нюхач'|'blutschleicher'|'gemein', 90) | WolfGame.spawnEnemy('lightturret'|'heavyturret', 90) | WolfGame.spawnEnemy('hunter'|'shield'|'ss', 90)",
+    spawnEnemy: "WolfGame.spawnEnemy('grenadier'|'dog'|'sniffer'|'нюхач'|'lightturret'|'heavyturret', 90) | WolfGame.spawnEnemyGroup('ss', 4, 86) | WolfGame.spawnWave('wehrmacht', 6, 72)",
     spawnWeapon: "WolfGame.spawnWeapon('tesla', 95)",
     spawnPickup: "WolfGame.spawnPickup('ammo_belt', 90) | WolfGame.spawnPickup('gold_black_sun', 90, {floor:2, value:1320}) | WolfGame.spawnPickup('gold_crown', 90, {floor:2, value:980})",
     spawnSecretDocuments: "const b = WolfGame.spawnBuilding('black_sun_keep', 220); WolfGame.spawnSecretDocuments(b.id) // top-floor room only",

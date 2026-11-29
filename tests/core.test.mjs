@@ -318,9 +318,10 @@ test('touch input keeps independent actions held until their own pointer is rele
     const moveKnob = new FakeElement();
     const keys = {};
     let fires = 0;
+    let stoneThrows = 0;
     const controller = bindTouchInput({
       actionPad, touchActions, moveStick, moveKnob, keys,
-      handlers: { fire: () => fires++ }
+      handlers: { fire: () => fires++, throwStone: () => stoneThrows++ }
     });
     const touchButton = action => ({ dataset: { touch: action }, classList: { add() {}, remove() {} }, setPointerCapture() {} });
     const button = action => ({ dataset: { action }, classList: { add() {}, remove() {} }, setPointerCapture() {} });
@@ -330,6 +331,11 @@ test('touch input keeps independent actions held until their own pointer is rele
     actionPad.emit('pointerdown', pointer(2, { closest: () => button('fire') }));
     assert.equal(keys.fire, true);
     assert.equal(fires, 2);
+    touchActions.emit('pointerdown', pointer(7, { closest: () => touchButton('stone') }));
+    actionPad.emit('pointerdown', pointer(8, { closest: () => button('stone') }));
+    assert.equal(stoneThrows, 2, 'the stone has its own one-shot touch action on both control surfaces');
+    touchActions.emit('pointerup', pointer(7, { closest: () => touchButton('stone') }));
+    actionPad.emit('pointerup', pointer(8, { closest: () => button('stone') }));
     touchActions.emit('pointerup', pointer(1, { closest: () => touchButton('fire') }));
     assert.equal(keys.fire, true, 'second pointer still owns the held fire action');
     actionPad.emit('pointerup', pointer(2, { closest: () => button('fire') }));
