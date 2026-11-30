@@ -2,6 +2,27 @@ import { createShieldRicochet, isShieldFrontProjectile, SHIELD_SOLDIER_TYPE } fr
 import { getEnemyShieldHitbox, rectanglesIntersect } from './combat-hitboxes.js';
 import { reportEnemyUnderFire, reportEnemyNearMiss, reportNearbyEnemyFire, reportNearbyEnemyNearMiss } from './enemy-perception.js';
 
+
+const ENEMY_RETURN_FIRE_DELAY = 0.18;
+const ENEMY_RETURN_FIRE_BOOST_INTERVAL = 0.85;
+
+/**
+ * A first confirmed hit can make a ranged enemy answer sooner, but a sustained
+ * stream of bullets must not keep reapplying that delay and lock out retaliation.
+ * Pending attacks are committed and must complete without being modified.
+ */
+function primeEnemyReturnFire(enemy) {
+  if (!enemy || enemy.dead || enemy.attackPending || (enemy.stun || 0) > 0 ||
+      (enemy.returnFireBoostCooldown || 0) > 0) return false;
+
+  enemy.returnFireBoostCooldown = ENEMY_RETURN_FIRE_BOOST_INTERVAL;
+  const cooldown = Number(enemy.fireCooldown);
+  if (Number.isFinite(cooldown)) {
+    enemy.fireCooldown = Math.min(Math.max(0, cooldown), ENEMY_RETURN_FIRE_DELAY);
+  }
+  return true;
+}
+
 function pointSegmentDistance(px, py, ax, ay, bx, by) {
   const dx = bx - ax, dy = by - ay;
   const lengthSquared = dx * dx + dy * dy;
@@ -191,11 +212,7 @@ export function createPlayerProjectileSystem({
           reportNearbyEnemyFire(enemies, enemy, game.player, { radius: 460, duration: 4.4, ground });
           damageEnemy(enemy, railDamage, 'rail');
           enemy.hit = .14;
-          if (projectile.x < enemy.x + enemy.w * .5) {
-            enemy.alerted = true;
-            enemy.facingPlayer = true;
-            enemy.fireCooldown = Math.min(enemy.fireCooldown, .18);
-          }
+          primeEnemyReturnFire(enemy);
           registerRailEnemyHit(projectile, enemy);
           addParticles(projectile.x, projectile.y, '#c8f5ff', 8);
           game.visualFx.push({ kind: 'railHit', x: projectile.x, y: projectile.y, life: .2, max: .2 });
@@ -260,11 +277,7 @@ export function createPlayerProjectileSystem({
           );
           onHeadshot({ projectile, enemy, x: projectile.x, y: projectile.y });
         }
-        if (projectile.x < enemy.x + enemy.w * .5) {
-          enemy.alerted = true;
-          enemy.facingPlayer = true;
-          enemy.fireCooldown = Math.min(enemy.fireCooldown, .18);
-        }
+        primeEnemyReturnFire(enemy);
         if (projectile.thrown) enemy.stun = Math.max(enemy.stun, .3);
         addParticles(projectile.x, projectile.y, projectile.color, 4);
         if (shotgunPellet) {

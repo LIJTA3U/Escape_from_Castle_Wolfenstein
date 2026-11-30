@@ -473,3 +473,31 @@ Dev HUD показывает время обновления и рендера, 
 - `ARCHITECTURE_RECOMMENDATIONS.md` — технические рекомендации по развитию.
 - `STEALTH_AND_WOLF3D_DESIGN.md` — концепт развития стелса и классического HUD; предложения в нём не следует считать уже реализованными функциями.
 - `QA_REPORT.md` — автоматизированный отчёт по качеству.
+
+## Экспериментальные спрайты Бласковица
+
+Новый необязательный pixel-art renderer можно включить кнопкой `PLAYER: CANVAS / SPRITE` в правом верхнем углу или клавишей `F3`; также поддерживается параметр `?playerSprites=1`. Атлас и описание кадров находятся в `assets/sprites/blazkowicz/`. Обычный рендерер остаётся режимом по умолчанию; hitbox 42×86, физика и управление не изменяются. Подробности: `assets/sprites/blazkowicz/README.md`.
+
+
+## Диагностика экспериментальных спрайтов
+
+С Live Server открой `http://127.0.0.1:5500/index.html?playerSprites=1` (если Live Server выбрал другой порт, используй именно его). Адрес без `?playerSprites=1` запускает обычный рендерер. В консоли браузера должно появиться сообщение `[Blazkowicz sprites] Экспериментальный рендерер включён`. Если PNG недоступен, консоль укажет точный путь к атласу; игра продолжит использовать прежний рендерер. Сам атлас доступен по адресу `/assets/sprites/blazkowicz/blazkowicz-atlas.png`.
+
+### Blazkowicz sprite rig v4
+
+The optional `?playerSprites=1` renderer now uses separated trigger/support arm paths with bent elbows and wrist anchors aligned to the live weapon hand positions. Weapon-mode grip marks are rendered as rounded gloves. The regular procedural renderer is unchanged when the query parameter is absent. See `assets/sprites/blazkowicz/ARM-RIG-v4.md`.
+
+## Enemy suppression and return-fire balance
+
+Player gunfire still alerts enemies and near-misses still update their search/last-known-position behaviour. Near-misses no longer reset the enemy's accumulated ranged aim wind-up. Confirmed hits may accelerate the first return shot, but this boost is throttled per enemy (0.85 seconds), so a stream of bullets cannot continually pin the return-fire cooldown. A committed pending attack is not rewritten by ordinary projectile hits.
+
+Regression coverage: `tests/enemy-suppression-balance.test.mjs`.
+
+
+### Blazkowicz full-arm sprite renderer v6
+
+The new optional atlas `assets/sprites/blazkowicz/blazkowicz-atlas-armed.png` contains both arms and gloved hands in every animation frame. The equipped weapon remains a separate live Canvas layer; duplicate procedural hand glyphs are suppressed in this mode. The original Canvas character renderer remains intact and is the first-run default.
+
+Switch rendering at runtime with the `PLAYER: CANVAS / SPRITE` button or `F3`. The selected mode is saved to localStorage when available. `?playerSprites=1` and `?playerSprites=0` explicitly override the saved preference. If the atlas fails to load, the renderer returns to Canvas automatically. During melee, stone throwing, thrown-weapon and steep-aim poses, the mature Canvas action renderer is used temporarily to avoid visual pose regressions; the selected mode is retained.
+
+Подробное описание режимов персонажа, переключения и резервного поведения находится в `PLAYER_RENDER_MODES.md`.

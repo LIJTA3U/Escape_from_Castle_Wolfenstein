@@ -358,3 +358,26 @@
 ## Stage 4.2.1 — прогрессия и оружие
 
 - Настроены секретные документы, Tesla Gun и отображение Panzerfaust.
+
+## Enemy suppression / return-fire fix
+
+- Near-miss gunfire no longer resets an enemy's accumulated aim wind-up. Enemies still receive alert/search information.
+- A confirmed hit can prime one quicker retaliation, but repeated bullets share a 0.85s throttle so fire cooldown cannot be pinned indefinitely.
+- A committed pending attack is left intact by ordinary projectile hits.
+
+## Экспериментальный рендер персонажа v6
+
+- Добавлен отдельный атлас Бласковица с руками и перчатками внутри каждого кадра; оружие осталось отдельным динамическим слоем.
+- Добавлено переключение старого Canvas и нового Sprite-режима кнопкой в HUD и клавишей F3.
+- Режим запоминается в localStorage; URL-параметры `playerSprites=1/0` работают как явный выбор.
+- При ошибке загрузки PNG игра автоматически откатывается к Canvas.
+- Для ближнего боя, броска камня, выброшенного оружия и сильного вертикального прицеливания сохранён временный Canvas fallback.
+- Хитбокс, физика, управление и AI не изменены.
+
+
+## v6.1 — стабильный режим Sprite без случайного Canvas fallback
+
+- Убраны переходы на процедурную Canvas-модель при прицеливании под большим углом, ближнем бое, броске камня и выброшенном оружии.
+- В Sprite mode тело всегда остаётся спрайтом; оружие рисуется отдельным слоем, а во время ближнего боя показывается компактный графический сигнал/нож.
+- Возврат к Canvas остаётся только при явном выборе пользователя или реальной ошибке загрузки атласа.
+- Добавлен регрессионный тест на стабильность визуального режима в состояниях боя.

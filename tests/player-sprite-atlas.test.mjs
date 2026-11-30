@@ -1,0 +1,132 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { BLAZKOWICZ_SPRITE_LAYOUT, BLAZKOWICZ_RENDER_MODE_STORAGE_KEY, createPlayerSpriteAtlas, getBlazkowiczWeaponArmRig, getInitialBlazkowiczRenderMode, isBlazkowiczSpritePreviewEnabled, persistBlazkowiczRenderMode, selectBlazkowiczSpriteFrame } from '../js/modules/player-sprite-atlas.js';
+
+test('Blazkowicz atlas maps idle, walk, run, crouch and crouch-walk to separate rows', () => {
+  const base = { player: { walk: 0 }, worldSpeed: 0, gameClock: 0 };
+  assert.equal(selectBlazkowiczSpriteFrame(base).animation, 'idle');
+  assert.equal(selectBlazkowiczSpriteFrame({ ...base, worldSpeed: 10 }).animation, 'walk');
+  assert.equal(selectBlazkowiczSpriteFrame({ ...base, worldSpeed: 28.8 }).animation, 'run');
+  assert.equal(selectBlazkowiczSpriteFrame({ ...base, player: { crouch: true } }).animation, 'crouch');
+  assert.equal(selectBlazkowiczSpriteFrame({ ...base, player: { crouch: true }, worldSpeed: 2.5 }).animation, 'crouchWalk');
+});
+
+test('full-arm sprite atlas uses normalized frames aligned to the feet anchor', () => {
+  assert.equal(BLAZKOWICZ_SPRITE_LAYOUT.frameWidth, 128);
+  assert.equal(BLAZKOWICZ_SPRITE_LAYOUT.frameHeight, 112);
+  assert.equal(BLAZKOWICZ_SPRITE_LAYOUT.columns, 4);
+  assert.equal(BLAZKOWICZ_SPRITE_LAYOUT.rows, 5);
+  const walk = selectBlazkowiczSpriteFrame({ player: {}, worldSpeed: 10, gameClock: 0.13 });
+  assert.equal(walk.sw, 128);
+  assert.equal(walk.sh, 112);
+  assert.equal(walk.sy, 112, 'walking uses the second row in the atlas');
+});
+
+test('atlas draws only after its local image has loaded', () => {
+  const image = { src: '', onload: null, onerror: null };
+  const documentRef = { createElement: tag => tag === 'img' ? image : null };
+  const atlas = createPlayerSpriteAtlas({ documentRef, src: 'sprite-atlas.png' });
+  const calls = [];
+  const ctx = { drawImage: (...args) => calls.push(args) };
+  const frame = selectBlazkowiczSpriteFrame();
+  assert.equal(atlas.ready, false);
+  assert.equal(atlas.draw(ctx, frame, 1, 2), false);
+  image.onload();
+  assert.equal(atlas.ready, true);
+  assert.equal(atlas.draw(ctx, frame, 1, 2), true);
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0].slice(1), [0, 0, 128, 112, 1, 2, 128, 112]);
+});
+
+
+test('sprite preview is enabled only by the explicit URL parameter', () => {
+  assert.equal(isBlazkowiczSpritePreviewEnabled('?playerSprites=1'), true);
+  assert.equal(isBlazkowiczSpritePreviewEnabled('?stage=4&playerSprites=1&debug=1'), true);
+  assert.equal(isBlazkowiczSpritePreviewEnabled('?playerSprites=0'), false);
+  assert.equal(isBlazkowiczSpritePreviewEnabled(''), false);
+});
+
+
+test('walk and run flipbooks visibly advance at their intended frame rates', () => {
+  const walking = { player: { crouch: false }, worldSpeed: 14.4 };
+  assert.equal(selectBlazkowiczSpriteFrame({ ...walking, gameClock: 0 }).frame, 0);
+  assert.equal(selectBlazkowiczSpriteFrame({ ...walking, gameClock: 0.13 }).frame, 1);
+  assert.equal(selectBlazkowiczSpriteFrame({ ...walking, gameClock: 0.26 }).frame, 2);
+  assert.equal(selectBlazkowiczSpriteFrame({ ...walking, gameClock: 0.39 }).frame, 3);
+  assert.equal(selectBlazkowiczSpriteFrame({ ...walking, gameClock: 0.52 }).frame, 0);
+
+  const running = { player: { crouch: false }, worldSpeed: 28.8 };
+  assert.equal(selectBlazkowiczSpriteFrame({ ...running, gameClock: 0.09 }).frame, 1);
+});
+
+
+test('sprite weapon arms have separated bent paths and wrists aligned to weapon grips', () => {
+  const rig = getBlazkowiczWeaponArmRig({ x: 100, y: 200, weaponIndex: 2, aimAngle: 0, facing: 1 });
+  assert.deepEqual(rig.trigger.wrist, { x: 144, y: 157 });
+  assert.deepEqual(rig.support.wrist, { x: 178, y: 152 });
+  assert.ok(rig.support.elbow.y > rig.support.shoulder.y + 15, 'support elbow bends clearly below the shoulder');
+  assert.ok(rig.trigger.elbow.x > rig.trigger.shoulder.x, 'trigger elbow is offset from the support arm path');
+
+  const pistol = getBlazkowiczWeaponArmRig({ x: 100, y: 200, weaponIndex: 0, aimAngle: 0, facing: 1 });
+  assert.deepEqual(pistol.trigger.wrist, { x: 141.8, y: 153.5 });
+  assert.deepEqual(pistol.support.wrist, { x: 151.6, y: 156.3 });
+});
+
+
+test('player render mode is safely resolved and persisted with Canvas as the default', () => {
+  const values = new Map();
+  const storage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) };
+  assert.equal(getInitialBlazkowiczRenderMode('', null), 'canvas');
+  assert.equal(getInitialBlazkowiczRenderMode('?playerSprites=1', storage), 'sprite');
+  assert.equal(getInitialBlazkowiczRenderMode('?playerSprites=0', storage), 'canvas');
+  persistBlazkowiczRenderMode('sprite', storage);
+  assert.equal(values.get(BLAZKOWICZ_RENDER_MODE_STORAGE_KEY), 'sprite');
+  assert.equal(getInitialBlazkowiczRenderMode('', storage), 'sprite');
+  const throwingStorage = { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); } };
+  assert.equal(getInitialBlazkowiczRenderMode('', throwingStorage), 'canvas');
+  assert.equal(persistBlazkowiczRenderMode('canvas', throwingStorage), false);
+});
+
+test('armed sprite atlas publishes load/failure changes to UI subscribers', () => {
+  const image = { src: '', onload: null, onerror: null };
+  const documentRef = { createElement: tag => tag === 'img' ? image : null };
+  const atlas = createPlayerSpriteAtlas({ documentRef, src: 'armed-atlas.png' });
+  const statuses = [];
+  const unsubscribe = atlas.subscribe(status => statuses.push(status));
+  assert.equal(statuses.at(-1).ready, false);
+  image.onload();
+  assert.equal(statuses.at(-1).ready, true);
+  image.onerror();
+  assert.equal(statuses.at(-1).failed, true);
+  unsubscribe();
+});
+
+
+test('full-arm sprite PNG is the expected 4x5 RGBA atlas', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const bytes = await readFile(new URL('../assets/sprites/blazkowicz/blazkowicz-atlas-armed.png', import.meta.url));
+  assert.equal(bytes.toString('hex', 0, 8), '89504e470d0a1a0a');
+  assert.equal(bytes.readUInt32BE(16), 512);
+  assert.equal(bytes.readUInt32BE(20), 560);
+});
+
+test('sprite-mode player renderer draws full-arm atlas and leaves only weapon rendering live', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const source = await readFile(new URL('../js/modules/player-renderer.js', import.meta.url), 'utf8');
+  const block = source.slice(source.indexOf('function drawExperimentalSpritePlayer'), source.indexOf('function drawPlayer'));
+  assert.match(block, /playerSpriteAtlas\.draw\(ctx,frame,x-43,y-112,128,112\)/);
+  assert.match(block, /drawHeldWeapon\(x,y,weaponOffsetY,\{spriteArms:true\}\)/);
+  assert.doesNotMatch(block, /drawWeaponArms\(/, 'sprite frames already contain both arms');
+});
+
+
+test('sprite renderer never falls back to the Canvas character for aim, melee, stone throw or thrown-weapon states', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const source = await readFile(new URL('../js/modules/player-renderer.js', import.meta.url), 'utf8');
+  const block = source.slice(source.indexOf('function drawExperimentalSpritePlayer'), source.indexOf('function drawPlayer'));
+  assert.match(block, /if\(playerRenderMode!=='sprite'\|\|!playerSpriteAtlas\.ready\)return false/);
+  assert.doesNotMatch(block, /if\(meleeActive\|\|throwingStone\|\|player\.weaponThrown\|\|aimAngle>0\.34\)return false/);
+  assert.doesNotMatch(block, /aimAngle\s*>\s*0\.34/);
+  assert.match(block, /character body MUST remain a sprite for every gameplay state/);
+  assert.match(block, /return true;/);
+});

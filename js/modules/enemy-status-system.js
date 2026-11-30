@@ -6,6 +6,7 @@ export function advanceEnemyStatus(enemy, dt) {
   if (!enemy || !Number.isFinite(dt) || dt < 0) throw new TypeError('enemy status requires an enemy and non-negative dt');
   enemy.stun = Math.max(0, (enemy.stun || 0) - dt);
   enemy.hit = Math.max(0, (enemy.hit || 0) - dt);
+  enemy.returnFireBoostCooldown = Math.max(0, (enemy.returnFireBoostCooldown || 0) - dt);
   enemy.launchRecoil = Math.max(0, (enemy.launchRecoil || 0) - dt * 60);
   enemy.shieldFlash = Math.max(0, (enemy.shieldFlash || 0) - dt);
   enemy.shieldShotPhase = Math.max(0, (enemy.shieldShotPhase || 0) - dt * 3.8);

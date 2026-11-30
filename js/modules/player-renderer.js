@@ -1,6 +1,7 @@
 import { getPlayerRenderPose } from './player-controller.js';
 import { BLAZKOWICZ_HAIR } from './player-visual-palette.js';
 import { drawCombatKnife } from './knife-renderer.js';
+import { createPlayerSpriteAtlas, isBlazkowiczSpritePreviewEnabled, selectBlazkowiczSpriteFrame } from './player-sprite-atlas.js';
 /** Canvas-only renderer. It reads the live game view and owns no gameplay state. */
 export function createPlayerRenderer({ ctx: canvasContext, game, width = 1280, height = 720, ground = 590, playerX = 210, documentRef = globalThis.document, rand = (a,b)=>a+Math.random()*(b-a), getAimAngle = ()=>0, getSearchlightPose = null, isHidden = ()=>false, drawUberMutantSprite = null, weaponRenderer }) {
   let ctx = canvasContext;
@@ -39,6 +40,17 @@ export function createPlayerRenderer({ ctx: canvasContext, game, width = 1280, h
   let mouseAimActive;
   let backgroundCanvas = null;
   const drawHeldWeapon = (...args) => weaponRenderer.drawHeldWeapon(...args);
+  const playerSpriteAtlas = createPlayerSpriteAtlas({ documentRef });
+  const spritePreviewSearch = globalThis.location?.search ?? document?.defaultView?.location?.search ?? '';
+  let playerRenderMode = isBlazkowiczSpritePreviewEnabled(spritePreviewSearch) ? 'sprite' : 'canvas';
+  let spriteStatusListener = () => {};
+  playerSpriteAtlas.subscribe(status => {
+    if (status.failed && playerRenderMode === 'sprite') playerRenderMode = 'canvas';
+    spriteStatusListener(status);
+  });
+  if (playerRenderMode === 'sprite') {
+    globalThis.console?.info?.('[Blazkowicz sprites] Экспериментальный рендерер включён. Ожидание локального PNG-атласа…');
+  }
   let frameActive = false;
   const sync = () => {
     if (frameActive) return;
@@ -267,12 +279,12 @@ function drawIdleGesture(x,y,crouched=false){
 
 
 function drawWeaponArms(x,y,crouched=false){
- // The weapon renderer rotates the weapon and both hands around this pivot.
- // Use the same angle/anchors for the sleeves so wrists stay attached while aiming.
- const offsetY=crouched?12:0;
- const angle=Math.atan2(Math.sin(getAimAngle()),(player.facing||1)*Math.cos(getAimAngle()));
+ // Original Canvas-only arm rig. The full-arm sprite mode never calls this function.
+ // Support forearm reaches the fore-end instead of ending in mid-air.
  const pistol=weaponIndex===0;
- const scale=pistol ? 0.7 : 1;
+ const angle=Math.atan2(Math.sin(getAimAngle()),(player.facing||1)*Math.cos(getAimAngle()));
+ const offsetY=crouched?12:0;
+ const scale=pistol?0.7:1;
  const pivotX=x+39,pivotY=y-50+offsetY;
  const rotatePoint=(lx,ly)=>({
   x:pivotX+(lx*scale)*Math.cos(angle)-(ly*scale)*Math.sin(angle),
@@ -285,17 +297,10 @@ function drawWeaponArms(x,y,crouched=false){
  const triggerShoulder=crouched?{x:x+36,y:y-38}:{x:x+39,y:y-58};
  const triggerElbow=crouched?{x:x+40,y:y-35}:{x:x+42,y:y-52};
  ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
- // Support forearm reaches the fore-end instead of ending in mid-air beside the torso.
  ctx.strokeStyle='#56664a';ctx.lineWidth=crouched?9:10;ctx.beginPath();
  ctx.moveTo(shoulder.x,shoulder.y);ctx.lineTo(elbow.x,elbow.y);ctx.lineTo(supportWrist.x,supportWrist.y);ctx.stroke();
  ctx.strokeStyle='#7b8867';ctx.lineWidth=2.1;ctx.beginPath();
  ctx.moveTo(shoulder.x-1,shoulder.y-1);ctx.lineTo(elbow.x-1,elbow.y-1);ctx.lineTo(supportWrist.x-1,supportWrist.y-1);ctx.stroke();
- // Small cuff seam closes the sleeve cleanly against the support glove.
- const dx=supportWrist.x-elbow.x,dy=supportWrist.y-elbow.y,len=Math.max(1,Math.hypot(dx,dy));
- const nx=-dy/len*4,ny=dx/len*4;
- ctx.strokeStyle='#313d32';ctx.lineWidth=2.2;ctx.beginPath();
- ctx.moveTo(supportWrist.x-nx,supportWrist.y-ny);ctx.lineTo(supportWrist.x+nx,supportWrist.y+ny);ctx.stroke();
- // Trigger arm remains compact, but its cuff now meets the weapon's rotated trigger hand.
  ctx.strokeStyle='#56664a';ctx.lineWidth=crouched?8:9;ctx.beginPath();
  ctx.moveTo(triggerShoulder.x,triggerShoulder.y);ctx.lineTo(triggerElbow.x,triggerElbow.y);ctx.lineTo(triggerWrist.x,triggerWrist.y);ctx.stroke();
  ctx.strokeStyle='#7b8867';ctx.lineWidth=1.8;ctx.beginPath();
@@ -303,8 +308,54 @@ function drawWeaponArms(x,y,crouched=false){
  ctx.restore();
 }
 
+function drawExperimentalSpritePlayer(x,y){
+ // In Sprite mode the character body MUST remain a sprite for every gameplay state.
+ // Do not fall back to the full procedural Canvas model for aiming, melee, throwing,
+ // or a dropped weapon: that made the art style appear to switch by itself.
+ if(playerRenderMode!=='sprite'||!playerSpriteAtlas.ready)return false;
+ const meleeActive=player.meleeAnim>0;
+ const frame=selectBlazkowiczSpriteFrame({player,worldSpeed,gameClock});
+ ctx.save();
+ if(player.invuln>0&&Math.floor(performance.now()/90)%2)ctx.globalAlpha=.45;
+ // The 128x112 atlas contains head, torso, legs, both sleeves and both gloved hands.
+ // Its bottom centre stays aligned to the unchanged gameplay hitbox.
+ const facing=player.facing||1;
+ ctx.translate(x+21,y);ctx.scale(facing,1);ctx.translate(-(x+21),-y);
+ if(player.peekState?.active){ctx.translate(x+21,y-26);ctx.rotate(-player.peekState.side*.14);ctx.translate(-(x+21),-(y-26));}
+ const drawn=playerSpriteAtlas.draw(ctx,frame,x-43,y-112,128,112);
+ if(!drawn){ctx.restore();return false;}
+
+ // Keep weapon rendering live and separate from the sprite. Its own transform
+ // follows the current aim angle, including steep upward/downward aiming.
+ // During melee or while a weapon is thrown, suppress the held gun but keep the
+ // same sprite body on screen; never switch to the full Canvas character.
+ if(!player.weaponThrown&&!meleeActive){
+  const weaponOffsetY=player.crouch?12:-9;
+  drawHeldWeapon(x,y,weaponOffsetY,{spriteArms:true});
+ }
+
+ // The current flipbook has locomotion/idle rows, not dedicated attack rows.
+ // Preserve a small action cue without replacing the sprite body with Canvas art.
+ if(meleeActive){
+  const t=Math.max(0,Math.min(1,1-player.meleeAnim/.34));
+  if(player.meleeAnimKind==='knife'){
+   const knifeX=x+50+Math.sin(t*Math.PI)*9;
+   const knifeY=y-57-Math.sin(t*Math.PI)*8;
+   drawCombatKnife(ctx,{x:knifeX,y:knifeY,angle:-.55+t*.9,scale:.82});
+  }else{
+   ctx.save();ctx.globalAlpha=Math.sin(t*Math.PI)*.65;ctx.strokeStyle='#e8d3a2';ctx.lineWidth=2.2;
+   ctx.beginPath();ctx.arc(x+57,y-51,18,-.9,.45);ctx.stroke();ctx.restore();
+  }
+ }
+ // Stone throw and reload retain their gameplay/projectile logic. The sprite
+ // body stays stable; the projectile/effects are rendered by their own systems.
+ ctx.restore();
+ return true;
+}
+
 function drawPlayer(){
  const pose=getPlayerRenderPose(player,GROUND);if(!pose.visible)return;const x=pose.x,y=pose.y;
+ if(drawExperimentalSpritePlayer(x,y))return;
  ctx.save();if(player.invuln>0&&Math.floor(performance.now()/90)%2)ctx.globalAlpha=.45;
  ctx.translate(x+34,0);ctx.scale(player.facing||1,1);ctx.translate(-(x+34),0);
  if(player.peekState?.active){ctx.translate(x+34,y-26);ctx.rotate(-player.peekState.side*.14);ctx.translate(-(x+34),-(y-26));}
@@ -355,9 +406,22 @@ function drawPlayer(){
  if(meleeActive){const t=Math.min(1,1-player.meleeAnim/.34);if(player.meleeAnimKind==='knife')drawKnifeArm(x,y,t,player.meleeComboStep||1);else drawPunchArm(x,y,t);}
  ctx.restore();
 }
-  return Object.freeze({ beginFrame() { frameActive = false; sync(); frameActive = true; }, endFrame() { frameActive = false; },      drawPunchArm( ...args ) { sync(); return drawPunchArm(...args); },
+  return Object.freeze({
+    beginFrame() { frameActive = false; sync(); frameActive = true; },
+    endFrame() { frameActive = false; },
+    getRenderMode() { return playerRenderMode; },
+    setRenderMode(mode) {
+      if (mode !== 'canvas' && mode !== 'sprite') return Object.freeze({ ok: false, mode: playerRenderMode, reason: 'invalid-mode' });
+      if (mode === 'sprite' && playerSpriteAtlas.failed) return Object.freeze({ ok: false, mode: 'canvas', reason: 'atlas-failed' });
+      playerRenderMode = mode;
+      return Object.freeze({ ok: true, mode: playerRenderMode, loading: mode === 'sprite' && !playerSpriteAtlas.ready });
+    },
+    getSpriteStatus() { return playerSpriteAtlas.failed ? 'failed' : playerSpriteAtlas.ready ? 'ready' : 'loading'; },
+    onSpriteStatusChange(listener) { return playerSpriteAtlas.subscribe(listener); },
+    drawPunchArm( ...args ) { sync(); return drawPunchArm(...args); },
     drawStoneThrowArm( ...args ) { sync(); return drawStoneThrowArm(...args); },
     drawKnifeArm( ...args ) { sync(); return drawKnifeArm(...args); },
     drawBJHair( ...args ) { sync(); return drawBJHair(...args); },
-    drawPlayer( ...args ) { sync(); return drawPlayer(...args); } });
+    drawPlayer( ...args ) { sync(); return drawPlayer(...args); }
+  });
 }

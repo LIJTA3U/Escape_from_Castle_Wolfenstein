@@ -75,7 +75,7 @@ function drawHeldWeapon(x,y,offsetY=0,options={}){
  const selectedWeaponIndex=Number.isInteger(options.weaponIndex)?Math.max(0,Math.min(6,options.weaponIndex)):weaponIndex;
  const pickup=options.pickup===true;
  const aim=pickup?0:getAimAngle(),localAngle=pickup?0:Math.atan2(Math.sin(aim),player.facing*Math.cos(aim));
- ctx.save();ctx.translate(x+39,y-50+offsetY);ctx.rotate(localAngle);
+ ctx.save();ctx.translate(x+(options.spriteArms?(selectedWeaponIndex===0?30:20):39),y-50+offsetY);ctx.rotate(localAngle);
  const dark='#20282b',edge='#566367',metal='#a6b0ac',wood='#79563b';
  if(player.weaponThrown&&!pickup){ctx.restore();return;}
  if(selectedWeaponIndex===0){
@@ -100,10 +100,12 @@ function drawHeldWeapon(x,y,offsetY=0,options={}){
    ctx.fillStyle='#89948d';ctx.fillRect(44,-7,2,8);ctx.fillRect(59,-7,2,8);
    ctx.fillStyle='#b89a65';ctx.fillRect(63,-6,2,6);ctx.fillStyle='#080d10';ctx.beginPath();ctx.ellipse(65,-3,1.8,3,0,0,Math.PI*2);ctx.fill();
   }
-  // Thumb and curled trigger fingers overlap the grip; wrist remains attached to the arm.
-  ctx.fillStyle='#c39b79';ctx.beginPath();ctx.ellipse(4,5,5,4,-.2,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#8e6b52';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(1,5);ctx.lineTo(5,7);ctx.moveTo(3,3);ctx.lineTo(7,5);ctx.stroke();
-  // Supporting palm wraps the front of the pistol grip for a genuine two-hand stance.
-  if(!pickup){ctx.fillStyle='#3a3028';ctx.beginPath();ctx.ellipse(18,9,5.8,4.2,-.34,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#8c9275';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(14,7);ctx.lineTo(18,8);ctx.lineTo(21,11);ctx.moveTo(15,10);ctx.lineTo(18,12);ctx.stroke();ctx.fillStyle='#6c7658';ctx.fillRect(12,5,4,3);}
+  // Legacy Canvas mode paints procedural fingers; full-arm sprite mode already contains both hands.
+  if(!options.spriteArms){
+   ctx.fillStyle='#c39b79';ctx.beginPath();ctx.ellipse(4,5,5,4,-.2,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#8e6b52';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(1,5);ctx.lineTo(5,7);ctx.moveTo(3,3);ctx.lineTo(7,5);ctx.stroke();
+   // Supporting palm wraps the front of the pistol grip in legacy Canvas mode.
+   if(!pickup){ctx.fillStyle='#3a3028';ctx.beginPath();ctx.ellipse(18,9,5.8,4.2,-.34,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#8c9275';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(14,7);ctx.lineTo(18,8);ctx.lineTo(21,11);ctx.moveTo(15,10);ctx.lineTo(18,12);ctx.stroke();ctx.fillStyle='#6c7658';ctx.fillRect(12,5,4,3);}
+  }
  }else if(selectedWeaponIndex===1){
   ctx.fillStyle=dark;ctx.fillRect(-12,-5,15,5);ctx.fillRect(0,-7,39,10);ctx.fillRect(34,-4,15,4);ctx.fillRect(8,2,8,13);
   ctx.fillStyle=metal;ctx.fillRect(6,-9,23,2);ctx.fillRect(39,-3,10,2);ctx.fillStyle='#34413f';
@@ -165,7 +167,23 @@ function drawHeldWeapon(x,y,offsetY=0,options={}){
   ctx.fillStyle='#20292d';ctx.fillRect(-15,-6,8,8);ctx.fillRect(3,8,8,7);
  }
  // Held weapon hands are omitted for pickups so the scaled full weapon silhouette stays clear.
- if(!pickup){ctx.fillStyle='#3a3028';ctx.fillRect(1,4,9,6);ctx.fillStyle='#6c7658';ctx.fillRect(3,3,6,4);if(selectedWeaponIndex!==0){ctx.fillStyle='#3a3028';ctx.fillRect(34,-1,10,6);ctx.fillStyle='#6c7658';ctx.fillRect(36,-3,6,4);}}
+ if(!pickup&&!options.spriteArms){
+  if(options.spriteRig){
+   const drawGlovedHand=(hx,hy,angle=0)=>{
+    ctx.save();ctx.translate(hx,hy);ctx.rotate(angle);
+    ctx.fillStyle='#202822';ctx.beginPath();ctx.roundRect(-5,-3.5,11,7,2.5);ctx.fill();
+    ctx.fillStyle='#4b583f';ctx.beginPath();ctx.roundRect(-4.2,-2.8,9.2,5.6,2);ctx.fill();
+    ctx.fillStyle='#87916a';ctx.fillRect(-2.5,-2.2,4.5,1.1);
+    ctx.strokeStyle='#273128';ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(-2,1);ctx.lineTo(3,1);ctx.moveTo(1,-2);ctx.lineTo(4,-1);ctx.stroke();
+    ctx.restore();
+   };
+   if(selectedWeaponIndex===0){drawGlovedHand(4,5,-.28);drawGlovedHand(18,9,-.35);}
+   else{drawGlovedHand(5.5,7,-.12);drawGlovedHand(39,2,-.08);}
+  }else{
+   ctx.fillStyle='#3a3028';ctx.fillRect(1,4,9,6);ctx.fillStyle='#6c7658';ctx.fillRect(3,3,6,4);
+   if(selectedWeaponIndex!==0){ctx.fillStyle='#3a3028';ctx.fillRect(34,-1,10,6);ctx.fillStyle='#6c7658';ctx.fillRect(36,-3,6,4);}
+  }
+ }
  ctx.restore();
 }
 

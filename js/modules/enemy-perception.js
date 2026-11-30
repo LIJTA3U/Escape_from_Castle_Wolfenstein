@@ -110,7 +110,9 @@ export function reportEnemyNearMiss(enemy, player, { duration = 3.5, ground = 59
   enemy.lastKnownPlayer = null;
   enemy.investigateTimer = Math.max(enemy.investigateTimer || 0, duration);
   enemy.underFireTimer = Math.max(enemy.underFireTimer || 0, .45);
-  enemy.aim = 0;
+  // Suppressive near-misses update awareness and search intent, but do not
+  // erase a ranged attack's aim/wind-up. Otherwise automatic fire can keep
+  // resetting an enemy's aim every frame and permanently silence it.
   return guessed;
 }
 

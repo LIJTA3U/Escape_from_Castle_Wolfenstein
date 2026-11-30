@@ -269,3 +269,10 @@ body.classic-hud-active #status{bottom:105px}
 .retroFaceCell{min-width:88px}.retroFaceCell canvas{width:58px;height:58px}.retroFaceCell span{font-size:7px}
 @media(max-width:900px){.retroFaceCell{min-width:76px}.retroFaceCell canvas{width:56px;height:56px}}
 @media(max-width:620px){.retroFaceCell{min-width:52px}.retroFaceCell canvas{width:48px;height:48px}}
+
+/* Safe player-renderer toggle; independent from HUD and gameplay input. */
+#playerRenderToggle{pointer-events:auto;align-self:flex-end;margin-left:0;padding:8px 10px;min-width:135px;background:linear-gradient(180deg,#263f58,#14283a);border:2px solid #6c91aa;color:#e5f4ff;border-radius:0;font:900 10px Consolas,monospace;letter-spacing:.8px;text-shadow:0 1px #080f3c;box-shadow:inset 1px 1px #b4c6ff33,0 2px 6px #0008;white-space:nowrap;cursor:pointer}
+#playerRenderToggle[data-mode="sprite"]{background:linear-gradient(180deg,#315b40,#193a2b);border-color:#77b68a;color:#eaffef}
+#playerRenderToggle:disabled{opacity:.65;cursor:progress}
+#playerRenderToggle:hover{filter:brightness(1.15)}
+@media(max-width:700px){#playerRenderToggle{min-width:105px;padding:5px 6px;font-size:8px;letter-spacing:.4px}}

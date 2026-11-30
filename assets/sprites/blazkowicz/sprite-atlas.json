@@ -1,0 +1,261 @@
+{
+  "name": "B.J. Blazkowicz experimental sprite atlas v3",
+  "format": "PNG RGBA with alpha transparency",
+  "columns": 4,
+  "rows": 5,
+  "frameWidth": 88,
+  "frameHeight": 104,
+  "atlasWidth": 352,
+  "atlasHeight": 520,
+  "baseSourceScale": 0.36,
+  "origin": "bottom-center",
+  "facing": "right; mirror horizontally for left-facing direction",
+  "draw": {
+    "width": 88,
+    "height": 104,
+    "offsetX": -23,
+    "offsetY": -104,
+    "scale": 1.05,
+    "anchor": "player hitbox bottom-center"
+  },
+  "playerHitbox": {
+    "width": 42,
+    "height": 86,
+    "changed": false
+  },
+  "animations": {
+    "idle": {
+      "row": 0,
+      "frames": 4,
+      "fps": 3,
+      "loop": true
+    },
+    "walk": {
+      "row": 1,
+      "frames": 4,
+      "fps": 8,
+      "loop": true
+    },
+    "run": {
+      "row": 2,
+      "frames": 4,
+      "fps": 12,
+      "loop": true
+    },
+    "crouch": {
+      "row": 3,
+      "frames": 4,
+      "fps": 3,
+      "loop": true
+    },
+    "crouchWalk": {
+      "row": 4,
+      "frames": 4,
+      "fps": 7,
+      "loop": true
+    }
+  },
+  "weaponLayer": "The body atlas retains its compact native arm pose. Existing procedural sleeve/forearm overlay is omitted in sprite mode; selected weapon and its grip hands are rendered by weapon-renderer.js.",
+  "frames": [
+    {
+      "filename": "frames/idle-00.png",
+      "animation": "idle",
+      "frame": 0,
+      "x": 0,
+      "y": 0,
+      "width": 88,
+      "height": 104,
+      "durationMs": 250
+    },
+    {
+      "filename": "frames/idle-01.png",
+      "animation": "idle",
+      "frame": 1,
+      "x": 88,
+      "y": 0,
+      "width": 88,
+      "height": 104,
+      "durationMs": 250
+    },
+    {
+      "filename": "frames/idle-02.png",
+      "animation": "idle",
+      "frame": 2,
+      "x": 176,
+      "y": 0,
+      "width": 88,
+      "height": 104,
+      "durationMs": 250
+    },
+    {
+      "filename": "frames/idle-03.png",
+      "animation": "idle",
+      "frame": 3,
+      "x": 264,
+      "y": 0,
+      "width": 88,
+      "height": 104,
+      "durationMs": 250
+    },
+    {
+      "filename": "frames/walk-00.png",
+      "animation": "walk",
+      "frame": 0,
+      "x": 0,
+      "y": 104,
+      "width": 88,
+      "height": 104,
+      "durationMs": 125
+    },
+    {
+      "filename": "frames/walk-01.png",
+      "animation": "walk",
+      "frame": 1,
+      "x": 88,
+      "y": 104,
+      "width": 88,
+      "height": 104,
+      "durationMs": 125
+    },
+    {
+      "filename": "frames/walk-02.png",
+      "animation": "walk",
+      "frame": 2,
+      "x": 176,
+      "y": 104,
+      "width": 88,
+      "height": 104,
+      "durationMs": 125
+    },
+    {
+      "filename": "frames/walk-03.png",
+      "animation": "walk",
+      "frame": 3,
+      "x": 264,
+      "y": 104,
+      "width": 88,
+      "height": 104,
+      "durationMs": 125
+    },
+    {
+      "filename": "frames/run-00.png",
+      "animation": "run",
+      "frame": 0,
+      "x": 0,
+      "y": 208,
+      "width": 88,
+      "height": 104,
+      "durationMs": 85
+    },
+    {
+      "filename": "frames/run-01.png",
+      "animation": "run",
+      "frame": 1,
+      "x": 88,
+      "y": 208,
+      "width": 88,
+      "height": 104,
+      "durationMs": 85
+    },
+    {
+      "filename": "frames/run-02.png",
+      "animation": "run",
+      "frame": 2,
+      "x": 176,
+      "y": 208,
+      "width": 88,
+      "height": 104,
+      "durationMs": 85
+    },
+    {
+      "filename": "frames/run-03.png",
+      "animation": "run",
+      "frame": 3,
+      "x": 264,
+      "y": 208,
+      "width": 88,
+      "height": 104,
+      "durationMs": 85
+    },
+    {
+      "filename": "frames/crouch-00.png",
+      "animation": "crouch",
+      "frame": 0,
+      "x": 0,
+      "y": 312,
+      "width": 88,
+      "height": 104,
+      "durationMs": 250
+    },
+    {
+      "filename": "frames/crouch-01.png",
+      "animation": "crouch",
+      "frame": 1,
+      "x": 88,
+      "y": 312,
+      "width": 88,
+      "height": 104,
+      "durationMs": 250
+    },
+    {
+      "filename": "frames/crouch-02.png",
+      "animation": "crouch",
+      "frame": 2,
+      "x": 176,
+      "y": 312,
+      "width": 88,
+      "height": 104,
+      "durationMs": 250
+    },
+    {
+      "filename": "frames/crouch-03.png",
+      "animation": "crouch",
+      "frame": 3,
+      "x": 264,
+      "y": 312,
+      "width": 88,
+      "height": 104,
+      "durationMs": 250
+    },
+    {
+      "filename": "frames/crouch-walk-00.png",
+      "animation": "crouch-walk",
+      "frame": 0,
+      "x": 0,
+      "y": 416,
+      "width": 88,
+      "height": 104,
+      "durationMs": 145
+    },
+    {
+      "filename": "frames/crouch-walk-01.png",
+      "animation": "crouch-walk",
+      "frame": 1,
+      "x": 88,
+      "y": 416,
+      "width": 88,
+      "height": 104,
+      "durationMs": 145
+    },
+    {
+      "filename": "frames/crouch-walk-02.png",
+      "animation": "crouch-walk",
+      "frame": 2,
+      "x": 176,
+      "y": 416,
+      "width": 88,
+      "height": 104,
+      "durationMs": 145
+    },
+    {
+      "filename": "frames/crouch-walk-03.png",
+      "animation": "crouch-walk",
+      "frame": 3,
+      "x": 264,
+      "y": 416,
+      "width": 88,
+      "height": 104,
+      "durationMs": 145
+    }
+  ]
+}

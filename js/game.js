@@ -30,6 +30,7 @@ import { createRenderRuntime } from './modules/render-runtime.js';
 import { createInputRuntime } from './modules/input-runtime.js';
 import { createGameRuntime } from './modules/game-runtime.js';
 import { createDeveloperConsole } from './modules/developer-console.js';
+import { getInitialBlazkowiczRenderMode, persistBlazkowiczRenderMode } from './modules/player-sprite-atlas.js';
 
 let activeRuntime = null;
 let gameLifecycle = null;
@@ -322,6 +323,62 @@ const rendererOptions = { ctx, game: gameState, enemyTypes, width: W, height: H,
   playerX: PLAYER_X, rand: visualRand, getAimAngle, getSearchlightPose,
   getLightingState: () => stealthLightingSystem.getState(), isHidden, drawUberMutantSprite };
 const renderRuntime = createRenderRuntime(rendererOptions);
+const playerRenderModeStorage = (() => { try { return window.localStorage; } catch { return null; } })();
+const initialPlayerRenderMode = getInitialBlazkowiczRenderMode(window.location?.search || '', playerRenderModeStorage);
+renderRuntime.player.setRenderMode(initialPlayerRenderMode);
+const playerRenderToggle = $('playerRenderToggle');
+function updatePlayerRenderToggle(status = null) {
+  if (!playerRenderToggle) return;
+  const mode = renderRuntime.player.getRenderMode();
+  const spriteStatus = status || renderRuntime.player.getSpriteStatus();
+  const loading = mode === 'sprite' && spriteStatus === 'loading';
+  playerRenderToggle.textContent = loading ? 'PLAYER: LOADING' : mode === 'sprite' ? 'PLAYER: SPRITE' : 'PLAYER: CANVAS';
+  playerRenderToggle.dataset.mode = mode;
+  playerRenderToggle.setAttribute('aria-pressed', String(mode === 'sprite'));
+  playerRenderToggle.title = mode === 'sprite'
+    ? 'Сейчас новый спрайтовый рендерер. Нажми для возврата к старому Canvas (F3).'
+    : 'Сейчас исходная Canvas-рисовка. Нажми для переключения на спрайты (F3).';
+  playerRenderToggle.disabled = mode !== 'sprite' && spriteStatus === 'failed';
+  if (spriteStatus === 'failed') playerRenderToggle.title = 'Атлас не загрузился; безопасно используется Canvas.';
+}
+function togglePlayerRenderMode() {
+  const current = renderRuntime.player.getRenderMode();
+  const next = current === 'sprite' ? 'canvas' : 'sprite';
+  const result = renderRuntime.player.setRenderMode(next);
+  if (!result.ok) {
+    updatePlayerRenderToggle('failed');
+    return false;
+  }
+  persistBlazkowiczRenderMode(next, playerRenderModeStorage);
+  // Keep the address in sync with the on-screen toggle so an explicit URL override
+  // never unexpectedly flips the user's choice back after a refresh.
+  try {
+    const nextUrl = new URL(window.location.href);
+    nextUrl.searchParams.set('playerSprites', next === 'sprite' ? '1' : '0');
+    window.history.replaceState(null, '', nextUrl);
+  } catch { /* embedded/file contexts may not expose History API */ }
+  updatePlayerRenderToggle();
+  return true;
+}
+updatePlayerRenderToggle();
+const playerRenderStatusCleanup = renderRuntime.player.onSpriteStatusChange(status => {
+  if (status.failed && renderRuntime.player.getRenderMode() === 'sprite') {
+    renderRuntime.player.setRenderMode('canvas');
+    persistBlazkowiczRenderMode('canvas', playerRenderModeStorage);
+  }
+  updatePlayerRenderToggle(status.failed ? 'failed' : status.ready ? 'ready' : 'loading');
+});
+const onPlayerRenderToggleClick = () => togglePlayerRenderMode();
+playerRenderToggle?.addEventListener('click', onPlayerRenderToggleClick);
+const onPlayerRenderHotkey = event => {
+  if (event.code === 'F3' && !event.repeat) { event.preventDefault(); togglePlayerRenderMode(); }
+};
+window.addEventListener('keydown', onPlayerRenderHotkey);
+const playerRenderToggleCleanup = () => {
+  playerRenderToggle?.removeEventListener('click', onPlayerRenderToggleClick);
+  window.removeEventListener('keydown', onPlayerRenderHotkey);
+  playerRenderStatusCleanup?.();
+};
 const draw = () => { renderRuntime.draw(); window.WolfGame?.updateDevHud?.(); };
 
 let menuController = null;
@@ -347,7 +404,7 @@ weapons.forEach((weapon, index) => resetWeaponRuntime(weapon, GAME_WEAPONS[index
 const gameRuntime = createGameRuntime({
   update: updateWorld, draw, getState: () => state,
   setState: value => { gameState.state = value; }, gameState,
-  cleanups: [inputRuntime.dispose, audioManager.dispose], performanceProfiler, windowRef: window,
+  cleanups: [inputRuntime.dispose, audioManager.dispose, playerRenderToggleCleanup], performanceProfiler, windowRef: window,
   getPerformanceSnapshot: () => ({ enemies: enemies.length, playerProjectiles: bullets.length, enemyProjectiles: enemyBullets.length, particles: particles.length, effects: visualFx.length, objectChecks: worldCollisionSystem.getObjectChecks(), seed: activeSeed }),
   runSessionOptions: {
     game: gameState, createPlayerState, playerStart: { x: PLAYER_X, y: GROUND },

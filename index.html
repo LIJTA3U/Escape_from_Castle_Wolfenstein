@@ -10,7 +10,7 @@
 <meta name="description" content="Escape from Castle Wolfenstein — browser action game">
 <meta name="application-version" content="4.9.1">
 <title>Escape from Castle Wolfenstein</title>
-<link rel="stylesheet" href="./styles.css?v=4.9.1">
+<link rel="stylesheet" href="./styles.css?v=4.9.3">
 </head>
 <body>
 <div id="shell">
@@ -28,6 +28,7 @@
    <div class="pill" id="mode">STANDING BY</div>
   </div>
   <button id="hudModeToggle" type="button" aria-pressed="true" title="Переключить интерфейс (F2)">HUD: FIELD</button>
+  <button id="playerRenderToggle" type="button" aria-pressed="false" title="Переключить Canvas / спрайты (F3)">PLAYER: CANVAS</button>
  </div>
 </div>
 <div id="classicHud" role="group" aria-label="Ретро HUD в стиле Wolfenstein 3D" hidden>
@@ -49,7 +50,7 @@
  <div class="signatureMeter"><div><small>ЗАМЕТНОСТЬ</small><b id="visibilityValue">18%</b></div><span class="signatureTrack"><i id="visibilityBar"></i></span></div>
  <div class="signaturePosition" id="positionValue">X 0210 · FLOOR 1</div>
 </div>
-<div id="bottomHint">B НОЖ / КУЛАКИ · H КАМЕНЬ · E ДВЕРЬ / СУНДУК · C ВЫГЛЯНУТЬ · → ВПЕРЁД · ← НАЗАД · ↑ / SPACE ПРЫЖОК · SHIFT СПРИНТ · G ГРАНАТА · X БРОСИТЬ ПУСТОЕ ОРУЖИЕ · R ПЕРЕЗАРЯДКА · ESC ПАУЗА</div>
+<div id="bottomHint">B НОЖ / КУЛАКИ · H КАМЕНЬ · E ДВЕРЬ / СУНДУК · C ВЫГЛЯНУТЬ · → ВПЕРЁД · ← НАЗАД · ↑ / SPACE ПРЫЖОК · SHIFT СПРИНТ · G ГРАНАТА · X БРОСИТЬ ПУСТОЕ ОРУЖИЕ · R ПЕРЕЗАРЯДКА · ESC ПАУЗА · F3 CANVAS / СПРАЙТЫ</div>
 <div id="touchStick" aria-label="Движение: левый джойстик"><div id="touchKnob"></div></div><div id="touchAim" aria-label="Прицел: правый джойстик"><div id="touchAimKnob"></div></div><div id="touchActions"><button data-touch="jump">ПРЫЖОК</button><button data-touch="fire">ОГОНЬ</button><button data-touch="melee">УДАР</button><button data-touch="knife">НОЖ / КУЛАКИ</button><button data-touch="stone">КАМЕНЬ</button><button data-touch="peek">ВЫГЛЯНУТЬ</button></div><div id="actionPad" aria-label="Игровые действия"><button data-action="forward">ВПЕРЁД</button><button data-action="backward">НАЗАД</button><button data-action="jump">ПРЫЖОК</button><button data-action="crouch">ПРИСЕСТЬ</button><button data-action="peek">ВЫГЛЯНУТЬ</button><button data-action="fire">ОГОНЬ</button><button data-action="aimUp">↑ ПРИЦЕЛ</button><button data-action="aimDown">↓ ПРИЦЕЛ</button><button data-action="climb">ЛЕСТНИЦА</button><button data-action="descend">СПУСК ВНИЗ</button><button data-action="interact">E ДВЕРЬ</button><button data-action="melee">УДАР</button><button data-action="knife">B НОЖ / КУЛАКИ</button><button data-action="throw">БРОСИТЬ (X)</button><button data-action="stone">КАМЕНЬ (H)</button><button data-action="reload">ПЕРЕЗАРЯДКА</button><button data-action="grenade">ГРАНАТА</button><button data-action="pause">ПАУЗА</button></div>
 <div id="status"></div>
 <div id="overlay">
@@ -74,14 +75,14 @@
    <div><span class="key">1–7 / NUMPAD</span> выбрать оружие</div><div><span class="key">Q</span> следующее оружие</div>
    <div><span class="key">E</span> дверь / сундук</div><div><span class="key">C</span> выглянуть из укрытия</div>
    <div><span class="key">R</span> перезарядка</div><div><span class="key">G</span> граната</div>
-   <div><span class="key">ESC</span> пауза</div><div><span class="key">T</span> рестарт</div><div><span class="key">F2</span> переключить ретро / полевой HUD</div>
+   <div><span class="key">ESC</span> пауза</div><div><span class="key">T</span> рестарт</div><div><span class="key">F2</span> переключить ретро / полевой HUD</div><div><span class="key">F3</span> переключить Canvas / спрайты игрока</div>
   </div>
   <div class="actions"><button id="startBtn">НАЧАТЬ ОТХОД</button><button class="secondary" id="soundBtn">ЗВУК: ВКЛ</button></div>
   <div class="note">Совет: при появлении индикатора атаки уклоняйся до удара. Если боец СС заметит тебя в укрытии, через 8 секунд он бросит противотанковую гранату. Командир подавляет огнём, напарник пытается обойти с фланга. Консоль разработчика: <code>WolfGame.help()</code> — справка, <code>WolfGame.list()</code> — объекты и типы для спавна.</div>
  </div>
 </div>
 </div>
-<script type="module" src="./js/game.js?v=4.9.1"></script>
-<script type="module" src="./js/game-bootstrap.js?v=4.9.1"></script>
+<script type="module" src="./js/game.js?v=4.9.3"></script>
+<script type="module" src="./js/game-bootstrap.js?v=4.9.3"></script>
 </body>
 </html>
