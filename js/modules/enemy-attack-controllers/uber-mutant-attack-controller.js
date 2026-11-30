@@ -1,4 +1,6 @@
 
+import { getEnemyMovementScale } from '../enemy-status-system.js';
+
 /** Dedicated controller for uber mutant combat. */
 export function createUberMutantAttackController(options = {}) {
   const { ground = 590, playerBox, segmentBlockedByWorld, hurt, addParticles, sweepTone, tone,
@@ -138,7 +140,7 @@ export function createUberMutantAttackController(options = {}) {
         enemy.aim = 0; enemy.attackPending = false;
         const verticalBlock = !!breakTarget;
         if (!enemy.uberBreakTimer && visible && !verticalBlock && gap > 76) {
-          enemy.x -= Math.sign(dx) * 245 * dt;
+          enemy.x -= Math.sign(dx) * 245 * getEnemyMovementScale(enemy) * dt;
           enemy.runPhase += dt * 12;
           enemy.walkBlend = 1;
         }
@@ -147,7 +149,7 @@ export function createUberMutantAttackController(options = {}) {
           const blocked = segmentBlockedByWorld(enemy.x + enemy.w * .5, enemy.y - 95,
             player.x + player.w * .5, player.y - 45, enemy.floorY ?? ground);
           if (!blocked) {
-            enemy.x -= Math.sign(dx) * 58 * dt;
+            enemy.x -= Math.sign(dx) * 58 * getEnemyMovementScale(enemy) * dt;
             enemy.walkBlend = 1;
             enemy.runPhase += dt * 3.2;
           }

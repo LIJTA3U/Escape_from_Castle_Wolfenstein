@@ -1,6 +1,26 @@
-# Escape from Castle Wolfenstein — Stage 4.9.1 / R8
+# Escape from Castle Wolfenstein — Stage 4.9.5 / R12
 
 Браузерная 2D action-игра на HTML Canvas и JavaScript ES modules. Игровой мир прокручивается по мере продвижения игрока: встречаются дорожные препятствия, укрытия, патрули, многоэтажные здания, лифты, ловушки и секретные награды. Проект запускается через локальный HTTP-сервер — открытие `index.html` напрямую через `file://` не гарантирует работу ES modules.
+
+## Stage 4.9.5 — R12: one full-body sprite atlas, window escape and Geist building physics
+
+- Sprite mode now loads exactly one 42-frame, 6×7 Blazkowicz atlas. Old mixed-style locomotion/action atlases are removed from the distributable; the player no longer changes visual identity between movement and actions.
+- Grounded crouching has priority over standing aim/fire/reload poses. Canvas remains the original default renderer and a separate selectable fallback; it is not temporarily drawn while Sprite is loading.
+- Broken upper-storey windows now have a floor-level sill, a 44px escape aperture and a real outside-transition state. Once the full player hitbox clears the facade, upper-storey support is released and gravity carries the player down to the outdoor floor.
+- Open exterior doors only unblock the exact door the player opened; they no longer make an unrelated neighboring intact window passable.
+- Geists keep their hover and blink cycle inside buildings; blink destinations stay inside the current building and are collision-tested.
+- Existing combat/music, canine, Tesla, generator and secret-room improvements are preserved.
+- QA: `npm test` — 525/525; `npm run check` — 157 JS files, 155 runtime modules, no import cycles. Video review is documented in `VIDEO_REVIEW_4.9.5.md`; a full live browser replay after the changes was not run.
+
+## Stage 4.9.2 — R9: player sprite alignment, low window hop and room traversal
+
+- Sprite mode теперь привязывает подошву к полу по отдельному anchor каждого кадра; Canvas-рендерер сохранён как основной режим и резерв.
+- Добавлен низкий прыжок из присяда с сохранением компактной позы до приземления; он предназначен для выхода через разбитое наружное окно.
+- Закрытые межкомнатные двери теперь останавливают проход, а `E` открывает именно ту дверь, которая заблокировала игрока.
+- Наружные окна закреплены в локальной геометрии фасада и не могут смещаться за контур здания.
+- Контур секретного портала повторно рисуется поверх персонажа без непрозрачной заливки; секретные документы закреплены на столе и не парят.
+- Добавлены регрессионные проверки; полный перечень механик игрока и план всех Sprite-клипов описан в `SPRITE_ANIMATION_ROADMAP.md`.
+- QA: `npm test` — 514/514; `npm run check` — 157 JavaScript-файлов, 155 runtime-модулей, относительные импорты разрешены, циклов нет.
 
 ## Stage 4.9.1 — R8: combat floor dependency, canine collision and cover spacing
 
@@ -476,12 +496,12 @@ Dev HUD показывает время обновления и рендера, 
 
 ## Экспериментальные спрайты Бласковица
 
-Новый необязательный pixel-art renderer можно включить кнопкой `PLAYER: CANVAS / SPRITE` в правом верхнем углу или клавишей `F3`; также поддерживается параметр `?playerSprites=1`. Атлас и описание кадров находятся в `assets/sprites/blazkowicz/`. Обычный рендерер остаётся режимом по умолчанию; hitbox 42×86, физика и управление не изменяются. Подробности: `assets/sprites/blazkowicz/README.md`.
+Новый необязательный pixel-art renderer можно включить кнопкой `PLAYER: CANVAS / SPRITE` в правом верхнем углу или клавишей `F3`; также поддерживается параметр `?playerSprites=1`. Единственный полноанимационный атлас и описание кадров находятся в `assets/sprites/blazkowicz/`. Обычный Canvas-рендерер остаётся режимом по умолчанию; hitbox 42×86, физика и управление не изменяются. Подробности: `assets/sprites/blazkowicz/README.md`.
 
 
 ## Диагностика экспериментальных спрайтов
 
-С Live Server открой `http://127.0.0.1:5500/index.html?playerSprites=1` (если Live Server выбрал другой порт, используй именно его). Адрес без `?playerSprites=1` запускает обычный рендерер. В консоли браузера должно появиться сообщение `[Blazkowicz sprites] Экспериментальный рендерер включён`. Если PNG недоступен, консоль укажет точный путь к атласу; игра продолжит использовать прежний рендерер. Сам атлас доступен по адресу `/assets/sprites/blazkowicz/blazkowicz-atlas.png`.
+С Live Server открой `http://127.0.0.1:5500/index.html?playerSprites=1` (если Live Server выбрал другой порт, используй именно его). Адрес без `?playerSprites=1` запускает обычный рендерер. В консоли браузера должно появиться сообщение `[Blazkowicz sprites] Экспериментальный рендерер включён`. Если PNG недоступен, консоль укажет точный путь к единому атласу, после чего игра безопасно вернётся в Canvas. Сам атлас доступен по адресу `/assets/sprites/blazkowicz/blazkowicz-full-atlas.png`.
 
 ### Blazkowicz sprite rig v4
 
@@ -496,8 +516,8 @@ Regression coverage: `tests/enemy-suppression-balance.test.mjs`.
 
 ### Blazkowicz full-arm sprite renderer v6
 
-The new optional atlas `assets/sprites/blazkowicz/blazkowicz-atlas-armed.png` contains both arms and gloved hands in every animation frame. The equipped weapon remains a separate live Canvas layer; duplicate procedural hand glyphs are suppressed in this mode. The original Canvas character renderer remains intact and is the first-run default.
+The optional Sprite renderer uses one full-body asset, `assets/sprites/blazkowicz/blazkowicz-full-atlas.png` (42 frames, 6×7). All locomotion and action poses share one art style and one ground anchor; the active weapon and effects stay in their existing layers. The original Canvas character renderer remains intact and is the first-run default.
 
-Switch rendering at runtime with the `PLAYER: CANVAS / SPRITE` button or `F3`. The selected mode is saved to localStorage when available. `?playerSprites=1` and `?playerSprites=0` explicitly override the saved preference. If the atlas fails to load, the renderer returns to Canvas automatically. During melee, stone throwing, thrown-weapon and steep-aim poses, the mature Canvas action renderer is used temporarily to avoid visual pose regressions; the selected mode is retained.
+Switch rendering at runtime with the `PLAYER: CANVAS / SPRITE` button or `F3`. The selected mode is saved to localStorage when available. `?playerSprites=1` and `?playerSprites=0` explicitly override the saved preference. Sprite mode loads exactly one 42-frame full-body atlas for idle, walk, run, crouch, crouch-walk, jump, aim/fire, reload, melee, throws, hit, climb and death. It does not temporarily draw the old Canvas body while the atlas is loading; a real loading failure returns safely to Canvas. See `assets/sprites/blazkowicz/README.md`.
 
-Подробное описание режимов персонажа, переключения и резервного поведения находится в `PLAYER_RENDER_MODES.md`.
+Подробности режимов и привязки спрайта к полу: `PLAYER_RENDER_MODES.md`. Полный перечень текущих механик игрока и поэтапный план переноса всех действий на спрайтовые клипы: `SPRITE_ANIMATION_ROADMAP.md`.

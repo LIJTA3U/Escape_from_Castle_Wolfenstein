@@ -1,4 +1,5 @@
 import { resolveGeistBlinkDestination } from './enemy-blink.js';
+import { getEnemyMovementScale } from './enemy-status-system.js';
 
 /** World-space movement/occlusion stage, including Geist's materialisation sequence. */
 export function createEnemyMovementStage({
@@ -15,8 +16,10 @@ export function createEnemyMovementStage({
     if (enemy.geistBlinkState === 'vanish' && enemy.geistBlinkTimer <= 0) {
       const player = game.player;
       const playerCenter = player.x + player.w * 0.5;
+      const homeBuilding = enemy.buildingId ? (game.buildings || []).find(item => item.id === enemy.buildingId) : null;
+      const bounds = homeBuilding ? { left: homeBuilding.x + 30, right: homeBuilding.x + homeBuilding.w - 30 } : null;
       const destination = resolveGeistBlinkDestination({
-        enemy, player, enemies: game.enemies, width, ground, isWorldBlocked, minimumGap: 260
+        enemy, player, enemies: game.enemies, width, ground, isWorldBlocked, minimumGap: 260, bounds
       });
       if (!destination) {
         enemy.x = Number.isFinite(enemy.geistBlinkOriginX) ? enemy.geistBlinkOriginX : enemy.x;
@@ -56,7 +59,24 @@ export function createEnemyMovementStage({
     const occludingBuilding = enemy.buildingId || enemy.type === 10 ? null
       : findOccludingBuilding(enemy, player, buildings, ground);
     enemy.worldOccludedByBuildingId = occludingBuilding?.id ?? null;
-    if (enemy.buildingId) {
+    if (enemy.type === 10 && enemy.buildingId) {
+      // Geists still hover and animate their vanish/telegraph/appear cycle inside
+      // buildings. Their destination is bounded to this building and ray-tested,
+      // so the signature blink cannot teleport through a facade or closed wall.
+      enemy.flightPhase += dt * 3.4;
+      enemy.geistBlinkCooldown = Math.max(0, (enemy.geistBlinkCooldown || 0) - dt);
+      if (enemy.diving) {
+        enemy.diving = false;
+        enemy.diveTime = 0;
+        enemy.diveHit = false;
+      }
+      updateGeistBlink(enemy, dt, visualFx);
+      enemy.x -= scroll;
+      if (!enemy.geistBlinkState) {
+        const floorY = enemy.floorY ?? ground;
+        enemy.y = floorY - 76 + Math.sin(enemy.flightPhase) * 13;
+      }
+    } else if (enemy.buildingId) {
       enemy.x -= scroll;
     } else if (occludingBuilding) {
       enemy.x -= scroll;
@@ -74,7 +94,7 @@ export function createEnemyMovementStage({
         // Blink telegraph and materialisation exclusively own position.
       } else if (enemy.diving) {
         enemy.diveTime += dt;
-        enemy.x -= 285 * dt;
+        enemy.x -= 285 * getEnemyMovementScale(enemy) * dt;
         enemy.y = geistFloor - 72 - Math.sin(Math.min(1, enemy.diveTime / .72) * Math.PI) * 24;
         if (!enemy.diveHit && Math.abs(enemy.x - player.x) < 64 &&
             Math.abs((enemy.y - 12) - (player.y - 48)) < 55) {

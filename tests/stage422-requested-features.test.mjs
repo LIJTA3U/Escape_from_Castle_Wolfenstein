@@ -9,6 +9,7 @@ import { createBuildingBlueprint, chooseBuildingType } from '../js/modules/build
 import { createBuildingPopulationSystem } from '../js/modules/building-population.js';
 import { createTeslaGeneratorSystem } from '../js/modules/tesla-generator-system.js';
 import { createPlayerActions } from '../js/modules/player-actions.js';
+import { createEnemyProjectileSystem } from '../js/modules/enemy-projectile-system.js';
 import { createWorldCollisionSystem } from '../js/modules/world-collision.js';
 import { createRunSession } from '../js/modules/run-session.js';
 import { getEnemyHitboxes, classifyEnemyHit } from '../js/modules/combat-hitboxes.js';
@@ -97,6 +98,52 @@ test('Tesla Gun can overload a generator when it is the first target in the firi
     randomRange: () => 0, visualRandomRange: () => 0 });
   actions.shoot();
   assert.equal(hitCount, 1);
+});
+
+test('fists and knife can damage Tesla laboratory generators at melee range', () => {
+  const generator = { type: 'tesla_generator', x: 150, y: GROUND, w: 70, h: 112, hp: 8, maxHp: 8, floorY: GROUND };
+  const player = { x: 100, y: GROUND, w: 42, h: 86, facing: 1, floorIndex: 0,
+    onGround: true, meleeMode: 'fist', meleeCooldownAnim: 0, knifeComboTimer: 0,
+    hasCombatKnife: true, grenades: 2 };
+  const game = { state: 'playing', player, weapons: weapons.map(item => ({ ...item })), weaponIndex: 0,
+    obstacles: [generator], enemies: [], bullets: [], enemyBullets: [], visualFx: [], keys: {},
+    meleeCooldown: 0, score: 0, notice: '' };
+  const hits = [];
+  const actions = createPlayerActions({ game, ground: GROUND,
+    getPlayerBox: () => ({ x: player.x, y: player.y - player.h, w: player.w, h: player.h }),
+    getBuildingFloorY: () => GROUND, segmentBlockedByWorld: () => false,
+    damageTeslaGenerator: (target, hit) => { hits.push({ target, hit }); return true; } });
+  actions.melee();
+  assert.equal(hits[0].target, generator);
+  assert.deepEqual(hits[0].hit, { kind: 'melee', damage: 1.25 });
+  player.meleeCooldownAnim = 0;
+  player.meleeMode = 'knife';
+  player.hasCombatKnife = true;
+  game.meleeCooldown = 0;
+  actions.melee();
+  assert.equal(hits[1].target, generator);
+  assert.equal(hits[1].hit.damage, 1.8);
+});
+
+test('player grenade blast damages Tesla generators on the same floor', () => {
+  const generator = { type: 'tesla_generator', x: 120, y: GROUND, w: 70, h: 112, hp: 8, maxHp: 8, floorY: GROUND };
+  const grenade = { type: 'playergrenade', x: 155, y: GROUND - 10, vx: 0, vy: 0,
+    fuse: 0, life: 1, floorY: GROUND, touchedGround: true, bounces: 1 };
+  const player = { x: 1000, y: GROUND, w: 42, h: 86, floorIndex: 0, crouch: false, invuln: 0 };
+  const game = { player, enemyBullets: [grenade], covers: [], obstacles: [generator], hazards: [],
+    visualFx: [], enemies: [], damageCooldown: 0, score: 0, notice: '', shake: 0, flash: 0 };
+  const generatorSystem = createTeslaGeneratorSystem({ game, ground: GROUND,
+    applyBlast() {}, segmentBlockedByWorld: () => false, addParticles() {}, hurt() {},
+    trackAchievement() {}, tone() {} });
+  const projectiles = createEnemyProjectileSystem({ game, ground: GROUND,
+    getPlayerBox: () => ({ x: player.x, y: player.y - player.h, w: player.w, h: player.h }),
+    getPlayerFloor: () => GROUND, rectHit: () => false, advanceProjectile() {},
+    segmentBlockedByWorld: () => false, segmentBlockedByCover: () => false,
+    segmentBlockedByClosedDoor: () => false, hurt() {}, addParticles() {}, tone() {},
+    applyBlast() {}, damageTeslaGeneratorsInBlast: generatorSystem.damageTeslaGeneratorsInBlast });
+  projectiles.update(.016);
+  assert.ok(generator.hp < 8, 'blast applies durability damage to the nearby laboratory coil');
+  assert.notEqual(generator.dead, true, 'one grenade damages but does not instantly destroy an intact generator');
 });
 
 test('the start-of-run escape arch is spawned behind the player as a solid movement boundary', () => {

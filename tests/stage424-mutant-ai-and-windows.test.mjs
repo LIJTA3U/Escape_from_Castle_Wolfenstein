@@ -74,7 +74,7 @@ test('a broken exterior pane retains its original aligned portal and leaves adja
       opening.y + opening.h * 0.5), false, `pane width offset ${offset} is open`);
   }
   assert.equal(collision.pointBlockedByBuildingGeometry(building.x + localX + windowObject.w + 3,
-    windowObject.y + 40), true, 'masonry immediately beside the pane stays solid');
+    windowObject.y - 12, 0, 4), true, 'masonry above the enlarged escape aperture remains solid');
 });
 
 test('shield bearer headshot target follows the scaled helmet and stays compact', () => {

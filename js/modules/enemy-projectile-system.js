@@ -8,7 +8,8 @@ export function createEnemyProjectileSystem({
   segmentBlockedByWorld, segmentBlockedByCover, segmentBlockedByClosedDoor,
   hurt, addParticles, tone, applyBlast, visualRandom = Math.random, onExplosion = () => {},
   damageCover = () => ({ damaged: false, destroyed: false }),
-  damageCoversInBlast = () => [], findCoverOnSegment = null, destroyCover = () => false
+  damageCoversInBlast = () => [], damageTeslaGeneratorsInBlast = () => 0,
+  findCoverOnSegment = null, destroyCover = () => false
 }) {
   const required = { getPlayerBox, getPlayerFloor, rectHit, advanceProjectile,
     segmentBlockedByWorld, segmentBlockedByCover, segmentBlockedByClosedDoor,
@@ -66,6 +67,9 @@ export function createEnemyProjectileSystem({
           const blastRadius = 148;
           damageCoversInBlast({ x, y }, blastRadius, { damage: 2, floorY: impactFloor, source: 'grenadier-grenade',
             forceTarget: b.targetCover || null, targetDamage: 2.5 });
+          damageTeslaGeneratorsInBlast({ x, y }, {
+            radius: blastRadius, floorY: impactFloor, damage: 3.2, source: 'grenadier-grenade'
+          });
           const playerCenterX = player.x + player.w * .5;
           const playerCenterY = player.y - (player.crouch ? 28 : 42);
           const sameFloor = Math.abs(getPlayerFloor() - impactFloor) < floorTolerance;
@@ -120,6 +124,9 @@ export function createEnemyProjectileSystem({
             }
           }
           const blastRadius = 154;
+          damageTeslaGeneratorsInBlast({ x, y }, {
+            radius: blastRadius, floorY: impactFloor, damage: 3.8, source: 'ss-antitank-grenade'
+          });
           const playerCenterX = player.x + player.w * .5;
           const playerCenterY = player.y - (player.crouch ? 28 : 42);
           const sameFloor = Math.abs(getPlayerFloor() - impactFloor) < floorTolerance;
@@ -170,6 +177,12 @@ export function createEnemyProjectileSystem({
             }
           };
           applyBlast({ x: b.x, y: b.y }, blastOptions);
+          // A grenade's radial blast can damage nearby laboratory generators.
+          // Their own terminal burst suppresses a second enemy blast because
+          // the grenade already resolved its full area damage this tick.
+          damageTeslaGeneratorsInBlast({ x: b.x, y: b.y }, {
+            radius: blastRadius, floorY: impactFloor, damage: 3.5, source: 'grenade'
+          });
         }
         continue;
       }
@@ -182,6 +195,9 @@ export function createEnemyProjectileSystem({
       }
       if (b.type === 'grenade' && b.y >= impactFloor - 12) {
         b.dead = true; addParticles(b.x, impactFloor - 10, '#f08b42', 16);
+        damageTeslaGeneratorsInBlast({ x: b.x, y: impactFloor - 10 }, {
+          radius: 90, floorY: impactFloor, damage: 2.2, source: 'grenade'
+        });
         game.visualFx.push({ kind: 'blast', x: b.x, y: impactFloor - 10, life: .42, max: .42, radius: 90 });
         game.shake = Math.max(game.shake, 3);
         if (Math.abs((player.x + player.w / 2) - b.x) < 82 && Math.abs(player.y - impactFloor) < (traversing ? 100 : 70)) hurt();

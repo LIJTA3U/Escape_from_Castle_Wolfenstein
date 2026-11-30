@@ -250,7 +250,7 @@ export function createBuildingBlueprint(id, x, buildingType, ground, random = Ma
         Math.max(0, Math.max(center - paneWidth * .5 - 2 - (item.x + (item.width ?? BUILDING_DOOR_WIDTH) * .5 + 5),
           item.x - (item.width ?? BUILDING_DOOR_WIDTH) * .5 - 5 - frameRight)) < 4);
       if (door) return null;
-      return { floor, side, center, width: paneWidth, height: 92, index };
+      return { floor, side, center, width: paneWidth, height: 108, index };
     }).filter(Boolean)
   );
 

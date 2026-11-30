@@ -74,5 +74,32 @@ export function createTeslaGeneratorSystem({
     return true;
   }
 
-  return Object.freeze({ damageTeslaGenerator });
+  function damageTeslaGeneratorsInBlast(center, {
+    radius = 142, floorY = ground, damage = 3.5, source = 'grenade'
+  } = {}) {
+    if (!center || !Number.isFinite(center.x) || !Number.isFinite(center.y) ||
+        !Number.isFinite(radius) || radius <= 0) return 0;
+    let damaged = 0;
+    for (const generator of game.obstacles) {
+      if (!generator || generator.type !== 'tesla_generator' || generator.dead ||
+          Math.abs((generator.floorY ?? ground) - floorY) > 68) continue;
+      const left = generator.x, right = generator.x + generator.w;
+      const top = (generator.floorY ?? ground) - (generator.h || 108);
+      const bottom = generator.floorY ?? ground;
+      const closestX = Math.max(left, Math.min(right, center.x));
+      const closestY = Math.max(top, Math.min(bottom, center.y));
+      const distance = Math.hypot(center.x - closestX, center.y - closestY);
+      if (distance > radius || segmentBlockedByWorld(center.x, center.y,
+          generator.x + generator.w * .5, (generator.floorY ?? ground) - (generator.h || 108) * .54,
+          floorY, generator)) continue;
+      const falloff = Math.max(0, 1 - distance / radius);
+      const amount = Math.max(.5, damage * (.45 + falloff * .55));
+      if (damageTeslaGenerator(generator, { kind: source, damage: amount }, { suppressEnemyBlast: true })) {
+        damaged += 1;
+      }
+    }
+    return damaged;
+  }
+
+  return Object.freeze({ damageTeslaGenerator, damageTeslaGeneratorsInBlast });
 }

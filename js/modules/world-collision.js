@@ -66,18 +66,23 @@ export function createWorldCollisionSystem({ game, ground = 590, pointBlockedByC
           const inOpenOuterDoor = (building.doors || []).some(door => door.outer && door.open
             && y >= (building.floorYs?.[door.floor] ?? ground - BUILDING_FLOOR_SPACING * door.floor) - (door.height ?? BUILDING_DOOR_HEIGHT)
             && y <= (building.floorYs?.[door.floor] ?? ground - BUILDING_FLOOR_SPACING * door.floor) + 5
-            && Math.abs(x - (building.x + door.x)) <= (door.width ?? BUILDING_DOOR_WIDTH) + 18);
+            && Math.abs(x - (building.x + door.x)) <= (door.width ?? BUILDING_DOOR_WIDTH) * .5 + halfWidth + 4);
           const inExteriorWindowPortal = (game.obstacles || []).some(windowObject => {
             if (!windowObject || windowObject.type !== 'exterior_window' || windowObject.buildingId !== building.id) return false;
             const sideMatches = windowObject.wallSide === 'left' ? atLeftWall : atRightWall;
-            const horizontalOverlap = x + halfWidth >= windowObject.x - 2 &&
-              x - halfWidth <= windowObject.x + windowObject.w + 2;
+            const passageX = windowObject.dead
+              ? building.x + (Number(windowObject.passageLocalX) || 0) : windowObject.x;
+            const passageWidth = windowObject.dead ? (Number(windowObject.passageWidth) || windowObject.w) : windowObject.w;
+            const horizontalOverlap = x + halfWidth >= passageX - 2 &&
+              x - halfWidth <= passageX + passageWidth + 2;
             const verticalOverlap = y + halfHeight >= windowObject.y - 2 &&
               y - halfHeight <= windowObject.y + windowObject.h + 2;
             return sideMatches && horizontalOverlap && verticalOverlap;
           }) || (building.brokenExteriorWindows || []).some(opening => {
-            const openingX = building.x + (Number(opening.localX) || 0);
-            const horizontalOverlap = x + halfWidth >= openingX - 2 && x - halfWidth <= openingX + opening.w + 2;
+            const openingX = building.x + (Number.isFinite(opening.passageLocalX)
+              ? opening.passageLocalX : (Number(opening.localX) || 0));
+            const openingWidth = Number(opening.passageWidth) || opening.w;
+            const horizontalOverlap = x + halfWidth >= openingX - 2 && x - halfWidth <= openingX + openingWidth + 2;
             const verticalOverlap = y + halfHeight >= opening.y - 2 && y - halfHeight <= opening.y + opening.h + 2;
             return horizontalOverlap && verticalOverlap;
           });

@@ -74,6 +74,9 @@ test('dogs wait at a closed door instead of opening it or switching into the nex
   assert.equal(door.open, false, 'dogs do not use door handles');
   assert.ok(dog.x + dog.w * .5 < building.x + door.x,
     'dog must remain on its original side rather than stepping through the door gap');
+  assert.ok(building.x + door.x - (dog.x + dog.w * .5) >=
+    (door.width ?? 72) * .5 + dog.w * .5 + 5,
+    'the complete dog hitbox stops before the closed door leaf, not halfway inside it');
   door.open = true;
   advanceEnemyBuildingNavigation(dog, { dt: .1, player, buildings: [building], ground: GROUND });
   assert.equal(dog.buildingNavBlockedDoor, null, 'the route should resume once the door is open');

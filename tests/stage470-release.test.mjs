@@ -18,8 +18,8 @@ const quiet = () => {};
 
 test('broken exterior window render uses the exact original pane rectangle without extending into doorways', async () => {
   const source = await readFile(new URL('../js/modules/building-renderer.js', import.meta.url), 'utf8');
-  assert.match(source, /The shattered glass occupies the original pane rectangle exactly/);
-  assert.match(source, /const x=building\.x\+\(Number\(opening\.localX\)\|\|0\),y=opening\.y,w=opening\.w,h=opening\.h/);
+  assert.match(source, /The broken pane expands into a character-width escape aperture/);
+  assert.match(source, /const x=building\.x\+\(Number\.isFinite\(opening\.passageLocalX\)\?opening\.passageLocalX:\(Number\(opening\.localX\)\|\|0\)\),y=opening\.y/);
   assert.doesNotMatch(source, /jambX = side === 'left'/);
 });
 

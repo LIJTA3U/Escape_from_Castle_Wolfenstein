@@ -150,7 +150,7 @@ export function createPlayerActions({
       .sort((a, b) => a.projection - b.projection);
 
     const lightCandidates = (game.obstacles || [])
-      .filter(obstacle => ['searchlight', 'searchlight_arc'].includes(obstacle.type) && !obstacle.dead &&
+      .filter(obstacle => ['searchlight', 'searchlight_arc', 'spotlight', 'projector'].includes(obstacle.type) && !obstacle.dead &&
         Math.abs((obstacle.floorY ?? floor) - floor) < 85)
       .map(light => {
         const tx = light.x + light.w * .5;
@@ -220,7 +220,24 @@ export function createPlayerActions({
         reportEnemyUnderFire(enemy, game.player, { duration: 4.5 });
         damageEnemy(enemy, baseDamage * getTeslaDamageMultiplier(enemy, enemyTypes), 'tesla');
         enemy.hit = 0.14;
-        enemy.stun = Math.max(enemy.stun, enemy.type === 7 ? 1.35 : 0.85 - index * 0.08);
+        // The beam must remain on the same enemy for 2.5 seconds before a
+        // single stun is earned. All subsequent contacts apply a movement slow
+        // instead of repeatedly resetting the enemy's action state.
+        const now = Number.isFinite(game.gameClock) ? game.gameClock : 0;
+        const lastHit = Number(enemy.teslaLastHitTime);
+        const exposureGap = Number.isFinite(lastHit) ? Math.max(0, now - lastHit) : Infinity;
+        if (!Number.isFinite(lastHit) || exposureGap > 0.62) {
+          enemy.teslaExposureTime = 0;
+        } else {
+          enemy.teslaExposureTime = (enemy.teslaExposureTime || 0) + exposureGap;
+        }
+        enemy.teslaLastHitTime = now;
+        enemy.teslaSlowTimer = Math.max(enemy.teslaSlowTimer || 0, 0.72);
+        if (!enemy.teslaStunDelivered && (enemy.teslaExposureTime || 0) >= 2.5) {
+          enemy.stun = Math.max(enemy.stun || 0, 0.72);
+          enemy.teslaStunDelivered = true;
+          game.notice = 'ТЕСЛА-РАЗРЯД ОГЛУШИЛ ЦЕЛЬ · ДАЛЬШЕ ТОЛЬКО ЗАМЕДЛЕНИЕ';
+        }
         addParticles(target.tx, target.ty, '#8deeff', 7);
       }
       from = { x: target.tx, y: target.ty };
@@ -253,6 +270,7 @@ export function createPlayerActions({
     }
     weapon.ammo--;
     game.attackCooldown = weapon.rate;
+    actor.fireAnim = 0.18;
     const suppressedLuger = weaponIndex === 0 && weapon.suppressed === true;
     if (weaponIndex === 4) { sfxLauncher(); sfxRocketFlight(); }
     else if (weaponIndex === 5) sfxRailCannon();
@@ -383,6 +401,24 @@ export function createPlayerActions({
         y: ground - light.h + 24, life: 0.42, max: 0.42, radius: 54 });
       tone(82, 0.18, 'sawtooth', 0.05);
       sweepTone(260, 65, 0.2, 'triangle', 0.025);
+      return;
+    }
+
+    // The Tesla lab coils are destructible by either melee stance. Keep the
+    // same floor/range/line-of-sight checks as ordinary close combat so the
+    // generator cannot be damaged through a wall or from another storey.
+    const generator = game.obstacles.find(item => item?.type === 'tesla_generator' && !item.dead &&
+      Math.abs((item.floorY ?? ground) - playerFloor) < 62 &&
+      (actor.facing === 1
+        ? item.x + item.w > actor.x + actor.w - 8 && item.x < actor.x + actor.w + (knifeMode ? 150 : 116)
+        : item.x < actor.x + 8 && item.x + item.w > actor.x - (knifeMode ? 150 : 116)) &&
+      !segmentBlockedByWorld(actor.x + actor.w * .5, actor.y - 42,
+        item.x + item.w * .5, (item.floorY ?? playerFloor) - item.h * .54, playerFloor, item));
+    if (generator) {
+      damageTeslaGenerator(generator, { kind: 'melee', damage: knifeMode ? 1.8 : 1.25 });
+      addParticles(generator.x + generator.w * .5,
+        (generator.floorY ?? playerFloor) - generator.h * .54, '#8deeff', 8);
+      tone(96, .12, 'sawtooth', .045);
       return;
     }
 
@@ -573,6 +609,7 @@ export function createPlayerActions({
     if (game.state !== 'playing' || actor.grenades <= 0) return;
     markPlayerActivity(actor);
     actor.grenades--;
+    actor.grenadeThrowAnim = 0.48;
     const direction = actor.facing || 1;
     const handX = direction > 0 ? actor.x + actor.w + 5 : actor.x - 5;
     const handY = actor.y - (actor.crouch ? 31 : 52);

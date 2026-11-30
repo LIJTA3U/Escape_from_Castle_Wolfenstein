@@ -201,7 +201,7 @@ test('all nine building archetypes create distinct exterior glass-window anchors
     const windows = createExteriorWindowObjects(building);
     assert.ok(windows.length > 0, `${building.archetype} must have façade windows`);
     assert.ok(windows.every(item => item.type === 'exterior_window' && item.external));
-    assert.ok(windows.every(item => item.w <= 30 && item.h === 92 && item.hp === 2));
+    assert.ok(windows.every(item => item.w <= 30 && item.h === 108 && item.hp === 2));
     assert.ok(windows.every(item => item.wallSide === 'left' || item.wallSide === 'right'));
     assert.ok(windows.every(item => item.y >= (item.floorIndex < building.floorYs.length - 1
       ? building.floorYs[item.floorIndex + 1] + 21 : (building.top ?? item.floorY - 160) + 24)));
@@ -257,7 +257,7 @@ test('roadside pickup generation can never create secret documents', () => {
   assert.equal(game.pickups.some(item => item.kind === 'secret_documents'), false);
 });
 
-test('façade windows are pass-through portals while intact glass remains an optional projectile target', () => {
+test('intact façade glass blocks actor passage; breaking it creates a body-width opening', () => {
   const building = createBuildingBlueprint(902, 100, 1, GROUND, () => 0.4);
   const [windowObject] = createExteriorWindowObjects(building);
   const game = { buildings: [building], obstacles: [windowObject], covers: [], visualFx: [], score: 0, notice: '' };
@@ -265,9 +265,9 @@ test('façade windows are pass-through portals while intact glass remains an opt
   const system = createExteriorWindowSystem({ game, addParticles() {}, tone() {} });
   const centerX = windowObject.x + windowObject.w * 0.5;
   const centerY = windowObject.y + windowObject.h * 0.5;
-  const openingY = windowObject.y + windowObject.h + 27;
-  assert.equal(collision.pointBlockedByBuildingGeometry(centerX, centerY), false,
-    'characters can pass through an intact window opening');
+  const openingY = windowObject.floorY;
+  assert.equal(collision.pointBlockedByBuildingGeometry(centerX, centerY, 21, 22), false,
+    'the wall behind the pane is clear so projectile traces can hit the glass object');
   assert.equal(collision.traceWorldImpact(0, centerY, 200, centerY, GROUND)?.object, windowObject,
     'intact glass remains a damageable projectile target');
   system.damageExteriorWindow(windowObject, { damage: 1 }, { x: centerX, y: centerY });
@@ -277,12 +277,13 @@ test('façade windows are pass-through portals while intact glass remains an opt
   assert.equal(opening.y, windowObject.y);
   assert.equal(opening.w, windowObject.w);
   assert.equal(opening.h, windowObject.h);
-  assert.equal(collision.pointBlockedByBuildingGeometry(centerX, centerY), false,
-    'the broken pane remains the same pass-through portal');
-  assert.equal(collision.pointBlockedByBuildingGeometry(centerX, windowObject.y - 6), true,
-    'the wall remains solid immediately above the original pane');
-  assert.equal(collision.pointBlockedByBuildingGeometry(centerX, openingY), true,
-    'the wall below the pane is not accidentally opened');
+  assert.ok(opening.passageWidth >= 42, 'the broken opening is wide enough for the character');
+  assert.equal(collision.pointBlockedByBuildingGeometry(centerX, centerY, 21, 22), false,
+    'the broken pane becomes a pass-through portal');
+  assert.equal(collision.pointBlockedByBuildingGeometry(centerX, windowObject.y - 12, 21, 4), true,
+    'the wall remains solid immediately above the pane');
+  assert.equal(collision.pointBlockedByBuildingGeometry(centerX, openingY, 0, 0), true,
+    'the floor sill remains solid immediately below the opening');
 });
 
 test('developer console exposes sidewall windows and only permits documents inside top-floor rooms', async () => {

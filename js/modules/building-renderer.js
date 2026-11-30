@@ -51,6 +51,28 @@ export function drawSecretArchivePortal(ctx, building) {
  return { x:portalX, top:apexY, bottom:bottomY, width:half*2, open:!!room.wallDestroyed };
 }
 
+/** Foreground-only portal trim, drawn after the player so the opening remains legible. */
+export function drawSecretArchivePortalFrame(ctx, building) {
+ const room=building?.secretRoom;
+ if(!ctx||!room?.wallDestroyed||!Number.isFinite(room.top)||!Number.isFinite(room.bottom))return false;
+ const portalX=building.x+(room.wallX??179),half=Math.max(18,Math.min(24,(room.portalWidth??46)*.5));
+ const springY=room.top+43,apexY=room.top+16,bottomY=room.bottom-8;
+ ctx.save();
+ // Do not fill the aperture here: the player and items remain visible inside
+ // the secret room. Only the luminous jambs and arch are repainted in front.
+ ctx.strokeStyle='#8bf4f0';ctx.lineWidth=3;ctx.shadowColor='#61dce7';ctx.shadowBlur=15;
+ ctx.beginPath();ctx.moveTo(portalX-half-2,bottomY);ctx.lineTo(portalX-half-2,springY);
+ ctx.quadraticCurveTo(portalX-half-2,apexY-3,portalX,apexY-3);
+ ctx.quadraticCurveTo(portalX+half+2,apexY-3,portalX+half+2,springY);
+ ctx.lineTo(portalX+half+2,bottomY);ctx.stroke();
+ ctx.shadowBlur=0;ctx.strokeStyle='rgba(213,190,135,.95)';ctx.lineWidth=1.2;
+ ctx.beginPath();ctx.moveTo(portalX-half-5,bottomY-4);ctx.lineTo(portalX-half-5,springY+2);
+ ctx.moveTo(portalX+half+5,bottomY-4);ctx.lineTo(portalX+half+5,springY+2);ctx.stroke();
+ ctx.fillStyle='#b9f4e9';ctx.fillRect(portalX-2,apexY+6,4,3);
+ ctx.restore();
+ return { x:portalX, top:apexY, bottom:bottomY, width:half*2, open:true };
+}
+
 
 /** Canvas-only renderer. It reads the live game view and owns no gameplay state. */
 export function createBuildingRenderer({ ctx: canvasContext, game, width = 1280, height = 720, ground = 590, playerX = 210, documentRef = globalThis.document, rand = (a,b)=>a+Math.random()*(b-a), getAimAngle = ()=>0, getSearchlightPose = null, isHidden = ()=>false, drawUberMutantSprite = null }) {
@@ -558,10 +580,11 @@ function drawBrokenExteriorOpenings(building) {
  const openings=building?.brokenExteriorWindows||[];
  if(!openings.length)return;
  for(const opening of openings){
-  const x=building.x+(Number(opening.localX)||0),y=opening.y,w=opening.w,h=opening.h;
+  const x=building.x+(Number.isFinite(opening.passageLocalX)?opening.passageLocalX:(Number(opening.localX)||0)),y=opening.y,
+   w=Number(opening.passageWidth)||opening.w,h=opening.h;
   ctx.save();
-  // The shattered glass occupies the original pane rectangle exactly. The
-  // masonry and door jamb remain owned by the building shell beneath it.
+  // The broken pane expands into a character-width escape aperture; the
+  // original intact pane remains facade-anchored and never floats off the wall.
   ctx.fillStyle='rgba(6,12,16,.68)';ctx.fillRect(x,y,w,h);
   ctx.strokeStyle='#657a7a';ctx.lineWidth=1.5;ctx.strokeRect(x+.5,y+.5,Math.max(1,w-1),Math.max(1,h-1));
   ctx.strokeStyle='rgba(173,209,211,.78)';ctx.lineWidth=1.25;
@@ -588,7 +611,7 @@ function getBuildingBitmapSignature(building) {
   floors: building.floorYs,
   doors: (building.doors || []).map(door => [door.x, door.floor, door.open, door.width, door.height]),
   chests: (building.chests || []).map(chest => [chest.x, chest.floor, chest.opened]),
-  brokenWindows: (building.brokenExteriorWindows || []).map(opening => [opening.localX, opening.y, opening.w, opening.h]),
+  brokenWindows: (building.brokenExteriorWindows || []).map(opening => [opening.localX, opening.passageLocalX, opening.passageWidth, opening.y, opening.w, opening.h]),
   secretRoom: building.secretRoom ? [building.secretRoom.id, building.secretRoom.wallDestroyed, building.secretRoom.wallX, building.secretRoom.portalWidth, building.secretRoom.top, building.secretRoom.bottom] : null,
   decor: building.decor
  });
@@ -651,5 +674,6 @@ function drawBuilding(b) {
   return Object.freeze({ beginFrame() { frameActive = false; sync(); frameActive = true; }, endFrame() { frameActive = false; },      drawBarracksDoor( ...args ) { sync(); return drawBarracksDoor(...args); },
     drawTreasureChests( ...args ) { sync(); return drawTreasureChests(...args); },
     drawBuildingDecor( ...args ) { sync(); return drawBuildingDecor(...args); },
-    drawBuilding( ...args ) { sync(); return drawBuilding(...args); } });
+    drawBuilding( ...args ) { sync(); return drawBuilding(...args); },
+    drawSecretArchivePortalFrame( ...args ) { sync(); return drawSecretArchivePortalFrame(ctx,...args); } });
 }

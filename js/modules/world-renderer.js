@@ -56,6 +56,11 @@ export function createWorldRenderer({ ctx, game, world, buildings, player, weapo
       for (const flashItem of muzzleFlashes) weapons.drawMuzzleFlash(flashItem);
       player.drawPlayer();
       lighting?.draw?.();
+      // The secret entrance is a persistent world landmark once the weak wall
+      // has been destroyed. Repaint its trim *after* the visibility overlay so
+      // turning away or leaving the lit cone cannot make the discovered portal
+      // vanish from the world. The aperture remains transparent.
+      for (const building of currentBuildings) buildings.drawSecretArchivePortalFrame?.(building);
       if (flash > 0) { ctx.fillStyle = `rgba(210,45,36,${flash * 1.3})`; ctx.fillRect(0, 0, W, H); }
       drawPlayerDamageFeedback(ctx, currentPlayer, W, H, game.gameClock);
       ctx.restore();

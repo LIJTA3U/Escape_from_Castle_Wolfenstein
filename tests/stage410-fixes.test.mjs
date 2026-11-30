@@ -7,6 +7,7 @@ import { createEnemySpawnSystem } from '../js/modules/enemy-spawn.js';
 import { createRandomSystem } from '../js/modules/random-system.js';
 import { enemyTypes } from '../js/modules/game-config.js';
 import { clampEnemyToBuildingFloor } from '../js/modules/enemy-update-system.js';
+import { createEnemyMovementStage } from '../js/modules/enemy-update-movement-stage.js';
 import { advanceEnemyBuildingNavigation } from '../js/modules/enemy-navigation.js';
 import { createEnemyRenderer } from '../js/modules/enemy-renderer.js';
 import { createPickupSystem } from '../js/modules/pickup-system.js';
@@ -99,4 +100,30 @@ test('gothic decor replaces vampire portrait with the General Wilhelm Strasse po
     assert.ok(kinds.includes('strasser_portrait'));
     assert.ok(!kinds.includes('vampire_portrait'));
   }
+});
+
+
+test('Geist keeps its hover altitude and safe blink state on internal storeys', () => {
+  const building = createBuildingBlueprint('geist-upper-floor', 240, 0, 590, () => .5);
+  const floorY = building.floorYs[1];
+  const enemy = { type: 10, x: building.x + 300, y: floorY, floorY, floorIndex: 1,
+    buildingId: building.id, w: 60, h: 90, flightPhase: 0, geistBlinkCooldown: 0,
+    geistBlinkState: null, geistBlinkTimer: 0, diving: false, dead: false };
+  const player = { x: building.x + 500, y: floorY, w: 42, h: 86, floorIndex: 1, facing: 1 };
+  const game = { player, enemies: [enemy], buildings: [building], visualFx: [], damageCooldown: 0 };
+  const stage = createEnemyMovementStage({ game, ground: 590, width: 1280, isWorldBlocked: () => false });
+  const beforeX = enemy.x;
+  stage.update(enemy, { dt: .1, scroll: 6, enemyWorldScroll: 6, player, buildings: [building], visualFx: [] });
+  clampEnemyToBuildingFloor(enemy, [building], 590);
+  assert.equal(enemy.x, beforeX - 6, 'the Geist remains attached to its scrolling building');
+  assert.ok(enemy.y < floorY - 60, 'the Geist stays airborne instead of being flattened onto the floor');
+  enemy.geistBlinkState = 'vanish';
+  enemy.geistBlinkTimer = 0;
+  const startX = enemy.x;
+  stage.update(enemy, { dt: .02, scroll: 0, enemyWorldScroll: 0, player, buildings: [building], visualFx: game.visualFx });
+  assert.equal(enemy.geistBlinkState, 'telegraph', 'blink timing advances on an internal storey');
+  assert.ok(enemy.x >= building.x + 30 && enemy.x <= building.x + building.w - enemy.w - 30,
+    'materialization remains inside the building footprint');
+  assert.notEqual(enemy.x, undefined);
+  assert.ok(Number.isFinite(startX));
 });

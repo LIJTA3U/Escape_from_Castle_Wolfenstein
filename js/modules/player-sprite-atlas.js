@@ -1,29 +1,48 @@
-/**
- * Optional pixel-art sprite atlas for the player.
- * Gameplay state and collision geometry remain owned by the existing systems.
- */
+/** One full-body Blazkowicz sprite atlas. Every pose comes from the same artwork set. */
 export const BLAZKOWICZ_SPRITE_LAYOUT = Object.freeze({
-  columns: 4,
-  rows: 5,
+  columns: 6,
+  rows: 7,
   frameWidth: 128,
   frameHeight: 112,
+  frameCount: 42,
   animations: Object.freeze({
-    idle: Object.freeze({ row: 0, frames: 4, fps: 4 }),
-    walk: Object.freeze({ row: 1, frames: 4, fps: 7 }),
-    run: Object.freeze({ row: 2, frames: 4, fps: 11 }),
-    crouch: Object.freeze({ row: 3, frames: 4, fps: 4 }),
-    crouchWalk: Object.freeze({ row: 4, frames: 4, fps: 7 })
+    idle: Object.freeze({ frames: 3, indices: Object.freeze([0, 1, 2]), fps: 3, groundAnchors: Object.freeze([108, 108, 108]) }),
+    walk: Object.freeze({ frames: 3, indices: Object.freeze([3, 4, 5]), fps: 8, groundAnchors: Object.freeze([108, 108, 108]) }),
+    run: Object.freeze({ frames: 6, indices: Object.freeze([6, 7, 8, 9, 10, 11]), fps: 11, groundAnchors: Object.freeze([108, 108, 108, 108, 108, 108]) }),
+    crouch: Object.freeze({ frames: 4, indices: Object.freeze([18, 19, 20, 23]), fps: 3, groundAnchors: Object.freeze([108, 108, 108, 108]) }),
+    crouchWalk: Object.freeze({ frames: 6, indices: Object.freeze([12, 13, 14, 15, 16, 17]), fps: 7, groundAnchors: Object.freeze([108, 108, 108, 108, 108, 108]) })
   })
 });
 
+/** Combat and traversal poses are cells in the same full-body atlas, not a second sprite set. */
+export const BLAZKOWICZ_ACTION_SPRITE_LAYOUT = Object.freeze({
+  columns: 6, rows: 7, rowOffset: 0, frameWidth: 128, frameHeight: 112,
+  animations: Object.freeze({
+    jumpUp: Object.freeze({ frame: 20, groundAnchorY: 108 }),
+    jumpApex: Object.freeze({ frame: 21, groundAnchorY: 108 }),
+    jumpDown: Object.freeze({ frame: 22, groundAnchorY: 108 }),
+    landing: Object.freeze({ frame: 23, groundAnchorY: 108 }),
+    crouchJump: Object.freeze({ frames: Object.freeze([21, 22]), fps: 7, groundAnchorY: 108 }),
+    fire: Object.freeze({ frames: Object.freeze([24, 25, 26]), fps: 14, groundAnchorY: 108 }),
+    hit: Object.freeze({ frames: Object.freeze([36, 37]), fps: 8, groundAnchorY: 108 }),
+    reload: Object.freeze({ frames: Object.freeze([27, 28, 29]), fps: 5, groundAnchorY: 108 }),
+    aim: Object.freeze({ frame: 25, groundAnchorY: 108 }),
+    punchReady: Object.freeze({ frame: 30, groundAnchorY: 108 }),
+    punchStrike: Object.freeze({ frame: 31, groundAnchorY: 108 }),
+    knifeReady: Object.freeze({ frame: 32, groundAnchorY: 108 }),
+    knifeStrike: Object.freeze({ frame: 33, groundAnchorY: 108 }),
+    grenadeReady: Object.freeze({ frame: 34, groundAnchorY: 108 }),
+    grenadeRelease: Object.freeze({ frame: 35, groundAnchorY: 108 }),
+    hurt: Object.freeze({ frame: 36, groundAnchorY: 108 }),
+    climb: Object.freeze({ frames: Object.freeze([39, 38, 40]), fps: 7, groundAnchorY: 108 }),
+    death: Object.freeze({ frame: 41, groundAnchorY: 108 })
+  })
+});
 
-/** Query-string switch for the experimental player renderer. */
+/** Query-string switch for the sprite renderer. */
 export function isBlazkowiczSpritePreviewEnabled(search = globalThis.location?.search || '') {
-  try {
-    return new URLSearchParams(String(search || '')).get('playerSprites') === '1';
-  } catch {
-    return false;
-  }
+  try { return new URLSearchParams(String(search || '')).get('playerSprites') === '1'; }
+  catch { return false; }
 }
 
 export const BLAZKOWICZ_RENDER_MODE_STORAGE_KEY = 'wolf-player-render-mode';
@@ -44,12 +63,16 @@ export function getInitialBlazkowiczRenderMode(search = globalThis.location?.sea
 
 export function persistBlazkowiczRenderMode(mode, storage = null) {
   if (mode !== 'sprite' && mode !== 'canvas') return false;
-  try {
-    storage?.setItem?.(BLAZKOWICZ_RENDER_MODE_STORAGE_KEY, mode);
-    return true;
-  } catch {
-    return false;
-  }
+  try { storage?.setItem?.(BLAZKOWICZ_RENDER_MODE_STORAGE_KEY, mode); return true; }
+  catch { return false; }
+}
+
+function makeAtlasFrame(index, animation, frame, groundAnchorY = 108) {
+  const safeIndex = Math.max(0, Math.min(BLAZKOWICZ_SPRITE_LAYOUT.frameCount - 1, Math.trunc(index)));
+  return Object.freeze({ animation, frame, atlasFrame: safeIndex, groundAnchorY,
+    sx: (safeIndex % BLAZKOWICZ_SPRITE_LAYOUT.columns) * BLAZKOWICZ_SPRITE_LAYOUT.frameWidth,
+    sy: Math.floor(safeIndex / BLAZKOWICZ_SPRITE_LAYOUT.columns) * BLAZKOWICZ_SPRITE_LAYOUT.frameHeight,
+    sw: BLAZKOWICZ_SPRITE_LAYOUT.frameWidth, sh: BLAZKOWICZ_SPRITE_LAYOUT.frameHeight });
 }
 
 /** Select an atlas cell using the current game's existing movement state. */
@@ -58,35 +81,80 @@ export function selectBlazkowiczSpriteFrame({ player = {}, worldSpeed = 0, gameC
   const clock = Math.max(0, Number(gameClock) || 0);
   let animation;
   let fps;
-
-  // Drive the flipbook from elapsed game time, not accumulated world distance.
-  // The earlier distance multiplier advanced too slowly during ordinary walking.
   if (player.crouch) {
     animation = speed > 0.5 ? 'crouchWalk' : 'crouch';
-    fps = animation === 'crouchWalk' ? 7 : 3;
-  } else if (speed > 21) {
-    animation = 'run';
-    fps = 12;
-  } else if (speed > 0.5) {
-    animation = 'walk';
-    fps = 8;
-  } else {
-    animation = 'idle';
-    fps = 3;
-  }
-
+    fps = BLAZKOWICZ_SPRITE_LAYOUT.animations[animation].fps;
+  } else if (speed > 21) { animation = 'run'; fps = 11; }
+  else if (speed > 0.5) { animation = 'walk'; fps = 8; }
+  else { animation = 'idle'; fps = 3; }
   const descriptor = BLAZKOWICZ_SPRITE_LAYOUT.animations[animation];
   const frame = Math.floor(clock * fps) % descriptor.frames;
-  return Object.freeze({
-    animation,
-    frame,
-    sx: frame * BLAZKOWICZ_SPRITE_LAYOUT.frameWidth,
-    sy: descriptor.row * BLAZKOWICZ_SPRITE_LAYOUT.frameHeight,
-    sw: BLAZKOWICZ_SPRITE_LAYOUT.frameWidth,
-    sh: BLAZKOWICZ_SPRITE_LAYOUT.frameHeight
-  });
+  const atlasFrame = descriptor.indices[frame];
+  return makeAtlasFrame(atlasFrame, animation, frame, descriptor.groundAnchors[frame] ?? 108);
 }
 
+/** Select a full-body action pose without changing the simulation or hitbox. */
+export function selectBlazkowiczActionSpriteFrame({ player = {}, gameClock = 0, aiming = false } = {}) {
+  const clock = Math.max(0, Number(gameClock) || 0);
+  const getFrame = (animation, index = 0) => {
+    const descriptor = BLAZKOWICZ_ACTION_SPRITE_LAYOUT.animations[animation];
+    if (!descriptor) return null;
+    const frames = descriptor.frames || [descriptor.frame];
+    const pick = frames[Math.max(0, Math.min(frames.length - 1, Math.trunc(index)))];
+    return makeAtlasFrame(pick, animation, pick, descriptor.groundAnchorY ?? 108);
+  };
+
+  // On the ground, crouching always wins over standing action artwork. Weapon,
+  // muzzle-flash and hit effects are still drawn by their existing gameplay layers.
+  if (player.crouch && player.onGround !== false) return null;
+
+  const meleeTime = Math.max(0, Number(player.meleeAnim) || 0);
+  const throwTime = Math.max(0, Number(player.grenadeThrowAnim) || 0);
+  const stoneTime = Math.max(0, Number(player.stoneThrowAnim) || 0);
+  const weaponThrowTime = Math.max(0, Number(player.throwAnim) || 0);
+  const reloadTime = Math.max(0, Number(player.reloadAnim) || 0);
+  const panzerLoadTime = Math.max(0, Number(player.panzerLoadTimer) || 0);
+  const fireTime = Math.max(0, Number(player.fireAnim) || 0);
+
+  if (player.hp <= 0 || player.alive === false) return getFrame('death');
+  if (meleeTime > 0) {
+    const progress = 1 - Math.min(1, meleeTime / .34);
+    const index = progress < .24 ? 0 : 1;
+    return getFrame(player.meleeAnimKind === 'knife'
+      ? (index ? 'knifeStrike' : 'knifeReady')
+      : (index ? 'punchStrike' : 'punchReady'));
+  }
+  if (throwTime > 0 || stoneTime > 0 || weaponThrowTime > 0) {
+    const duration = throwTime > 0 ? .48 : stoneTime > 0 ? .42 : .32;
+    const remaining = throwTime || stoneTime || weaponThrowTime;
+    return getFrame(1 - Math.min(1, remaining / duration) < .48 ? 'grenadeReady' : 'grenadeRelease');
+  }
+  if (reloadTime > 0 || panzerLoadTime > 0) {
+    const duration = reloadTime > 0 ? .82 : .46;
+    const remaining = reloadTime || panzerLoadTime;
+    const progress = 1 - Math.min(1, remaining / duration);
+    return getFrame('reload', Math.floor(progress * 3));
+  }
+  if (Number(player.damagePulse) > 0 || Math.abs(Number(player.knockbackVelocity) || 0) > 1.2) {
+    return getFrame('hit', Math.floor(clock * 8) % 2);
+  }
+  if (Number(player.fireAnim) > 0) return getFrame('fire', Math.floor(clock * 14) % 3);
+  if (Number(player.landAnim) > 0) return getFrame('landing');
+  if (Number(player.pickupAnim) > 0) return getFrame('reload', 0);
+  if (player.climbTargetY != null || player.stairBuildingId) return getFrame('climb', Math.floor(clock * 7) % 3);
+  if (!player.onGround) {
+    const vy = Number(player.vy) || 0;
+    if (player.crouch) return getFrame('crouchJump', vy > 2.5 ? 1 : 0);
+    return getFrame(vy < -2.5 ? 'jumpUp' : vy > 2.5 ? 'jumpDown' : 'jumpApex');
+  }
+  if (player.peekState?.active || aiming) return getFrame('aim');
+  if (player.idleGestureTimer > 0) {
+    if (player.idleGesture === 'lookAround') return getFrame('aim');
+    if (player.idleGesture === 'adjustBelt') return getFrame('reload', Math.floor(clock * 3) % 3);
+    if (player.idleGesture === 'regrip') return getFrame('aim');
+  }
+  return null;
+}
 
 
 /**
@@ -138,7 +206,7 @@ export function getBlazkowiczWeaponArmRig({
 }
 
 /** Loads the local atlas once and draws a selected frame when it is ready. */
-export function createPlayerSpriteAtlas({ documentRef = globalThis.document, src = new URL('../../assets/sprites/blazkowicz/blazkowicz-atlas-armed.png', import.meta.url).href } = {}) {
+export function createPlayerSpriteAtlas({ documentRef = globalThis.document, src = new URL('../../assets/sprites/blazkowicz/blazkowicz-full-atlas.png', import.meta.url).href } = {}) {
   let image = null;
   let ready = false;
   let failed = false;

@@ -60,6 +60,29 @@ test('dog chase and leap movement are rejected by a swept body collision', () =>
   assert.ok(enemy.dogBlockedDoorCooldown > 0);
 });
 
+test('dog clears a low crate by hopping over the full cover width instead of remaining stuck behind it', () => {
+  const cover = { x: 190, y: GROUND, w: 70, h: 48, blocksActors: true, blocksProjectiles: true };
+  const blocked = (x1, y1, x2, y2, _floor, _exclude, _ignored, halfWidth = 0, halfHeight = 0) => {
+    const minX = Math.min(x1, x2) - halfWidth;
+    const maxX = Math.max(x1, x2) + halfWidth;
+    const minY = Math.min(y1, y2) - halfHeight;
+    const maxY = Math.max(y1, y2) + halfHeight;
+    const top = GROUND - cover.h;
+    return minX < cover.x + cover.w && maxX > cover.x && minY < GROUND && maxY > top;
+  };
+  const controller = createDogAttackController({ ground: GROUND, hurt: () => {},
+    addParticles: () => {}, tone: () => {}, segmentBlockedByWorld: blocked });
+  const enemy = dog({ x: 100, dogState: 'approach', dogAlerted: true });
+  const context = { dt: .4, player: { ...player, x: 400 }, hidden: false, visible: true,
+    canAttack: true, targetX: 421, sameLevel: true, damageCooldown: 0, state: { notice: '' },
+    covers: [cover], obstacles: [] };
+  controller(enemy, context);
+  assert.equal(enemy.dogState, 'obstacle-hop');
+  for (let frame = 0; frame < 20; frame += 1) controller(enemy, { ...context, dt: .08 });
+  assert.ok(enemy.x >= cover.x + cover.w + 5, 'the full dog sprite has landed beyond the crate');
+  assert.ok(['approach', 'windup', 'leap'].includes(enemy.dogState));
+});
+
 test('latched dog cannot follow the player through a newly closed world obstacle or bite through it', () => {
   let bites = 0;
   const controller = createDogAttackController({

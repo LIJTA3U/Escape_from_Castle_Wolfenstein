@@ -121,10 +121,16 @@ export function resolveActorCoverCollision(actor, covers, {
   const floorY = Number(actor.floorY ?? actor.y ?? groundY);
   if (!Number.isFinite(floorY) || Math.abs(floorY - groundY) > floorTolerance) return false;
   const width = Math.max(1, Number(actor.w) || 1);
+  const actorBottom = Number.isFinite(actor.y) ? actor.y : floorY;
+  const actorTop = actorBottom - (Number(actor.h) || 70);
   let collided = false;
   for (const cover of covers) {
     if (cover?.blocksActors === false) continue;
     const bounds = getCoverBounds(cover, groundY);
+    // A jumping canine can clear low field cover. Horizontal overlap alone is
+    // not enough to push it back to the floor while its body is above the
+    // obstacle's top surface.
+    if (bounds && (actorBottom <= bounds.y + 1 || actorTop >= bounds.bottom - 1)) continue;
     if (!bounds || actor.x >= bounds.right || actor.x + width <= bounds.x) continue;
     // A grounded side-step may pass only the explicitly selected barrier while
     // crossing the foreground lane. Vertical position stays on the floor plane.

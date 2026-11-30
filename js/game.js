@@ -226,14 +226,17 @@ function updateEnemyProjectiles({dt,playerBox:pb}){enemyProjectileSystem.update(
 function updateEffects({dt}){effectsUpdateSystem.update(dt);}
 let lastMusicState = 'explore';
 function updateAdaptiveMusic(dt = 0) {
+ const playerFloorY = getBuildingFloorY(GROUND, player.floorIndex || 0);
+ const playerCenterX = player.x + player.w * .5;
  const battleActive = battleMusicDirector.update(dt, { gameState: state, enemies,
-  playerX: player.x + player.w * .5, playerFloorY: player.y ?? GROUND });
+  enemyBullets, playerX: playerCenterX, playerFloorY,
+  playerUnderFire: player.damagePulse > 0 || (player.invuln > 0 && player.damagePulseKind === 'projectile') });
  audioManager.setBattleMusicActive(battleActive);
  const nextState = resolveAdaptiveMusicState({
   gameState: state,
   enemies,
-  playerX: player.x + player.w * .5,
-  playerFloorY: player.y ?? GROUND
+  playerX: playerCenterX,
+  playerFloorY
  });
  if (nextState !== lastMusicState) {
   audioManager.setMusicState(nextState);

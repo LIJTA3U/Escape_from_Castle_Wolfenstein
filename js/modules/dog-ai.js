@@ -3,6 +3,8 @@
  * World scale is gameplay-relative: 60 world units are treated as one metre,
  * so the complete patrol corridor is five metres (300 world units) wide.
  */
+import { getEnemyMovementScale } from './enemy-status-system.js';
+
 export const DOG_AI_CONFIG = Object.freeze({
   worldUnitsPerMeter: 60,
   patrolDistanceMeters: 5,
@@ -17,7 +19,7 @@ export const DOG_AI_CONFIG = Object.freeze({
   patrolEdgePadding: 8
 });
 
-const ACTIVE_ATTACK_STATES = new Set(['windup', 'leap', 'latched', 'recover']);
+const ACTIVE_ATTACK_STATES = new Set(['windup', 'leap', 'latched', 'recover', 'obstacle-hop']);
 
 export function createDogAISystem({ random = Math.random, config = DOG_AI_CONFIG } = {}) {
   if (typeof random !== 'function') throw new TypeError('Dog AI requires a random function');
@@ -68,7 +70,7 @@ export function createDogAISystem({ random = Math.random, config = DOG_AI_CONFIG
     const direction = enemy.dogPatrolDirection < 0 ? -1 : 1;
     const edge = direction < 0 ? enemy.dogPatrolMinX : enemy.dogPatrolMaxX;
     const dx = edge - enemy.x;
-    const step = config.patrolSpeed * dt;
+    const step = config.patrolSpeed * getEnemyMovementScale(enemy) * dt;
     enemy.facing = direction;
     if (Math.abs(dx) <= step + config.patrolEdgePadding) {
       enemy.x = edge;

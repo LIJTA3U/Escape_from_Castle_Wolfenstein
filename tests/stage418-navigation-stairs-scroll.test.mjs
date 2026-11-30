@@ -59,6 +59,24 @@ test('dogs still wait at a closed exterior door instead of opening it', () => {
   assert.equal(dog.buildingNavBlockedDoor, door);
 });
 
+test('dog navigation chooses an open alternate portal instead of waiting at a nearer closed door', () => {
+  const building = {
+    id: 'alternate-dog-portal', x: 0, w: 300, singleStorey: true,
+    floorYs: [GROUND], top: GROUND - 140,
+    rooms: [{ floor: 0, x0: 20, x1: 100 }, { floor: 0, x0: 135, x1: 270 }],
+    doors: [
+      { x: 115, width: 72, floor: 0, open: false, outer: false },
+      { x: 116, width: 72, floor: 0, open: true, outer: false }
+    ], stairLinks: []
+  };
+  const dog = { type: 7, x: 30, y: GROUND, floorY: GROUND, w: 70, h: 64,
+    floorIndex: 0, buildingId: building.id, dogAlerted: true, dogState: 'approach', stun: 0 };
+  const player = { x: 210, y: GROUND, w: 42, floorIndex: 0 };
+  advanceEnemyBuildingNavigation(dog, { dt: .2, player, buildings: [building], ground: GROUND });
+  assert.ok(dog.x > 30, 'the dog moves toward the open route instead of backing up to the closed door');
+  assert.ok(!dog.buildingNavBlockedDoor);
+});
+
 test('stair links match rendered runs for all multi-storey building blueprints', () => {
   for (const type of [0, 1, 3, 4, 6]) {
     const building = createBuildingBlueprint(`stairs-${type}`, 120, type, GROUND, () => 0.99);

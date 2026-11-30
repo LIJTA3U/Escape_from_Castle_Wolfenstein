@@ -72,6 +72,45 @@ test('Tesla Gun applies class multipliers in real shots and preserves chain fall
   assert.equal(chain[1].damage, 1.1 * 1.25, 'second target keeps the existing chain falloff before the 125% turret multiplier');
 });
 
+test('Tesla Gun stuns once after 2.5 seconds of continuous contact, then only slows movement', () => {
+  const enemy = { type: 0, x: 140, y: 590, w: 50, h: 80, floorY: 590, dead: false, stun: 0 };
+  const player = { x: 0, y: 590, w: 42, h: 80, facing: 1, floorIndex: 0,
+    reloadTimer: 0, panzerLoadTimer: 0, crouch: false };
+  const game = { state: 'playing', player, gameClock: 0,
+    weapons: weapons.map(weapon => ({ ...weapon })), weaponIndex: 6, attackCooldown: 0,
+    enemies: [enemy], obstacles: [], keys: {}, visualFx: [], muzzleFlashes: [], bullets: [] };
+  const actions = createPlayerActions({ game, ground: 590,
+    getPlayerBox: () => ({ x: player.x, y: player.y - player.h, w: player.w, h: player.h }),
+    getBuildingFloorY: (_ground, floor) => 590 - floor * 193,
+    getPlayerMuzzlePose: () => ({ pivotX: 40, pivotY: 550, originX: 50, originY: 548 }),
+    segmentBlockedByWorld: () => false, damageEnemy: () => {} });
+
+  actions.fireTesla(50, 548, 0);
+  for (let tick = 1; tick <= 4; tick += 1) {
+    game.gameClock = tick * .5;
+    actions.fireTesla(50, 548, 0);
+  }
+  assert.equal(enemy.stun, 0, 'brief contact does not lock the target');
+  assert.ok(enemy.teslaSlowTimer > 0, 'each contact still applies movement slow');
+  game.gameClock = 2.5;
+  actions.fireTesla(50, 548, 0);
+  assert.equal(enemy.stun, .72, 'only 2.5 seconds of continuous exposure grants one short stun');
+  const firstStun = enemy.stun;
+  game.gameClock = 2.8;
+  actions.fireTesla(50, 548, 0);
+  assert.equal(enemy.stun, firstStun, 'later contacts do not keep resetting the stun');
+  assert.equal(enemy.teslaStunDelivered, true);
+  enemy.stun = 0; // the original stun has naturally elapsed
+  game.gameClock = 4;
+  actions.fireTesla(50, 548, 0);
+  for (let tick = 1; tick <= 5; tick += 1) {
+    game.gameClock = 4 + tick * .5;
+    actions.fireTesla(50, 548, 0);
+  }
+  assert.equal(enemy.stun, 0, 'a later, separate beam cannot earn a second lifetime stun');
+  assert.equal(enemy.teslaStunDelivered, true);
+});
+
 test('Panzerfaust count uses correct rocket wording and does not display a misleading magazine fraction', () => {
   assert.equal(formatRocketAmmo(0), 'НЕТ РАКЕТ');
   assert.equal(formatRocketAmmo(1), '1 РАКЕТА');

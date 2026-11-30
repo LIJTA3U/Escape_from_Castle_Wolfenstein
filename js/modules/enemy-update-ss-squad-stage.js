@@ -1,5 +1,6 @@
 import { findPlayerCover, isCoveredFromEnemy } from './cover-system.js';
 import { getSSFlankTargetX } from './ss-squad-system.js';
+import { getEnemyMovementScale } from './enemy-status-system.js';
 
 /** SS squad coordination stage: alert propagation, role behavior and cover pressure. */
 export function createEnemySSSquadBehaviorStage({ ground = 590, enemyTypes = [], addParticles = () => {}, tone = () => {} } = {}) {
@@ -103,7 +104,7 @@ export function createEnemySSSquadBehaviorStage({ ground = 590, enemyTypes = [],
       if (!enemy.buildingId && sameLevel && !enemy.attackPending && Math.abs(dx) > 115) {
         const delta = enemy.ssFlankTargetX - enemyCenter;
         if (Math.abs(delta) > 18) {
-          enemy.x += Math.sign(delta) * Math.min(Math.abs(delta), 76 * dt);
+          enemy.x += Math.sign(delta) * Math.min(Math.abs(delta), 76 * getEnemyMovementScale(enemy) * dt);
           enemy.runPhase = (enemy.runPhase || 0) + dt * 5.2;
           enemy.walkBlend = Math.min(1, (enemy.walkBlend || 0) + dt * 2.5);
         }

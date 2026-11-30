@@ -44,15 +44,13 @@ test('Iron Horizon battle track is bundled and dynamically crossfades through th
   audio.dispose();
 });
 
-test('battle score waits until two engaged enemies persist for more than five seconds and starts immediately for Ubermutant', () => {
+test('battle score starts immediately when two or more enemies notice the player and for Ubermutant', () => {
   const director = createBattleMusicDirector();
   const enemies = [0, 1].map(index => ({ type: 0, x: 100 + index * 75, w: 50,
     floorY: 590, alerted: true, dead: false }));
-  for (let second = 0; second < 5; second++) {
-    assert.equal(director.update(1, { gameState: 'playing', enemies, playerX: 100, playerFloorY: 590 }), false);
-  }
+  assert.equal(director.update(.016, { gameState: 'playing', enemies, playerX: 100, playerFloorY: 590 }), true);
   assert.equal(director.getState().engagedCount, 2);
-  assert.equal(director.update(.01, { gameState: 'playing', enemies, playerX: 100, playerFloorY: 590 }), true);
+  assert.equal(director.getState().reason, 'multiple-enemies-noticed');
   director.reset();
   assert.equal(director.update(.016, { gameState: 'playing', enemies: [
     { type: 11, x: 140, w: 110, floorY: 590, dead: false }

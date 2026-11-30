@@ -121,6 +121,13 @@ test('vertical stone cover blocks enemy movement and projectiles without becomin
   assert.ok(actor.x + actor.w <= cover.x || actor.x >= cover.x + cover.w);
 });
 
+test('airborne dog collision does not snap it back down into a low field cover', () => {
+  const cover = { x: 100, y: 590, w: 70, h: 48, blocksActors: true, blocksProjectiles: true };
+  const dog = { type: 7, x: 112, y: 500, w: 70, h: 64, floorY: 590 };
+  assert.equal(resolveActorCoverCollision(dog, [cover], { groundY: 590 }), false);
+  assert.equal(dog.y, 500, 'the dog remains airborne above the cover surface');
+});
+
 test('dog headshots follow the visible muzzle and skull, with back, torso and legs remaining body hits', () => {
   const hunter = { type: 4, x: 100, y: 590, w: 62, h: 91 };
   assert.ok(specialHeadHitbox(hunter).x > hunter.x);

@@ -125,13 +125,14 @@ test('broken exterior glass emits noise and remains aligned to the original pass
   assert.ok(noiseEvents[0].radius >= 800);
 });
 
-test('the player can cross an exterior window without breaking it, and can still break it optionally', () => {
+test('an intact exterior window blocks the player; a broken pane allows traversal', () => {
   const building = createBuildingBlueprint(776, 300, 7, GROUND, () => .99);
   const windowObject = createExteriorWindowObjects(building).find(window => window.wallSide === 'left' && window.floorIndex === 0);
   const player = { x: 140, y: GROUND, w: 42, h: 86, crouch: false, floorIndex: 0, onGround: true, vy: 0,
     climbTargetY: null, climbBuildingId: null, verticalPlatformId: null, stairBuildingId: null, bypassRouteId: null };
   const game = { player, buildings: [building], obstacles: [windowObject], worldSpeed: 6, worldOffset: 0,
     distance: 100, score: 100, notice: '', covers: [] };
+  const intactGame = game;
   for (const door of building.doors || []) door.open = true;
   const update = createBuildingUpdateSystem({ game, ground: GROUND, width: 1280,
     playerBox: () => ({ x: player.x, y: player.y - (player.crouch ? 44 : player.h), w: player.w, h: player.crouch ? 44 : player.h }),
@@ -139,7 +140,8 @@ test('the player can cross an exterior window without breaking it, and can still
     updateStairTraversal: quiet });
   const intactFrame = { dt: .016, scroll: 150, previousPlayerY: player.y };
   update.update(intactFrame);
-  assert.equal(intactFrame.scroll, 150, 'intact glass never blocks actor passage');
+  assert.equal(intactFrame.scroll, 0, 'intact glass blocks actor passage');
+  assert.equal(intactGame.notice, 'ОКНО ЗАКРЫТО · РАЗБЕЙ СТЕКЛО');
 
   // Recreate a fresh building/window pair to check the optional break interaction.
   const brokenBuilding = createBuildingBlueprint(777, 300, 7, GROUND, () => .99);
@@ -156,7 +158,7 @@ test('the player can cross an exterior window without breaking it, and can still
   windowSystem.damageExteriorWindow(brokenWindow, { damage: 2 }, { x: brokenWindow.x + 8, y: brokenWindow.y + 30 });
   const brokenFrame = { dt: .016, scroll: 150, previousPlayerY: brokenPlayer.y };
   brokenUpdate.update(brokenFrame);
-  assert.equal(brokenFrame.scroll, 150, 'destroyed pane also remains passable');
+  assert.equal(brokenFrame.scroll, 150, 'destroyed pane allows passage');
   assert.equal(brokenPlayer.lastWindowTraversal?.side, 'left');
   assert.match(brokenGame.notice, /ПРОХОД ЧЕРЕЗ РАЗБИТОЕ ОКНО/);
 });
@@ -169,8 +171,8 @@ test('window placement keeps a visible roof/ceiling clearance on every storey', 
         ? building.floorYs[window.floorIndex + 1] + 17 : (building.top ?? window.floorY - 160) + 20;
       assert.ok(window.y >= ceilingY + 4, `${building.archetype} window clears its roof slab`);
       assert.ok(window.y + window.h <= window.floorY - 4, `${building.archetype} window remains below the floor slab`);
-      assert.equal(window.h, 92, `${building.archetype} exterior window keeps its original pane height`);
-      assert.ok(window.floorY - (window.y + window.h) >= 43, `${building.archetype} keeps the original raised sill position`);
+      assert.equal(window.h, 108, `${building.archetype} exterior window has room for a crouched player`);
+      assert.ok(window.floorY - (window.y + window.h) <= 4, `${building.archetype} sill meets the floor for crouched traversal`);
     }
   }
 });

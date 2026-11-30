@@ -1,7 +1,7 @@
 /** Resolve Geist's signature rear-side materialization point at a safe distance. */
 export function resolveGeistBlinkDestination({
   enemy, player, enemies = [], width = 1280, ground = 590,
-  isWorldBlocked = () => false, minimumGap = 260
+  isWorldBlocked = () => false, minimumGap = 260, bounds = null
 } = {}) {
   if (!enemy || !player || !Array.isArray(enemies) || typeof isWorldBlocked !== 'function') return null;
   const playerCenter = player.x + (player.w || 0) * 0.5;
@@ -10,8 +10,8 @@ export function resolveGeistBlinkDestination({
   // Geist intentionally rematerializes behind the direction the player faces.
   const behind = (player.facing || 1) >= 0 ? -1 : 1;
   const center = playerCenter + behind * (playerHalf + enemyHalf + minimumGap);
-  const left = 36 + enemyHalf;
-  const right = width - 36 - enemyHalf;
+  const left = Math.max(36 + enemyHalf, Number.isFinite(bounds?.left) ? bounds.left + enemyHalf : 36 + enemyHalf);
+  const right = Math.min(width - 36 - enemyHalf, Number.isFinite(bounds?.right) ? bounds.right - enemyHalf : width - 36 - enemyHalf);
   if (center < left || center > right) return null;
 
   const floorY = enemy.floorY ?? ground;

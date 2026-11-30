@@ -1,25 +1,50 @@
 /** Breakable street-facing glass windows attached to building blueprints. */
 export function createExteriorWindowObjects(building) {
-  if (!building || !Array.isArray(building.floorYs)) return [];
+  if (!building || !Array.isArray(building.floorYs) || !Number.isFinite(building.x) ||
+      !Number.isFinite(building.w) || building.w <= 0) return [];
   const anchors = Array.isArray(building.exteriorWindowAnchors) ? building.exteriorWindowAnchors : [];
   return anchors.map(anchor => {
+    if (!anchor || !Number.isInteger(anchor.floor) || anchor.floor < 0 || anchor.floor >= building.floorYs.length ||
+        (anchor.side !== 'left' && anchor.side !== 'right')) return null;
     const floorY = building.floorYs[anchor.floor];
-    const width = Number.isFinite(anchor.width) ? anchor.width : 22;
-    const height = Number.isFinite(anchor.height) ? anchor.height : 92;
+    if (!Number.isFinite(floorY)) return null;
+    const outerWall = Math.max(8, Math.min(building.w * .5, Number(building.geometry?.outerWall) || 28));
+    const width = Math.max(6, Math.min(Number.isFinite(anchor.width) ? anchor.width : 22, outerWall - 4));
+    // The top edge is raised while the sill stays put. The 108px opening gives
+    // the crouched collision profile room to pass through a shattered pane.
+    const requestedHeight = Number.isFinite(anchor.height) ? anchor.height : 108;
+    // The visible pane is narrow and stays on the facade; after shattering,
+    // its frame opens into a 44px traversal aperture for the player's 42px body.
+    const passageWidth = Math.max(44, Number(anchor.passageWidth) || 44);
+    // Pane X is derived from the owning facade, never blindly trusted from a
+    // blueprint offset. This prevents a malformed/stale anchor from placing a
+    // street window in empty space or outside the building silhouette.
+    const minLocalX = anchor.side === 'left' ? 2 : building.w - outerWall + 2;
+    const maxLocalX = anchor.side === 'left' ? outerWall - width - 2 : building.w - width - 2;
+    const proposedLocalX = Number.isFinite(anchor.center) ? anchor.center - width * .5
+      : anchor.side === 'left' ? minLocalX : maxLocalX;
+    const localX = Math.max(minLocalX, Math.min(maxLocalX, proposedLocalX));
+    const passageCenterLocalX = localX + width * 0.5;
+    const passageLocalX = passageCenterLocalX - passageWidth * 0.5;
     const ceilingY = anchor.floor < building.floorYs.length - 1
       ? building.floorYs[anchor.floor + 1] + 17
       : (building.top ?? floorY - 160) + 20;
-    // Ground-storey panes retain the original 50px sill. On a tighter upper
-    // storey they move up only as far as the required ceiling clearance allows.
-    const y = Math.max(floorY - height - 50, ceilingY + 4);
-    if (y + height > floorY - 4) return null;
+    const availableHeight = Math.max(44, floorY - ceilingY - 8);
+    const height = Math.min(requestedHeight, availableHeight);
+    // Lower the sill to within 4px of the floor: the old 50px gap left no
+    // vertical overlap with the crouched 44px collision box, so exits were impossible.
+    const y = floorY - height - 4;
+    if (y < ceilingY + 4 || y + height > floorY - 4) return null;
     return {
       id: `exterior-window-${building.id}-${anchor.floor}-${anchor.index}`,
       type: 'exterior_window',
-      x: building.x + anchor.center - width * 0.5,
+      x: building.x + localX,
+      localX,
       y,
       w: width,
       h: height,
+      passageWidth,
+      passageLocalX,
       hp: 2,
       maxHp: 2,
       floorY,
@@ -41,7 +66,7 @@ export function createExteriorWindowObjects(building) {
  */
 export function findExteriorWindowCrossing({ building, obstacles = [], floorIndex = 0, playerBox, scroll = 0 } = {}) {
   if (!building || !playerBox || !Number.isFinite(scroll) || Math.abs(scroll) < 1e-6) return null;
-  const playerCenterX = playerBox.x + playerBox.w * .5;
+  const playerCenterX = playerBox.x + playerBox.w * 0.5;
   const playerTop = playerBox.y;
   const playerBottom = playerBox.y + playerBox.h;
   const candidates = [
@@ -49,20 +74,36 @@ export function findExteriorWindowCrossing({ building, obstacles = [], floorInde
     ...(building.brokenExteriorWindows || []).map(item => ({ ...item,
       x: building.x + (Number(item.localX) || 0), type: 'broken_exterior_window', dead: true }))
   ];
+  const outerWall = Math.max(8, Math.min(building.w * .5, Number(building.geometry?.outerWall) || 28));
   for (const window of candidates) {
     if (window.floorIndex !== floorIndex || !window.wallSide || !Number.isFinite(window.x)) continue;
     const width = Number(window.w) || 0;
-    const oldCenter = window.x + width * .5;
+    if (width <= 0 || (window.wallSide !== 'left' && window.wallSide !== 'right')) continue;
+    const localX = Number.isFinite(window.localX) ? window.localX : window.x - building.x;
+    const bandLeft = window.wallSide === 'left' ? 0 : building.w - outerWall;
+    const bandRight = window.wallSide === 'left' ? outerWall : building.w;
+    if (localX < bandLeft + 1 || localX + width > bandRight - 1) continue;
+
+    const broken = !!window.dead || window.type === 'broken_exterior_window';
+    // Intact glass is a real barrier for the player, standing or crouched.
+    if (!broken) continue;
+    const passageWidth = Math.max(width, Number(window.passageWidth) || 44);
+    if (playerBox.w > passageWidth + 0.5) continue;
+    const passageLocalX = Number.isFinite(window.passageLocalX)
+      ? window.passageLocalX : localX + width * 0.5 - passageWidth * 0.5;
+    const oldCenter = building.x + passageLocalX + passageWidth * 0.5;
     const nextCenter = oldCenter - scroll;
     const crossed = scroll > 0
-      ? oldCenter >= playerCenterX - .01 && nextCenter <= playerCenterX + .01
-      : oldCenter <= playerCenterX + .01 && nextCenter >= playerCenterX - .01;
+      ? oldCenter >= playerCenterX - passageWidth * 0.5 && nextCenter <= playerCenterX + passageWidth * 0.5
+      : oldCenter <= playerCenterX + passageWidth * 0.5 && nextCenter >= playerCenterX - passageWidth * 0.5;
     if (!crossed) continue;
+
     const top = Number(window.y);
     const bottom = top + (Number(window.h) || 0);
     const verticalOverlap = Math.max(0, Math.min(playerBottom, bottom) - Math.max(playerTop, top));
-    if (verticalOverlap < Math.min(24, playerBox.h * .28)) continue;
-    return { window, side: window.wallSide, floorIndex, broken: !!window.dead || window.type === 'broken_exterior_window' };
+    if (verticalOverlap < Math.min(24, playerBox.h * 0.28)) continue;
+    return { window, side: window.wallSide, floorIndex, broken, passageWidth,
+      passageLocalX, oldCenter, nextCenter };
   }
   return null;
 }
@@ -100,6 +141,8 @@ export function createExteriorWindowSystem({ game, addParticles = () => {}, tone
           id: windowObject.id,
           wallSide: windowObject.wallSide,
           localX: windowObject.x - building.x,
+          passageLocalX: Number.isFinite(windowObject.passageLocalX) ? windowObject.passageLocalX : windowObject.x - building.x,
+          passageWidth: Number(windowObject.passageWidth) || windowObject.w,
           y: windowObject.y,
           w: windowObject.w,
           h: windowObject.h,

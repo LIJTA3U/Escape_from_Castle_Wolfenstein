@@ -459,7 +459,7 @@ function drawWeaponPickupIcon(p, y) {
 }
 
 function drawPickup(p){
- const y=p.y+Math.sin(p.bob)*4;ctx.save();
+ const y=p.y+(p.stayOnSurface?0:Math.sin(p.bob)*4);ctx.save();
  if(p.kind==='weapon' && (p.weapon??0)>=4){const pulse=.65+.35*Math.sin(gameClock*4.2+(p.weapon||0));ctx.save();ctx.globalAlpha=.18+.12*pulse;ctx.fillStyle=p.weapon===6?'#69eaff':'#f2c66b';ctx.shadowColor=ctx.fillStyle;ctx.shadowBlur=18;ctx.beginPath();ctx.ellipse(p.x+p.w*.5,y+p.h*.52,25+pulse*3,18+pulse*2,0,0,Math.PI*2);ctx.fill();ctx.restore();}
  const goldPickup=['gold','gold_idol','gold_watch','gold_reliquary','gold_crown','gold_black_sun'].includes(p.kind);
  const documentPickup=p.kind==='secret_documents';

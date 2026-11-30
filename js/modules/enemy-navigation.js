@@ -1,8 +1,9 @@
-import { BUILDING_EDGE_MARGIN } from './building-geometry.js';
+import { BUILDING_EDGE_MARGIN, BUILDING_DOOR_WIDTH } from './building-geometry.js';
 import { interpolateStairFlight } from './stair-geometry.js';
+import { getEnemyMovementScale } from './enemy-status-system.js';
 /** Room-aware patrol, investigation, doors and inter-floor enemy navigation. */
 const INVESTIGATORS = new Set([0, 1, 2, 3, 4, 8, 9, 10, 11, 12, 13]);
-const DOG_ATTACK_STATES = new Set(['windup', 'leap', 'latched', 'recover']);
+const DOG_ATTACK_STATES = new Set(['windup', 'leap', 'latched', 'recover', 'obstacle-hop']);
 const BUILDING_GRAPH_CACHE = new WeakMap();
 
 export function advanceEnemyInvestigation(enemy, { dt, sameLevel, visible, playerX }) {
@@ -13,7 +14,7 @@ export function advanceEnemyInvestigation(enemy, { dt, sameLevel, visible, playe
     const center = enemy.x + (enemy.w || 0) * 0.5;
     const delta = targetX - center;
     if (Math.abs(delta) > 34 && (enemy.stun || 0) <= 0) {
-      const pace = enemy.type === 3 ? 84 : enemy.type === 4 ? 56 : enemy.type === 8 ? 84 : enemy.type === 12 ? 48 : 70;
+      const pace = (enemy.type === 3 ? 84 : enemy.type === 4 ? 56 : enemy.type === 8 ? 84 : enemy.type === 12 ? 48 : 70) * getEnemyMovementScale(enemy);
       const step = Math.min(pace * dt, Math.abs(delta) - 34);
       enemy.x += Math.sign(delta) * step;
       enemy.facingPlayer = delta < 0;
@@ -58,8 +59,8 @@ export function advanceEnemyNavigation(enemy, {
   if (!investigatingLastKnownPosition && INVESTIGATORS.has(enemy.type) && enemy.alerted && (enemy.stun || 0) <= 0 && sameLevel &&
       Math.abs(playerX - (enemy.x + enemy.w * 0.5)) > 72) {
     const dx = (enemy.x + enemy.w * 0.5) - playerX;
-    const pace = enemy.type === 3 ? 84 : enemy.type === 4 ? 56
-      : enemy.type === 12 ? 48 : enemy.type === 8 ? 84 : enemy.type === 1 ? 78 : 70;
+    const pace = (enemy.type === 3 ? 84 : enemy.type === 4 ? 56
+      : enemy.type === 12 ? 48 : enemy.type === 8 ? 84 : enemy.type === 1 ? 78 : 70) * getEnemyMovementScale(enemy);
     enemy.x -= Math.sign(dx) * pace * dt;
     if (enemy.guardLookDir != null) enemy.guardLookDir = Math.sign(playerX - (enemy.x + enemy.w * .5)) || enemy.guardLookDir;
     enemy.runPhase = (enemy.runPhase || 0) + dt * (enemy.type === 3 || enemy.type === 8 ? 10 : enemy.type === 4 ? 6.67 : 8.5);
@@ -179,7 +180,7 @@ export function invalidateBuildingNavigationGraph(building) {
   return false;
 }
 
-function findPath(graph, startId, goalId) {
+function findPath(graph, startId, goalId, edgeAllowed = () => true) {
   if (startId === goalId) return [];
   if (!graph.edges.has(startId) || !graph.edges.has(goalId)) return null;
   const queue = [startId], previous = new Map([[startId, null]]), via = new Map();
@@ -187,7 +188,7 @@ function findPath(graph, startId, goalId) {
     const current = queue[cursor];
     if (current === goalId) break;
     for (const edge of graph.edges.get(current) || []) {
-      if (previous.has(edge.to)) continue;
+      if (previous.has(edge.to) || !edgeAllowed(edge)) continue;
       previous.set(edge.to, current);
       via.set(edge.to, edge);
       queue.push(edge.to);
@@ -299,12 +300,18 @@ export function advanceEnemyBuildingNavigation(enemy, {
   const targetId = outsideSide ? `outside:0:${outsideSide}`
     : nodeId(targetFloor, building.rooms.indexOf(targetNode));
   const graph = createBuildingNavigationGraph(building);
-  const path = findPath(graph, currentId, targetId);
+  // Dogs cannot open doors. Prefer a route made only from open portals when
+  // one exists; otherwise keep the legacy stop-and-wait behaviour at a locked
+  // doorway rather than clipping the door or switching room unexpectedly.
+  const path = dog
+    ? (findPath(graph, currentId, targetId, edge => edge.kind !== 'door' || edge.door?.open) ??
+      findPath(graph, currentId, targetId))
+    : findPath(graph, currentId, targetId);
   if (path === null) return false;
 
-  const pace = dog ? (enemy.dogState === 'investigate' ? 72 : 104)
+  const pace = (dog ? (enemy.dogState === 'investigate' ? 72 : 104)
     : enemy.type === 3 ? 92 : enemy.type === 4 ? 92 / 1.5
-      : enemy.type === 8 ? 92 : enemy.type === 11 ? 60 : 78;
+      : enemy.type === 8 ? 92 : enemy.type === 11 ? 60 : 78) * getEnemyMovementScale(enemy);
   const moveToward = (worldTarget, speed = pace) => {
     const delta = worldTarget - (enemy.x + enemy.w * .5);
     if (Math.abs(delta) <= 1) return true;
@@ -340,9 +347,12 @@ export function advanceEnemyBuildingNavigation(enemy, {
       // Dogs can approach a portal but do not operate handles. Humanoid enemies
       // open both interior and exterior doors after a short, readable interaction.
       if (dog) {
-        const approachDistance = edge.outer ? 52 : 25;
+        // Keep the entire dog body clear of a closed portal. The former 25px
+        // inner-door offset left a 70px-wide canine intersecting the door leaf.
+        const doorClearance = (edge.door.width ?? BUILDING_DOOR_WIDTH) * .5 + enemy.w * .5 + 6;
+        const approachDistance = Math.max(edge.outer ? 52 : 25, doorClearance);
         const approachX = portalX - direction * approachDistance;
-        if (Math.abs(center - portalX) > approachDistance + 1) moveToward(approachX);
+        if (Math.abs(center - approachX) > 1) moveToward(approachX);
         else {
           enemy.buildingNavBlockedDoor = edge.door;
           enemy.buildingNavBlockedDirection = direction;
@@ -396,8 +406,11 @@ export function advanceEnemyBuildingNavigation(enemy, {
       return true;
     }
 
-    const exitX = portalX + direction * 54;
-    if (Math.abs(center - portalX) > 54) moveToward(exitX);
+    const exitClearance = dog
+      ? Math.max(54, (edge.door.width ?? BUILDING_DOOR_WIDTH) * .5 + enemy.w * .5 + 4)
+      : 54;
+    const exitX = portalX + direction * exitClearance;
+    if (Math.abs(center - portalX) > exitClearance) moveToward(exitX);
     else moveToward(exitX);
     return true;
   }

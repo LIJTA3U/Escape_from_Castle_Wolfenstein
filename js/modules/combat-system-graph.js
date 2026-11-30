@@ -112,6 +112,7 @@ export function createCombatSystemGraph({
   const teslaGeneratorSystem = createTeslaGeneratorSystem({ game, ground: GROUND, applyBlast,
     segmentBlockedByWorld: worldGraph.segmentBlockedByWorld, addParticles, hurt, trackAchievement, tone });
   const damageTeslaGenerator = teslaGeneratorSystem.damageTeslaGenerator;
+  const damageTeslaGeneratorsInBlast = teslaGeneratorSystem.damageTeslaGeneratorsInBlast;
   const radioControlSystem = createRadioControlSystem({ game, addParticles, trackAchievement, tone,
     emitRadio: event => perceptionEventBus.emit({ ...event, type: 'radio', source: 'radio-control-center' }) });
   const damageRadioControlCenter = radioControlSystem.damageRadioControlCenter;
@@ -122,6 +123,7 @@ export function createCombatSystemGraph({
     rectHit, advanceProjectile: advanceEnemyProjectile, segmentBlockedByWorld: worldGraph.segmentBlockedByWorld,
     segmentBlockedByCover, segmentBlockedByClosedDoor: worldGraph.segmentBlockedByClosedDoor,
     hurt, addParticles, tone, applyBlast, visualRandom: visualRand, damageCover, damageCoversInBlast,
+    damageTeslaGeneratorsInBlast,
     findCoverOnSegment, destroyCover,
     onExplosion: event => emitPerceptionNoise({ ...event,
       source: ['grenadier-cover-grenade', 'ss-antitank-grenade'].includes(event.kind) ? 'enemy' : 'player' }) });

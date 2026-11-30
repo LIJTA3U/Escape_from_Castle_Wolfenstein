@@ -1,5 +1,11 @@
 import { formatRocketAmmo } from './ammo-format.js';
 
+export const PLAYER_NORMAL_JUMP_VELOCITY = -14.8;
+// With the game's 34px/s² gravity and 60Hz movement scale this produces a
+// compact ~60px hop, enough to reach a broken upper-storey pane while keeping
+// the crouched 44px collision profile.
+export const PLAYER_CROUCH_JUMP_VELOCITY = -8.2;
+
 /**
  * Player-owned movement, physics and timers for one simulation step.
  * Sprint recovery runs before movement; action timers run after movement so the
@@ -109,7 +115,9 @@ export function createPlayerUpdateSystem({
     const accel = Math.abs(target) > Math.abs(game.worldSpeed) ? 24 : 30;
     game.worldSpeed += (target - game.worldSpeed) * Math.min(1, dt * accel);
     if (Math.abs(game.worldSpeed) < .08 && !kRun && !kBack) game.worldSpeed = 0;
-    player.crouch = kCrouch;
+    // Once a low hop starts, keep the short collision/visual profile until the
+    // landing frame even if the player releases the crouch key mid-air.
+    player.crouch = kCrouch || (player.crouchJump && !player.onGround);
     // Backward input turns the actor around; locomotion always uses the same
     // forward gait. The signed world scroll moves scenery and enemies behind him.
     player.backpedal = false;
@@ -129,11 +137,12 @@ export function createPlayerUpdateSystem({
     if (player.climbTargetY !== null) advanceLadderTraversal(player, dt, 260, ground);
     else {
       if (input.jump) {
-        if (player.onGround && !player.crouch) {
+        if (player.onGround) {
           player.verticalPlatformId = null;
-          player.vy = -14.8;
+          player.crouchJump = !!player.crouch;
+          player.vy = player.crouchJump ? PLAYER_CROUCH_JUMP_VELOCITY : PLAYER_NORMAL_JUMP_VELOCITY;
           player.onGround = false;
-          tone(300, .12, 'square', .04);
+          tone(player.crouchJump ? 360 : 300, .12, 'square', .04);
           input.jump = false;
         }
       }
@@ -182,7 +191,13 @@ export function createPlayerUpdateSystem({
 
     player.throwAnim = Math.max(0, (player.throwAnim || 0) - dt);
     player.stoneThrowAnim = Math.max(0, (player.stoneThrowAnim || 0) - dt);
+    player.grenadeThrowAnim = Math.max(0, (player.grenadeThrowAnim || 0) - dt);
+    player.fireAnim = Math.max(0, (player.fireAnim || 0) - dt);
+    player.landAnim = Math.max(0, (player.landAnim || 0) - dt);
+    if (player.airborneLastFrame && player.onGround) player.landAnim = Math.max(player.landAnim, .16);
+    player.airborneLastFrame = !player.onGround;
     player.weaponPickupGlareTimer = Math.max(0, (player.weaponPickupGlareTimer || 0) - dt);
+    player.pickupAnim = Math.max(0, (player.pickupAnim || 0) - dt);
     if (player.idleGestureTimer > 0) {
       player.idleGestureTimer = Math.max(0, player.idleGestureTimer - dt);
       if (player.idleGestureTimer === 0) { player.idleGesture = null; player.idleGestureDuration = 0; }

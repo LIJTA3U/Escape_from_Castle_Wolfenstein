@@ -47,15 +47,20 @@ test('Grenadier grenade blasts can damage cover but never destroy even one-hit c
   assert.equal(game.obstacles.includes(cover), true);
 });
 
-test('battle music engages after two fighting enemies remain active for more than five seconds', () => {
+test('battle music engages immediately after two enemies notice the player', () => {
   const director = createBattleMusicDirector();
   const enemies = [0, 1].map(index => ({ type: 0, x: 160 + index * 72, w: 48, floorY: 590, alerted: true, dead: false }));
-  for (let second = 0; second < 5; second += 1) {
-    assert.equal(director.update(1, { gameState: 'playing', enemies, playerX: 120, playerFloorY: 590 }), false);
-  }
-  assert.equal(director.getState().engagedCount, 2);
   assert.equal(director.update(.016, { gameState: 'playing', enemies, playerX: 120, playerFloorY: 590 }), true);
-  assert.equal(director.getState().reason, 'sustained-multiple-enemies');
+  assert.equal(director.getState().engagedCount, 2);
+  assert.equal(director.getState().reason, 'multiple-enemies-noticed');
+});
+
+test('battle music engages as soon as a hostile projectile is travelling toward the player', () => {
+  const director = createBattleMusicDirector();
+  const enemyBullets = [{ type: 'rifle', x: 40, y: 540, vx: 5, vy: 0, floorY: 590, dead: false }];
+  assert.equal(director.update(.016, { gameState: 'playing', enemies: [], enemyBullets,
+    playerX: 120, playerFloorY: 590 }), true);
+  assert.equal(director.getState().reason, 'player-under-fire');
 });
 
 test('battle music retries browser-blocked playback while combat remains active', async () => {

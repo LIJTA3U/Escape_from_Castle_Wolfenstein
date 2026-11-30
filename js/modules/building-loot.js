@@ -51,7 +51,17 @@ export function createBuildingLootSystem({
     const floor = door.floor;
     const dx = building.x + door.x;
     door.open = !door.open;
-    if (door.outer && door.open) game.blockedOuterDoor = null;
+    const blockedReference = game.blockedOuterDoor;
+    if (door.open && blockedReference && blockedReference.buildingId === building.id &&
+        blockedReference.floor === floor && Math.abs(blockedReference.worldX - dx) < 1) {
+      if (door.outer) {
+        // Keep only an opened exterior-door identity for the short facade-entry transit.
+        blockedReference.opened = true;
+        blockedReference.doorX = door.x;
+      } else {
+        game.blockedOuterDoor = null;
+      }
+    }
     sfxDoor();
     const doorFloorY = building.floorYs?.[floor] ?? ground - BUILDING_FLOOR_SPACING * floor;
     onNoise({ x: dx, y: doorFloorY - 42, floorY: doorFloorY, radius: 360, kind: 'door', life: 1.8 });
@@ -80,11 +90,11 @@ export function createBuildingLootSystem({
     return best;
   }
 
-  function getBlockedOuterDoor() {
+  function getBlockedDoor() {
     const reference = game.blockedOuterDoor;
     if (!reference) return null;
     const building = game.buildings.find(item => item.id === reference.buildingId);
-    const door = building?.doors?.find(item => item.outer && item.floor === reference.floor &&
+    const door = building?.doors?.find(item => item.floor === reference.floor &&
       Math.abs((building.x + item.x) - reference.worldX) < 1);
     if (!door || door.open || door.floor !== game.player.floorIndex) return null;
     const playerX = game.player.x + game.player.w * 0.5;
@@ -95,9 +105,9 @@ export function createBuildingLootSystem({
   }
 
   function interactDoor() {
-    // If a closed exterior door stopped the world scroll, always operate that
-    // exact door first. Chests and interior doors must not steal the interaction.
-    const blockedDoor = getBlockedOuterDoor();
+    // If a closed door stopped world motion, operate that exact door first.
+    // Otherwise a nearby chest or a second doorway could steal the E keypress.
+    const blockedDoor = getBlockedDoor();
     if (blockedDoor) return toggleDoor(blockedDoor.building, blockedDoor.door);
     if (game.blockedOuterDoor) game.blockedOuterDoor = null;
 

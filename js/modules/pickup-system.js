@@ -21,10 +21,10 @@ export function createPickupSystem({
     const weapons = game.weapons;
     const unlocked = game.unlocked;
     for (const pickup of game.pickups) {
-      pickup.bob += dt * 4;
+      if (!pickup.stayOnSurface) pickup.bob += dt * 4;
       const pickupBox = {
         x: pickup.x,
-        y: pickup.y + Math.sin(pickup.bob) * 5,
+        y: pickup.y + (pickup.stayOnSurface ? 0 : Math.sin(pickup.bob) * 5),
         w: pickup.w,
         h: pickup.h
       };
@@ -127,7 +127,11 @@ export function createPickupSystem({
         }
       }
       // Keep unusable pickups in the world so the player can collect them later.
-      if (collected) { onPickupCollected(pickup); pickup.gone = true; }
+      if (collected) {
+        player.pickupAnim = Math.max(player.pickupAnim || 0, .42);
+        onPickupCollected(pickup);
+        pickup.gone = true;
+      }
     }
 
     game.pickups = game.pickups.filter(pickup => !pickup.gone);

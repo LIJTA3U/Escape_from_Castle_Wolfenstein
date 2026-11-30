@@ -12,7 +12,7 @@ export function createEnemyDogUpdateStage({
 
   function update(enemy, context = {}) {
     const { dt = 0, scroll = 0, enemyWorldScroll = scroll, player = game.player,
-      buildings = game.buildings, covers = game.covers, pb, hiddenByEnemy = () => false,
+      buildings = game.buildings, covers = game.covers, obstacles = game.obstacles, pb, hiddenByEnemy = () => false,
       dogRoles = new Map(), damageCooldown = game.damageCooldown, state = { notice: game.notice } } = context;
     if (!enemy || enemy.type !== 7 || enemy.flankPlan?.active || enemy.worldOccludedByBuildingId) return null;
 
@@ -58,7 +58,7 @@ export function createEnemyDogUpdateStage({
       dt, player, hidden: !dogDecision.canAttack || doorWait, visible: dogDecision.visible && !doorWait,
       canAttack: dogDecision.canAttack && !doorWait,
       targetX: doorWait ? dogMovementStartX + enemy.w * .5 : dogDecision.targetX,
-      sameLevel: ai.sameLevel, damageCooldown, state
+      sameLevel: ai.sameLevel, damageCooldown, state, covers, obstacles
     });
     if (enemy.dogSfxCooldown <= 0 && enemy.dogState !== dogStateBeforeAttack) {
       if (enemy.dogState === 'windup') { sfxDogGrowl(); enemy.dogSfxCooldown = .72; }

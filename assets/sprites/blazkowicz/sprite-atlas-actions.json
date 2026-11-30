@@ -1,0 +1,143 @@
+{
+  "name": "Blazkowicz supplementary action sprite atlas",
+  "version": "1.0.0",
+  "format": "PNG RGBA",
+  "columns": 4,
+  "rows": 4,
+  "frameWidth": 128,
+  "frameHeight": 112,
+  "atlasWidth": 512,
+  "atlasHeight": 448,
+  "origin": "bottom-center; frames are bottom-aligned to the player world anchor",
+  "facing": "right; mirror horizontally for left-facing direction",
+  "animations": {
+    "jumpUp": {
+      "row": 0,
+      "frames": 1,
+      "fps": 1,
+      "loop": false,
+      "frame": 0,
+      "groundAnchorY": 108
+    },
+    "jumpApex": {
+      "row": 0,
+      "frames": 1,
+      "fps": 1,
+      "loop": false,
+      "frame": 1,
+      "groundAnchorY": 108
+    },
+    "jumpDown": {
+      "row": 0,
+      "frames": 1,
+      "fps": 1,
+      "loop": false,
+      "frame": 2,
+      "groundAnchorY": 108
+    },
+    "landing": {
+      "row": 0,
+      "frames": 1,
+      "fps": 1,
+      "loop": false,
+      "frame": 3,
+      "groundAnchorY": 108
+    },
+    "fire": {
+      "row": 1,
+      "frames": 1,
+      "fps": 1,
+      "loop": false,
+      "frame": 0,
+      "groundAnchorY": 108
+    },
+    "damage": {
+      "row": 1,
+      "frames": 1,
+      "fps": 1,
+      "loop": false,
+      "frame": 1,
+      "groundAnchorY": 108
+    },
+    "reload": {
+      "row": 1,
+      "frames": 1,
+      "fps": 1,
+      "loop": false,
+      "frame": 2,
+      "groundAnchorY": 108
+    },
+    "aim": {
+      "row": 1,
+      "frames": 1,
+      "fps": 1,
+      "loop": false,
+      "frame": 3,
+      "groundAnchorY": 108
+    },
+    "punchReady": {
+      "row": 2,
+      "frames": 1,
+      "fps": 1,
+      "loop": false,
+      "frame": 0,
+      "groundAnchorY": 108
+    },
+    "punchStrike": {
+      "row": 2,
+      "frames": 1,
+      "fps": 1,
+      "loop": false,
+      "frame": 1,
+      "groundAnchorY": 108
+    },
+    "knifeReady": {
+      "row": 2,
+      "frames": 1,
+      "fps": 1,
+      "loop": false,
+      "frame": 2,
+      "groundAnchorY": 108
+    },
+    "knifeStrike": {
+      "row": 2,
+      "frames": 1,
+      "fps": 1,
+      "loop": false,
+      "frame": 3,
+      "groundAnchorY": 108
+    },
+    "grenadeReady": {
+      "row": 3,
+      "frames": 1,
+      "fps": 1,
+      "loop": false,
+      "frame": 0,
+      "groundAnchorY": 108
+    },
+    "grenadeRelease": {
+      "row": 3,
+      "frames": 1,
+      "fps": 1,
+      "loop": false,
+      "frame": 1,
+      "groundAnchorY": 108
+    },
+    "hurt": {
+      "row": 3,
+      "frames": 1,
+      "fps": 1,
+      "loop": false,
+      "frame": 2,
+      "groundAnchorY": 108
+    },
+    "death": {
+      "row": 3,
+      "frames": 1,
+      "fps": 1,
+      "loop": false,
+      "frame": 3,
+      "groundAnchorY": 108
+    }
+  }
+}

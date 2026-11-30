@@ -1,3 +1,30 @@
+## 4.9.5 — R12: single-style sprite atlas, window escape and building Geist physics
+
+- Удалено смешение старых locomotion-кадров и нового action-набора. Sprite-рендерер использует только `blazkowicz-full-atlas.png`: 42 кадра, сетка 6×7, общая точка подошвы 108. Несовместимые прежние PNG-атласы и манифесты убраны из дистрибутива.
+- Во время загрузки единственного PNG Sprite-рендерер не подменяет тело старой Canvas-моделью; это убирает визуальный скачок стиля. Canvas остаётся отдельным режимом по умолчанию и fallback при реальной ошибке загрузки.
+- Приседание на земле имеет приоритет над стоячими action-кадрами (в том числе при прицеливании/стрельбе); weapon/effect layers и 44px crouch hitbox остаются в существующих системах.
+- Проём наружного окна теперь доходит до 4px над полом; прежняя щель 50px не пересекалась с 44px crouch hitbox. Целое стекло блокирует движение, разбитое окно даёт 44px проход. После выхода через фасадный проём игрок снимается с поддержки верхнего этажа до полного выхода hitbox за здание и затем падает на наружный пол.
+- Открытая наружная дверь больше не делает случайное соседнее окно проходимым: требуется соответствие с точной дверью, которая заблокировала и затем разрешила вход.
+- Исправлен Geist внутри многоэтажных зданий: полётная высота/фаза и blink-цикл продолжаются на внутренних этажах. Точка материализации ограничена текущим зданием и проверяется мировой коллизией, чтобы не телепортироваться сквозь стены.
+- Видео-review: подтверждены смешение art rows, невозможное вертикальное пересечение окна при приседе и остановка Geist-ветки при `buildingId`. Поведение пехоты по этажам не менялось без достоверной демонстрации проникновения через перекрытия.
+- QA: `npm test` — 525/525; `npm run check` — 157 JavaScript-файлов, 155 runtime-модулей, относительные импорты разрешены, циклов нет.
+
+# QA Report — 4.9.5 / R12
+
+## Automated verification
+
+- `npm run check` — passed: 157 JavaScript files, 155 runtime modules loaded, relative imports resolved, no cycles; syntax check passed.
+- `npm test` — passed: **525 tests, 0 failures**.
+- New regression coverage checks single-atlas frame selection, grounded crouch priority, broken upper-storey window exit/fall, exact open-door passage, and Geist flight/blink behavior inside a building, in addition to earlier combat, canine, Tesla and secret-room tests.
+- Sprite mode uses only one 42-frame full-body atlas. Canvas remains the default and safe error fallback. The animation selector does not own combat events or physics.
+
+## Video review and manual verification
+
+The uploaded browser recording was reviewed at normal speed and with selected frame inspection. It showed the mixed locomotion/action art, the upper-storey window sill gap and a Geist movement branch that was skipped inside buildings. The code-level regressions were fixed and tested. A full real-time browser playthrough after the changes was not performed.
+
+---
+
+
 # QA Report — 4.9.1 / R8
 
 - Automated tests: **493/493 PASS** (`npm test`).

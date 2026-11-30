@@ -43,15 +43,13 @@ export function createBuildingPopulationSystem({
         left: 28, right: 230, wallX: 179, portalWidth, top: floorY - 126, bottom: floorY,
         wallId: wall.id, wallDestroyed: false, rewardGuaranteed: true };
       game.obstacles.push(wall);
-      const archiveReward = { x: x + 92, y: floorY - 30, w: 28, h: 26, kind: 'secret_documents',
-        value: 6000, bob: rand(0, 6), buildingId: id, floorIndex,
-        secretArchiveId: building.secretRoom.id, guaranteed: true };
-      // Placement helpers may legitimately reject every candidate in a crowded
-      // room. The archive is a guaranteed objective, so retain a deterministic
-      // fallback on its clear central lectern-side floor rather than omit it.
-      if (!pushPickupSafely(archiveReward, floorY)) {
-        game.pickups.push({ ...archiveReward, x: x + 92, y: floorY - archiveReward.h - 4, forcedArchivePlacement: true });
-      }
+      // The room's lectern is centred at building.x + 129. Its 48px tabletop
+      // sits at floorY - 57; the document icon is 28px tall including its
+      // lower edge, so this exact anchor makes the folder rest on the table.
+      // Keep it static rather than bobbing through the tabletop.
+      game.pickups.push({ x: x + 115, y: floorY - 84, w: 28, h: 26, kind: 'secret_documents',
+        value: 6000, bob: 0, stayOnSurface: true, buildingId: id, floorIndex,
+        secretArchiveId: building.secretRoom.id, guaranteed: true, onTable: true });
     }
     // A single Luger suppressor is hidden in the factory or on the upper floor
     // of the three-storey keep. Once picked up, later eligible buildings won't duplicate it.

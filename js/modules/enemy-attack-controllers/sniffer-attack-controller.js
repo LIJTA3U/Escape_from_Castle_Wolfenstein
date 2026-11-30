@@ -1,4 +1,5 @@
 import { chooseSnifferAttack, SNIFFER_ATTACK_WINDUP } from '../enemy-attack-system.js';
+import { getEnemyMovementScale } from '../enemy-status-system.js';
 
 /** Dedicated controller for sniffer combat. */
 export function createSnifferAttackController(options = {}) {
@@ -11,6 +12,7 @@ export function createSnifferAttackController(options = {}) {
       const dx = playerCenter - center;
       const gap = Math.abs(dx);
       const direction = Math.sign(dx) || enemy.sniffFacing || -1;
+      const movementScale = getEnemyMovementScale(enemy);
       const wasWindingUp = (enemy.sniffWindup || 0) > 0 || enemy.snifferState === 'windup';
   
       const gaitState = enemy.snifferState || 'sniff';
@@ -40,7 +42,7 @@ export function createSnifferAttackController(options = {}) {
         const currentGap = Math.abs(playerCenter - (enemy.x + enemy.w * .5));
         const braceRange = enemy.sniffVariant === 'lungeClaw' ? 88 : 74;
         if (currentGap > braceRange) {
-          enemy.x += direction * Math.min(48 * dt, Math.max(0, currentGap - braceRange));
+          enemy.x += direction * Math.min(48 * movementScale * dt, Math.max(0, currentGap - braceRange));
         }
         if (enemy.sniffWindup <= .001) {
           const impactGap = Math.abs(playerCenter - (enemy.x + enemy.w * .5));
@@ -90,7 +92,7 @@ export function createSnifferAttackController(options = {}) {
         enemy.snifferState = gap < 220 ? 'stalk' : 'charge';
         if (gap > 62 && gap < 760) {
           const speed = enemy.snifferState === 'charge' ? 278 : 188;
-          const step = Math.min(speed * dt, Math.max(0, gap - 76));
+          const step = Math.min(speed * movementScale * dt, Math.max(0, gap - 76));
           enemy.x += direction * step;
         }
         // Keep the collision body planted; the renderer animates a low-amplitude

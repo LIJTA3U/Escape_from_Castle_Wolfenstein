@@ -1,4 +1,6 @@
 
+import { getEnemyMovementScale } from '../enemy-status-system.js';
+
 /** Dedicated controller for looper combat. */
 export function createLooperAttackController(options = {}) {
   const { ground = 590, hurt, addParticles, sfxTesla } = options;
@@ -29,7 +31,7 @@ export function createLooperAttackController(options = {}) {
       if (enemy.leaping) {
         enemy.leapTime += dt;
         const t = Math.min(1, enemy.leapTime / .72);
-        enemy.x -= 205 * dt;
+        enemy.x -= 205 * getEnemyMovementScale(enemy) * dt;
         enemy.y = (enemy.floorY ?? 590) - Math.sin(t * Math.PI) * 150;
         if (t >= 1) {
           if (Math.abs(enemy.x - player.x) < 112 && onSameLevel && !hidden && damageCooldown <= 0) {
