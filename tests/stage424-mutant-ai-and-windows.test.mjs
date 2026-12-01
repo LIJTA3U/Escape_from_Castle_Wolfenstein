@@ -40,7 +40,11 @@ test('exterior windows keep a visible clearance from every same-floor exterior d
   for (let type = 0; type <= 8; type += 1) {
     const building = createBuildingBlueprint(500 + type, 200, type, GROUND, () => 0.5);
     const windows = createExteriorWindowObjects(building);
-    assert.ok(windows.length > 0, `${building.archetype} retains exterior windows`);
+    if (building.floorYs.length < 2) {
+      assert.equal(windows.length, 0, `${building.archetype} is single-storey and has no exterior windows`);
+      continue;
+    }
+    assert.ok(windows.length > 0, `${building.archetype} retains upper-floor exterior windows`);
     for (const window of windows) {
       for (const door of building.doors.filter(item => item.floor === window.floorIndex && item.outer)) {
         const windowLeft = window.x - building.x;
@@ -57,8 +61,8 @@ test('exterior windows keep a visible clearance from every same-floor exterior d
 });
 
 test('a broken exterior pane retains its original aligned portal and leaves adjacent masonry solid', () => {
-  const building = createBuildingBlueprint(611, 100, 2, GROUND, () => 0.5);
-  const [windowObject] = createExteriorWindowObjects(building);
+  const building = createBuildingBlueprint(611, 100, 0, GROUND, () => 0.5);
+  const windowObject = createExteriorWindowObjects(building).find(item => item.floorIndex === 1);
   const game = { buildings: [building], obstacles: [windowObject], covers: [], visualFx: [], score: 0, notice: '' };
   const collision = createWorldCollisionSystem({ game, ground: GROUND, pointBlockedByCover: () => false });
   const windows = createExteriorWindowSystem({ game, addParticles: quiet, tone: quiet });

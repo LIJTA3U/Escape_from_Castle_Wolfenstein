@@ -36,8 +36,9 @@ export function createEnemyDogUpdateStage({
     const senses = dogPerceptionSystem?.sense(enemy, { isWorldBlocked }) || { heard: null, scent: null };
     const packRole = dogRoles.get(enemy) || { role: 'solo', targetX: null, canAttack: true };
     const dogStateBeforeDecision = enemy.dogState;
+    const blockedCooldown = (enemy.dogBlockedDoorCooldown || 0) > 0;
     const dogDecision = dogAISystem.update(enemy, {
-      dt, player, visible: visibleToDog, sameLevel: ai.sameLevel,
+      dt, player, visible: visibleToDog && !blockedCooldown, sameLevel: ai.sameLevel,
       scrollDelta, patrolBounds, heard: senses.heard, scent: senses.scent,
       packRole: packRole.role, packTargetX: packRole.targetX, packCanAttack: packRole.canAttack
     });
@@ -52,7 +53,8 @@ export function createEnemyDogUpdateStage({
       (dogDecision.targetX - ((dogRoom?.x ?? 0) + blockedPortal.x)) *
         (enemy.buildingNavBlockedDirection || 1) > 0;
     const doorWait = (enemy.dogBlockedDoorCooldown || 0) > 0 || targetAcrossBlockedPortal;
-    enemy.dogBlockedDoorCooldown = Math.max(0, (enemy.dogBlockedDoorCooldown || 0) - dt);
+    // The attack controller owns the blocked-door timer so it is decremented
+    // exactly once per simulation tick (also in standalone controller tests).
     const dogStateBeforeAttack = enemy.dogState;
     attack(enemy, {
       dt, player, hidden: !dogDecision.canAttack || doorWait, visible: dogDecision.visible && !doorWait,
@@ -78,6 +80,7 @@ export function createEnemyDogUpdateStage({
       // twitching at a wall and repeated leap attempts through the same blocker.
       enemy.x = dogMovementStartX;
       enemy.y = dogMovementFloor;
+      enemy.dogBlockedFacing ??= enemy.facing || -1;
       enemy.dogBlockedDoorCooldown = Math.max(enemy.dogBlockedDoorCooldown || 0, .9);
       enemy.dogWorldBlocked = true;
       if (['leap', 'latched'].includes(enemy.dogState)) {

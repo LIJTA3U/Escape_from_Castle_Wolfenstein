@@ -6,6 +6,7 @@ import { getBuildingFloorY } from '../js/modules/building-geometry.js';
 import { createEnemyAISystem } from '../js/modules/enemy-ai.js';
 import { createDogAISystem } from '../js/modules/dog-ai.js';
 import { createDogAttackController } from '../js/modules/enemy-attack-controllers/dog-attack-controller.js';
+import { resolveDogSeparation } from '../js/modules/enemy-separation.js';
 import { createEnvironmentSpawnSystem, MIN_COVER_GAP } from '../js/modules/environment-spawn.js';
 
 const GROUND = 590;
@@ -35,6 +36,19 @@ test('generic enemy AI does not apply a second locomotion step to dogs', () => {
   assert.equal(enemy.x, startX, 'only dogAI/attack controller may move the canine');
 });
 
+test('dogs are separated from their pack without pushing either body through a wall', () => {
+  const left = dog({ x: 100, facing: 1 });
+  const right = dog({ x: 120, facing: -1 });
+  const blocked = (x1, _y1, x2) => x2 < x1;
+  const corrections = resolveDogSeparation([left, right], { ground: GROUND, isWorldBlocked: blocked });
+  assert.ok(corrections > 0);
+  assert.equal(left.x, 100, 'the wall-blocked dog remains in its last safe position');
+  assert.ok(right.x > 120, 'the unobstructed dog moves away to resolve the overlap');
+  assert.ok(right.x - left.x >= 77, 'the dogs keep a visible body-width gap');
+  assert.ok(left.dogSeparationCooldown > 0 && right.dogSeparationCooldown > 0,
+    'both dogs pause briefly so their steering cannot immediately recreate the pile-up');
+});
+
 test('dog patrol pauses after a blocked patrol step instead of resetting every tick', () => {
   const ai = createDogAISystem({ random: () => .5 });
   const enemy = dog({ x: 400, dogState: 'patrol', dogAlerted: false,
@@ -56,6 +70,21 @@ test('dog chase and leap movement are rejected by a swept body collision', () =>
   controller(enemy, { dt: .4, player: { ...player, x: 500 }, hidden: false, visible: true,
     canAttack: true, targetX: 521, sameLevel: true, damageCooldown: 0, state: { notice: '' } });
   assert.equal(enemy.x, 160, 'the dog does not cross the blocked vertical barrier');
+  assert.equal(enemy.dogState, 'search');
+  assert.ok(enemy.dogBlockedDoorCooldown > 0);
+});
+
+test('a blocked dog holds its facing and search state during the navigation cooldown', () => {
+  const controller = createDogAttackController({ ground: GROUND, hurt: () => {},
+    addParticles: () => {}, tone: () => {}, segmentBlockedByWorld: () => true });
+  const enemy = dog({ x: 160, dogState: 'approach', facing: -1 });
+  controller(enemy, { dt: .1, player: { ...player, x: 500 }, hidden: false, visible: true,
+    canAttack: true, targetX: 521, sameLevel: true, damageCooldown: 0, state: { notice: '' } });
+  const blockedFacing = enemy.facing;
+  assert.equal(enemy.dogState, 'search');
+  controller(enemy, { dt: .1, player: { ...player, x: 20 }, hidden: false, visible: true,
+    canAttack: true, targetX: 41, sameLevel: true, damageCooldown: 0, state: { notice: '' } });
+  assert.equal(enemy.facing, blockedFacing, 'perception cannot flip the sprite back and forth while blocked');
   assert.equal(enemy.dogState, 'search');
   assert.ok(enemy.dogBlockedDoorCooldown > 0);
 });

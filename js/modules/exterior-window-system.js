@@ -1,10 +1,10 @@
 /** Breakable street-facing glass windows attached to building blueprints. */
 export function createExteriorWindowObjects(building) {
-  if (!building || !Array.isArray(building.floorYs) || !Number.isFinite(building.x) ||
-      !Number.isFinite(building.w) || building.w <= 0) return [];
+  if (!building || !Array.isArray(building.floorYs) || building.floorYs.length < 2 ||
+      !Number.isFinite(building.x) || !Number.isFinite(building.w) || building.w <= 0) return [];
   const anchors = Array.isArray(building.exteriorWindowAnchors) ? building.exteriorWindowAnchors : [];
   return anchors.map(anchor => {
-    if (!anchor || !Number.isInteger(anchor.floor) || anchor.floor < 0 || anchor.floor >= building.floorYs.length ||
+    if (!anchor || !Number.isInteger(anchor.floor) || anchor.floor < 1 || anchor.floor >= building.floorYs.length ||
         (anchor.side !== 'left' && anchor.side !== 'right')) return null;
     const floorY = building.floorYs[anchor.floor];
     if (!Number.isFinite(floorY)) return null;
@@ -65,7 +65,9 @@ export function createExteriorWindowObjects(building) {
  * only when this exact pane intersects the player on the same storey.
  */
 export function findExteriorWindowCrossing({ building, obstacles = [], floorIndex = 0, playerBox, scroll = 0 } = {}) {
-  if (!building || !playerBox || !Number.isFinite(scroll) || Math.abs(scroll) < 1e-6) return null;
+  if (!building || !Array.isArray(building.floorYs) || building.floorYs.length < 2 ||
+      !Number.isInteger(floorIndex) || floorIndex < 1 || floorIndex >= building.floorYs.length ||
+      !playerBox || !Number.isFinite(scroll) || Math.abs(scroll) < 1e-6) return null;
   const playerCenterX = playerBox.x + playerBox.w * 0.5;
   const playerTop = playerBox.y;
   const playerBottom = playerBox.y + playerBox.h;
@@ -76,7 +78,8 @@ export function findExteriorWindowCrossing({ building, obstacles = [], floorInde
   ];
   const outerWall = Math.max(8, Math.min(building.w * .5, Number(building.geometry?.outerWall) || 28));
   for (const window of candidates) {
-    if (window.floorIndex !== floorIndex || !window.wallSide || !Number.isFinite(window.x)) continue;
+    if (!Number.isInteger(window.floorIndex) || window.floorIndex < 1 ||
+        window.floorIndex !== floorIndex || !window.wallSide || !Number.isFinite(window.x)) continue;
     const width = Number(window.w) || 0;
     if (width <= 0 || (window.wallSide !== 'left' && window.wallSide !== 'right')) continue;
     const localX = Number.isFinite(window.localX) ? window.localX : window.x - building.x;

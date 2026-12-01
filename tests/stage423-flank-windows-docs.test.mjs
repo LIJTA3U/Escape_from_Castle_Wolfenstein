@@ -199,7 +199,11 @@ test('all nine building archetypes create distinct exterior glass-window anchors
   for (let type = 0; type <= 8; type += 1) {
     const building = createBuildingBlueprint(100 + type, 100, type, GROUND, () => 0.4);
     const windows = createExteriorWindowObjects(building);
-    assert.ok(windows.length > 0, `${building.archetype} must have façade windows`);
+    if (building.floorYs.length < 2) {
+      assert.equal(windows.length, 0, `${building.archetype} is single-storey and has no exterior windows`);
+      continue;
+    }
+    assert.ok(windows.length > 0, `${building.archetype} must have upper-floor façade windows`);
     assert.ok(windows.every(item => item.type === 'exterior_window' && item.external));
     assert.ok(windows.every(item => item.w <= 30 && item.h === 108 && item.hp === 2));
     assert.ok(windows.every(item => item.wallSide === 'left' || item.wallSide === 'right'));
@@ -208,7 +212,7 @@ test('all nine building archetypes create distinct exterior glass-window anchors
     assert.ok(windows.every(item => item.y + item.h <= item.floorY - 4));
     assert.ok(windows.some(item => item.x < building.x + 12), 'left window sits on the narrow exterior wall');
     assert.ok(windows.some(item => item.x > building.x + building.w - 42), 'right window sits on the opposite exterior wall');
-    assert.ok(windows.every(item => item.floorIndex >= 0 && item.floorIndex < building.floorYs.length));
+    assert.ok(windows.every(item => item.floorIndex >= 1 && item.floorIndex < building.floorYs.length));
     assert.ok(windows.every(item => item.y >= (item.floorIndex < building.floorYs.length - 1
       ? building.floorYs[item.floorIndex + 1] + 21 : (building.top ?? item.floorY - 160) + 24)));
     assert.ok(windows.every(item => item.y + item.h <= item.floorY - 4));
@@ -268,7 +272,7 @@ test('intact façade glass blocks actor passage; breaking it creates a body-widt
   const openingY = windowObject.floorY;
   assert.equal(collision.pointBlockedByBuildingGeometry(centerX, centerY, 21, 22), false,
     'the wall behind the pane is clear so projectile traces can hit the glass object');
-  assert.equal(collision.traceWorldImpact(0, centerY, 200, centerY, GROUND)?.object, windowObject,
+  assert.equal(collision.traceWorldImpact(0, centerY, 200, centerY, windowObject.floorY)?.object, windowObject,
     'intact glass remains a damageable projectile target');
   system.damageExteriorWindow(windowObject, { damage: 1 }, { x: centerX, y: centerY });
   system.damageExteriorWindow(windowObject, { damage: 1 }, { x: centerX, y: centerY });

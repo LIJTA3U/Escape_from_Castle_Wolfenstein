@@ -580,25 +580,50 @@ function drawBrokenExteriorOpenings(building) {
  const openings=building?.brokenExteriorWindows||[];
  if(!openings.length)return;
  for(const opening of openings){
-  const x=building.x+(Number.isFinite(opening.passageLocalX)?opening.passageLocalX:(Number(opening.localX)||0)),y=opening.y,
-   w=Number(opening.passageWidth)||opening.w,h=opening.h;
+  const x=building.x+(Number.isFinite(opening.passageLocalX)?opening.passageLocalX:(Number(opening.localX)||0)),
+   y=opening.y,w=Number(opening.passageWidth)||opening.w,h=opening.h;
+  if(!Number.isFinite(x)||!Number.isFinite(y)||!(w>0)||!(h>0))continue;
   ctx.save();
-  // The broken pane expands into a character-width escape aperture; the
-  // original intact pane remains facade-anchored and never floats off the wall.
-  ctx.fillStyle='rgba(6,12,16,.68)';ctx.fillRect(x,y,w,h);
-  ctx.strokeStyle='#657a7a';ctx.lineWidth=1.5;ctx.strokeRect(x+.5,y+.5,Math.max(1,w-1),Math.max(1,h-1));
-  ctx.strokeStyle='rgba(173,209,211,.78)';ctx.lineWidth=1.25;
+  // Render a real jagged hole, not a dark rectangular pane. The low-opacity
+  // recess lets the room behind it show through while the irregular silhouette
+  // and surviving wall fragments communicate broken masonry/glass.
   ctx.beginPath();
-  ctx.moveTo(x+w*.48,y+h*.06);ctx.lineTo(x+w*.58,y+h*.24);ctx.lineTo(x+w*.34,y+h*.43);
-  ctx.lineTo(x+w*.54,y+h*.58);ctx.lineTo(x+w*.4,y+h*.88);
-  ctx.moveTo(x+w*.58,y+h*.24);ctx.lineTo(x+w*.88,y+h*.12);
-  ctx.moveTo(x+w*.34,y+h*.43);ctx.lineTo(x+w*.08,y+h*.34);
-  ctx.moveTo(x+w*.54,y+h*.58);ctx.lineTo(x+w*.94,y+h*.73);
+  ctx.moveTo(x+2,y+h*.04);ctx.lineTo(x+w*.16,y+h*.015);
+  ctx.lineTo(x+w*.23,y+h*.055);ctx.lineTo(x+w*.39,y+h*.025);
+  ctx.lineTo(x+w*.54,y+h*.06);ctx.lineTo(x+w*.72,y+h*.025);
+  ctx.lineTo(x+w-2,y+h*.08);ctx.lineTo(x+w*.96,y+h*.28);
+  ctx.lineTo(x+w-1,y+h*.43);ctx.lineTo(x+w*.97,y+h*.64);
+  ctx.lineTo(x+w-3,y+h*.9);ctx.lineTo(x+w*.78,y+h*.95);
+  ctx.lineTo(x+w*.62,y+h*.91);ctx.lineTo(x+w*.44,y+h*.98);
+  ctx.lineTo(x+w*.28,y+h*.93);ctx.lineTo(x+w*.1,y+h*.97);
+  ctx.lineTo(x+1,y+h*.83);ctx.lineTo(x+w*.04,y+h*.61);
+  ctx.lineTo(x+2,y+h*.38);ctx.closePath();
+  ctx.fillStyle='rgba(5,9,12,.54)';ctx.fill();
+
+  // Remaining frame pieces are broken into separated lintel/sill fragments;
+  // deliberately avoid a complete rectangular stroke around the opening.
+  ctx.lineCap='square';ctx.lineJoin='bevel';
+  ctx.strokeStyle='#657a7a';ctx.lineWidth=2.2;
+  ctx.beginPath();
+  ctx.moveTo(x+2,y+h*.06);ctx.lineTo(x+w*.15,y+h*.025);ctx.lineTo(x+w*.2,y+h*.07);
+  ctx.moveTo(x+w*.36,y+h*.04);ctx.lineTo(x+w*.51,y+h*.075);ctx.lineTo(x+w*.63,y+h*.04);
+  ctx.moveTo(x+w*.96,y+h*.12);ctx.lineTo(x+w*.98,y+h*.28);
+  ctx.moveTo(x+w*.97,y+h*.7);ctx.lineTo(x+w*.94,y+h*.88);
+  ctx.moveTo(x+w*.08,y+h*.92);ctx.lineTo(x+w*.22,y+h*.95);ctx.lineTo(x+w*.31,y+h*.91);
+  ctx.moveTo(x+w*.54,y+h*.95);ctx.lineTo(x+w*.67,y+h*.91);ctx.lineTo(x+w*.79,y+h*.96);
   ctx.stroke();
-  ctx.fillStyle='rgba(206,239,239,.8)';
-  ctx.beginPath();ctx.moveTo(x+w*.58,y+h*.24);ctx.lineTo(x+w*.93,y+h*.18);ctx.lineTo(x+w*.72,y+h*.37);ctx.closePath();ctx.fill();
-  ctx.beginPath();ctx.moveTo(x+w*.34,y+h*.43);ctx.lineTo(x+w*.07,y+h*.55);ctx.lineTo(x+w*.25,y+h*.69);ctx.closePath();ctx.fill();
-  ctx.beginPath();ctx.moveTo(x+w*.54,y+h*.58);ctx.lineTo(x+w*.81,y+h*.86);ctx.lineTo(x+w*.6,y+h*.78);ctx.closePath();ctx.fill();
+
+  // Bright, angular glass shards cling to the broken sides instead of spanning
+  // the passage, so the aperture remains visibly clear for the player.
+  ctx.fillStyle='rgba(206,239,239,.76)';
+  ctx.beginPath();ctx.moveTo(x+w*.13,y+h*.16);ctx.lineTo(x+w*.23,y+h*.1);
+  ctx.lineTo(x+w*.2,y+h*.27);ctx.closePath();ctx.fill();
+  ctx.beginPath();ctx.moveTo(x+w*.83,y+h*.33);ctx.lineTo(x+w*.97,y+h*.24);
+  ctx.lineTo(x+w*.9,y+h*.45);ctx.closePath();ctx.fill();
+  ctx.beginPath();ctx.moveTo(x+w*.12,y+h*.72);ctx.lineTo(x+w*.25,y+h*.83);
+  ctx.lineTo(x+w*.09,y+h*.84);ctx.closePath();ctx.fill();
+  ctx.beginPath();ctx.moveTo(x+w*.73,y+h*.82);ctx.lineTo(x+w*.9,y+h*.92);
+  ctx.lineTo(x+w*.78,y+h*.68);ctx.closePath();ctx.fill();
   ctx.restore();
  }
 }

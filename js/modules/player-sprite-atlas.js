@@ -84,7 +84,7 @@ export function selectBlazkowiczSpriteFrame({ player = {}, worldSpeed = 0, gameC
   if (player.crouch) {
     animation = speed > 0.5 ? 'crouchWalk' : 'crouch';
     fps = BLAZKOWICZ_SPRITE_LAYOUT.animations[animation].fps;
-  } else if (speed > 21) { animation = 'run'; fps = 11; }
+  } else if (speed >= 13.2) { animation = 'run'; fps = speed >= 24 ? 14 : 11; }
   else if (speed > 0.5) { animation = 'walk'; fps = 8; }
   else { animation = 'idle'; fps = 3; }
   const descriptor = BLAZKOWICZ_SPRITE_LAYOUT.animations[animation];
@@ -107,6 +107,9 @@ export function selectBlazkowiczActionSpriteFrame({ player = {}, gameClock = 0, 
   // On the ground, crouching always wins over standing action artwork. Weapon,
   // muzzle-flash and hit effects are still drawn by their existing gameplay layers.
   if (player.crouch && player.onGround !== false) return null;
+  // A low crouch-jump is an explicit movement state. Merely being crouched
+  // while a window-exit/fall transition is active must not play jump artwork.
+  if (player.crouch && player.onGround === false && player.crouchJump !== true) return null;
 
   const meleeTime = Math.max(0, Number(player.meleeAnim) || 0);
   const throwTime = Math.max(0, Number(player.grenadeThrowAnim) || 0);
@@ -114,7 +117,6 @@ export function selectBlazkowiczActionSpriteFrame({ player = {}, gameClock = 0, 
   const weaponThrowTime = Math.max(0, Number(player.throwAnim) || 0);
   const reloadTime = Math.max(0, Number(player.reloadAnim) || 0);
   const panzerLoadTime = Math.max(0, Number(player.panzerLoadTimer) || 0);
-  const fireTime = Math.max(0, Number(player.fireAnim) || 0);
 
   if (player.hp <= 0 || player.alive === false) return getFrame('death');
   if (meleeTime > 0) {
@@ -125,34 +127,44 @@ export function selectBlazkowiczActionSpriteFrame({ player = {}, gameClock = 0, 
       : (index ? 'punchStrike' : 'punchReady'));
   }
   if (throwTime > 0 || stoneTime > 0 || weaponThrowTime > 0) {
-    const duration = throwTime > 0 ? .48 : stoneTime > 0 ? .42 : .32;
-    const remaining = throwTime || stoneTime || weaponThrowTime;
-    return getFrame(1 - Math.min(1, remaining / duration) < .48 ? 'grenadeReady' : 'grenadeRelease');
+    // Frame 35 contains a stray dark streak in the source atlas. Reuse the
+    // intact raised-grenade pose for the release beat instead of painting it.
+    return getFrame('grenadeReady');
   }
-  if (reloadTime > 0 || panzerLoadTime > 0) {
-    const duration = reloadTime > 0 ? .82 : .46;
-    const remaining = reloadTime || panzerLoadTime;
-    const progress = 1 - Math.min(1, remaining / duration);
-    return getFrame('reload', Math.floor(progress * 3));
-  }
+  // Fire and reload artwork in the body atlas has a baked rifle. Keep the
+  // character's current base pose and let the equipped weapon sprite animate
+  // independently; this prevents one atlas gun replacing all seven weapons.
+  if (reloadTime > 0 || panzerLoadTime > 0) return null;
   if (Number(player.damagePulse) > 0 || Math.abs(Number(player.knockbackVelocity) || 0) > 1.2) {
     return getFrame('hit', Math.floor(clock * 8) % 2);
   }
-  if (Number(player.fireAnim) > 0) return getFrame('fire', Math.floor(clock * 14) % 3);
+  // Weapon recoil is animated by the live, selected weapon sprite. The body
+  // atlas fire frames also contain a fixed rifle and are intentionally skipped.
   if (Number(player.landAnim) > 0) return getFrame('landing');
-  if (Number(player.pickupAnim) > 0) return getFrame('reload', 0);
-  if (player.climbTargetY != null || player.stairBuildingId) return getFrame('climb', Math.floor(clock * 7) % 3);
+  // Pickup gestures do not borrow the reload cell because it contains a baked gun.
+  if (player.climbTargetY != null || player.stairBuildingId || player.climbBuildingId) {
+    // The source climb cells include a complete painted ladder. Reuse the
+    // matching walk poses in place so only the world's real ladder is visible.
+    const frames = BLAZKOWICZ_SPRITE_LAYOUT.animations.walk.indices;
+    const frame = Math.floor(clock * 7) % frames.length;
+    return makeAtlasFrame(frames[frame], 'climb', frame, 108);
+  }
   if (!player.onGround) {
     const vy = Number(player.vy) || 0;
-    if (player.crouch) return getFrame('crouchJump', vy > 2.5 ? 1 : 0);
+    if (player.crouch) {
+      if (player.crouchJump === true) return getFrame('crouchJump', vy > 2.5 ? 1 : 0);
+      return null;
+    }
+    // Window exits and other scripted falls are not jump inputs. Only select
+    // jump artwork for a genuine upward launch / ongoing jump arc.
+    if (player.windowExitTransit) return null;
     return getFrame(vy < -2.5 ? 'jumpUp' : vy > 2.5 ? 'jumpDown' : 'jumpApex');
   }
-  if (player.peekState?.active || aiming) return getFrame('aim');
-  if (player.idleGestureTimer > 0) {
-    if (player.idleGesture === 'lookAround') return getFrame('aim');
-    if (player.idleGesture === 'adjustBelt') return getFrame('reload', Math.floor(clock * 3) % 3);
-    if (player.idleGesture === 'regrip') return getFrame('aim');
-  }
+  // Aiming poses are selected by the weapon's own rotation; the atlas aim
+  // frame contains a permanent rifle and would hide the current weapon.
+  if (player.peekState?.active || aiming) return null;
+  // Idle gestures that borrow the aiming/reload atlas frames would again
+  // introduce the baked rifle; keep the same body model instead.
   return null;
 }
 

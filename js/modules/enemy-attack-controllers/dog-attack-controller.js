@@ -13,6 +13,12 @@ export function createDogAttackController(options = {}) {
       const floorY = enemy.floorY ?? 590;
       const playerCenterX = player.x + player.w * 0.5;
       const attackState = ['windup', 'leap', 'latched', 'recover', 'obstacle-hop'].includes(enemy.dogState);
+      if (enemy.stun <= 0 && (enemy.dogSeparationCooldown || 0) > 0) {
+        enemy.dogSeparationCooldown = Math.max(0, enemy.dogSeparationCooldown - dt);
+        enemy.aim = 0;
+        enemy.y = floorY;
+        return;
+      }
       const moveSafely = (targetX, targetY = floorY) => {
         const startX = enemy.x, startY = enemy.y;
         const halfWidth = Math.max(8, (enemy.w || 70) * .32);
@@ -26,6 +32,7 @@ export function createDogAttackController(options = {}) {
           return false;
         }
         enemy.x = targetX; enemy.y = targetY; enemy.dogWorldBlocked = false;
+        enemy.dogBlockedFacing = null;
         return true;
       };
       const towardPlayer = Number.isFinite(targetX) ? targetX : playerCenterX;
@@ -33,6 +40,19 @@ export function createDogAttackController(options = {}) {
       const delta = towardPlayer - centerX;
       const direction = Math.sign(delta) || enemy.facing || -1;
       const movementScale = getEnemyMovementScale(enemy);
+      // A blocked canine pauses with a stable facing instead of receiving a
+      // fresh approach direction from perception every frame. This cooldown
+      // also covers failed obstacle-hop phases, not only the first chase step.
+      if (enemy.stun <= 0 && (enemy.dogBlockedDoorCooldown || 0) > 0) {
+        enemy.dogBlockedDoorCooldown = Math.max(0, enemy.dogBlockedDoorCooldown - dt);
+        enemy.facing = enemy.dogBlockedFacing || enemy.facing || direction;
+        enemy.dogState = 'search';
+        enemy.dogObstacleHop = null;
+        enemy.dogWindup = 0; enemy.dogLatch = 0; enemy.dogLeap = 0;
+        enemy.dogLeapTargetX = null; enemy.aim = 0;
+        enemy.y = floorY;
+        return;
+      }
       enemy.facing = direction;
 
       const findHoppableSurface = (fromCenter, toCenter) => {
@@ -240,6 +260,7 @@ export function createDogAttackController(options = {}) {
           if (!moveSafely(nextX, floorY)) {
             if (!startObstacleHop(nextX)) {
               enemy.dogState = 'search';
+              enemy.dogBlockedFacing ??= enemy.facing || direction;
               enemy.dogBlockedDoorCooldown = Math.max(enemy.dogBlockedDoorCooldown || 0, .82);
             }
             return;
@@ -256,6 +277,7 @@ export function createDogAttackController(options = {}) {
           if (!moveSafely(nextX, floorY)) {
             if (!startObstacleHop(nextX)) {
               enemy.dogState = 'search';
+              enemy.dogBlockedFacing ??= enemy.facing || direction;
               enemy.dogBlockedDoorCooldown = Math.max(enemy.dogBlockedDoorCooldown || 0, .82);
             }
             return;

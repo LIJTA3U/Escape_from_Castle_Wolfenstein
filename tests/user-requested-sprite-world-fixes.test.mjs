@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createPlayerState } from '../js/modules/player-state.js';
 import { createPlayerUpdateSystem } from '../js/modules/player-update-system.js';
-import { BLAZKOWICZ_SPRITE_LAYOUT, selectBlazkowiczSpriteFrame } from '../js/modules/player-sprite-atlas.js';
+import { BLAZKOWICZ_SPRITE_LAYOUT, selectBlazkowiczSpriteFrame, selectBlazkowiczActionSpriteFrame } from '../js/modules/player-sprite-atlas.js';
+import { PLAYER_WEAPON_SPRITE_COUNT, selectPlayerWeaponSpriteFrame } from '../js/modules/weapon-sprite-atlas.js';
+import { createWeaponRenderer } from '../js/modules/weapon-renderer.js';
 import { createBuildingBlueprint } from '../js/modules/building-generation.js';
 import { createExteriorWindowObjects, createExteriorWindowSystem, findExteriorWindowCrossing } from '../js/modules/exterior-window-system.js';
 import { createBuildingUpdateSystem } from '../js/modules/building-update-system.js';
@@ -33,6 +35,84 @@ test('sprite atlas exposes a per-frame sole anchor rather than anchoring transpa
   assert.equal(crouched.groundAnchorY, BLAZKOWICZ_SPRITE_LAYOUT.animations.crouch.groundAnchors[0]);
   assert.equal(selectBlazkowiczSpriteFrame({ player: { crouch: true }, worldSpeed: 0 }).groundAnchorY, 108,
     'all frames in the new atlas share the same sole baseline');
+});
+
+test('sprite actions keep a stable body, avoid idle crouch-jump, climb without a painted ladder, and show the equipped weapon', () => {
+  assert.equal(selectBlazkowiczActionSpriteFrame({ player: { crouch: true, onGround: true }, gameClock: 1 }), null,
+    'stationary crouch does not select a jump/action pose');
+  assert.equal(selectBlazkowiczActionSpriteFrame({ player: { crouch: true, onGround: false, crouchJump: false, vy: -4 } }), null,
+    'an airborne crouch without an actual crouch-jump flag does not animate a jump');
+  const crouchHop = selectBlazkowiczActionSpriteFrame({ player: { crouch: true, onGround: false, crouchJump: true, vy: -4 } });
+  assert.equal(crouchHop.animation, 'crouchJump');
+  const climb = selectBlazkowiczActionSpriteFrame({ player: { onGround: false, climbTargetY: 400 }, gameClock: .2 });
+  assert.equal(climb.animation, 'climb');
+  assert.ok([3, 4, 5].includes(climb.atlasFrame), 'climbing reuses clean walk cells without the atlas ladder');
+  assert.equal(selectBlazkowiczActionSpriteFrame({ player: { fireAnim: .12, onGround: true } }), null,
+    'body atlas rifle is never used for firing');
+  assert.equal(selectBlazkowiczActionSpriteFrame({ player: { reloadAnim: .5, onGround: true } }), null,
+    'body atlas rifle is never used for reloading');
+  assert.equal(selectBlazkowiczActionSpriteFrame({ player: { grenadeThrowAnim: .2 } }).atlasFrame, 34,
+    'throw uses the clean release-ready cell rather than the black-streak cell');
+  assert.equal(PLAYER_WEAPON_SPRITE_COUNT, 7);
+  for (let weaponIndex = 0; weaponIndex < PLAYER_WEAPON_SPRITE_COUNT; weaponIndex += 1) {
+    assert.equal(selectPlayerWeaponSpriteFrame({ weaponIndex }).weaponIndex, weaponIndex,
+      `the live weapon sprite follows equipped slot ${weaponIndex}`);
+  }
+  assert.equal(selectPlayerWeaponSpriteFrame({ weaponIndex: 2, player: { fireAnim: .18 } }).animation, 'fire');
+  assert.equal(selectPlayerWeaponSpriteFrame({ weaponIndex: 2, player: { reloadAnim: .8, reloadTarget: 2 } }).animation, 'reload');
+  assert.equal(selectPlayerWeaponSpriteFrame({ weaponIndex: 4, player: { panzerLoadTimer: .3 } }).animation, 'panzerLoad');
+});
+
+test('sprite mode rasterizes each live weapon and its own fire/reload frames without replacing audio', () => {
+  const context = () => {
+    const methods = {
+      save: quiet, restore: quiet, translate: quiet, rotate: quiet, scale: quiet,
+      clearRect: quiet, fillRect: quiet, strokeRect: quiet, beginPath: quiet, moveTo: quiet,
+      lineTo: quiet, quadraticCurveTo: quiet, bezierCurveTo: quiet, closePath: quiet,
+      fill: quiet, stroke: quiet, arc: quiet, ellipse: quiet, rect: quiet, drawImage: quiet,
+      createLinearGradient: () => ({ addColorStop: quiet }),
+      createRadialGradient: () => ({ addColorStop: quiet })
+    };
+    return new Proxy(methods, { get(target, key) { return key in target ? target[key] : quiet; },
+      set(target, key, value) { target[key] = value; return true; } });
+  };
+  const weapons = Array.from({ length: PLAYER_WEAPON_SPRITE_COUNT }, (_, index) => ({
+    ammo: index === 4 ? 2 : 12, suppressed: false
+  }));
+  const game = { player: { facing: 1, weaponThrown: false, fireAnim: 0, reloadAnim: 0,
+    reloadTarget: -1, panzerLoadTimer: 0 }, weapons, weaponIndex: 0 };
+  const renderer = createWeaponRenderer({ ctx: context(), game, documentRef: {
+    createElement: tag => tag === 'canvas' ? { width: 0, height: 0, getContext: () => context() } : null
+  } });
+  for (let index = 0; index < PLAYER_WEAPON_SPRITE_COUNT; index += 1) {
+    game.weaponIndex = index;
+    renderer.beginFrame();
+    renderer.drawHeldWeapon(210, 590, -9, { spriteArms: true });
+    renderer.endFrame();
+  }
+  assert.equal(renderer.getWeaponSpriteCacheSize(), PLAYER_WEAPON_SPRITE_COUNT,
+    'all seven equipped weapon slots are rendered into their own sprite caches');
+
+  game.weaponIndex = 2;
+  game.player.fireAnim = .18;
+  renderer.beginFrame(); renderer.drawHeldWeapon(210, 590, -9, { spriteArms: true }); renderer.endFrame();
+  assert.equal(renderer.getWeaponSpriteCacheSize(), PLAYER_WEAPON_SPRITE_COUNT + 1,
+    'the firing pose has a distinct sprite frame');
+  game.player.fireAnim = 0; game.player.reloadAnim = .8; game.player.reloadTarget = 2;
+  renderer.beginFrame(); renderer.drawHeldWeapon(210, 590, -9, { spriteArms: true }); renderer.endFrame();
+  assert.equal(renderer.getWeaponSpriteCacheSize(), PLAYER_WEAPON_SPRITE_COUNT + 2,
+    'the reload pose has a distinct sprite frame');
+  game.weaponIndex = 4; game.player.reloadAnim = 0; game.player.reloadTarget = 4; game.player.panzerLoadTimer = .3;
+  renderer.beginFrame(); renderer.drawHeldWeapon(210, 590, -9, { spriteArms: true }); renderer.endFrame();
+  assert.equal(renderer.getWeaponSpriteCacheSize(), PLAYER_WEAPON_SPRITE_COUNT + 3,
+    'Panzerfaust loading has its own animated sprite frame');
+
+  const canvasRenderer = createWeaponRenderer({ ctx: context(), game, documentRef: {
+    createElement: tag => tag === 'canvas' ? { width: 0, height: 0, getContext: () => context() } : null
+  } });
+  canvasRenderer.drawHeldWeapon(210, 590, -9);
+  assert.equal(canvasRenderer.getWeaponSpriteCacheSize(), 0,
+    'the original Canvas route continues to render the vector model without invoking sprite caches');
 });
 
 test('crouch jump is a low hop, preserves the crouch hitbox in air, and normal jump remains higher', () => {
@@ -73,10 +153,16 @@ test('exterior windows stay inside their owning facade even when a blueprint anc
       else assert.ok(window.localX >= building.w - (building.geometry?.outerWall ?? 28) + 1);
     }
   }
-  const malformed = createBuildingBlueprint('window-clamp', 300, 7, GROUND, () => .5);
+  for (let type = 0; type <= 8; type += 1) {
+    const building = createBuildingBlueprint(`window-floor-${type}`, 180, type, GROUND, () => .5);
+    const windows = createExteriorWindowObjects(building);
+    if (building.floorYs.length < 2) assert.equal(windows.length, 0, `${building.archetype} has no ground-floor exterior windows`);
+    else assert.ok(windows.every(window => window.floorIndex >= 1), `${building.archetype} only has upper-floor exterior windows`);
+  }
+  const malformed = createBuildingBlueprint('window-clamp', 300, 0, GROUND, () => .5);
   malformed.exteriorWindowAnchors = [
-    { floor: 0, side: 'left', center: -900, width: 12, height: 92, index: 0 },
-    { floor: 0, side: 'right', center: malformed.w + 900, width: 12, height: 92, index: 1 }
+    { floor: 1, side: 'left', center: -900, width: 12, height: 92, index: 0 },
+    { floor: 1, side: 'right', center: malformed.w + 900, width: 12, height: 92, index: 1 }
   ];
   const clamped = createExteriorWindowObjects(malformed);
   assert.equal(clamped.length, 2);
@@ -84,10 +170,12 @@ test('exterior windows stay inside their owning facade even when a blueprint anc
 });
 
 test('a low crouch-hop can pass through a broken pane but not intact glass', () => {
-  const building = createBuildingBlueprint('crouch-window-exit', 250, 7, GROUND, () => .99);
-  const pane = createExteriorWindowObjects(building).find(item => item.wallSide === 'left' && item.floorIndex === 0);
-  const box = { x: 210, y: GROUND - 103, w: 42, h: 44 };
-  const crossing = { building, floorIndex: 0, playerBox: box, scroll: 50 };
+  const building = createBuildingBlueprint('crouch-window-exit', 250, 0, GROUND, () => .99);
+  const floorIndex = 1;
+  const floorY = building.floorYs[floorIndex];
+  const pane = createExteriorWindowObjects(building).find(item => item.wallSide === 'left' && item.floorIndex === floorIndex);
+  const box = { x: 210, y: floorY - 103, w: 42, h: 44 };
+  const crossing = { building, floorIndex, playerBox: box, scroll: 50 };
   assert.equal(findExteriorWindowCrossing({ ...crossing, obstacles: [pane] }), null,
     'crouched body does not ghost through unbroken glass during its low hop');
   const game = { buildings: [building], obstacles: [pane], visualFx: [], score: 0, notice: '', player: { y: GROUND } };

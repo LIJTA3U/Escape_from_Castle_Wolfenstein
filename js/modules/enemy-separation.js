@@ -6,6 +6,8 @@ const SEPARATION_TYPES = new Set([0, 1, 2, 3, 4, 8, 9, 12, 13]);
 const MIN_GAP = 12;
 const FLOOR_TOLERANCE = 42;
 const PLAYER_CLEARANCE = 6;
+const DOG_MIN_GAP = 7;
+const DOG_FLOOR_TOLERANCE = 44;
 
 function center(enemy) { return enemy.x + enemy.w * .5; }
 function floorOf(enemy, ground) { return Number.isFinite(enemy.floorY) ? enemy.floorY : ground; }
@@ -16,6 +18,81 @@ function playerOverlap(enemy, player) {
   if (!player) return false;
   const box = { x: player.x - PLAYER_CLEARANCE, w: player.w + PLAYER_CLEARANCE * 2 };
   return bodyOverlap(enemy, box);
+}
+
+/**
+ * Dogs are a separate actor family, but they still need physical spacing from
+ * one another. Keep the correction small and collision-tested so pack AI can
+ * retain its assigned target lanes without allowing sprites to interpenetrate.
+ */
+export function resolveDogSeparation(enemies, {
+  ground = 590,
+  isWorldBlocked = () => false,
+  maxIterations = 4
+} = {}) {
+  if (!Array.isArray(enemies)) return 0;
+  const dogs = enemies.filter(enemy => enemy && !enemy.dead && enemy.type === 7 &&
+    !enemy.dogObstacleHop && enemy.dogState !== 'leap' && enemy.dogState !== 'latched' &&
+    !enemy.buildingNavTransition && enemy.flankPlan?.phase !== 'cross');
+  let corrections = 0;
+  for (let iteration = 0; iteration < Math.max(1, maxIterations); iteration += 1) {
+    let changed = false;
+    for (let i = 0; i < dogs.length; i += 1) {
+      const a = dogs[i];
+      for (let j = i + 1; j < dogs.length; j += 1) {
+        const b = dogs[j];
+        if (Math.abs(floorOf(a, ground) - floorOf(b, ground)) > DOG_FLOOR_TOLERANCE) continue;
+        if (a.buildingId !== b.buildingId) continue;
+        const aTop = (Number(a.y) || floorOf(a, ground)) - (Number(a.h) || 64);
+        const bTop = (Number(b.y) || floorOf(b, ground)) - (Number(b.h) || 64);
+        const aBottom = Number(a.y) || floorOf(a, ground);
+        const bBottom = Number(b.y) || floorOf(b, ground);
+        if (aTop >= bBottom || bTop >= aBottom) continue;
+
+        const gap = center(b) - center(a);
+        const wanted = (a.w + b.w) * .5 + DOG_MIN_GAP;
+        if (Math.abs(gap) >= wanted) continue;
+        const side = Math.abs(gap) > .01 ? Math.sign(gap) : (i % 2 === 0 ? 1 : -1);
+        const overlap = wanted - Math.abs(gap);
+        const halfShift = overlap * .5;
+        const targets = [
+          { actor: a, x: a.x - side * halfShift },
+          { actor: b, x: b.x + side * halfShift }
+        ];
+        const canMove = ({ actor, x }) => {
+          const from = center(actor);
+          const to = x + actor.w * .5;
+          const y = (Number(actor.y) || floorOf(actor, ground)) - (Number(actor.h) || 64) * .48;
+          return Math.abs(to - from) < .01 || !isWorldBlocked(
+            from, y, to, y, floorOf(actor, ground), null, null,
+            Math.max(8, actor.w * .32), Math.max(9, actor.h * .38)
+          );
+        };
+        const moveA = canMove(targets[0]);
+        const moveB = canMove(targets[1]);
+        if (moveA && moveB) {
+          a.x = targets[0].x;
+          b.x = targets[1].x;
+        } else if (moveA) {
+          a.x -= side * overlap;
+        } else if (moveB) {
+          b.x += side * overlap;
+        } else {
+          continue;
+        }
+        corrections += 1;
+        changed = true;
+        // Stop both dogs from immediately re-applying opposing steering for a
+        // few frames; the normal AI resumes after this tiny spacing pause.
+        for (const actor of [a, b]) {
+          actor.dogSeparationCooldown = Math.max(actor.dogSeparationCooldown || 0, .08);
+          actor.walkBlend = 0;
+        }
+      }
+    }
+    if (!changed) break;
+  }
+  return corrections;
 }
 
 /**
@@ -31,7 +108,7 @@ export function resolveEnemySeparation(enemies, {
   maxIterations = 3
 } = {}) {
   if (!Array.isArray(enemies)) return 0;
-  let corrections = 0;
+  let corrections = resolveDogSeparation(enemies, { ground, isWorldBlocked });
   for (let iteration = 0; iteration < Math.max(1, maxIterations); iteration += 1) {
     let changed = false;
     for (let i = 0; i < enemies.length; i += 1) {

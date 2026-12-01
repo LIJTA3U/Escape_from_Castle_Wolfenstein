@@ -23,9 +23,10 @@ function makeBuildingUpdate(game, building, player) {
 }
 
 test('closed exterior door no longer masks an aligned exterior-window passage', () => {
-  const building = createBuildingBlueprint(9901, 300, 7, ground, () => .99);
-  const windowObject = createExteriorWindowObjects(building).find(item => item.wallSide === 'left' && item.floorIndex === 0);
-  const player = { x: 140, y: ground, w: 42, h: 86, floorIndex: 0, onGround: true,
+  const building = createBuildingBlueprint(9901, 300, 0, ground, () => .99);
+  const upperFloorY = building.floorYs[1];
+  const windowObject = createExteriorWindowObjects(building).find(item => item.wallSide === 'left' && item.floorIndex === 1);
+  const player = { x: 140, y: upperFloorY, w: 42, h: 86, floorIndex: 1, onGround: true,
     vy: 0, climbTargetY: null, climbBuildingId: null, verticalPlatformId: null, stairBuildingId: null };
   windowObject.dead = true; // the pane, not the nearby door, is the intended portal
   const game = { player, buildings: [building], obstacles: [windowObject], covers: [], worldSpeed: 6,
@@ -37,9 +38,10 @@ test('closed exterior door no longer masks an aligned exterior-window passage', 
 });
 
 test('an unrelated window on a facade does not make a distant wall segment passable', () => {
-  const building = createBuildingBlueprint(9902, 300, 7, ground, () => .99);
-  const leftWindow = createExteriorWindowObjects(building).find(item => item.wallSide === 'left' && item.floorIndex === 0);
-  const player = { x: 1030, y: ground, w: 42, h: 86, floorIndex: 0, onGround: true,
+  const building = createBuildingBlueprint(9902, 300, 0, ground, () => .99);
+  const upperFloorY = building.floorYs[1];
+  const leftWindow = createExteriorWindowObjects(building).find(item => item.wallSide === 'left' && item.floorIndex === 1);
+  const player = { x: 1030, y: upperFloorY, w: 42, h: 86, floorIndex: 1, onGround: true,
     vy: 0, climbTargetY: null, climbBuildingId: null, verticalPlatformId: null, stairBuildingId: null };
   const game = { player, buildings: [building], obstacles: [leftWindow], covers: [], worldSpeed: 6,
     worldOffset: 0, distance: 0, score: 0, notice: '' };

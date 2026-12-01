@@ -1,4 +1,6 @@
-/** Canvas-only renderer. It reads the live game view and owns no gameplay state. */
+import { selectPlayerWeaponSpriteFrame } from './weapon-sprite-atlas.js';
+
+/** Canvas renderer for the player's weapons. It reads live state and owns no gameplay state. */
 export function createWeaponRenderer({ ctx: canvasContext, game, width = 1280, height = 720, ground = 590, playerX = 210, documentRef = globalThis.document, rand = (a,b)=>a+Math.random()*(b-a), getAimAngle = ()=>0, getSearchlightPose = null, isHidden = ()=>false, drawUberMutantSprite = null }) {
   let ctx = canvasContext;
   const W = width, H = height, GROUND = ground, PLAYER_X = playerX;
@@ -36,6 +38,8 @@ export function createWeaponRenderer({ ctx: canvasContext, game, width = 1280, h
   let mouseAimActive;
   let backgroundCanvas = null;
   let frameActive = false;
+  const weaponSpriteCache = new Map();
+  const WEAPON_SPRITE_PIVOT = Object.freeze({ x: 64, y: 36, width: 192, height: 80 });
   const sync = () => {
     if (frameActive) return;
     player = game.player;
@@ -71,13 +75,15 @@ export function createWeaponRenderer({ ctx: canvasContext, game, width = 1280, h
     mouseAimActive = game.mouseAimActive;
   };
 
-function drawHeldWeapon(x,y,offsetY=0,options={}){
+function drawHeldWeaponVector(x,y,offsetY=0,options={}){
  const selectedWeaponIndex=Number.isInteger(options.weaponIndex)?Math.max(0,Math.min(6,options.weaponIndex)):weaponIndex;
  const pickup=options.pickup===true;
- const aim=pickup?0:getAimAngle(),localAngle=pickup?0:Math.atan2(Math.sin(aim),player.facing*Math.cos(aim));
- ctx.save();ctx.translate(x+(options.spriteArms?(selectedWeaponIndex===0?30:20):39),y-50+offsetY);ctx.rotate(localAngle);
+ const aim=pickup?0:(Number.isFinite(options.aimAngle)?options.aimAngle:getAimAngle()),localAngle=pickup?0:Math.atan2(Math.sin(aim),player.facing*Math.cos(aim));
+ ctx.save();ctx.translate(x+(options.spriteArms?(selectedWeaponIndex===0?30:20):39),y-50+offsetY);
+ if(options.spritePose){ctx.translate(options.spritePose.x||0,options.spritePose.y||0);ctx.rotate(options.spritePose.angle||0);}
+ ctx.rotate(localAngle);
  const dark='#20282b',edge='#566367',metal='#a6b0ac',wood='#79563b';
- if(player.weaponThrown&&!pickup){ctx.restore();return;}
+ if(player.weaponThrown&&!pickup&&!options.spriteSnapshot){ctx.restore();return;}
  if(selectedWeaponIndex===0){
   // Fully rebuilt Luger P08: octagonal barrel, toggle-knee, side plate, front sight and raked grip.
   ctx.scale(.70,.70);
@@ -133,8 +139,9 @@ function drawHeldWeapon(x,y,offsetY=0,options={}){
     // Front launch cup and the distinct shaped-charge head.
     ctx.fillStyle='#202a2b';ctx.fillRect(53,-13,14,26);ctx.fillStyle='#9ca79a';ctx.fillRect(53,-14,13,3);ctx.fillRect(53,11,13,3);
     if(loaded){
-      const loadProgress=!pickup&&player.panzerLoadTimer>0?1-player.panzerLoadTimer/.46:1;
-      const slide=!pickup&&player.panzerLoadTimer>0?10+(1-loadProgress)*25:0;
+      const loadProgress=options.spriteSnapshot&&Number.isFinite(options.panzerLoadProgress)
+        ?options.panzerLoadProgress:!pickup&&player.panzerLoadTimer>0?1-player.panzerLoadTimer/.46:1;
+      const slide=options.spriteSnapshot?10+(1-loadProgress)*25:!pickup&&player.panzerLoadTimer>0?10+(1-loadProgress)*25:0;
       ctx.save();ctx.translate(slide,0);ctx.fillStyle='#b7a985';ctx.beginPath();ctx.moveTo(54,-10);ctx.lineTo(77,-7);ctx.lineTo(85,0);ctx.lineTo(77,7);ctx.lineTo(54,10);ctx.closePath();ctx.fill();
       ctx.fillStyle='#dbb45c';ctx.beginPath();ctx.moveTo(77,-7);ctx.lineTo(91,0);ctx.lineTo(77,7);ctx.closePath();ctx.fill();
       ctx.fillStyle='#6b6653';ctx.fillRect(56,-8,6,16);ctx.fillStyle='#e8d59a';ctx.fillRect(81,-3,5,2);ctx.restore();
@@ -187,6 +194,76 @@ function drawHeldWeapon(x,y,offsetY=0,options={}){
  ctx.restore();
 }
 
+
+function getWeaponSpriteImage(index, pose) {
+  if (!document?.createElement || typeof document.createElement !== 'function') return null;
+  const suppressed = index === 0 && !!weapons?.[0]?.suppressed;
+  const panzerLoaded = index === 4 && Number(weapons?.[4]?.ammo) > 0;
+  const panzerProgress = index === 4 && player.panzerLoadTimer > 0
+    ? 1 - Math.max(0, Math.min(1, player.panzerLoadTimer / .46)) : 1;
+  // Panzerfaust is baked in three loading positions; all other weapons need
+  // no ammo-dependent pixel variant. Suppressor state remains visible too.
+  const panzerFrame = index === 4 && pose.animation === 'panzerLoad' ? pose.frame : 0;
+  const loadBucket = index === 4 && pose.animation === 'panzerLoad'
+    ? Math.max(0, Math.min(2, Math.floor(panzerProgress * 3))) : 0;
+  const key = `${index}:${suppressed ? 1 : 0}:${panzerLoaded ? 1 : 0}:${pose.animation}:${pose.frame}:${panzerFrame}:${loadBucket}`;
+  if (weaponSpriteCache.has(key)) return weaponSpriteCache.get(key);
+
+  const surface = document.createElement('canvas');
+  if (!surface || typeof surface.getContext !== 'function') return null;
+  surface.width = WEAPON_SPRITE_PIVOT.width;
+  surface.height = WEAPON_SPRITE_PIVOT.height;
+  const surfaceContext = surface.getContext('2d');
+  if (!surfaceContext) return null;
+  const previousContext = ctx;
+  try {
+    ctx = surfaceContext;
+    ctx.clearRect(0, 0, surface.width, surface.height);
+    const spritePose = { x: pose.x, y: pose.y, angle: pose.angle };
+    const snapshotLoadProgress = pose.animation === 'panzerLoad'
+      ? loadBucket / 2 : panzerLoaded ? 1 : 0;
+    drawHeldWeaponVector(
+      WEAPON_SPRITE_PIVOT.x - (index === 0 ? 30 : 20),
+      WEAPON_SPRITE_PIVOT.y + 50,
+      0,
+      { weaponIndex: index, spriteArms: true, spriteSnapshot: true, aimAngle: 0,
+        spritePose, panzerLoadProgress: snapshotLoadProgress }
+    );
+  } catch {
+    return null;
+  } finally {
+    ctx = previousContext;
+  }
+  weaponSpriteCache.set(key, surface);
+  return surface;
+}
+
+/**
+ * Sprite-mode weapon renderer. Each weapon/action frame is cached as a raster
+ * sprite generated from the exact Canvas model above. Canvas mode still calls
+ * the original vector path directly, while this mode always follows the live
+ * weapon slot, ammo/suppressor state, aim, firing and reload timers.
+ */
+function drawHeldWeapon(x, y, offsetY = 0, options = {}) {
+  if (!options.spriteArms || options.pickup) {
+    return drawHeldWeaponVector(x, y, offsetY, options);
+  }
+  const selectedWeaponIndex = Number.isInteger(options.weaponIndex)
+    ? Math.max(0, Math.min(6, options.weaponIndex)) : weaponIndex;
+  const aim = getAimAngle();
+  const pose = selectPlayerWeaponSpriteFrame({ weaponIndex: selectedWeaponIndex, player, aimAngle: aim });
+  const sprite = getWeaponSpriteImage(selectedWeaponIndex, pose);
+  if (!sprite) return drawHeldWeaponVector(x, y, offsetY, options);
+
+  const pivotX = x + (selectedWeaponIndex === 0 ? 30 : 20);
+  const pivotY = y - 50 + offsetY;
+  const localAngle = Math.atan2(Math.sin(aim), player.facing * Math.cos(aim));
+  ctx.save();
+  ctx.translate(pivotX, pivotY);
+  ctx.rotate(localAngle);
+  ctx.drawImage(sprite, -WEAPON_SPRITE_PIVOT.x, -WEAPON_SPRITE_PIVOT.y);
+  ctx.restore();
+}
 
 function drawWeaponPickupModel(index,x,y,scale=.32){
  sync();ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);
@@ -271,6 +348,7 @@ function drawEnemyProjectile(b){
  ctx.restore();
 }
   return Object.freeze({ beginFrame() { frameActive = false; sync(); frameActive = true; }, endFrame() { frameActive = false; },      drawHeldWeapon( ...args ) { sync(); return drawHeldWeapon(...args); },
+    getWeaponSpriteCacheSize() { return weaponSpriteCache.size; },
     drawWeaponPickupModel( ...args ) { sync(); return drawWeaponPickupModel(...args); },
     drawMuzzleFlash( ...args ) { sync(); return drawMuzzleFlash(...args); },
     drawProjectile( ...args ) { sync(); return drawProjectile(...args); },

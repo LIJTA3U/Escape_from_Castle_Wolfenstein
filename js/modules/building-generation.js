@@ -237,8 +237,11 @@ export function createBuildingBlueprint(id, x, buildingType, ground, random = Ma
   // Exterior glass belongs to the narrow vertical end-walls highlighted on
   // the façade, not to the decorative room-interior window coordinates.
   const outerWall = blueprint.geometry?.outerWall ?? 28;
-  blueprint.exteriorWindowAnchors = blueprint.floorYs.flatMap((_floorY, floor) =>
-    ['left', 'right'].map((side, index) => {
+  blueprint.exteriorWindowAnchors = blueprint.floorYs.flatMap((_floorY, floor) => {
+    // Street-facing windows are upper-floor escape routes only. Single-storey
+    // buildings and ground-floor facades keep their masonry intact.
+    if (floor === 0) return [];
+    return ['left', 'right'].map((side, index) => {
       // Keep façade panes inside the 28px end-wall, well outside the 48px
       // entrance/exit portals (centred 52px from either edge). The extra
       // 2px pane-frame overdraw still leaves at least 7px of visible masonry.
@@ -251,8 +254,8 @@ export function createBuildingBlueprint(id, x, buildingType, ground, random = Ma
           item.x - (item.width ?? BUILDING_DOOR_WIDTH) * .5 - 5 - frameRight)) < 4);
       if (door) return null;
       return { floor, side, center, width: paneWidth, height: 108, index };
-    }).filter(Boolean)
-  );
+    }).filter(Boolean);
+  });
 
   const validation = validateBuildingBlueprint(blueprint);
   if (!validation.valid) {

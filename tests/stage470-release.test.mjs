@@ -18,9 +18,10 @@ const quiet = () => {};
 
 test('broken exterior window render uses the exact original pane rectangle without extending into doorways', async () => {
   const source = await readFile(new URL('../js/modules/building-renderer.js', import.meta.url), 'utf8');
-  assert.match(source, /The broken pane expands into a character-width escape aperture/);
-  assert.match(source, /const x=building\.x\+\(Number\.isFinite\(opening\.passageLocalX\)\?opening\.passageLocalX:\(Number\(opening\.localX\)\|\|0\)\),y=opening\.y/);
-  assert.doesNotMatch(source, /jambX = side === 'left'/);
+  assert.match(source, /Render a real jagged hole/);
+  assert.match(source, /rgba\(5,9,12,\.54\)/);
+  assert.match(source, /fragment|shard/i);
+  assert.doesNotMatch(source, /strokeRect\(x\+\.5/);
 });
 
 test('Grenadier launcher terminates in an integrated mechanical forearm with no hand', async () => {
@@ -45,7 +46,10 @@ test('outer-window frame overdraw now retains a visible masonry gap from entranc
   const { createExteriorWindowObjects } = await import('../js/modules/exterior-window-system.js');
   for (let type = 0; type <= 8; type++) {
     const building = createBuildingBlueprint(1000 + type, 200, type, 590, () => .5);
-    for (const pane of createExteriorWindowObjects(building)) {
+    const panes = createExteriorWindowObjects(building);
+    if (building.floorYs.length < 2) assert.equal(panes.length, 0, `${building.archetype} has no single-storey exterior windows`);
+    for (const pane of panes) {
+      assert.ok(pane.floorIndex >= 1, `${building.archetype} pane only appears on an upper storey`);
       for (const door of building.doors.filter(item => item.outer && item.floor === pane.floorIndex)) {
         const paneLeft = pane.x - building.x - 2;
         const paneRight = pane.x - building.x + pane.w + 2;

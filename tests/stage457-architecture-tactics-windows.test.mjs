@@ -106,11 +106,11 @@ test('outdoor enemy spawner enforces a finite active cap even for scripted posit
 });
 
 test('broken exterior glass emits noise and remains aligned to the original pass-through pane', () => {
-  const building = createBuildingBlueprint(775, 300, 7, GROUND, () => .99);
+  const building = createBuildingBlueprint(775, 300, 0, GROUND, () => .99);
   const windows = createExteriorWindowObjects(building);
-  const rightWindow = windows.find(window => window.wallSide === 'left' && window.floorIndex === 0);
+  const rightWindow = windows.find(window => window.wallSide === 'left' && window.floorIndex === 1);
   const noiseEvents = [];
-  const game = { buildings: [building], obstacles: windows, visualFx: [], score: 0, notice: '', player: { y: GROUND } };
+  const game = { buildings: [building], obstacles: windows, visualFx: [], score: 0, notice: '', player: { y: building.floorYs[1] } };
   const windowSystem = createExteriorWindowSystem({ game, addParticles: quiet, tone: quiet,
     onNoise: event => noiseEvents.push(event) });
   assert.ok(rightWindow);
@@ -126,9 +126,10 @@ test('broken exterior glass emits noise and remains aligned to the original pass
 });
 
 test('an intact exterior window blocks the player; a broken pane allows traversal', () => {
-  const building = createBuildingBlueprint(776, 300, 7, GROUND, () => .99);
-  const windowObject = createExteriorWindowObjects(building).find(window => window.wallSide === 'left' && window.floorIndex === 0);
-  const player = { x: 140, y: GROUND, w: 42, h: 86, crouch: false, floorIndex: 0, onGround: true, vy: 0,
+  const building = createBuildingBlueprint(776, 300, 0, GROUND, () => .99);
+  const upperFloorY = building.floorYs[1];
+  const windowObject = createExteriorWindowObjects(building).find(window => window.wallSide === 'left' && window.floorIndex === 1);
+  const player = { x: 140, y: upperFloorY, w: 42, h: 86, crouch: false, floorIndex: 1, onGround: true, vy: 0,
     climbTargetY: null, climbBuildingId: null, verticalPlatformId: null, stairBuildingId: null, bypassRouteId: null };
   const game = { player, buildings: [building], obstacles: [windowObject], worldSpeed: 6, worldOffset: 0,
     distance: 100, score: 100, notice: '', covers: [] };
@@ -144,9 +145,9 @@ test('an intact exterior window blocks the player; a broken pane allows traversa
   assert.equal(intactGame.notice, 'ОКНО ЗАКРЫТО · РАЗБЕЙ СТЕКЛО');
 
   // Recreate a fresh building/window pair to check the optional break interaction.
-  const brokenBuilding = createBuildingBlueprint(777, 300, 7, GROUND, () => .99);
-  const brokenWindow = createExteriorWindowObjects(brokenBuilding).find(window => window.wallSide === 'left' && window.floorIndex === 0);
-  const brokenPlayer = { ...player, x: 140, crouch: false };
+  const brokenBuilding = createBuildingBlueprint(777, 300, 0, GROUND, () => .99);
+  const brokenWindow = createExteriorWindowObjects(brokenBuilding).find(window => window.wallSide === 'left' && window.floorIndex === 1);
+  const brokenPlayer = { ...player, x: 140, y: brokenBuilding.floorYs[1], crouch: false };
   const brokenGame = { player: brokenPlayer, buildings: [brokenBuilding], obstacles: [brokenWindow], worldSpeed: 6, worldOffset: 0,
     distance: 100, score: 100, notice: '', covers: [] };
   for (const door of brokenBuilding.doors || []) door.open = true;
@@ -166,7 +167,10 @@ test('an intact exterior window blocks the player; a broken pane allows traversa
 test('window placement keeps a visible roof/ceiling clearance on every storey', () => {
   for (let type = 0; type <= 8; type += 1) {
     const building = createBuildingBlueprint(800 + type, 100, type, GROUND, () => .5);
-    for (const window of createExteriorWindowObjects(building)) {
+    const windows = createExteriorWindowObjects(building);
+    if (building.floorYs.length < 2) assert.equal(windows.length, 0, `${building.archetype} has no exterior ground-floor windows`);
+    for (const window of windows) {
+      assert.ok(window.floorIndex >= 1, `${building.archetype} window is restricted to upper floors`);
       const ceilingY = window.floorIndex < building.floorYs.length - 1
         ? building.floorYs[window.floorIndex + 1] + 17 : (building.top ?? window.floorY - 160) + 20;
       assert.ok(window.y >= ceilingY + 4, `${building.archetype} window clears its roof slab`);

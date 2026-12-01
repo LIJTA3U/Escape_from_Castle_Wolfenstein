@@ -51,7 +51,7 @@ test('sprite preview is enabled only by the explicit URL parameter', () => {
 
 
 test('walk and run flipbooks visibly advance at their intended frame rates', () => {
-  const walking = { player: { crouch: false }, worldSpeed: 14.4 };
+  const walking = { player: { crouch: false }, worldSpeed: 10 };
   assert.equal(selectBlazkowiczSpriteFrame({ ...walking, gameClock: 0 }).frame, 0);
   assert.equal(selectBlazkowiczSpriteFrame({ ...walking, gameClock: 0.13 }).frame, 1);
   assert.equal(selectBlazkowiczSpriteFrame({ ...walking, gameClock: 0.26 }).frame, 2);
@@ -60,6 +60,8 @@ test('walk and run flipbooks visibly advance at their intended frame rates', () 
 
   const running = { player: { crouch: false }, worldSpeed: 28.8 };
   assert.equal(selectBlazkowiczSpriteFrame({ ...running, gameClock: 0.1 }).frame, 1);
+  assert.equal(selectBlazkowiczSpriteFrame({ player: { crouch: false }, worldSpeed: 14.4 }).animation, 'run',
+    'the normal 14.4 movement speed uses the run row, not the walk row');
 });
 
 
@@ -132,10 +134,13 @@ test('one 6x7 full-body atlas covers locomotion, traversal, combat, reload, thro
   assert.equal(bytes.readUInt32BE(20), 784);
   assert.equal(selectBlazkowiczActionSpriteFrame({ player: { onGround: false, vy: -5 } }).animation, 'jumpUp');
   assert.equal(selectBlazkowiczActionSpriteFrame({ player: { meleeAnim: .1, meleeAnimKind: 'knife' } }).animation, 'knifeStrike');
-  assert.equal(selectBlazkowiczActionSpriteFrame({ player: { reloadAnim: .6 } }).animation, 'reload');
+  assert.equal(selectBlazkowiczActionSpriteFrame({ player: { reloadAnim: .6, onGround: true } }), null,
+    'reload animation is rendered by the currently equipped weapon sprite, not the atlas rifle');
   assert.equal(selectBlazkowiczActionSpriteFrame({ player: { grenadeThrowAnim: .4 } }).animation, 'grenadeReady');
-  assert.equal(selectBlazkowiczActionSpriteFrame({ player: { pickupAnim: .2 } }).animation, 'reload');
-  assert.equal(selectBlazkowiczActionSpriteFrame({ player: { onGround: true, idleGesture: 'lookAround', idleGestureTimer: .8 } }).animation, 'aim');
+  assert.equal(selectBlazkowiczActionSpriteFrame({ player: { pickupAnim: .2, onGround: true } }), null,
+    'pickup keeps the same body pose instead of borrowing the atlas rifle frame');
+  assert.equal(selectBlazkowiczActionSpriteFrame({ player: { onGround: true, idleGesture: 'lookAround', idleGestureTimer: .8 } }), null,
+    'idle gesture does not switch the body to a baked-rifle atlas frame');
   assert.equal(selectBlazkowiczActionSpriteFrame({ player: { onGround: true, crouch: true }, aiming: true }), null, 'aiming must not override crouch stance');
   const action = selectBlazkowiczActionSpriteFrame({ player: { meleeAnim: .1, meleeAnimKind: 'knife' } });
   assert.equal(action.sy, Math.floor(action.atlasFrame / 6) * 112, 'action cells are coordinates in the same new atlas');
@@ -166,7 +171,6 @@ test('all sprite actions stay within the same full atlas and crouch stance canno
   const actions = [
     selectBlazkowiczActionSpriteFrame({ player: { onGround: false, vy: -5 } }),
     selectBlazkowiczActionSpriteFrame({ player: { meleeAnim: .1, meleeAnimKind: 'knife' } }),
-    selectBlazkowiczActionSpriteFrame({ player: { reloadAnim: .6 } }),
     selectBlazkowiczActionSpriteFrame({ player: { hp: 0 } })
   ];
   for (const action of actions) {
