@@ -74,7 +74,7 @@ export function createCombatSystemGraph({
     return unlockedAchievement;
   }
 
-  const enemyRewardSystem = createEnemyRewardSystem({ game, enemyTypes, rand, random, addParticles,
+  const enemyRewardSystem = createEnemyRewardSystem({ game, enemyTypes, ground: GROUND, rand, random, addParticles,
     noDamageKillStreak, playGoldSound: sfxGold,
     playUberDeathSound: () => sweepTone(240, 42, .65, 'sawtooth', .07),
     onDynamiteDeath: enemy => {

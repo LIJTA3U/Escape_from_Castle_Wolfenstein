@@ -109,7 +109,7 @@ test('retro HUD is wired into the live browser update and offers a visible toggl
   assert.match(html, /F2/);
   assert.match(html, /rightHudStack/);
   assert.match(html, /retroSprint.*retroHudModeToggle/s);
-  assert.match(html, /application-version" content="4\.9\.3"/);
+  assert.match(html, /application-version" content="4\.9\.8"/);
 });
 
 test('current records interface is local history, not an online or top-ten leaderboard', async () => {

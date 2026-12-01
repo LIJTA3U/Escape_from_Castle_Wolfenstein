@@ -14,7 +14,7 @@ export function createBuildingPopulationSystem({
 
   function pushPickupSafely(pickup, floorY = ground) {
     const item = { ...pickup, y: Math.min(pickup.y, floorY - pickup.h - 4) };
-    const placed = findPickupPlacement(item, { obstacles: game.obstacles || [], covers: game.covers || [], ground: floorY, searchRadius: 144, searchStep: 12 });
+    const placed = findPickupPlacement(item, { obstacles: game.obstacles || [], covers: game.covers || [], ground, searchRadius: 144, searchStep: 12 });
     if (!placed) return false; game.pickups.push(placed); return true;
   }
 

@@ -1,4 +1,4 @@
-import { selectPlayerWeaponSpriteFrame } from './weapon-sprite-atlas.js';
+import { createWeaponSpriteAtlas, selectPlayerWeaponSpriteFrame, PLAYER_WEAPON_SPRITE_LAYOUT } from './weapon-sprite-atlas.js';
 
 /** Canvas renderer for the player's weapons. It reads live state and owns no gameplay state. */
 export function createWeaponRenderer({ ctx: canvasContext, game, width = 1280, height = 720, ground = 590, playerX = 210, documentRef = globalThis.document, rand = (a,b)=>a+Math.random()*(b-a), getAimAngle = ()=>0, getSearchlightPose = null, isHidden = ()=>false, drawUberMutantSprite = null }) {
@@ -38,8 +38,9 @@ export function createWeaponRenderer({ ctx: canvasContext, game, width = 1280, h
   let mouseAimActive;
   let backgroundCanvas = null;
   let frameActive = false;
-  const weaponSpriteCache = new Map();
-  const WEAPON_SPRITE_PIVOT = Object.freeze({ x: 64, y: 36, width: 192, height: 80 });
+  const weaponSpriteAtlas = createWeaponSpriteAtlas({ documentRef });
+  let weaponSpriteStatusListener = () => {};
+  weaponSpriteAtlas.subscribe(status => weaponSpriteStatusListener(status));
   const sync = () => {
     if (frameActive) return;
     player = game.player;
@@ -195,78 +196,71 @@ function drawHeldWeaponVector(x,y,offsetY=0,options={}){
 }
 
 
-function getWeaponSpriteImage(index, pose) {
-  if (!document?.createElement || typeof document.createElement !== 'function') return null;
-  const suppressed = index === 0 && !!weapons?.[0]?.suppressed;
-  const panzerLoaded = index === 4 && Number(weapons?.[4]?.ammo) > 0;
-  const panzerProgress = index === 4 && player.panzerLoadTimer > 0
-    ? 1 - Math.max(0, Math.min(1, player.panzerLoadTimer / .46)) : 1;
-  // Panzerfaust is baked in three loading positions; all other weapons need
-  // no ammo-dependent pixel variant. Suppressor state remains visible too.
-  const panzerFrame = index === 4 && pose.animation === 'panzerLoad' ? pose.frame : 0;
-  const loadBucket = index === 4 && pose.animation === 'panzerLoad'
-    ? Math.max(0, Math.min(2, Math.floor(panzerProgress * 3))) : 0;
-  const key = `${index}:${suppressed ? 1 : 0}:${panzerLoaded ? 1 : 0}:${pose.animation}:${pose.frame}:${panzerFrame}:${loadBucket}`;
-  if (weaponSpriteCache.has(key)) return weaponSpriteCache.get(key);
-
-  const surface = document.createElement('canvas');
-  if (!surface || typeof surface.getContext !== 'function') return null;
-  surface.width = WEAPON_SPRITE_PIVOT.width;
-  surface.height = WEAPON_SPRITE_PIVOT.height;
-  const surfaceContext = surface.getContext('2d');
-  if (!surfaceContext) return null;
-  const previousContext = ctx;
-  try {
-    ctx = surfaceContext;
-    ctx.clearRect(0, 0, surface.width, surface.height);
-    const spritePose = { x: pose.x, y: pose.y, angle: pose.angle };
-    const snapshotLoadProgress = pose.animation === 'panzerLoad'
-      ? loadBucket / 2 : panzerLoaded ? 1 : 0;
-    drawHeldWeaponVector(
-      WEAPON_SPRITE_PIVOT.x - (index === 0 ? 30 : 20),
-      WEAPON_SPRITE_PIVOT.y + 50,
-      0,
-      { weaponIndex: index, spriteArms: true, spriteSnapshot: true, aimAngle: 0,
-        spritePose, panzerLoadProgress: snapshotLoadProgress }
-    );
-  } catch {
-    return null;
-  } finally {
-    ctx = previousContext;
-  }
-  weaponSpriteCache.set(key, surface);
-  return surface;
-}
-
 /**
- * Sprite-mode weapon renderer. Each weapon/action frame is cached as a raster
- * sprite generated from the exact Canvas model above. Canvas mode still calls
- * the original vector path directly, while this mode always follows the live
- * weapon slot, ammo/suppressor state, aim, firing and reload timers.
+ * Sprite-mode renderer: draw a source rectangle from the real transparent PNG
+ * atlas. This path does not rasterize the Canvas model or create per-frame canvases.
  */
 function drawHeldWeapon(x, y, offsetY = 0, options = {}) {
   if (!options.spriteArms || options.pickup) {
     return drawHeldWeaponVector(x, y, offsetY, options);
   }
+  if (player.weaponThrown) return;
+
   const selectedWeaponIndex = Number.isInteger(options.weaponIndex)
     ? Math.max(0, Math.min(6, options.weaponIndex)) : weaponIndex;
-  const aim = getAimAngle();
-  const pose = selectPlayerWeaponSpriteFrame({ weaponIndex: selectedWeaponIndex, player, aimAngle: aim });
-  const sprite = getWeaponSpriteImage(selectedWeaponIndex, pose);
-  if (!sprite) return drawHeldWeaponVector(x, y, offsetY, options);
+  const aim = Number.isFinite(options.aimAngle) ? options.aimAngle : getAimAngle();
+  const pose = selectPlayerWeaponSpriteFrame({ weaponIndex: selectedWeaponIndex,
+    player: { ...player, weaponAmmo: weapons?.[selectedWeaponIndex]?.ammo ?? player.weaponAmmo }, aimAngle: aim });
+  if (!weaponSpriteAtlas.ready) {
+    // While the local PNG is loading, keep the equipped weapon visible. Once
+    // ready, only the raster sprite path is used for the life of this mode.
+    return drawHeldWeaponVector(x, y, offsetY, options);
+  }
 
-  const pivotX = x + (selectedWeaponIndex === 0 ? 30 : 20);
+  // The weapon atlas is authored in 192x96 cells, but the original sizing
+  // treated a full cell as roughly the width of the whole character. These
+  // per-weapon dimensions are calibrated against the 128px body sprite and
+  // keep long weapons forward of the torso without dwarfing the player.
+  const widths = [54, 82, 91, 94, 104, 112, 88];
+  const spriteWidth = widths[selectedWeaponIndex] || 88;
+  const spriteHeight = spriteWidth * PLAYER_WEAPON_SPRITE_LAYOUT.cellHeight /
+    PLAYER_WEAPON_SPRITE_LAYOUT.cellWidth;
+  const gripOffsets = [0.36, 0.38, 0.39, 0.40, 0.32, 0.39, 0.35];
+  const pivotX = x + 14 + spriteWidth * (gripOffsets[selectedWeaponIndex] || 0.38);
   const pivotY = y - 50 + offsetY;
-  const localAngle = Math.atan2(Math.sin(aim), player.facing * Math.cos(aim));
+  const localAngle = Math.atan2(Math.sin(aim), (player.facing || 1) * Math.cos(aim));
+
   ctx.save();
   ctx.translate(pivotX, pivotY);
-  ctx.rotate(localAngle);
-  ctx.drawImage(sprite, -WEAPON_SPRITE_PIVOT.x, -WEAPON_SPRITE_PIVOT.y);
+  ctx.rotate(localAngle + pose.angle);
+  const left = -spriteWidth * (gripOffsets[selectedWeaponIndex] || 0.38) + pose.x;
+  const top = -spriteHeight * 0.52 + pose.y;
+  const drawn = weaponSpriteAtlas.draw(ctx, pose, left, top, spriteWidth, spriteHeight);
+  if (drawn && selectedWeaponIndex === 4 && !(weapons?.[4]?.ammo > 0)) {
+    // Empty Panzerfaust: keep the launcher body, but expose the hollow cup
+    // instead of displaying a loaded shaped charge from the shared idle cell.
+    ctx.fillStyle = '#11191b';
+    ctx.beginPath(); ctx.ellipse(left + spriteWidth * .91, top + spriteHeight * .51,
+      spriteWidth * .047, spriteHeight * .20, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#a0a99a'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.ellipse(left + spriteWidth * .91, top + spriteHeight * .51,
+      spriteWidth * .047, spriteHeight * .20, 0, 0, Math.PI * 2); ctx.stroke();
+  }
+  if (drawn && selectedWeaponIndex === 0 && weapons?.[0]?.suppressed) {
+    // The suppressor is a live attachment, not baked into a second pistol model.
+    ctx.fillStyle = '#182124';
+    ctx.fillRect(left + spriteWidth * .39, top + spriteHeight * .42, spriteWidth * .16, 5);
+    ctx.fillStyle = '#76837c';
+    ctx.fillRect(left + spriteWidth * .40, top + spriteHeight * .42, spriteWidth * .13, 1.5);
+  }
   ctx.restore();
+  if (!drawn) drawHeldWeaponVector(x, y, offsetY, options);
 }
 
 function drawWeaponPickupModel(index,x,y,scale=.32){
  sync();ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);
+ // Canvas pickup rendering remains the original vector model; only the
+ // explicitly selected experimental player mode uses the weapon PNG atlas.
  drawHeldWeapon(-39,50,0,{weaponIndex:index,pickup:true});ctx.restore();
 }
 
@@ -348,7 +342,13 @@ function drawEnemyProjectile(b){
  ctx.restore();
 }
   return Object.freeze({ beginFrame() { frameActive = false; sync(); frameActive = true; }, endFrame() { frameActive = false; },      drawHeldWeapon( ...args ) { sync(); return drawHeldWeapon(...args); },
-    getWeaponSpriteCacheSize() { return weaponSpriteCache.size; },
+    getWeaponSpriteStatus() { return weaponSpriteAtlas.failed ? 'failed' : weaponSpriteAtlas.ready ? 'ready' : 'loading'; },
+    onWeaponSpriteStatusChange(listener) {
+      if (typeof listener !== 'function') return () => {};
+      weaponSpriteStatusListener = listener;
+      listener(Object.freeze({ ready: weaponSpriteAtlas.ready, failed: weaponSpriteAtlas.failed, src: weaponSpriteAtlas.src }));
+      return () => { if (weaponSpriteStatusListener === listener) weaponSpriteStatusListener = () => {}; };
+    },
     drawWeaponPickupModel( ...args ) { sync(); return drawWeaponPickupModel(...args); },
     drawMuzzleFlash( ...args ) { sync(); return drawMuzzleFlash(...args); },
     drawProjectile( ...args ) { sync(); return drawProjectile(...args); },

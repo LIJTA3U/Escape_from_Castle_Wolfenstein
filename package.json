@@ -1,6 +1,6 @@
 {
   "name": "escape-from-castle-wolfenstein",
-  "version": "4.9.5",
+  "version": "4.9.8",
   "private": true,
   "type": "module",
   "scripts": {

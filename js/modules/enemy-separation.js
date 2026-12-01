@@ -65,7 +65,7 @@ export function resolveDogSeparation(enemies, {
           const y = (Number(actor.y) || floorOf(actor, ground)) - (Number(actor.h) || 64) * .48;
           return Math.abs(to - from) < .01 || !isWorldBlocked(
             from, y, to, y, floorOf(actor, ground), null, null,
-            Math.max(8, actor.w * .32), Math.max(9, actor.h * .38)
+            Math.max(8, actor.w * .47), Math.max(9, actor.h * .46)
           );
         };
         const moveA = canMove(targets[0]);

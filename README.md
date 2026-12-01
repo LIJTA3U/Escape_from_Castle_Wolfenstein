@@ -1,6 +1,16 @@
-# Escape from Castle Wolfenstein — Stage 4.9.5 / R12
+# Escape from Castle Wolfenstein — Stage 4.9.7 / R14
 
 Браузерная 2D action-игра на HTML Canvas и JavaScript ES modules. Игровой мир прокручивается по мере продвижения игрока: встречаются дорожные препятствия, укрытия, патрули, многоэтажные здания, лифты, ловушки и секретные награды. Проект запускается через локальный HTTP-сервер — открытие `index.html` напрямую через `file://` не гарантирует работу ES modules.
+
+## Stage 4.9.7 — R14: real weapon sprites, stable locomotion, safe canine movement and collision cleanup
+
+- Added a real transparent 4×7 weapon PNG atlas for all seven held weapons. Sprite mode selects the currently equipped row and the idle/aim/fire/reload column; weapon art is no longer synthesized by rasterizing the Canvas model. Original Canvas weapon models and weapon audio/gameplay remain unchanged.
+- Stationary crouching now holds one fixed low frame. Run frames advance from fixed-step gait phase with hysteresis instead of global wall-clock time, removing frame-rate-driven gait jitter while keeping one Blazkowicz body atlas.
+- Broken upper-storey window passage checks the swept player box and derives the physical floor from the player's support Y when `floorIndex` is one tick stale. The passage remains tied to the exact broken pane and does not open intact windows or lower-storey facades.
+- Removed the canine's distant free-endpoint recovery search and generic cover push. Dogs now hold their last safe position at a blocked segment, retry after a short cooldown, use near-full body extents in swept collision, and are spawned outside solid cover. No endpoint-only relocation can move them through a wall.
+- Player contact no longer displaces fixed turret emplacements. Upper-floor loot placement now keeps world-ground geometry separate from the pickup's current floor, and roadside bypass-route bounds use their actual platform elevation.
+- Reduced frame-time spikes by eliminating repeated multi-dozen canine collision probes and reusing a per-ray facade-window broadphase during world collision checks.
+- QA: see `QA_REPORT.md`; full automated tests and syntax/import checks are recorded for this build. A manual browser playthrough is not claimed.
 
 ## Stage 4.9.5 — R12: one full-body sprite atlas, window escape and Geist building physics
 
@@ -10,7 +20,7 @@
 - Open exterior doors only unblock the exact door the player opened; they no longer make an unrelated neighboring intact window passable.
 - Geists keep their hover and blink cycle inside buildings; blink destinations stay inside the current building and are collision-tested.
 - Existing combat/music, canine, Tesla, generator and secret-room improvements are preserved.
-- QA: `npm test` — 525/525; `npm run check` — 157 JS files, 155 runtime modules, no import cycles. Video review is documented in `VIDEO_REVIEW_4.9.5.md`; a full live browser replay after the changes was not run.
+- QA: `npm test` — 535/535; `npm run check` — 159 JS files, 157 runtime modules, no import cycles. Video review is documented in `VIDEO_REVIEW_4.9.5.md`; a full live browser replay after the changes was not run.
 
 ## Stage 4.9.2 — R9: player sprite alignment, low window hop and room traversal
 

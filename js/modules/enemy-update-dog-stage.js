@@ -18,9 +18,6 @@ export function createEnemyDogUpdateStage({
 
     enemy.dogSfxCooldown = Math.max(0, (enemy.dogSfxCooldown || 0) - dt);
     clampToBuilding(enemy, buildings, ground);
-    resolveActorCoverCollision(enemy, covers, {
-      groundY: ground, playerCenterX: pb.x + pb.w * .5, floorTolerance: 58, padding: 3
-    });
     const dogMovementStartX = enemy.x;
     const dogMovementFloor = enemy.floorY ?? ground;
     const ai = aiSystem.update(enemy, { dt, player, playerBox: pb, buildings,
@@ -74,7 +71,7 @@ export function createEnemyDogUpdateStage({
       Math.abs(dogEndCenterY - dogStartCenterY) > .01;
     if (dogMoved && isWorldBlocked(dogStartCenter, dogStartCenterY,
         dogEndCenter, dogEndCenterY, dogMovementFloor, null, null,
-        Math.max(8, enemy.w * .32), Math.max(9, enemy.h * .38))) {
+        Math.max(8, enemy.w * .47), Math.max(9, enemy.h * .46))) {
       // Stop at the last known safe position. Do not clear the alert or restart
       // the whole state machine every frame; that old reset caused visible
       // twitching at a wall and repeated leap attempts through the same blocker.

@@ -21,14 +21,20 @@ export function createDogAttackController(options = {}) {
       }
       const moveSafely = (targetX, targetY = floorY) => {
         const startX = enemy.x, startY = enemy.y;
-        const halfWidth = Math.max(8, (enemy.w || 70) * .32);
-        const halfHeight = Math.max(9, (enemy.h || 64) * .38);
+        const halfWidth = Math.max(8, (enemy.w || 70) * .47);
+        const halfHeight = Math.max(9, (enemy.h || 64) * .46);
         const blocked = segmentBlockedByWorld(
           startX + (enemy.w || 70) * .5, startY - (enemy.h || 64) * .48,
           targetX + (enemy.w || 70) * .5, targetY - (enemy.h || 64) * .48,
           floorY, null, null, halfWidth, halfHeight);
         if (blocked) {
           enemy.dogWorldBlocked = true;
+          enemy.dogBlockedFacing ??= enemy.facing || -1;
+          enemy.dogBlockedDoorCooldown = Math.max(enemy.dogBlockedDoorCooldown || 0, .48);
+          const wasCommittedAttack = ['windup', 'leap', 'latched', 'obstacle-hop', 'recover'].includes(enemy.dogState);
+          enemy.dogState = wasCommittedAttack ? 'recover' : 'search';
+          enemy.dogWindup = 0; enemy.dogLeap = 0; enemy.dogLatch = 0;
+          enemy.dogLeapTargetX = null; enemy.dogObstacleHop = null;
           return false;
         }
         enemy.x = targetX; enemy.y = targetY; enemy.dogWorldBlocked = false;
@@ -91,6 +97,11 @@ export function createDogAttackController(options = {}) {
         // Move to a safe take-off point first; the hop never starts inside a
         // crate, sandbag, bush or low obstacle.
         if (Math.abs(center - startCenter) > 4 && !moveSafely(startX, floorY)) return false;
+        // A successful hop is the alternate route for the failed direct step;
+        // clear that step's retry pause so the jump can actually begin.
+        enemy.dogWorldBlocked = false;
+        enemy.dogBlockedDoorCooldown = 0;
+        enemy.dogBlockedFacing = null;
         enemy.dogObstacleHop = { startX, endX, direction: hopDirection,
           phase: 'ascend', phaseTime: 0, clearance: 78,
           crossDuration: Math.max(.34, Math.abs(endX - startX) / 245) };

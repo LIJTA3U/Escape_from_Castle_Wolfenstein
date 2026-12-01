@@ -84,11 +84,26 @@ export function selectBlazkowiczSpriteFrame({ player = {}, worldSpeed = 0, gameC
   if (player.crouch) {
     animation = speed > 0.5 ? 'crouchWalk' : 'crouch';
     fps = BLAZKOWICZ_SPRITE_LAYOUT.animations[animation].fps;
-  } else if (speed >= 13.2) { animation = 'run'; fps = speed >= 24 ? 14 : 11; }
+  } else if (speed >= 0.5 && (player.spriteRunActive ?? speed >= 13.2)) { animation = 'run'; fps = 10; }
   else if (speed > 0.5) { animation = 'walk'; fps = 8; }
   else { animation = 'idle'; fps = 3; }
   const descriptor = BLAZKOWICZ_SPRITE_LAYOUT.animations[animation];
-  const frame = Math.floor(clock * fps) % descriptor.frames;
+  // Crouch idle is deliberately one still cell. The old four-frame loop
+  // included anticipatory crouch-hop silhouettes, which looked like a jump
+  // even when the movement input was released.
+  if (animation === 'crouch') {
+    const stillIndex = descriptor.indices.indexOf(18) >= 0 ? 18 : descriptor.indices[0];
+    return makeAtlasFrame(stillIndex, animation, 0, descriptor.groundAnchors[0] ?? 108);
+  }
+  // Locomotion uses an accumulated gait phase advanced by fixed simulation
+  // steps, not wall-clock time. This avoids frame skipping/jitter at variable
+  // render rates and prevents animation speed from snapping with world speed.
+  const phaseKey = animation === 'run' ? 'spriteRunPhase'
+    : animation === 'walk' ? 'spriteWalkPhase'
+      : animation === 'crouchWalk' ? 'spriteCrouchWalkPhase' : null;
+  const phase = phaseKey && Number.isFinite(player[phaseKey])
+    ? player[phaseKey] : clock * fps;
+  const frame = Math.floor(Math.max(0, phase)) % descriptor.frames;
   const atlasFrame = descriptor.indices[frame];
   return makeAtlasFrame(atlasFrame, animation, frame, descriptor.groundAnchors[frame] ?? 108);
 }

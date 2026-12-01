@@ -19,13 +19,13 @@ export function createWeaponAudio({ tone, sweep } = {}) {
     magazineSwap(5, 0.235);
   }
 
-  // Per-weapon Foley profiles: Luger, SMG, shotgun, rifle, Panzerfaust,
+  // Per-weapon Foley profiles: Luger, SMG, shotgun, Venom Gun, Panzerfaust,
   // Rail Cannon and Tesla Gun each have different mechanical pitch/texture.
   const profiles = [
     { load: [370, 175, 0.085], seat: [540, 790], click: [1180, 0.024] },
     { load: [260, 125, 0.115], seat: [390, 610], click: [920, 0.031] },
     { load: [190, 92, 0.14], seat: [290, 430], click: [670, 0.038] },
-    { load: [315, 145, 0.105], seat: [450, 700], click: [1040, 0.027] },
+    { load: [430, 210, 0.14], seat: [560, 940], click: [1260, 0.032] },
     { load: [145, 68, 0.19], seat: [220, 360], click: [510, 0.045] },
     { load: [225, 58, 0.17], seat: [180, 1280], click: [1450, 0.022] },
     { load: [680, 240, 0.13], seat: [880, 1480], click: [1720, 0.026] }

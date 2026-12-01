@@ -1,6 +1,7 @@
 import { BUILDING_FLOOR_SPACING, BUILDING_DOOR_HEIGHT, BUILDING_DOOR_WIDTH } from './building-geometry.js';
 
 const EMPTY_SET = new Set();
+const EMPTY_LIST = Object.freeze([]);
 const NON_BLOCKING_OBSTACLES = new Set([
   'bypass_route', 'bonus_platform', 'gothic_step', 'vertical_platform',
   'fortress_lift', 'clockwork_lift', 'secret_exit'
@@ -50,7 +51,7 @@ export function createWorldCollisionSystem({ game, ground = 590, pointBlockedByC
     return false;
   }
 
-  function pointBlockedByBuildingGeometry(x, y, halfWidth = 0, halfHeight = 0, buildings = game.buildings) {
+  function pointBlockedByBuildingGeometry(x, y, halfWidth = 0, halfHeight = 0, buildings = game.buildings, windowsByBuilding = null) {
     objectChecks++;
     for (const building of buildings) {
       const top = building.top ?? ground - 250, upper = building.floorYs?.[1];
@@ -67,7 +68,9 @@ export function createWorldCollisionSystem({ game, ground = 590, pointBlockedByC
             && y >= (building.floorYs?.[door.floor] ?? ground - BUILDING_FLOOR_SPACING * door.floor) - (door.height ?? BUILDING_DOOR_HEIGHT)
             && y <= (building.floorYs?.[door.floor] ?? ground - BUILDING_FLOOR_SPACING * door.floor) + 5
             && Math.abs(x - (building.x + door.x)) <= (door.width ?? BUILDING_DOOR_WIDTH) * .5 + halfWidth + 4);
-          const inExteriorWindowPortal = (game.obstacles || []).some(windowObject => {
+          const facadeWindows = windowsByBuilding
+            ? (windowsByBuilding.get(building.id) || EMPTY_LIST) : (game.obstacles || EMPTY_LIST);
+          const inExteriorWindowPortal = facadeWindows.some(windowObject => {
             if (!windowObject || windowObject.type !== 'exterior_window' || windowObject.buildingId !== building.id) return false;
             const sideMatches = windowObject.wallSide === 'left' ? atLeftWall : atRightWall;
             const passageX = windowObject.dead
@@ -125,22 +128,37 @@ export function createWorldCollisionSystem({ game, ground = 590, pointBlockedByC
       top: Math.min(y1, y2) - halfHeight,
       bottom: Math.max(y1, y2) + halfHeight
     };
-    const activeCovers = game.covers.filter(cover => {
-      if (!cover || cover.blocksProjectiles === false || ignored.has(cover)) return false;
-      return overlapsBounds(queryBounds, {
-        left: cover.x, right: cover.x + cover.w,
-        top: ground - cover.h, bottom: ground
-      });
-    });
+    const activeCovers = [];
+    for (const cover of game.covers) {
+      if (!cover || cover.blocksProjectiles === false || ignored.has(cover)) continue;
+      const bounds = { left: cover.x, right: cover.x + cover.w,
+        top: ground - cover.h, bottom: ground };
+      if (overlapsBounds(queryBounds, bounds)) activeCovers.push(cover);
+    }
     const activeObstacles = [];
+    const windowsByBuilding = new Map();
     for (const obstacle of game.obstacles) {
-      if (!obstacle || obstacle === excludeObstacle || ignored.has(obstacle) || obstacle.dead || NON_BLOCKING_OBSTACLES.has(obstacle.type)) continue;
+      if (!obstacle || ignored.has(obstacle)) continue;
+      if (obstacle.type === 'exterior_window' && obstacle.buildingId != null) {
+        const windowBounds = { left: obstacle.x, right: obstacle.x + obstacle.w,
+          top: obstacle.y, bottom: obstacle.y + obstacle.h };
+        if (overlapsBounds(queryBounds, windowBounds)) {
+          let list = windowsByBuilding.get(obstacle.buildingId);
+          if (!list) windowsByBuilding.set(obstacle.buildingId, list = []);
+          list.push(obstacle);
+        }
+      }
+      if (obstacle === excludeObstacle || obstacle.dead || NON_BLOCKING_OBSTACLES.has(obstacle.type)) continue;
       const bounds = getObstacleBounds(obstacle, ground);
       if (overlapsBounds(queryBounds, bounds)) activeObstacles.push({ obstacle, bounds });
     }
-    const activeBuildings = game.buildings.filter(building =>
-      queryBounds.right >= building.x - 2 && queryBounds.left <= building.x + building.w + 2
-      && queryBounds.bottom >= (building.top ?? ground - 250) && queryBounds.top <= ground);
+    const activeBuildings = [];
+    for (const building of game.buildings) {
+      if (queryBounds.right >= building.x - 2 && queryBounds.left <= building.x + building.w + 2
+          && queryBounds.bottom >= (building.top ?? ground - 250) && queryBounds.top <= ground) {
+        activeBuildings.push(building);
+      }
+    }
 
     for (let i = 1; i <= steps; i++) {
       const t = i / steps, x = x1 + (x2 - x1) * t, y = y1 + (y2 - y1) * t;
@@ -162,7 +180,7 @@ export function createWorldCollisionSystem({ game, ground = 590, pointBlockedByC
       if (activeBuildings.length && pointBlockedByClosedDoor(x, y, floorY, activeBuildings)) {
         return { x, y, kind: 'door', object: null };
       }
-      if (activeBuildings.length && pointBlockedByBuildingGeometry(x, y, halfWidth, halfHeight, activeBuildings)) {
+      if (activeBuildings.length && pointBlockedByBuildingGeometry(x, y, halfWidth, halfHeight, activeBuildings, windowsByBuilding)) {
         return { x, y, kind: 'building', object: null };
       }
     }

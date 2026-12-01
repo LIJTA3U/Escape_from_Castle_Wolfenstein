@@ -1,0 +1,626 @@
+{
+  "image": "weapons-atlas.png",
+  "format": "RGBA",
+  "columns": 4,
+  "rows": 7,
+  "cellWidth": 192,
+  "cellHeight": 96,
+  "weapons": [
+    {
+      "weapon": "luger-p08",
+      "frames": [
+        {
+          "state": "idle",
+          "sourceBounds": [
+            73,
+            10,
+            201,
+            124
+          ],
+          "cell": [
+            0,
+            0,
+            192,
+            96
+          ],
+          "trimmedSize": [
+            117,
+            72
+          ],
+          "baselineY": 79
+        },
+        {
+          "state": "aim",
+          "sourceBounds": [
+            460,
+            1,
+            281,
+            145
+          ],
+          "cell": [
+            192,
+            0,
+            192,
+            96
+          ],
+          "trimmedSize": [
+            140,
+            72
+          ],
+          "baselineY": 79
+        },
+        {
+          "state": "fire",
+          "sourceBounds": [
+            856,
+            0,
+            271,
+            146
+          ],
+          "cell": [
+            384,
+            0,
+            192,
+            96
+          ],
+          "trimmedSize": [
+            134,
+            72
+          ],
+          "baselineY": 79
+        },
+        {
+          "state": "reload",
+          "sourceBounds": [
+            1244,
+            0,
+            207,
+            146
+          ],
+          "cell": [
+            576,
+            0,
+            192,
+            96
+          ],
+          "trimmedSize": [
+            102,
+            72
+          ],
+          "baselineY": 79
+        }
+      ]
+    },
+    {
+      "weapon": "trench-smg",
+      "frames": [
+        {
+          "state": "idle",
+          "sourceBounds": [
+            9,
+            155,
+            362,
+            138
+          ],
+          "cell": [
+            0,
+            96,
+            192,
+            96
+          ],
+          "trimmedSize": [
+            176,
+            67
+          ],
+          "baselineY": 79
+        },
+        {
+          "state": "aim",
+          "sourceBounds": [
+            391,
+            146,
+            359,
+            133
+          ],
+          "cell": [
+            192,
+            96,
+            192,
+            96
+          ],
+          "trimmedSize": [
+            176,
+            65
+          ],
+          "baselineY": 79
+        },
+        {
+          "state": "fire",
+          "sourceBounds": [
+            777,
+            146,
+            361,
+            134
+          ],
+          "cell": [
+            384,
+            96,
+            192,
+            96
+          ],
+          "trimmedSize": [
+            176,
+            65
+          ],
+          "baselineY": 79
+        },
+        {
+          "state": "reload",
+          "sourceBounds": [
+            1158,
+            146,
+            365,
+            147
+          ],
+          "cell": [
+            576,
+            96,
+            192,
+            96
+          ],
+          "trimmedSize": [
+            176,
+            71
+          ],
+          "baselineY": 79
+        }
+      ]
+    },
+    {
+      "weapon": "breach-shotgun",
+      "frames": [
+        {
+          "state": "idle",
+          "sourceBounds": [
+            8,
+            304,
+            356,
+            100
+          ],
+          "cell": [
+            0,
+            192,
+            192,
+            96
+          ],
+          "trimmedSize": [
+            176,
+            49
+          ],
+          "baselineY": 79
+        },
+        {
+          "state": "aim",
+          "sourceBounds": [
+            386,
+            294,
+            363,
+            145
+          ],
+          "cell": [
+            192,
+            192,
+            192,
+            96
+          ],
+          "trimmedSize": [
+            176,
+            70
+          ],
+          "baselineY": 79
+        },
+        {
+          "state": "fire",
+          "sourceBounds": [
+            771,
+            300,
+            367,
+            139
+          ],
+          "cell": [
+            384,
+            192,
+            192,
+            96
+          ],
+          "trimmedSize": [
+            176,
+            67
+          ],
+          "baselineY": 79
+        },
+        {
+          "state": "reload",
+          "sourceBounds": [
+            1154,
+            293,
+            368,
+            146
+          ],
+          "cell": [
+            576,
+            192,
+            192,
+            96
+          ],
+          "trimmedSize": [
+            176,
+            70
+          ],
+          "baselineY": 79
+        }
+      ]
+    },
+    {
+      "weapon": "venom-gun",
+      "frames": [
+        {
+          "state": "idle",
+          "sourceBounds": [
+            6,
+            439,
+            365,
+            146
+          ],
+          "cell": [
+            0,
+            288,
+            192,
+            96
+          ],
+          "trimmedSize": [
+            176,
+            70
+          ],
+          "baselineY": 79
+        },
+        {
+          "state": "aim",
+          "sourceBounds": [
+            388,
+            439,
+            368,
+            146
+          ],
+          "cell": [
+            192,
+            288,
+            192,
+            96
+          ],
+          "trimmedSize": [
+            176,
+            70
+          ],
+          "baselineY": 79
+        },
+        {
+          "state": "fire",
+          "sourceBounds": [
+            769,
+            439,
+            370,
+            146
+          ],
+          "cell": [
+            384,
+            288,
+            192,
+            96
+          ],
+          "trimmedSize": [
+            176,
+            69
+          ],
+          "baselineY": 79
+        },
+        {
+          "state": "reload",
+          "sourceBounds": [
+            1153,
+            439,
+            370,
+            146
+          ],
+          "cell": [
+            576,
+            288,
+            192,
+            96
+          ],
+          "trimmedSize": [
+            176,
+            69
+          ],
+          "baselineY": 79
+        }
+      ]
+    },
+    {
+      "weapon": "panzerfaust",
+      "frames": [
+        {
+          "state": "idle",
+          "sourceBounds": [
+            6,
+            585,
+            369,
+            146
+          ],
+          "cell": [
+            0,
+            384,
+            192,
+            96
+          ],
+          "trimmedSize": [
+            176,
+            70
+          ],
+          "baselineY": 79
+        },
+        {
+          "state": "aim",
+          "sourceBounds": [
+            388,
+            585,
+            371,
+            146
+          ],
+          "cell": [
+            192,
+            384,
+            192,
+            96
+          ],
+          "trimmedSize": [
+            176,
+            69
+          ],
+          "baselineY": 79
+        },
+        {
+          "state": "fire",
+          "sourceBounds": [
+            772,
+            585,
+            371,
+            146
+          ],
+          "cell": [
+            384,
+            384,
+            192,
+            96
+          ],
+          "trimmedSize": [
+            176,
+            69
+          ],
+          "baselineY": 79
+        },
+        {
+          "state": "reload",
+          "sourceBounds": [
+            1154,
+            585,
+            373,
+            146
+          ],
+          "cell": [
+            576,
+            384,
+            192,
+            96
+          ],
+          "trimmedSize": [
+            176,
+            69
+          ],
+          "baselineY": 79
+        }
+      ]
+    },
+    {
+      "weapon": "rail-cannon",
+      "frames": [
+        {
+          "state": "idle",
+          "sourceBounds": [
+            10,
+            731,
+            362,
+            147
+          ],
+          "cell": [
+            0,
+            480,
+            192,
+            96
+          ],
+          "trimmedSize": [
+            176,
+            71
+          ],
+          "baselineY": 79
+        },
+        {
+          "state": "aim",
+          "sourceBounds": [
+            394,
+            731,
+            362,
+            147
+          ],
+          "cell": [
+            192,
+            480,
+            192,
+            96
+          ],
+          "trimmedSize": [
+            176,
+            71
+          ],
+          "baselineY": 79
+        },
+        {
+          "state": "fire",
+          "sourceBounds": [
+            777,
+            731,
+            363,
+            147
+          ],
+          "cell": [
+            384,
+            480,
+            192,
+            96
+          ],
+          "trimmedSize": [
+            176,
+            71
+          ],
+          "baselineY": 79
+        },
+        {
+          "state": "reload",
+          "sourceBounds": [
+            1162,
+            731,
+            355,
+            147
+          ],
+          "cell": [
+            576,
+            480,
+            192,
+            96
+          ],
+          "trimmedSize": [
+            174,
+            72
+          ],
+          "baselineY": 79
+        }
+      ]
+    },
+    {
+      "weapon": "tesla-gun",
+      "frames": [
+        {
+          "state": "idle",
+          "sourceBounds": [
+            9,
+            878,
+            357,
+            102
+          ],
+          "cell": [
+            0,
+            576,
+            192,
+            96
+          ],
+          "trimmedSize": [
+            176,
+            50
+          ],
+          "baselineY": 79
+        },
+        {
+          "state": "aim",
+          "sourceBounds": [
+            392,
+            878,
+            355,
+            103
+          ],
+          "cell": [
+            192,
+            576,
+            192,
+            96
+          ],
+          "trimmedSize": [
+            176,
+            51
+          ],
+          "baselineY": 79
+        },
+        {
+          "state": "fire",
+          "sourceBounds": [
+            777,
+            878,
+            356,
+            103
+          ],
+          "cell": [
+            384,
+            576,
+            192,
+            96
+          ],
+          "trimmedSize": [
+            176,
+            51
+          ],
+          "baselineY": 79
+        },
+        {
+          "state": "reload",
+          "sourceBounds": [
+            1163,
+            878,
+            354,
+            99
+          ],
+          "cell": [
+            576,
+            576,
+            192,
+            96
+          ],
+          "trimmedSize": [
+            176,
+            49
+          ],
+          "baselineY": 79
+        }
+      ]
+    }
+  ],
+  "weaponOrder": [
+    "luger-p08",
+    "trench-smg",
+    "breach-shotgun",
+    "venom-gun",
+    "panzerfaust",
+    "rail-cannon",
+    "tesla-gun"
+  ],
+  "states": [
+    "idle",
+    "aim",
+    "fire",
+    "reload"
+  ],
+  "notes": "Separate transparent weapon sprites for idle, aim, fire and reload poses. Rail Cannon and Tesla Gun use visually distinct silhouettes; slot 3 is the Venom Gun, not a conventional rifle.",
+  "visualDesigns": {
+    "venom-gun": "Compact rotary three-barrel receiver with a green chemical reservoir and lower pistol grip; not a conventional rifle.",
+    "rail-cannon": "Long dual-rail precision cannon with scope, blue capacitor cell, skeleton stock and a heavy muzzle brake.",
+    "tesla-gun": "Shorter bulky induction cannon with copper coil, bright plasma chamber, insulated grip and forked electrical muzzle."
+  }
+}

@@ -123,8 +123,18 @@ export function createPlayerUpdateSystem({
     player.backpedal = false;
     if (kBack && !kRun) player.facing = -1;
     else if (Math.abs(game.worldSpeed) > .55) player.facing = Math.sign(game.worldSpeed);
-    if (Math.abs(game.worldSpeed) > .5 && !player.crouch) {
-      player.walk += dt * Math.abs(game.worldSpeed) * .9;
+    const gaitSpeed = Math.abs(game.worldSpeed);
+    if (player.crouch || gaitSpeed < .5) player.spriteRunActive = false;
+    else if (!player.spriteRunActive && gaitSpeed >= 13.2) player.spriteRunActive = true;
+    else if (player.spriteRunActive && gaitSpeed <= 11.8) player.spriteRunActive = false;
+    if (gaitSpeed > .5 && player.onGround && !player.crouch) {
+      player.walk += dt * gaitSpeed * .9;
+      const runRate = Math.min(10, 8.6 + Math.max(0, gaitSpeed - 13.2) * .045);
+      const tiredWalkRate = 3.4 + Math.min(1, gaitSpeed / 13.2) * 3.8;
+      if (gaitSpeed >= 13.2) player.spriteRunPhase = (player.spriteRunPhase || 0) + dt * runRate;
+      else player.spriteWalkPhase = (player.spriteWalkPhase || 0) + dt * tiredWalkRate;
+    } else if (gaitSpeed > .5 && player.onGround && player.crouch) {
+      player.spriteCrouchWalkPhase = (player.spriteCrouchWalkPhase || 0) + dt * 7;
     }
 
     if (input.climb && !player.climbLatch) {

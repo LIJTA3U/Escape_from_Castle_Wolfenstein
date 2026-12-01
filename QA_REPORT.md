@@ -1,3 +1,21 @@
+## 4.9.7 — R14: weapon sprites, crouch/run state, windows, dogs, turrets and spawn placement
+
+### Automated verification
+
+- `npm run check` — passed: 159 JavaScript files, 157 runtime modules loaded, relative imports resolved, no cycles.
+- `npm test` — passed: **535 tests, 0 failures** (about 4.9 seconds).
+- New regressions verify the 4×7 real weapon image atlas and its source rectangles for all seven weapon slots; Canvas vector rendering stays separate.
+- Crouch idle is locked to the same low frame across elapsed time. Run frames use fixed-step phase, and the selector accepts the run hysteresis state.
+- Broken upper-floor pane traversal uses the swept body/aperture overlap and recovers the actual floor from the player's support Y if `floorIndex` is stale.
+- Dog overlap handling performs one current-body check and never searches for a distant endpoint; spawns are checked against solid world geometry and movement uses near-full body extents.
+- Fixed turrets cannot be displaced by player contact or the generic cover solver.
+- Upper-floor pickup placement is checked against world-ground bypass-route geometry, and the route's `platformY` is respected.
+- Collision query broadphase builds facade-window candidates once per ray instead of rescanning every global obstacle at each sample.
+
+### Manual verification
+
+- No live browser playthrough is claimed in this environment. The project is verified by deterministic tests and syntax/import checks; weapon sprite scale/hand alignment should still be visually reviewed in the target browser.
+
 ## 4.9.5 — R12: single-style sprite atlas, window escape and building Geist physics
 
 - Удалено смешение старых locomotion-кадров и нового action-набора. Sprite-рендерер использует только `blazkowicz-full-atlas.png`: 42 кадра, сетка 6×7, общая точка подошвы 108. Несовместимые прежние PNG-атласы и манифесты убраны из дистрибутива.
@@ -49,3 +67,12 @@ The uploaded browser recording was reviewed at normal speed and with selected fr
 - Patrol dogs pause at a blocked route instead of repeatedly resetting state.
 - Consecutive cover placements respect the 240 px clear gap.
 - Grenadier shoulder armor source contains both prominent layered shells.
+
+## QA Report — 4.9.7
+
+- Weapon sprites: separate transparent atlas cells for all seven slots; Rail Cannon and Tesla Gun use distinct artwork; slot 3 is Venom Gun rather than a conventional rifle.
+- Weapon placement: per-weapon scale/grip offsets and a shared Sprite-only arm/hand rig; Canvas vector path retained.
+- Panzerfaust: empty launcher is represented by a hollow muzzle state; live ammo, fire and reload states remain connected to game state.
+- Doors/windows: wider player clearance at door frames without changing rendered door width; broken-window crossing uses actual player support height when floorIndex lags.
+- Locomotion: tired walking cadence is reduced at low world speed.
+- Browser playthrough: not claimed; visual fit should be checked in the user's browser at native game scale.

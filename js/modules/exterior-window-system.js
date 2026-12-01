@@ -15,7 +15,7 @@ export function createExteriorWindowObjects(building) {
     const requestedHeight = Number.isFinite(anchor.height) ? anchor.height : 108;
     // The visible pane is narrow and stays on the facade; after shattering,
     // its frame opens into a 44px traversal aperture for the player's 42px body.
-    const passageWidth = Math.max(44, Number(anchor.passageWidth) || 44);
+    const passageWidth = Math.max(52, Number(anchor.passageWidth) || 52);
     // Pane X is derived from the owning facade, never blindly trusted from a
     // blueprint offset. This prevents a malformed/stale anchor from placing a
     // street window in empty space or outside the building silhouette.
@@ -66,9 +66,8 @@ export function createExteriorWindowObjects(building) {
  */
 export function findExteriorWindowCrossing({ building, obstacles = [], floorIndex = 0, playerBox, scroll = 0 } = {}) {
   if (!building || !Array.isArray(building.floorYs) || building.floorYs.length < 2 ||
-      !Number.isInteger(floorIndex) || floorIndex < 1 || floorIndex >= building.floorYs.length ||
+      !Number.isInteger(floorIndex) || floorIndex < 0 || floorIndex >= building.floorYs.length ||
       !playerBox || !Number.isFinite(scroll) || Math.abs(scroll) < 1e-6) return null;
-  const playerCenterX = playerBox.x + playerBox.w * 0.5;
   const playerTop = playerBox.y;
   const playerBottom = playerBox.y + playerBox.h;
   const candidates = [
@@ -79,7 +78,7 @@ export function findExteriorWindowCrossing({ building, obstacles = [], floorInde
   const outerWall = Math.max(8, Math.min(building.w * .5, Number(building.geometry?.outerWall) || 28));
   for (const window of candidates) {
     if (!Number.isInteger(window.floorIndex) || window.floorIndex < 1 ||
-        window.floorIndex !== floorIndex || !window.wallSide || !Number.isFinite(window.x)) continue;
+        !window.wallSide || !Number.isFinite(window.x)) continue;
     const width = Number(window.w) || 0;
     if (width <= 0 || (window.wallSide !== 'left' && window.wallSide !== 'right')) continue;
     const localX = Number.isFinite(window.localX) ? window.localX : window.x - building.x;
@@ -96,16 +95,22 @@ export function findExteriorWindowCrossing({ building, obstacles = [], floorInde
       ? window.passageLocalX : localX + width * 0.5 - passageWidth * 0.5;
     const oldCenter = building.x + passageLocalX + passageWidth * 0.5;
     const nextCenter = oldCenter - scroll;
-    const crossed = scroll > 0
-      ? oldCenter >= playerCenterX - passageWidth * 0.5 && nextCenter <= playerCenterX + passageWidth * 0.5
-      : oldCenter <= playerCenterX + passageWidth * 0.5 && nextCenter >= playerCenterX - passageWidth * 0.5;
+    // Test the swept aperture against the complete player box, not only the
+    // pane centre. This catches high-speed scroll steps and gives the body a
+    // small clearance before the wall collision phase commits the crossing.
+    const sweptLeft = Math.min(oldCenter, nextCenter) - passageWidth * .5;
+    const sweptRight = Math.max(oldCenter, nextCenter) + passageWidth * .5;
+    const crossed = sweptRight >= playerBox.x - .5 && sweptLeft <= playerBox.x + playerBox.w + .5;
     if (!crossed) continue;
 
     const top = Number(window.y);
     const bottom = top + (Number(window.h) || 0);
-    const verticalOverlap = Math.max(0, Math.min(playerBottom, bottom) - Math.max(playerTop, top));
-    if (verticalOverlap < Math.min(24, playerBox.h * 0.28)) continue;
-    return { window, side: window.wallSide, floorIndex, broken, passageWidth,
+    const verticalFit = playerTop >= top - 12 && playerBottom <= bottom + 12;
+    const supportFloor = Number.isFinite(window.floorY) ? window.floorY : building.floorYs[window.floorIndex];
+    const standingOnThisStorey = Number.isFinite(supportFloor) && Math.abs(playerBottom - supportFloor) <= 58;
+    const requestedFloorMatches = window.floorIndex === floorIndex;
+    if (!verticalFit || (!requestedFloorMatches && !standingOnThisStorey)) continue;
+    return { window, side: window.wallSide, floorIndex: window.floorIndex, broken, passageWidth,
       passageLocalX, oldCenter, nextCenter };
   }
   return null;

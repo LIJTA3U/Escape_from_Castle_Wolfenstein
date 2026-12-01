@@ -51,6 +51,40 @@ export function createEnemySpawnSystem({
     return meta.allowVisibleSpawn ? playerSafetyX : Math.max(minOffscreenX, playerSafetyX);
   }
 
+  function dogSpawnIsClear(x, floorY, dimensions, buildingId = null) {
+    if (!Number.isFinite(x) || !Number.isFinite(floorY)) return false;
+    const box = { x, y: floorY - dimensions.h, w: dimensions.w, h: dimensions.h };
+    const overlaps = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x &&
+      a.y < b.y + b.h && a.y + a.h > b.y;
+    const nonBlocking = new Set(['bypass_route', 'bonus_platform', 'gothic_step',
+      'vertical_platform', 'fortress_lift', 'clockwork_lift', 'secret_exit']);
+    for (const obstacle of game.obstacles || []) {
+      if (!obstacle || obstacle.dead || obstacle.blocksActors === false || nonBlocking.has(obstacle.type) ||
+          ![obstacle.x, obstacle.w, obstacle.h].every(Number.isFinite)) continue;
+      let bounds;
+      if (obstacle.type === 'exterior_window' || obstacle.type === 'secret_weak_wall') {
+        bounds = { x: obstacle.x, y: obstacle.y, w: obstacle.w, h: obstacle.h };
+      } else if (obstacle.type === 'overhang') {
+        bounds = { x: obstacle.x, y: ground - 148, w: obstacle.w, h: 54 };
+      } else {
+        bounds = { x: obstacle.x, y: ground - obstacle.h, w: obstacle.w, h: obstacle.h };
+      }
+      if (overlaps(box, bounds)) return false;
+    }
+    if (Math.abs(floorY - ground) < 60) {
+      for (const cover of game.covers || []) {
+        if (!cover || cover.blocksActors === false || ![cover.x, cover.w, cover.h].every(Number.isFinite)) continue;
+        if (overlaps(box, { x: cover.x, y: ground - cover.h, w: cover.w, h: cover.h })) return false;
+      }
+    }
+    if (buildingId) {
+      const room = game.buildings.find(building => building.id === buildingId);
+      if (room && (room.doors || []).some(door => door.floor === Math.max(0, Math.round((ground - floorY) / 220))
+        && Math.abs(x + dimensions.w * .5 - (room.x + door.x)) < (door.width || 48) * .5 + 6)) return false;
+    }
+    return true;
+  }
+
   function resolveSpawnX(offset, type, meta = {}) {
     const { buildingId, floorY, room } = getRoomPlacementContext(meta);
     const dimensions = getEnemyDimensions(type);
@@ -90,6 +124,22 @@ export function createEnemySpawnSystem({
         if (!occupiedAt(candidate)) { x = candidate; placed = true; break; }
       }
       if (!placed) return null;
+    }
+
+    // Canines are never introduced inside a solid cover/crate/obstacle. Search
+    // only farther into the incoming (off-screen) lane; do not spawn embedded
+    // and rely on a later teleport/recovery pass to free them.
+    if (type === 7 && !dogSpawnIsClear(x, floorY, dimensions, buildingId)) {
+      let safeX = null;
+      for (let step = 1; step <= 16; step += 1) {
+        const candidate = x + step * Math.max(18, Math.round(dimensions.w * .42));
+        if (!buildingId && candidate < minimumOutdoorSpawnX(type, meta)) continue;
+        if (occupiedAt(candidate) || !dogSpawnIsClear(candidate, floorY, dimensions, buildingId)) continue;
+        safeX = candidate;
+        break;
+      }
+      if (safeX == null) return null;
+      x = safeX;
     }
 
     if (!meta.ignoreCap) {

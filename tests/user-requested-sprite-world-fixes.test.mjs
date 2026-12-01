@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createPlayerState } from '../js/modules/player-state.js';
 import { createPlayerUpdateSystem } from '../js/modules/player-update-system.js';
 import { BLAZKOWICZ_SPRITE_LAYOUT, selectBlazkowiczSpriteFrame, selectBlazkowiczActionSpriteFrame } from '../js/modules/player-sprite-atlas.js';
-import { PLAYER_WEAPON_SPRITE_COUNT, selectPlayerWeaponSpriteFrame } from '../js/modules/weapon-sprite-atlas.js';
+import { PLAYER_WEAPON_SPRITE_COUNT, PLAYER_WEAPON_SPRITE_LAYOUT, createWeaponSpriteAtlas, selectPlayerWeaponSpriteFrame } from '../js/modules/weapon-sprite-atlas.js';
 import { createWeaponRenderer } from '../js/modules/weapon-renderer.js';
 import { createBuildingBlueprint } from '../js/modules/building-generation.js';
 import { createExteriorWindowObjects, createExteriorWindowSystem, findExteriorWindowCrossing } from '../js/modules/exterior-window-system.js';
@@ -61,58 +61,89 @@ test('sprite actions keep a stable body, avoid idle crouch-jump, climb without a
   assert.equal(selectPlayerWeaponSpriteFrame({ weaponIndex: 2, player: { fireAnim: .18 } }).animation, 'fire');
   assert.equal(selectPlayerWeaponSpriteFrame({ weaponIndex: 2, player: { reloadAnim: .8, reloadTarget: 2 } }).animation, 'reload');
   assert.equal(selectPlayerWeaponSpriteFrame({ weaponIndex: 4, player: { panzerLoadTimer: .3 } }).animation, 'panzerLoad');
+  assert.equal(selectPlayerWeaponSpriteFrame({ weaponIndex: 4, player: { weaponAmmo: 0 } }).animation, 'empty',
+    'an empty Panzerfaust has a dedicated unloaded-launcher state');
+  assert.equal(PLAYER_WEAPON_SPRITE_LAYOUT.weapons[3], 'VENOM GUN',
+    'the game has a Venom Gun slot, not a generic ordinary rifle');
 });
 
-test('sprite mode rasterizes each live weapon and its own fire/reload frames without replacing audio', () => {
+test('Sprite mode draws all seven weapons from a real transparent PNG atlas, while Canvas remains vector-based', async () => {
+  const { readFile, stat } = await import('node:fs/promises');
+  const assetUrl = new URL('../assets/sprites/weapons/weapons-atlas.png', import.meta.url);
+  const metadataUrl = new URL('../assets/sprites/weapons/weapons-atlas.json', import.meta.url);
+  const png = await readFile(assetUrl);
+  const metadata = JSON.parse(await readFile(metadataUrl, 'utf8'));
+  assert.ok((await stat(assetUrl)).size > 30000, 'the project contains a real weapon image atlas');
+  assert.deepEqual([metadata.columns, metadata.rows, metadata.cellWidth, metadata.cellHeight], [4, 7, 192, 96]);
+  assert.deepEqual(metadata.weaponOrder, PLAYER_WEAPON_SPRITE_LAYOUT.weapons.map(name => name.toLowerCase().replaceAll(' ', '-'))
+    .map(name => name === 'luger-p08' ? name : name));
+  assert.equal(png.readUInt32BE(0), 0x89504e47, 'the weapon asset is a PNG, not a generated Canvas buffer');
+
+  const calls = [];
   const context = () => {
     const methods = {
       save: quiet, restore: quiet, translate: quiet, rotate: quiet, scale: quiet,
       clearRect: quiet, fillRect: quiet, strokeRect: quiet, beginPath: quiet, moveTo: quiet,
       lineTo: quiet, quadraticCurveTo: quiet, bezierCurveTo: quiet, closePath: quiet,
-      fill: quiet, stroke: quiet, arc: quiet, ellipse: quiet, rect: quiet, drawImage: quiet,
+      fill: quiet, stroke: quiet, arc: quiet, ellipse: quiet, rect: quiet,
+      drawImage: (...args) => calls.push(args),
       createLinearGradient: () => ({ addColorStop: quiet }),
       createRadialGradient: () => ({ addColorStop: quiet })
     };
     return new Proxy(methods, { get(target, key) { return key in target ? target[key] : quiet; },
       set(target, key, value) { target[key] = value; return true; } });
   };
+  const fakeImage = { src: '', onload: null, onerror: null };
+  const documentRef = { createElement: tag => tag === 'img' ? fakeImage : null };
   const weapons = Array.from({ length: PLAYER_WEAPON_SPRITE_COUNT }, (_, index) => ({
     ammo: index === 4 ? 2 : 12, suppressed: false
   }));
   const game = { player: { facing: 1, weaponThrown: false, fireAnim: 0, reloadAnim: 0,
     reloadTarget: -1, panzerLoadTimer: 0 }, weapons, weaponIndex: 0 };
-  const renderer = createWeaponRenderer({ ctx: context(), game, documentRef: {
-    createElement: tag => tag === 'canvas' ? { width: 0, height: 0, getContext: () => context() } : null
-  } });
+  const renderer = createWeaponRenderer({ ctx: context(), game, documentRef });
+  assert.equal(renderer.getWeaponSpriteStatus(), 'loading');
+  fakeImage.onload();
+  assert.equal(renderer.getWeaponSpriteStatus(), 'ready');
+
   for (let index = 0; index < PLAYER_WEAPON_SPRITE_COUNT; index += 1) {
     game.weaponIndex = index;
     renderer.beginFrame();
     renderer.drawHeldWeapon(210, 590, -9, { spriteArms: true });
     renderer.endFrame();
+    const call = calls.at(-1);
+    assert.equal(call[0], fakeImage, `slot ${index} draws the loaded PNG image itself`);
+    assert.deepEqual(call.slice(1, 5), [0, index * 96, 192, 96], `slot ${index} selects its own atlas row`);
   }
-  assert.equal(renderer.getWeaponSpriteCacheSize(), PLAYER_WEAPON_SPRITE_COUNT,
-    'all seven equipped weapon slots are rendered into their own sprite caches');
 
   game.weaponIndex = 2;
   game.player.fireAnim = .18;
-  renderer.beginFrame(); renderer.drawHeldWeapon(210, 590, -9, { spriteArms: true }); renderer.endFrame();
-  assert.equal(renderer.getWeaponSpriteCacheSize(), PLAYER_WEAPON_SPRITE_COUNT + 1,
-    'the firing pose has a distinct sprite frame');
+  renderer.drawHeldWeapon(210, 590, -9, { spriteArms: true });
+  assert.equal(calls.at(-1)[1], 2 * 192, 'shotgun fire selects the fire column');
   game.player.fireAnim = 0; game.player.reloadAnim = .8; game.player.reloadTarget = 2;
-  renderer.beginFrame(); renderer.drawHeldWeapon(210, 590, -9, { spriteArms: true }); renderer.endFrame();
-  assert.equal(renderer.getWeaponSpriteCacheSize(), PLAYER_WEAPON_SPRITE_COUNT + 2,
-    'the reload pose has a distinct sprite frame');
+  renderer.drawHeldWeapon(210, 590, -9, { spriteArms: true });
+  assert.equal(calls.at(-1)[1], 3 * 192, 'reload uses the reload column of the equipped row');
   game.weaponIndex = 4; game.player.reloadAnim = 0; game.player.reloadTarget = 4; game.player.panzerLoadTimer = .3;
-  renderer.beginFrame(); renderer.drawHeldWeapon(210, 590, -9, { spriteArms: true }); renderer.endFrame();
-  assert.equal(renderer.getWeaponSpriteCacheSize(), PLAYER_WEAPON_SPRITE_COUNT + 3,
-    'Panzerfaust loading has its own animated sprite frame');
+  renderer.drawHeldWeapon(210, 590, -9, { spriteArms: true });
+  assert.equal(calls.at(-1)[1], 3 * 192, 'Panzerfaust loading uses the Panzerfaust reload sprite');
 
-  const canvasRenderer = createWeaponRenderer({ ctx: context(), game, documentRef: {
-    createElement: tag => tag === 'canvas' ? { width: 0, height: 0, getContext: () => context() } : null
-  } });
+  const beforeCanvas = calls.length;
+  const canvasRenderer = createWeaponRenderer({ ctx: context(), game, documentRef });
   canvasRenderer.drawHeldWeapon(210, 590, -9);
-  assert.equal(canvasRenderer.getWeaponSpriteCacheSize(), 0,
-    'the original Canvas route continues to render the vector model without invoking sprite caches');
+  assert.equal(calls.length, beforeCanvas, 'Canvas mode continues to draw the original vector weapon model');
+});
+
+test('weapon atlas identifies different Rail Cannon, Tesla and Venom sprites at player scale', async () => {
+  const { readFile, stat } = await import('node:fs/promises');
+  const metadata = JSON.parse(await readFile(new URL('../assets/sprites/weapons/weapons-atlas.json', import.meta.url), 'utf8'));
+  const png = await readFile(new URL('../assets/sprites/weapons/weapons-atlas.png', import.meta.url));
+  assert.ok((await stat(new URL('../assets/sprites/weapons/weapons-atlas.png', import.meta.url))).size > 30000);
+  assert.equal(png.readUInt32BE(0), 0x89504e47);
+  assert.deepEqual(metadata.weaponOrder, ['luger-p08','trench-smg','breach-shotgun','venom-gun','panzerfaust','rail-cannon','tesla-gun']);
+  assert.equal(metadata.weapons[5].weapon, 'rail-cannon');
+  assert.equal(metadata.weapons[6].weapon, 'tesla-gun');
+  const renderer = await readFile(new URL('../js/modules/weapon-renderer.js', import.meta.url), 'utf8');
+  assert.match(renderer, /const widths = \[54, 82, 91, 94, 104, 112, 88\]/);
+  assert.doesNotMatch(renderer, /const widths = \[144, 154, 150, 158, 170, 166, 160\]/);
 });
 
 test('crouch jump is a low hop, preserves the crouch hitbox in air, and normal jump remains higher', () => {
@@ -187,6 +218,17 @@ test('a low crouch-hop can pass through a broken pane but not intact glass', () 
   assert.ok(opened?.passageWidth >= box.w, 'the broken aperture fits the full crouched player box');
 });
 
+test('broken upper-floor window portal still resolves when the floor index lags the player support height', () => {
+  const building = createBuildingBlueprint('window-floor-lag', 250, 0, GROUND, () => .99);
+  const pane = createExteriorWindowObjects(building).find(item => item.wallSide === 'left' && item.floorIndex === 1);
+  pane.dead = true;
+  const floorY = building.floorYs[1];
+  const crossing = findExteriorWindowCrossing({ building, obstacles: [pane], floorIndex: 0,
+    playerBox: { x: 230, y: floorY - 86, w: 42, h: 86 }, scroll: 18 });
+  assert.ok(crossing, 'actual player height takes precedence over a one-frame stale floorIndex');
+  assert.equal(crossing.floorIndex, 1);
+});
+
 test('closed interior room doors stop world scroll and E opens the exact door that blocked the player', () => {
   const building = createBuildingBlueprint('interior-door-collision', 80, 7, GROUND, () => .99);
   const interiorDoor = building.doors.find(door => !door.outer && door.x === 294);
@@ -251,7 +293,7 @@ test('a crouched player exits through a broken upper-storey window and is releas
   const pane = createExteriorWindowObjects(building).find(item => item.wallSide === 'right' && item.floorIndex === 1);
   assert.ok(pane, 'the upper storey has a facade window');
   const floorY = building.floorYs[1];
-  const player = { x: 190, y: floorY, w: 42, h: 86, crouch: true, floorIndex: 1,
+  const player = { x: 190, y: floorY, w: 42, h: 86, crouch: true, floorIndex: 0,
     onGround: true, vy: 0, climbTargetY: null, climbBuildingId: null, verticalPlatformId: null,
     stairBuildingId: null, bypassRouteId: null };
   const playerBox = () => ({ x: player.x, y: player.y - 44, w: player.w, h: 44 });
@@ -273,6 +315,7 @@ test('a crouched player exits through a broken upper-storey window and is releas
   update.update(firstFrame);
   assert.equal(firstFrame.scroll, 10);
   assert.equal(player.windowExitTransit?.side, 'right');
+  assert.equal(player.lastWindowTraversal?.floorIndex, 1, 'window traversal resolves the actual upper storey even if floorIndex is one tick stale');
   assert.equal(player.onGround, false, 'the upper-floor support is detached after the window crossing');
   for (let i = 0; i < 4 && player.windowExitTransit; i += 1) {
     const frame = { dt: 1 / 60, scroll: 10, previousPlayerY: player.y };

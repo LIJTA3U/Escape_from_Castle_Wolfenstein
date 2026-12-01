@@ -25,7 +25,9 @@ export function isPickupPlacementClear(pickup, {
       bounds = { x: obstacle.x, y: obstacle.y, w: obstacle.w, h: obstacle.h };
     } else if (obstacle.type === 'bypass_route') {
       // A bypass is an occupied sloped gantry envelope; reserve the whole volume.
-      bounds = { x: obstacle.x, y: ground - obstacle.h, w: obstacle.w, h: obstacle.h };
+      const routeTop = Number.isFinite(obstacle.platformY)
+        ? Math.min(ground - obstacle.h, obstacle.platformY) : ground - obstacle.h;
+      bounds = { x: obstacle.x, y: routeTop, w: obstacle.w, h: ground - routeTop };
     } else if (PLATFORM_TYPES.has(obstacle.type)) {
       const deckY = Number.isFinite(obstacle.platformY)
         ? obstacle.platformY : ground - obstacle.h;
@@ -33,7 +35,9 @@ export function isPickupPlacementClear(pickup, {
     } else if (obstacle.type === 'overhang') {
       bounds = { x: obstacle.x, y: ground - 148, w: obstacle.w, h: 54 };
     } else {
-      bounds = { x: obstacle.x, y: ground - obstacle.h, w: obstacle.w, h: obstacle.h };
+      const routeTop = Number.isFinite(obstacle.platformY)
+        ? Math.min(ground - obstacle.h, obstacle.platformY) : ground - obstacle.h;
+      bounds = { x: obstacle.x, y: routeTop, w: obstacle.w, h: ground - routeTop };
     }
     if (overlaps(box, bounds)) return false;
   }

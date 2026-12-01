@@ -117,7 +117,7 @@ export function resolveActorCoverCollision(actor, covers, {
   padding = 2,
   isPositionOccupied = () => false
 } = {}) {
-  if (!actor || actor.dead || actor.buildingId || actor.type === 10 || !Array.isArray(covers)) return false;
+  if (!actor || actor.dead || actor.buildingId || actor.type === 7 || actor.type === 5 || actor.type === 6 || actor.type === 10 || !Array.isArray(covers)) return false;
   const floorY = Number(actor.floorY ?? actor.y ?? groundY);
   if (!Number.isFinite(floorY) || Math.abs(floorY - groundY) > floorTolerance) return false;
   const width = Math.max(1, Number(actor.w) || 1);
@@ -186,7 +186,7 @@ export function resolveActorCoverCollision(actor, covers, {
  * while moving the enemy to the nearest free side whenever a legal position exists.
  */
 export function resolveEnemyPlayerContact(enemy, playerBox, {
-  covers = [], enemies = [], groundY = 590, padding = 8, maxSearch = 480
+  covers = [], enemies = [], groundY = 590, padding = 8, maxSearch = 480, movable = true
 } = {}) {
   if (!enemy || enemy.dead || !playerBox || ![enemy.x, enemy.w, enemy.h, playerBox.x,
     playerBox.y, playerBox.w, playerBox.h].every(Number.isFinite)) return false;
@@ -198,6 +198,9 @@ export function resolveEnemyPlayerContact(enemy, playerBox, {
   const overlaps = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x
     && a.y < b.y + b.h && a.y + a.h > b.y;
   if (!overlaps(current, playerBox)) return false;
+  // Fixed gun emplacements may hurt the player on contact, but the player
+  // collision solver must never translate their world-space anchor.
+  if (!movable) return true;
 
   const playerCenter = playerBox.x + playerBox.w * .5;
   const enemyCenter = enemy.x + width * .5;

@@ -281,32 +281,48 @@ function drawIdleGesture(x,y,crouched=false){
 
 
 function drawWeaponArms(x,y,crouched=false){
- // Original Canvas-only arm rig. The full-arm sprite mode never calls this function.
+ // Original Canvas-only arm rig is intentionally preserved for the fallback renderer.
  // Support forearm reaches the fore-end instead of ending in mid-air.
  const pistol=weaponIndex===0;
  const angle=Math.atan2(Math.sin(getAimAngle()),(player.facing||1)*Math.cos(getAimAngle()));
- const offsetY=crouched?12:0;
- const scale=pistol?0.7:1;
+ const offsetY=crouched?12:0,scale=pistol?0.7:1;
  const pivotX=x+39,pivotY=y-50+offsetY;
- const rotatePoint=(lx,ly)=>({
-  x:pivotX+(lx*scale)*Math.cos(angle)-(ly*scale)*Math.sin(angle),
-  y:pivotY+(lx*scale)*Math.sin(angle)+(ly*scale)*Math.cos(angle)
- });
- const supportWrist=rotatePoint(pistol?13:30,pistol?6:2);
- const triggerWrist=rotatePoint(pistol?1:1,pistol?6:6);
+ const rotatePoint=(lx,ly)=>({x:pivotX+(lx*scale)*Math.cos(angle)-(ly*scale)*Math.sin(angle),y:pivotY+(lx*scale)*Math.sin(angle)+(ly*scale)*Math.cos(angle)});
+ const supportWrist=rotatePoint(pistol?13:30,pistol?6:2),triggerWrist=rotatePoint(1,6);
  const shoulder=crouched?{x:x+7,y:y-35}:{x:x+7,y:y-58};
  const elbow=crouched?{x:x+18,y:y-39}:{x:x+18,y:y-47};
  const triggerShoulder=crouched?{x:x+36,y:y-38}:{x:x+39,y:y-58};
  const triggerElbow=crouched?{x:x+40,y:y-35}:{x:x+42,y:y-52};
- ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
- ctx.strokeStyle='#56664a';ctx.lineWidth=crouched?9:10;ctx.beginPath();
- ctx.moveTo(shoulder.x,shoulder.y);ctx.lineTo(elbow.x,elbow.y);ctx.lineTo(supportWrist.x,supportWrist.y);ctx.stroke();
- ctx.strokeStyle='#7b8867';ctx.lineWidth=2.1;ctx.beginPath();
- ctx.moveTo(shoulder.x-1,shoulder.y-1);ctx.lineTo(elbow.x-1,elbow.y-1);ctx.lineTo(supportWrist.x-1,supportWrist.y-1);ctx.stroke();
- ctx.strokeStyle='#56664a';ctx.lineWidth=crouched?8:9;ctx.beginPath();
- ctx.moveTo(triggerShoulder.x,triggerShoulder.y);ctx.lineTo(triggerElbow.x,triggerElbow.y);ctx.lineTo(triggerWrist.x,triggerWrist.y);ctx.stroke();
- ctx.strokeStyle='#7b8867';ctx.lineWidth=1.8;ctx.beginPath();
- ctx.moveTo(triggerElbow.x-1,triggerElbow.y-1);ctx.lineTo(triggerWrist.x-1,triggerWrist.y-1);ctx.stroke();
+ ctx.save();ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='#56664a';ctx.lineWidth=crouched?9:10;ctx.beginPath();ctx.moveTo(shoulder.x,shoulder.y);ctx.lineTo(elbow.x,elbow.y);ctx.lineTo(supportWrist.x,supportWrist.y);ctx.stroke();
+ ctx.strokeStyle='#7b8867';ctx.lineWidth=2.1;ctx.beginPath();ctx.moveTo(shoulder.x-1,shoulder.y-1);ctx.lineTo(elbow.x-1,elbow.y-1);ctx.lineTo(supportWrist.x-1,supportWrist.y-1);ctx.stroke();
+ ctx.strokeStyle='#56664a';ctx.lineWidth=crouched?8:9;ctx.beginPath();ctx.moveTo(triggerShoulder.x,triggerShoulder.y);ctx.lineTo(triggerElbow.x,triggerElbow.y);ctx.lineTo(triggerWrist.x,triggerWrist.y);ctx.stroke();
+ ctx.strokeStyle='#7b8867';ctx.lineWidth=1.8;ctx.beginPath();ctx.moveTo(triggerElbow.x-1,triggerElbow.y-1);ctx.lineTo(triggerWrist.x-1,triggerWrist.y-1);ctx.stroke();ctx.restore();
+}
+
+function drawSpriteWeaponArms(x,y,crouched=false){
+ const widths=[54,82,91,94,104,112,88],pivots=[.36,.38,.39,.40,.32,.39,.35];
+ const index=Math.max(0,Math.min(6,weaponIndex|0)),width=widths[index]||88,grip=pivots[index]||.38;
+ const baseX=x+14,pivotX=baseX+width*grip,pivotY=y-50+(crouched?12:-9);
+ const angle=Math.atan2(Math.sin(getAimAngle()),(player.facing||1)*Math.cos(getAimAngle()));
+ const rotatePoint=(ratio,dy)=>{const lx=width*ratio-width*grip;return{x:pivotX+lx*Math.cos(angle)-dy*Math.sin(angle),y:pivotY+lx*Math.sin(angle)+dy*Math.cos(angle)}};
+ const triggerWrist=rotatePoint(index===0?.40:.31,5),supportWrist=rotatePoint(index===0?.42:.69,3);
+ const shoulder=crouched?{x:x+7,y:y-35}:{x:x+7,y:y-58},elbow=crouched?{x:x+18,y:y-39}:{x:x+18,y:y-47};
+ const triggerShoulder=crouched?{x:x+36,y:y-38}:{x:x+39,y:y-58},triggerElbow=crouched?{x:x+40,y:y-35}:{x:x+42,y:y-52};
+ ctx.save();ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='#354535';ctx.lineWidth=crouched?10:11;ctx.beginPath();ctx.moveTo(shoulder.x,shoulder.y);ctx.lineTo(elbow.x,elbow.y);ctx.lineTo(supportWrist.x,supportWrist.y);ctx.stroke();
+ ctx.strokeStyle='#687957';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(shoulder.x-1,shoulder.y-1);ctx.lineTo(elbow.x-1,elbow.y-1);ctx.lineTo(supportWrist.x-1,supportWrist.y-1);ctx.stroke();
+ ctx.strokeStyle='#354535';ctx.lineWidth=crouched?9:10;ctx.beginPath();ctx.moveTo(triggerShoulder.x,triggerShoulder.y);ctx.lineTo(triggerElbow.x,triggerElbow.y);ctx.lineTo(triggerWrist.x,triggerWrist.y);ctx.stroke();
+ ctx.strokeStyle='#687957';ctx.lineWidth=1.8;ctx.beginPath();ctx.moveTo(triggerElbow.x-1,triggerElbow.y-1);ctx.lineTo(triggerWrist.x-1,triggerWrist.y-1);ctx.stroke();ctx.restore();
+}
+
+function drawSpriteWeaponHands(x,y,index,crouched=false,offsetY=0){
+ const widths=[54,82,91,94,104,112,88],pivots=[.36,.38,.39,.40,.32,.39,.35];
+ const safeIndex=Math.max(0,Math.min(6,index|0)),width=widths[safeIndex]||88;
+ const baseX=x+14,pivotX=baseX+width*(pivots[safeIndex]||.38),pivotY=y-50+offsetY;
+ const angle=Math.atan2(Math.sin(getAimAngle()),(player.facing||1)*Math.cos(getAimAngle()));
+ const rotatePoint=(ratio,dy)=>{const lx=width*ratio-width*(pivots[safeIndex]||.38);return {x:pivotX+lx*Math.cos(angle)-dy*Math.sin(angle),y:pivotY+lx*Math.sin(angle)+dy*Math.cos(angle)};};
+ const grips=safeIndex===0?[[.40,5],[.44,7]]:[[.31,5],[.69,3]];
+ ctx.save();
+ for(const [ratio,dy] of grips){const point=rotatePoint(ratio,dy);ctx.fillStyle='#b88d6d';ctx.strokeStyle='#594a3d';ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(point.x,point.y,4.2,3.2,angle,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.strokeStyle='#d2aa84';ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(point.x-2,point.y);ctx.lineTo(point.x+2,point.y+1);ctx.stroke();}
  ctx.restore();
 }
 
@@ -341,9 +357,13 @@ function drawExperimentalSpritePlayer(x,y){
  // During melee or while a weapon is thrown, suppress the held gun but keep the
  // same sprite body on screen; never switch to the full Canvas character.
  const actionHoldsNoGun=actionFrame&&['punchReady','punchStrike','knifeReady','knifeStrike',
-  'grenadeReady','grenadeRelease','death','fire','aim','reload'].includes(actionFrame.animation);
+  'grenadeReady','grenadeRelease','death'].includes(actionFrame.animation);
  if(!player.weaponThrown&&!meleeActive&&!actionHoldsNoGun){
   const weaponOffsetY=player.crouch?12:-9;
+  // The selected full-body atlas frame already contains BOTH arms, sleeves and
+  // gloved hands. Do not paint a second procedural arm/hand rig on top: that
+  // produced the visible four-arm silhouette. The held weapon is the only
+  // separate layer and is rendered between the existing hands.
   drawHeldWeapon(x,y,weaponOffsetY,{spriteArms:true});
  }
 

@@ -51,15 +51,16 @@ test('sprite preview is enabled only by the explicit URL parameter', () => {
 
 
 test('walk and run flipbooks visibly advance at their intended frame rates', () => {
-  const walking = { player: { crouch: false }, worldSpeed: 10 };
-  assert.equal(selectBlazkowiczSpriteFrame({ ...walking, gameClock: 0 }).frame, 0);
-  assert.equal(selectBlazkowiczSpriteFrame({ ...walking, gameClock: 0.13 }).frame, 1);
-  assert.equal(selectBlazkowiczSpriteFrame({ ...walking, gameClock: 0.26 }).frame, 2);
-  assert.equal(selectBlazkowiczSpriteFrame({ ...walking, gameClock: 0.39 }).frame, 0);
-  assert.equal(selectBlazkowiczSpriteFrame({ ...walking, gameClock: 0.52 }).frame, 1);
+  const walking = { player: { crouch: false, spriteWalkPhase: 0 }, worldSpeed: 10 };
+  assert.equal(selectBlazkowiczSpriteFrame(walking).frame, 0);
+  assert.equal(selectBlazkowiczSpriteFrame({ ...walking, player: { ...walking.player, spriteWalkPhase: 1 } }).frame, 1);
+  assert.equal(selectBlazkowiczSpriteFrame({ ...walking, player: { ...walking.player, spriteWalkPhase: 2 } }).frame, 2);
+  assert.equal(selectBlazkowiczSpriteFrame({ ...walking, player: { ...walking.player, spriteWalkPhase: 3 } }).frame, 0);
 
-  const running = { player: { crouch: false }, worldSpeed: 28.8 };
-  assert.equal(selectBlazkowiczSpriteFrame({ ...running, gameClock: 0.1 }).frame, 1);
+  const running = { player: { crouch: false, spriteRunPhase: 0 }, worldSpeed: 28.8 };
+  assert.equal(selectBlazkowiczSpriteFrame(running).frame, 0);
+  assert.equal(selectBlazkowiczSpriteFrame({ ...running, player: { ...running.player, spriteRunPhase: 1 } }).frame, 1);
+  assert.equal(selectBlazkowiczSpriteFrame({ ...running, player: { ...running.player, spriteRunPhase: 5.99 } }).frame, 5);
   assert.equal(selectBlazkowiczSpriteFrame({ player: { crouch: false }, worldSpeed: 14.4 }).animation, 'run',
     'the normal 14.4 movement speed uses the run row, not the walk row');
 });

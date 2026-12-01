@@ -16,6 +16,7 @@ import { createEnemySSSquadBehaviorStage } from './enemy-update-ss-squad-stage.j
 import { createEnemyUpdatePreparationStage } from './enemy-update-preparation-stage.js';
 import { cleanupEnemyActors } from './enemy-update-cleanup-stage.js';
 import { resolveEnemySeparation } from './enemy-separation.js';
+import { createDogWorldOverlapResolver } from './dog-world-overlap.js';
 
 /** Per-enemy simulation coordinator; decisions and attack rules live in dedicated systems. */
 export function createEnemyUpdateSystem({
@@ -64,6 +65,7 @@ export function createEnemyUpdateSystem({
     throw new TypeError('Enemy update requires game collections and AI/attack/collision dependencies');
   }
 
+  const resolveDogWorldOverlap = createDogWorldOverlapResolver({ isWorldBlocked, ground });
   const enemyTacticalSurround = createEnemyTacticalSurroundSystem({ ground, maxFlankers: 3, minThreats: 2 });
   const enemyFlankPlanner = createEnemyFlankPlanner({ ground, isWorldBlocked });
   const coverMeleeController = createEnemyCoverMeleeController({ ground, damageCover, addParticles, tone });
@@ -93,49 +95,6 @@ export function createEnemyUpdateSystem({
   });
   const updateSSSquadBehavior = createEnemySSSquadBehaviorStage({ ground, enemyTypes, addParticles, tone });
 
-  // Recover a canine that starts a tick embedded in solid cover, a crate, or a
-  // closed doorway. This uses the same world collision query and body extents
-  // as normal movement; it never teleports through the blocker.
-  function resolveDogWorldOverlap(enemy, playerBox) {
-    if (enemy?.type !== 7 || enemy.dead) return false;
-    const floorY = Number.isFinite(enemy.floorY) ? enemy.floorY : Number(enemy.y) || ground;
-    const halfWidth = Math.max(18, (Number(enemy.w) || 70) * .32);
-    const halfHeight = Math.max(18, (Number(enemy.h) || 64) * .32);
-    const currentY = Number.isFinite(enemy.y) ? enemy.y : floorY;
-    const centerY = currentY - (Number(enemy.h) || 64) * .48;
-    const blockedAt = x => isWorldBlocked(x, centerY, x, centerY, floorY,
-      null, null, halfWidth, halfHeight);
-    const centerX = enemy.x + enemy.w * .5;
-    if (!blockedAt(centerX)) return false;
-    const preferred = playerBox && playerBox.x + playerBox.w * .5 < centerX ? 1 : -1;
-    const occupied = x => {
-      const box = { x: x - enemy.w * .5, y: currentY - enemy.h, w: enemy.w, h: enemy.h };
-      if (playerBox && box.x < playerBox.x + playerBox.w && box.x + box.w > playerBox.x &&
-          box.y < playerBox.y + playerBox.h && box.y + box.h > playerBox.y) return true;
-      return game.enemies.some(other => other && other !== enemy && !other.dead &&
-        Math.abs((other.floorY ?? ground) - floorY) < 44 &&
-        box.x < other.x + other.w - 3 && box.x + box.w > other.x + 3 &&
-        box.y < (other.floorY ?? ground) && box.y + box.h > (other.floorY ?? ground) - other.h);
-    };
-    for (let distance = 12; distance <= 420; distance += 12) {
-      for (const direction of [preferred, -preferred]) {
-        const candidateCenter = centerX + direction * distance;
-        if (blockedAt(candidateCenter) || occupied(candidateCenter)) continue;
-        enemy.x = candidateCenter - enemy.w * .5;
-        enemy.y = currentY;
-        enemy.dogBlockedWait = Math.max(enemy.dogBlockedWait || 0, .28);
-        enemy.dogObstacleRecoveryCooldown = Math.max(enemy.dogObstacleRecoveryCooldown || 0, .28);
-        enemy.walkBlend = 0;
-        if (enemy.dogState !== 'latched') enemy.dogState = 'search';
-        return true;
-      }
-    }
-    // No legal recovery point exists yet. Keep the current position; the
-    // regular collision resolution gets another chance after the crowd moves.
-    enemy.walkBlend = 0;
-    enemy.dogBlockedWait = Math.max(enemy.dogBlockedWait || 0, .18);
-    return false;
-  }
 
 
   function update({ dt, scroll = 0, pb = playerBox(), signature = null } = {}) {
@@ -156,7 +115,7 @@ export function createEnemyUpdateSystem({
 
       enemy.enemyFamily = getEnemyFamily(enemy.type);
       advanceEnemyStatus(enemy, dt);
-      if (enemy.type === 7) resolveDogWorldOverlap(enemy, pb);
+      if (enemy.type === 7) resolveDogWorldOverlap.resolve(enemy);
       enemy.geistSenseTimer = Math.max(0, (enemy.geistSenseTimer || 0) - dt);
       // Stair travel owns the actor for its full interpolation. Advance it before
       // perception/attack controllers and suppress attacks until a landing is reached.
@@ -411,11 +370,13 @@ canShootDirect: hasDirectShot
           (game.player && Math.abs((game.player.y ?? ground) - (source.floorY ?? ground)) < 44 &&
           box.x < game.player.x + game.player.w - 3 && box.x + box.w > game.player.x + 3)
       });
-      if (enemy.type === 7) resolveDogWorldOverlap(enemy, pb);
+      // Dogs are validated by their own swept movement solver above. Do not
+      // run a second overlap/recovery pass after their attack controller.
       // Dogs use their dedicated latch/bite state machine; do not push them away
       // from the player after that state machine has committed to a bite.
       const enemyTouchedPlayer = enemy.type === 7 ? false : resolveEnemyPlayerContact(enemy, pb, {
-        covers, enemies, groundY: ground, padding: 8, maxSearch: 480
+        covers, enemies, groundY: ground, padding: 8, maxSearch: 480,
+        movable: enemy.type !== 5 && enemy.type !== 6
       });
       if (!flankActive && enemy.type !== 7 && sameLevel && damageCooldown <= 0 &&
           enemyTouchedPlayer && !hiddenBeforeDecision) {

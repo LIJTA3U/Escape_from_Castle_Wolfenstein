@@ -5,6 +5,7 @@ import { decrementBuildingPopulation } from './building-rewards.js';
 export function createEnemyRewardSystem({
   game,
   enemyTypes,
+  ground = 590,
   rand,
   random = Math.random,
   addParticles,
@@ -23,7 +24,7 @@ export function createEnemyRewardSystem({
   const uberSound = playUberDeathSound || (() => {});
   const addPickup = (pickup, floor = 590) => {
     const placed = findPickupPlacement(pickup, { obstacles: game.obstacles, covers: game.covers,
-      ground: floor, searchRadius: 120, searchStep: 12 });
+      ground, searchRadius: 120, searchStep: 12 });
     if (!placed) return false;
     game.pickups.push(placed);
     return true;

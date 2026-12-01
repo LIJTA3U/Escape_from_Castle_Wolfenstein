@@ -1,60 +1,113 @@
 /**
- * Runtime sprite-sheet animation descriptors for the player's seven weapons.
- * The pixel frames are rasterized from the existing weapon-renderer vector
- * models, so the Canvas artwork remains the single source of visual truth.
+ * Real, transparent weapon sprite atlas used by the experimental player renderer.
+ * Rows are equipped weapon slots; columns are reusable action poses:
+ * idle, aim, fire and reload. The legacy Canvas weapon drawing remains untouched.
  */
 export const PLAYER_WEAPON_SPRITE_COUNT = 7;
-export const PLAYER_WEAPON_SPRITE_ANIMATIONS = Object.freeze({
-  idle: Object.freeze([
-    Object.freeze({ x: 0, y: 0, angle: 0 })
-  ]),
-  aim: Object.freeze([
-    Object.freeze({ x: 0, y: -1, angle: 0 })
-  ]),
-  fire: Object.freeze([
-    Object.freeze({ x: -7, y: -1, angle: -0.085 }),
-    Object.freeze({ x: -4, y: 0, angle: -0.045 }),
-    Object.freeze({ x: 0, y: 0, angle: 0 })
-  ]),
-  reload: Object.freeze([
-    Object.freeze({ x: -1, y: 2, angle: -0.16 }),
-    Object.freeze({ x: -2, y: 5, angle: -0.32 }),
-    Object.freeze({ x: -1, y: 6, angle: -0.28 }),
-    Object.freeze({ x: 0, y: 2, angle: -0.08 })
-  ]),
-  panzerLoad: Object.freeze([
-    Object.freeze({ x: -1, y: 2, angle: -0.12 }),
-    Object.freeze({ x: -2, y: 5, angle: -0.24 }),
-    Object.freeze({ x: 0, y: 2, angle: -0.08 })
+export const PLAYER_WEAPON_SPRITE_LAYOUT = Object.freeze({
+  image: 'weapons-atlas.png',
+  columns: 4,
+  rows: PLAYER_WEAPON_SPRITE_COUNT,
+  cellWidth: 192,
+  cellHeight: 96,
+  states: Object.freeze(['idle', 'aim', 'fire', 'reload']),
+  weapons: Object.freeze([
+    'LUGER P08', 'TRENCH SMG', 'BREACH SHOTGUN', 'VENOM GUN',
+    'PANZERFAUST', 'RAIL CANNON', 'TESLA GUN'
   ])
 });
 
 const clamp01 = value => Math.max(0, Math.min(1, Number(value) || 0));
+const clampWeapon = value => Number.isInteger(value) ? Math.max(0, Math.min(6, value)) : 0;
 
-/** Select an individual pre-rasterized weapon frame from live player state. */
+/** Resolve the real atlas cell from the player's currently equipped slot. */
 export function selectPlayerWeaponSpriteFrame({
   weaponIndex = 0, player = {}, aimAngle = 0
 } = {}) {
-  const index = Number.isInteger(weaponIndex) ? Math.max(0, Math.min(6, weaponIndex)) : 0;
+  const index = clampWeapon(weaponIndex);
   const panzerLoad = index === 4 ? Math.max(0, Number(player.panzerLoadTimer) || 0) : 0;
+  const emptyPanzer = index === 4 && Number.isFinite(player.weaponAmmo) && player.weaponAmmo <= 0;
   const reload = Math.max(0, Number(player.reloadAnim) || 0);
   const fire = Math.max(0, Number(player.fireAnim) || 0);
   let animation = 'idle';
-  let progress = 0;
-  if (panzerLoad > 0) {
+  let progress = 1;
+  if (emptyPanzer) {
+    animation = 'empty';
+    progress = 1;
+  } else if (panzerLoad > 0) {
     animation = 'panzerLoad';
     progress = 1 - clamp01(panzerLoad / 0.46);
   } else if (reload > 0 && (player.reloadTarget == null || player.reloadTarget === index)) {
     animation = 'reload';
-    progress = 1 - clamp01(reload / 0.82);
+    progress = 1 - clamp01(reload);
   } else if (fire > 0) {
     animation = 'fire';
     progress = 1 - clamp01(fire / 0.18);
   } else if (Math.abs(Number(aimAngle) || 0) > 0.08 || player.peekState?.active) {
     animation = 'aim';
   }
-  const frames = PLAYER_WEAPON_SPRITE_ANIMATIONS[animation];
-  const frame = animation === 'idle' || animation === 'aim'
-    ? 0 : Math.min(frames.length - 1, Math.floor(progress * frames.length));
-  return Object.freeze({ weaponIndex: index, animation, frame, ...frames[frame] });
+  const column = animation === 'panzerLoad' ? 3 : animation === 'empty' ? 0 : PLAYER_WEAPON_SPRITE_LAYOUT.states.indexOf(animation);
+  const reloadWave = animation === 'reload' || animation === 'panzerLoad' ? Math.sin(progress * Math.PI) : 0;
+  const fireWave = animation === 'fire' ? Math.sin(progress * Math.PI) : 0;
+  return Object.freeze({
+    weaponIndex: index,
+    animation,
+    frame: column,
+    column,
+    row: index,
+    sx: column * PLAYER_WEAPON_SPRITE_LAYOUT.cellWidth,
+    sy: index * PLAYER_WEAPON_SPRITE_LAYOUT.cellHeight,
+    sw: PLAYER_WEAPON_SPRITE_LAYOUT.cellWidth,
+    sh: PLAYER_WEAPON_SPRITE_LAYOUT.cellHeight,
+    x: animation === 'fire' ? -5.5 * fireWave : animation === 'reload' ? -1.5 * reloadWave : 0,
+    y: animation === 'fire' ? -1.5 * fireWave : animation === 'reload' ? 7 * reloadWave : animation === 'aim' ? -1 : 0,
+    angle: animation === 'fire' ? -0.055 * fireWave : animation === 'reload' ? 0.18 * reloadWave : 0,
+    progress
+  });
+}
+
+/** Load one local PNG once; drawing then uses source rectangles from that image. */
+export function createWeaponSpriteAtlas({
+  documentRef = globalThis.document,
+  src = new URL('../../assets/sprites/weapons/weapons-atlas.png', import.meta.url).href
+} = {}) {
+  let image = null;
+  let ready = false;
+  let failed = false;
+  const listeners = new Set();
+  const notify = () => {
+    const status = Object.freeze({ ready, failed, src: image?.currentSrc || image?.src || src });
+    for (const listener of [...listeners]) {
+      try { listener(status); } catch (error) {
+        globalThis.console?.warn?.('[Weapon sprites] status listener failed', error);
+      }
+    }
+  };
+
+  if (documentRef?.createElement) {
+    image = documentRef.createElement('img');
+    image.decoding = 'async';
+    image.onload = () => { ready = true; failed = false; notify(); };
+    image.onerror = () => { ready = false; failed = true; notify(); };
+    image.src = src;
+  } else {
+    failed = true;
+  }
+
+  return Object.freeze({
+    get ready() { return ready; },
+    get failed() { return failed; },
+    get src() { return image?.currentSrc || image?.src || src; },
+    subscribe(listener) {
+      if (typeof listener !== 'function') return () => {};
+      listeners.add(listener);
+      listener(Object.freeze({ ready, failed, src: image?.currentSrc || image?.src || src }));
+      return () => listeners.delete(listener);
+    },
+    draw(ctx, pose, dx, dy, dw, dh) {
+      if (!ready || !image || !ctx?.drawImage || !pose) return false;
+      ctx.drawImage(image, pose.sx, pose.sy, pose.sw, pose.sh, dx, dy, dw, dh);
+      return true;
+    }
+  });
 }

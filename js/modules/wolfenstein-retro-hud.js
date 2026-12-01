@@ -184,14 +184,13 @@ export function drawRetroWeaponIcon(canvas, weaponName = '') {
     rect(3, 16, 4, 8, light); rect(69, 13, 4, 13, steel);
     stroke(36, 25, 40, 31, brass, 1.2); stroke(38, 31, 48, 31, steel, 1);
     for(let i=0;i<4;i++) rect(25+i*4, 19, 1, 4, steel);
-  } else if (/storm|rifle/.test(name)) {
-    // Storm rifle: stock, long barrel, upper receiver, magazine and sights.
-    rect(4, 18, 68, 7, ink); rect(7, 19, 58, 4, dark); rect(54, 17, 17, 3, steel);
-    rect(3, 16, 20, 8, wood); rect(5, 17, 16, 2, '#a17a51'); rect(17, 18, 31, 7, mid);
-    rect(21, 14, 24, 3, steel); rect(25, 12, 4, 3, dark); rect(51, 14, 3, 5, steel);
-    rect(31, 25, 8, 10, dark); rect(33, 26, 4, 7, steel);
-    rect(14, 25, 10, 5, wood); rect(25, 26, 8, 3, brass);
-    stroke(9, 30, 24, 30, brass, 1); rect(69, 17, 4, 5, light);
+  } else if (/venom/.test(name)) {
+    // Venom Gun: triple rotary barrels, green reservoir and industrial receiver.
+    rect(4, 18, 68, 8, ink); rect(8, 19, 48, 5, mid); rect(3, 17, 17, 9, wood);
+    rect(26, 12, 29, 6, steel); rect(29, 14, 24, 3, '#8fc36e');
+    for(let i=0;i<3;i++) rect(56, 16+i*4, 17, 2, steel);
+    rect(67, 14, 7, 13, dark); rect(31, 26, 8, 11, dark); rect(33, 27, 4, 8, wood);
+    for(let i=0;i<4;i++) rect(33+i*5, 20, 2, 5, '#a7c77b'); stroke(12, 30, 28, 30, brass, 1);
   } else if (/smg|trench|machine/.test(name)) {
     // Trench SMG: compact receiver, vented barrel jacket, vertical magazine and stock.
     rect(8, 16, 54, 10, ink); rect(13, 18, 43, 6, dark); rect(5, 18, 12, 5, wood);
