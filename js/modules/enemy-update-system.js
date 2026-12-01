@@ -16,6 +16,7 @@ import { createEnemySSSquadBehaviorStage } from './enemy-update-ss-squad-stage.j
 import { createEnemyUpdatePreparationStage } from './enemy-update-preparation-stage.js';
 import { cleanupEnemyActors } from './enemy-update-cleanup-stage.js';
 import { resolveEnemySeparation } from './enemy-separation.js';
+import { createEnemySpatialIndex } from './enemy-spatial-index.js';
 import { createDogWorldOverlapResolver } from './dog-world-overlap.js';
 
 /** Per-enemy simulation coordinator; decisions and attack rules live in dedicated systems. */
@@ -105,6 +106,7 @@ export function createEnemyUpdateSystem({
     const { player, enemies, buildings, covers, obstacles, enemyBullets, visualFx, state,
       damageCooldown, sightRangeScale, enemyWorldScroll, hiddenCache, hiddenByEnemy,
       ssRoles, dogRoles, playerFloorY } = tick;
+    const enemySpatialIndex = createEnemySpatialIndex(enemies, { ground });
 
     for (const enemy of enemies) {
       // A claimed death must stop all simulation immediately; otherwise a dog
@@ -116,6 +118,7 @@ export function createEnemyUpdateSystem({
       enemy.enemyFamily = getEnemyFamily(enemy.type);
       advanceEnemyStatus(enemy, dt);
       if (enemy.type === 7) resolveDogWorldOverlap.resolve(enemy);
+      enemySpatialIndex.update(enemy);
       enemy.geistSenseTimer = Math.max(0, (enemy.geistSenseTimer || 0) - dt);
       // Stair travel owns the actor for its full interpolation. Advance it before
       // perception/attack controllers and suppress attacks until a landing is reached.
@@ -140,6 +143,7 @@ export function createEnemyUpdateSystem({
       });
       if (dogStageResult) ai = dogStageResult.ai;
 
+      enemy.navBlockedCooldown = Math.max(0, (enemy.navBlockedCooldown || 0) - dt);
       const navigationStart = { x: enemy.x + enemy.w * .5, y: enemy.y - enemy.h * .5, floorY: enemy.floorY ?? ground };
       const hiddenBeforeDecision = hiddenByEnemy(enemy);
       // Flanking owns movement while active. Other AI/navigation layers must not
@@ -364,20 +368,21 @@ canShootDirect: hasDirectShot
         playerCenterX: pb.x + pb.w * .5,
         floorTolerance: 58,
         padding: 2,
-        isPositionOccupied: (box, source) => (game.enemies || []).some(other => other && other !== source && !other.dead &&
-          Math.abs((other.floorY ?? ground) - (source.floorY ?? ground)) < 44 &&
-          box.x < other.x + other.w - 3 && box.x + box.w > other.x + 3) ||
+        isPositionOccupied: (box, source) => enemySpatialIndex.isOccupied(box, source) ||
           (game.player && Math.abs((game.player.y ?? ground) - (source.floorY ?? ground)) < 44 &&
           box.x < game.player.x + game.player.w - 3 && box.x + box.w > game.player.x + 3)
       });
+      enemySpatialIndex.update(enemy);
       // Dogs are validated by their own swept movement solver above. Do not
       // run a second overlap/recovery pass after their attack controller.
       // Dogs use their dedicated latch/bite state machine; do not push them away
       // from the player after that state machine has committed to a bite.
       const enemyTouchedPlayer = enemy.type === 7 ? false : resolveEnemyPlayerContact(enemy, pb, {
         covers, enemies, groundY: ground, padding: 8, maxSearch: 480,
-        movable: enemy.type !== 5 && enemy.type !== 6
+        movable: enemy.type !== 5 && enemy.type !== 6,
+        isPositionOccupied: enemySpatialIndex.isOccupied
       });
+      enemySpatialIndex.update(enemy);
       if (!flankActive && enemy.type !== 7 && sameLevel && damageCooldown <= 0 &&
           enemyTouchedPlayer && !hiddenBeforeDecision) {
         hurt();

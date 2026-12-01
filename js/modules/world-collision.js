@@ -64,10 +64,17 @@ export function createWorldCollisionSystem({ game, ground = 590, pointBlockedByC
         const atLeftWall = x + halfWidth >= building.x && x - halfWidth <= building.x + wall;
         const atRightWall = x + halfWidth >= building.x + building.w - wall && x - halfWidth <= building.x + building.w;
         if (atLeftWall || atRightWall) {
-          const inOpenOuterDoor = (building.doors || []).some(door => door.outer && door.open
-            && y >= (building.floorYs?.[door.floor] ?? ground - BUILDING_FLOOR_SPACING * door.floor) - (door.height ?? BUILDING_DOOR_HEIGHT)
-            && y <= (building.floorYs?.[door.floor] ?? ground - BUILDING_FLOOR_SPACING * door.floor) + 5
-            && Math.abs(x - (building.x + door.x)) <= (door.width ?? BUILDING_DOOR_WIDTH) * .5 + halfWidth + 4);
+          const inOpenOuterDoor = (building.doors || []).some(door => {
+            if (!door.outer || !door.open) return false;
+            const doorFloor = building.floorYs?.[door.floor] ?? ground - BUILDING_FLOOR_SPACING * door.floor;
+            const doorHeight = door.height ?? BUILDING_DOOR_HEIGHT;
+            const doorWidth = door.width ?? BUILDING_DOOR_WIDTH;
+            // Give the actor collision volume a small jamb allowance. The
+            // rendered opening is still unchanged; this only removes the
+            // invisible snag when a body touches the door frame at an angle.
+            return y >= doorFloor - doorHeight - 14 && y <= doorFloor + 12 &&
+              Math.abs(x - (building.x + door.x)) <= doorWidth * .5 + halfWidth + 12;
+          });
           const facadeWindows = windowsByBuilding
             ? (windowsByBuilding.get(building.id) || EMPTY_LIST) : (game.obstacles || EMPTY_LIST);
           const inExteriorWindowPortal = facadeWindows.some(windowObject => {

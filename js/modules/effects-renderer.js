@@ -101,7 +101,13 @@ function drawSignalEffects(){
 
 function drawVisualFx(){
  for(const fx of visualFx){const k=Math.max(0,fx.life/fx.max);ctx.save();ctx.globalAlpha=k;
-  if(fx.kind==='rocketSmoke'){const r=fx.radius||8;ctx.globalAlpha=k*.34;const cloud=ctx.createRadialGradient(fx.x,fx.y,1,fx.x,fx.y,r);cloud.addColorStop(0,'rgba(218,218,205,.5)');cloud.addColorStop(.55,'rgba(135,143,139,.28)');cloud.addColorStop(1,'rgba(95,105,104,0)');ctx.fillStyle=cloud;ctx.beginPath();ctx.arc(fx.x,fx.y,r,0,Math.PI*2);ctx.fill();}
+  if(fx.kind==='playerDeathBlood'){
+   ctx.save();ctx.globalAlpha=k*.72;ctx.fillStyle='#4b080d';ctx.beginPath();ctx.ellipse(fx.x,fx.y-2,fx.radius*(1.15-k*.12),7,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#8b101b';ctx.beginPath();ctx.ellipse(fx.x-4,fx.y-3,fx.radius*.58,4,0,0,Math.PI*2);ctx.fill();ctx.restore();
+  }
+  else if(fx.kind==='playerAshPile'){
+   ctx.save();ctx.globalAlpha=k*.88;ctx.fillStyle='#252725';ctx.beginPath();ctx.ellipse(fx.x,fx.y-2,fx.radius,7,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#68645a';for(let i=0;i<9;i++){const a=i*2.399,r=5+(i%4)*5;ctx.fillRect(fx.x+Math.cos(a)*r,fx.y-4+Math.sin(a)*3,2+(i%2),2);}ctx.restore();
+  }
+  else if(fx.kind==='rocketSmoke'){const r=fx.radius||8;ctx.globalAlpha=k*.34;const cloud=ctx.createRadialGradient(fx.x,fx.y,1,fx.x,fx.y,r);cloud.addColorStop(0,'rgba(218,218,205,.5)');cloud.addColorStop(.55,'rgba(135,143,139,.28)');cloud.addColorStop(1,'rgba(95,105,104,0)');ctx.fillStyle=cloud;ctx.beginPath();ctx.arc(fx.x,fx.y,r,0,Math.PI*2);ctx.fill();}
   else if(fx.kind==='rocketFlame'){ctx.globalAlpha=k*.9;ctx.fillStyle='#ef5a2c';ctx.beginPath();ctx.moveTo(fx.x+10,fx.y);ctx.lineTo(fx.x- (fx.radius||8),fx.y-3);ctx.lineTo(fx.x-3,fx.y);ctx.lineTo(fx.x-(fx.radius||8),fx.y+3);ctx.closePath();ctx.fill();ctx.fillStyle='#ffd27a';ctx.fillRect(fx.x-4,fx.y-1.2,8,2.4);}
   else if(fx.kind==='rocketFireball'){const r=(fx.radius||54)*(1-k*.6);const fire=ctx.createRadialGradient(fx.x,fx.y,1,fx.x,fx.y,r);fire.addColorStop(0,'#fff6c8');fire.addColorStop(.25,'#ffd06b');fire.addColorStop(.66,'#f05a2d');fire.addColorStop(1,'rgba(125,34,24,0)');ctx.globalAlpha=k*.68;ctx.fillStyle=fire;ctx.beginPath();ctx.arc(fx.x,fx.y,r,0,Math.PI*2);ctx.fill();}
   else if(fx.kind==='chestSpark'){ctx.strokeStyle='#ffe5a0';ctx.lineWidth=2;for(let i=0;i<8;i++){const a=i*Math.PI/4,r=8+(1-k)*22;ctx.beginPath();ctx.moveTo(fx.x+Math.cos(a)*4,fx.y+Math.sin(a)*4);ctx.lineTo(fx.x+Math.cos(a)*r,fx.y+Math.sin(a)*r);ctx.stroke();}}

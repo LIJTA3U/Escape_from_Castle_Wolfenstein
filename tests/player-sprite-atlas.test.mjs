@@ -116,15 +116,16 @@ test('full-body sprite PNG is the expected 6x7 RGBA atlas', async () => {
   assert.equal(bytes.readUInt32BE(20), 784);
 });
 
-test('sprite-mode player renderer draws full-arm atlas and leaves only weapon rendering live', async () => {
+test('Sprite mode keeps one armed locomotion model without swapping to the action atlas', async () => {
   const { readFile } = await import('node:fs/promises');
   const source = await readFile(new URL('../js/modules/player-renderer.js', import.meta.url), 'utf8');
   const block = source.slice(source.indexOf('function drawExperimentalSpritePlayer'), source.indexOf('function drawPlayer'));
   assert.match(block, /const spriteTop=y-\(frame\.groundAnchorY\?\?frame\.sh\)/);
   assert.doesNotMatch(block, /playerActionSpriteAtlas/);
   assert.match(block, /playerSpriteAtlas\.draw\(ctx,frame,x-43,spriteTop,128,112\)/);
-  assert.match(block, /drawHeldWeapon\(x,y,weaponOffsetY,\{spriteArms:true\}\)/);
-  assert.doesNotMatch(block, /drawWeaponArms\(/, 'sprite frames already contain both arms');
+  assert.match(block, /playerSpriteAtlas/);
+  assert.match(block, /drawHeldWeapon\(x,y,weaponOffsetY,\{spriteArms:true,spriteAnchor:'canvas'\}\)/);
+  assert.doesNotMatch(block, /drawWeaponArms\(/, 'the armed atlas already contains one pair of arms');
 });
 
 test('one 6x7 full-body atlas covers locomotion, traversal, combat, reload, throws, damage and death', async () => {

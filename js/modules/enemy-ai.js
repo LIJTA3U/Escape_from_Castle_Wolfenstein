@@ -41,7 +41,8 @@ export function createEnemyAISystem({ enemyTypes, ground = 590, hiddenBy, worldB
     // Canines have a dedicated patrol/chase/leap movement controller. Running
     // generic navigation here moved them a second time before their attack
     // controller, causing jitter and occasional jumps through thin blockers.
-    if (enemy.type !== 7) navigationStage.update(enemy, intent, { dt });
+    if (enemy.type !== 7 && (enemy.navBlockedCooldown || 0) <= 0) navigationStage.update(enemy, intent, { dt });
+    else if ((enemy.navBlockedCooldown || 0) > 0) enemy.walkBlend = Math.max(0, (enemy.walkBlend || 0) - dt * 5);
     return Object.freeze({ ...targeting, ...perception, intent: intent.mode, targetX: intent.targetX });
   }
 

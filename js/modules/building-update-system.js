@@ -50,33 +50,34 @@ export function createBuildingUpdateSystem({
     // player, background, buildings and all other actors must share one scroll
     // result; undoing only the building made the rest of the world drift.
     const proposedScroll = scroll;
-    if (Math.abs(proposedScroll) > 1e-6) {
-      const box = playerBox();
-      const playerRight = box.x + box.w;
-      const playerBottom = box.y + box.h;
+    const box = playerBox();
+    const playerRight = box.x + box.w;
+    const playerBottom = box.y + box.h;
+    const resolvePhysicalFloorIndex = building => {
+      let best = Number.isInteger(player.floorIndex) ? player.floorIndex : 0;
+      if (!Array.isArray(building.floorYs) || !Number.isFinite(player.y) ||
+          player.climbTargetY != null || player.stairBuildingId || player.climbBuildingId) return best;
+      let nearest = best, nearestDelta = Infinity;
+      for (let index = 0; index < building.floorYs.length; index += 1) {
+        const delta = Math.abs(building.floorYs[index] - player.y);
+        if (delta < nearestDelta) { nearest = index; nearestDelta = delta; }
+      }
+      return nearestDelta <= 76 ? nearest : best;
+    };
+    // Portal candidates are resolved even in a zero-scroll contact frame. A
+    // blocked first attempt used to set worldSpeed=0 and then fail to detect the
+    // broken aperture on the following frame, permanently pinning the player.
+    const windowCrossings = new Map();
+    for (const building of buildings) {
+      if (player.windowExitTransit?.buildingId === building.id) continue;
+      const crossing = findExteriorWindowCrossing({ building, obstacles,
+        floorIndex: resolvePhysicalFloorIndex(building), playerBox: box, scroll: proposedScroll });
+      if (crossing) windowCrossings.set(building.id, crossing);
+    }
+    if (Math.abs(proposedScroll) > 1e-6 || windowCrossings.size > 0) {
       let blockingDoor = null;
       let blockingDoorDistance = Infinity;
       let blockingWall = null;
-      const windowCrossings = new Map();
-      for (const building of buildings) {
-        if (player.windowExitTransit?.buildingId === building.id) continue;
-        let windowFloorIndex = player.floorIndex;
-        // Stair traversal can finish a frame before floorIndex is committed.
-        // Prefer the actual support Y when it is close to a real storey so the
-        // facade window on that floor is not accidentally treated as a wall.
-        if (Array.isArray(building.floorYs) && Number.isFinite(player.y) &&
-            player.climbTargetY == null && !player.stairBuildingId && !player.climbBuildingId) {
-          let nearest = 0, nearestDelta = Infinity;
-          for (let index = 0; index < building.floorYs.length; index += 1) {
-            const delta = Math.abs(building.floorYs[index] - player.y);
-            if (delta < nearestDelta) { nearest = index; nearestDelta = delta; }
-          }
-          if (nearest > 0 && nearestDelta <= 52) windowFloorIndex = nearest;
-        }
-        const crossing = findExteriorWindowCrossing({ building, obstacles,
-          floorIndex: windowFloorIndex, playerBox: box, scroll: proposedScroll });
-        if (crossing) windowCrossings.set(building.id, crossing);
-      }
       const overlapWidth = (left, right) =>
         Math.max(0, Math.min(playerRight, right) - Math.max(box.x, left));
       for (const building of buildings) {
@@ -84,11 +85,17 @@ export function createBuildingUpdateSystem({
         for (const door of building.doors || []) {
           const isOuterDoor = door.outer === true || (door.outer !== false &&
             (door.x < 100 || door.x > building.w - 100));
-          if (door.open || door.floor !== player.floorIndex) continue;
+          if (door.open || door.floor !== resolvePhysicalFloorIndex(building)) continue;
           const doorSide = door.x < building.w * .5 ? 'left' : 'right';
           // A window can replace only the exterior facade wall; it never
           // bypasses a closed door between two rooms.
-          if (isOuterDoor && windowCrossings.get(building.id)?.side === doorSide) continue;
+          const windowPortal = windowCrossings.get(building.id);
+          const doorWidthForPortal = door.width ?? BUILDING_DOOR_WIDTH;
+          const doorLeftForPortal = door.x - doorWidthForPortal * .5;
+          const portalSharesDoorAperture = windowPortal && windowPortal.side === doorSide &&
+            windowPortal.passageLocalX + windowPortal.passageWidth >= doorLeftForPortal - 6 &&
+            windowPortal.passageLocalX <= doorLeftForPortal + doorWidthForPortal + 6;
+          if (isOuterDoor && portalSharesDoorAperture) continue;
           const floorY = building.floorYs?.[door.floor] ?? getBuildingFloorY(ground, door.floor);
           if (Math.abs(player.y - floorY) >= 52 || playerBottom < floorY - (door.height ?? 102) ||
               box.y > floorY + 8) continue;
@@ -126,16 +133,43 @@ export function createBuildingUpdateSystem({
             const wallLeft = building.x + localX;
             const wallCenter = wallLeft + wall * .5;
             const playerCenter = box.x + box.w * .5;
-            const wallAhead = proposedScroll > 0 ? wallCenter >= playerCenter - .01 : wallCenter <= playerCenter + .01;
             const movedLeft = wallLeft - proposedScroll;
             const sweptLeft = Math.min(wallLeft, movedLeft);
             const sweptRight = Math.max(wallLeft + wall, movedLeft + wall);
+            const windowCrossing = windowCrossings.get(building.id) || (() => {
+              const pane = obstacles.find(item => item?.type === 'exterior_window' && item.buildingId === building.id &&
+                item.dead && item.floorIndex === resolvePhysicalFloorIndex(building) && item.wallSide === side &&
+                box.y >= item.y - 8 && box.y + box.h <= item.y + item.h + 8 &&
+                playerRight > item.x - 12 && box.x < item.x + item.w + 12);
+              return pane ? { side, broken: true, floorIndex: pane.floorIndex,
+                passageLocalX: Number.isFinite(pane.localX) ? pane.localX : pane.x - building.x,
+                passageWidth: pane.w } : null;
+            })();
+            const intendedDirection = Math.sign(proposedScroll) || (Math.sign(player.facing) || 1);
+            const sideFacingDirection = side === 'right' ? 1 : -1;
+            // With actual world motion, a broken window is bidirectional (the
+            // player may enter or leave). On a zero-scroll contact frame, use
+            // facing as the intent signal so the player only starts a portal
+            // transit when deliberately turning toward the exterior.
+            const facingIntoThisFacade = Math.abs(proposedScroll) > 1e-6 || intendedDirection === sideFacingDirection;
+            if (windowCrossing?.side === side && windowCrossing.broken && facingIntoThisFacade) {
+              usedBrokenWindow = { buildingId: building.id, side,
+                floorIndex: windowCrossing.floorIndex, direction: intendedDirection };
+              // Bypass the wall before testing its centre direction; at a
+              // zero-scroll jamb contact the wall centre may already be behind.
+              continue;
+            }
+            const wallAhead = proposedScroll > 0 ? wallCenter >= playerCenter - .01 : wallCenter <= playerCenter + .01;
             if (!wallAhead || overlapWidth(sweptLeft, sweptRight) <= .01) continue;
             // Outer door portals are governed by the door collision above. A wall
             // without a door can only be crossed through a destroyed exterior pane.
-            const sideOuterDoor = (building.doors || []).find(door => door.outer &&
-              door.floor === player.floorIndex &&
-              (side === 'left' ? door.x < building.w * .5 : door.x >= building.w * .5));
+            const physicalFloor = resolvePhysicalFloorIndex(building);
+            const sideOuterDoor = (building.doors || []).find(door => {
+              const isOuter = door.outer === true || (door.outer !== false &&
+                (door.x < 100 || door.x > building.w - 100));
+              return isOuter && door.floor === physicalFloor &&
+                (side === 'left' ? door.x < building.w * .5 : door.x >= building.w * .5);
+            });
             let canUseOpenDoor = false;
             if (sideOuterDoor?.open) {
               const doorFloor = building.floorYs?.[sideOuterDoor.floor] ?? getBuildingFloorY(ground, sideOuterDoor.floor);
@@ -146,32 +180,23 @@ export function createBuildingUpdateSystem({
               const nextDoorLeft = oldDoorLeft - proposedScroll;
               const sweptDoorLeft = Math.min(oldDoorLeft, nextDoorLeft);
               const sweptDoorRight = Math.max(oldDoorLeft + doorWidth, nextDoorLeft + doorWidth);
-              const verticalFit = bodyTop >= doorFloor - doorHeight - 1 && bodyBottom <= doorFloor + 5;
-              // An open door must not make an unrelated window on the same
-              // facade passable. Require nearly the whole player box to cross
-              // the actual door's swept horizontal opening.
-              const horizontalFit = Math.abs(playerCenter - doorCenter) <= doorWidth * .5 + box.w * .5 - 2;
+              const verticalFit = bodyTop >= doorFloor - doorHeight - 14 && bodyBottom <= doorFloor + 12;
+              // A doorway is a clearance volume, not a centre-point trigger.
+              // Allow the complete 42px player box to overlap its aperture with
+              // 10px of jamb tolerance so movement does not stick at the sill.
+              const horizontalFit = playerRight >= sweptDoorLeft - 10 && box.x <= sweptDoorRight + 10;
               const isTheOpenedEntryDoor = game.blockedOuterDoor?.opened === true &&
-                game.blockedOuterDoor.buildingId === building.id && game.blockedOuterDoor.floor === player.floorIndex &&
+                game.blockedOuterDoor.buildingId === building.id && game.blockedOuterDoor.floor === physicalFloor &&
                 Math.abs(Number(game.blockedOuterDoor.doorX) - sideOuterDoor.x) < 1;
-              canUseOpenDoor = verticalFit && (horizontalFit || isTheOpenedEntryDoor);
+              const jambLane = Math.abs(playerCenter - doorCenter) <= doorWidth * .5 + box.w * .5 + 34;
+              canUseOpenDoor = verticalFit && (horizontalFit || isTheOpenedEntryDoor || jambLane);
             }
             if (canUseOpenDoor) {
               continue;
             }
-            const windowCrossing = windowCrossings.get(building.id);
-            // A destroyed pane creates a body-width passage only when the exact
-            // aperture crosses the player on the same storey and the crouched or
-            // standing body fits vertically. Intact glass always blocks passage.
-            if (windowCrossing?.side === side && windowCrossing.broken) {
-              usedBrokenWindow = { buildingId: building.id, side, floorIndex: windowCrossing.floorIndex, direction: Math.sign(proposedScroll) };
-              // Keep the portal open for the entire swept crossing, not just
-              // the single tick in which the pane centre crosses the player.
-              continue;
-            }
             const intactPaneCrossing = obstacles.some(pane => {
               if (!pane || pane.type !== 'exterior_window' || pane.buildingId !== building.id || pane.dead ||
-                  pane.floorIndex !== player.floorIndex || pane.wallSide !== side) return false;
+                  pane.floorIndex !== physicalFloor || pane.wallSide !== side) return false;
               const paneCenter = building.x + (Number.isFinite(pane.localX) ? pane.localX : pane.x - building.x) + pane.w * .5;
               const paneNext = paneCenter - proposedScroll;
               const paneLeft = Math.min(paneCenter, paneNext) - pane.w * .5;

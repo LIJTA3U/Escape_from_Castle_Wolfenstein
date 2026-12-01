@@ -2,7 +2,7 @@ const weaponDefinitions=[
  {name:'LUGER P08',rarity:'COMMON',color:'#b9c6cc',mag:12,ammo:12,reloads:4,maxReserve:4,damage:1,rate:.28,speed:13,spread:0.02,kind:'bullet',label:'Пистолет'},
  {name:'TRENCH SMG',rarity:'UNCOMMON',color:'#63cba8',mag:30,ammo:30,reloads:2,maxReserve:3,damage:1,rate:.095,speed:15,spread:.065,kind:'bullet',label:'Автомат'},
  {name:'BREACH SHOTGUN',rarity:'RARE',color:'#65a9ec',mag:6,ammo:6,reloads:3,maxReserve:4,damage:1.5,rate:.62,speed:12,spread:.25,pellets:5,kind:'bullet',label:'Дробовик'},
- {name:'VENOM GUN',rarity:'EPIC',color:'#9cc86b',mag:24,ammo:24,reloads:2,maxReserve:3,damage:2,rate:.16,speed:18,spread:.015,kind:'bullet',label:'Экспериментальная многозарядная пушка'},
+ {name:'STORM RIFLE',rarity:'EPIC',color:'#b68aec',mag:24,ammo:24,reloads:2,maxReserve:3,damage:2,rate:.16,speed:18,spread:.015,kind:'bullet',label:'Штурмовая винтовка'},
 {
     name: 'PANZERFAUST',
     rarity: 'LEGENDARY',

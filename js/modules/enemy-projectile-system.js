@@ -92,7 +92,7 @@ export function createEnemyProjectileSystem({
           const blastShielded = segmentBlockedByCover(x, y, playerCenterX, playerCenterY, covers,
             { groundY: ground, floorY: impactFloor, halfWidth: 2, halfHeight: 2 });
           if (sameFloor && !blastShielded && playerDistance <= blastRadius &&
-              game.damageCooldown <= 0 && player.invuln <= 0) hurt();
+              game.damageCooldown <= 0 && player.invuln <= 0) hurt(1, 'explosion');
         }
         continue;
       }
@@ -139,7 +139,7 @@ export function createEnemyProjectileSystem({
           game.notice = 'ПРОТИВОТАНКОВАЯ ГРАНАТА УНИЧТОЖИЛА УКРЫТИЕ';
           tone(58, .32, 'sawtooth', .072);
           onExplosion({ x, y, floorY: impactFloor, radius: 1000, kind: 'ss-antitank-grenade' });
-          if (sameFloor && closeToBlast && game.damageCooldown <= 0 && player.invuln <= 0) hurt();
+          if (sameFloor && closeToBlast && game.damageCooldown <= 0 && player.invuln <= 0) hurt(1, 'explosion');
         }
         continue;
       }
@@ -174,6 +174,12 @@ export function createEnemyProjectileSystem({
             onTarget: ({ enemy }) => {
               enemy.stun = Math.max(enemy.stun, 1.25);
               enemy.hit = .16;
+              // Only a confirmed player-grenade kill triggers the celebratory
+              // Wolfenstein-style face; ordinary hits keep the combat focus.
+              if (enemy.dead || enemy.deathProcessed || Number(enemy.hp) <= 0) {
+                player.portraitReaction = 'grenade';
+                player.portraitReactionTimer = Math.max(player.portraitReactionTimer || 0, 2.0);
+              }
             }
           };
           applyBlast({ x: b.x, y: b.y }, blastOptions);
@@ -200,7 +206,7 @@ export function createEnemyProjectileSystem({
         });
         game.visualFx.push({ kind: 'blast', x: b.x, y: impactFloor - 10, life: .42, max: .42, radius: 90 });
         game.shake = Math.max(game.shake, 3);
-        if (Math.abs((player.x + player.w / 2) - b.x) < 82 && Math.abs(player.y - impactFloor) < (traversing ? 100 : 70)) hurt();
+        if (Math.abs((player.x + player.w / 2) - b.x) < 82 && Math.abs(player.y - impactFloor) < (traversing ? 100 : 70)) hurt(1, 'explosion');
         continue;
       }
       if (b.type === 'acid' && b.y >= impactFloor - 20) {

@@ -423,7 +423,7 @@ function drawWeaponPickupIcon(p, y) {
     ctx.fillStyle = '#4d3928'; polygon([[-14,-4],[-10,-4],[-9,3],[-15,3]], '#392b22');
     ctx.fillStyle = '#7e8980'; ctx.fillRect(-4,4,11,3); ctx.fillStyle = '#202a2b'; ctx.fillRect(-1,7,4,5);
     ctx.strokeStyle = '#c3c8bd'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(-11,5); ctx.lineTo(-7,9); ctx.lineTo(5,9); ctx.stroke(); // pump grip and trigger guard
-  } else if (weapon === 3) { // Venom Gun: rotary barrel cluster and green chemical reservoir.
+  } else if (weapon === 3) { // Storm Rifle: long receiver, stock, optic and foregrip.
     polygon([[-15,-4],[10,-4],[13,-1],[12,3],[-15,3]], '#4d5a55');
     polygon([[-15,-3],[-10,-3],[-9,5],[-14,8],[-17,5]], '#40362b');
     ctx.fillStyle = '#b6c1b5'; ctx.fillRect(-9,-6,22,2); ctx.fillRect(10,-7,6,3);

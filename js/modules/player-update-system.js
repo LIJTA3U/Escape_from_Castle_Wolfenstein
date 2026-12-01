@@ -48,6 +48,10 @@ export function createPlayerUpdateSystem({
     if (!Number.isFinite(dt) || dt < 0) throw new RangeError('player motion requires a non-negative dt');
     const player = game.player;
     game.gameClock += dt;
+    if (game.deathSequence || player.deathPose) {
+      player.vx = 0; player.vy = 0; player.walkBlend = 0;
+      return;
+    }
 
     if ((player.knockbackTime || 0) > 0) {
       const step = Math.min(dt, player.knockbackTime);
@@ -207,6 +211,8 @@ export function createPlayerUpdateSystem({
     if (player.airborneLastFrame && player.onGround) player.landAnim = Math.max(player.landAnim, .16);
     player.airborneLastFrame = !player.onGround;
     player.weaponPickupGlareTimer = Math.max(0, (player.weaponPickupGlareTimer || 0) - dt);
+    player.portraitReactionTimer = Math.max(0, (player.portraitReactionTimer || 0) - dt);
+    if (player.portraitReactionTimer <= 0) player.portraitReaction = '';
     player.pickupAnim = Math.max(0, (player.pickupAnim || 0) - dt);
     if (player.idleGestureTimer > 0) {
       player.idleGestureTimer = Math.max(0, player.idleGestureTimer - dt);

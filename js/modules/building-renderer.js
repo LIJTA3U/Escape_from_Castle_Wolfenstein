@@ -11,10 +11,13 @@ export function getInteriorDecorBounds(building, floor = 0, ground = 590) {
  const floorY = floorYs[safeFloor] ?? ground;
  const nextFloor = floorYs[safeFloor + 1];
  const ceilingY = nextFloor != null ? nextFloor + 17 : (Number(building?.top) || 0) + 20;
- const safeTop = ceilingY + 24;
+ const safeTop = ceilingY + 48;
  const safeBottom = floorY - 12;
+ const height = Math.max(1, safeBottom - safeTop);
+ const decorScaleY = Math.min(1, Math.max(.5, (height - 8) / 108));
+ const tightFloorOffset = height < 100 ? 20 * decorScaleY : 0;
  return { floor: safeFloor, floorY, ceilingY, safeTop, safeBottom,
-   height: Math.max(1, safeBottom - safeTop), clearance: 24 };
+   height, clearance: 48, decorScaleY, decorBaseY: safeBottom - 4 - tightFloorOffset };
 }
 
 /** Draw the hidden archive's single masonry portal at its actual floor anchor.
@@ -207,6 +210,7 @@ function drawBuildingDecor(b){
   ? b.interiorLayout.decor
   : items.map((kind,index)=>({kind,index,floor:upper!=null&&index%2===1?1:0,center:92+((index*137+42)%(Math.max(1,b.w-184)))}));
  placements.forEach(({kind,index,floor,center})=>{
+  if(!Number.isInteger(floor)||floor<0||floor>=floorYs.length||!Number.isFinite(center))return;
   const fy=floorYs[floor]??GROUND;
   const nextFloor=floorYs[floor+1];
   const lowerReference=nextFloor??(b.top+26);
@@ -214,11 +218,17 @@ function drawBuildingDecor(b){
   const ceiling=vertical.ceilingY;
   const safeTop=vertical.safeTop;
   const cx=b.x+center;
-  const wallY=nextFloor!=null?nextFloor+43:b.top+55;
+  const wallY=Math.max(nextFloor!=null?nextFloor+68:b.top+80,safeTop+30);
   ctx.save();
   // Hard ceiling clearance: every decorative primitive is clipped below an
   // interior safety margin, so no prop can touch or protrude through the roof.
   ctx.beginPath();ctx.rect(b.x+10,safeTop,b.w-20,vertical.height);ctx.clip();
+  if (vertical.decorScaleY < .999) {
+   ctx.translate(cx,vertical.decorBaseY);ctx.scale(1,vertical.decorScaleY);ctx.translate(-cx,-fy);
+  } else {
+   // Even on taller rooms, pin the decorative baseline just above the floor slab.
+   ctx.translate(0,vertical.decorBaseY-fy);
+  }
   // Local interior lighting: small warm pools instead of a flat, uniformly lit room.
   if(['wall_torch','chandelier','candelabra','signal_lamp'].includes(kind)){
    const lightX=cx, lightY=kind==='candelabra'?fy-44:wallY+8;
@@ -295,7 +305,7 @@ function drawBuildingDecor(b){
   }else if(kind==='black_sun_reliquary'){
    // A narrow wall reliquary: obsidian plinth, bronze cage and a suspended rune shard.
    // Its silhouette deliberately fits the 36px interior-layout reservation.
-   const by=fy-78;
+   const by=Math.max(fy-78,safeTop+36);
    const glow=ctx.createRadialGradient(cx,by+19,2,cx,by+19,37);
    glow.addColorStop(0,'rgba(100,220,232,.3)');glow.addColorStop(.55,'rgba(75,115,155,.13)');glow.addColorStop(1,'rgba(0,0,0,0)');
    ctx.fillStyle=glow;ctx.fillRect(cx-38,by-22,76,108);
@@ -308,7 +318,7 @@ function drawBuildingDecor(b){
    ctx.strokeStyle='#d3b66f';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(cx-17,by+39);ctx.lineTo(cx+17,by+39);ctx.moveTo(cx-13,by+51);ctx.lineTo(cx+13,by+51);ctx.stroke();
    ctx.fillStyle='#d5bc78';for(const dx of [-16,16]){ctx.beginPath();ctx.arc(cx+dx,by+72,1.8,0,Math.PI*2);ctx.fill();}
   }else if(kind==='ornate_mirror'){
-   const mx=cx-24,my=wallY-79;ctx.fillStyle='#33252b';ctx.beginPath();ctx.moveTo(mx,my+76);ctx.lineTo(mx,my+21);ctx.quadraticCurveTo(mx+24,my-15,mx+48,my+21);ctx.lineTo(mx+48,my+76);ctx.closePath();ctx.fill();ctx.strokeStyle='#c0a36a';ctx.lineWidth=5;ctx.stroke();ctx.strokeStyle='#e1ca8f';ctx.lineWidth=1.5;ctx.strokeRect(mx+7,my+25,34,45);ctx.fillStyle='rgba(143,190,194,.34)';ctx.fillRect(mx+9,my+27,30,40);ctx.strokeStyle='#b9a16d';ctx.lineWidth=2;for(const yy of [my+8,my+77]){ctx.beginPath();ctx.arc(mx+24,yy,9,0,Math.PI*2);ctx.stroke();}ctx.fillStyle='#e0c38a';ctx.beginPath();ctx.arc(mx+24,my+3,4,0,Math.PI*2);ctx.fill();
+   const mx=cx-24,my=Math.max(wallY-79,safeTop+24);ctx.fillStyle='#33252b';ctx.beginPath();ctx.moveTo(mx,my+76);ctx.lineTo(mx,my+21);ctx.quadraticCurveTo(mx+24,my-15,mx+48,my+21);ctx.lineTo(mx+48,my+76);ctx.closePath();ctx.fill();ctx.strokeStyle='#c0a36a';ctx.lineWidth=5;ctx.stroke();ctx.strokeStyle='#e1ca8f';ctx.lineWidth=1.5;ctx.strokeRect(mx+7,my+25,34,45);ctx.fillStyle='rgba(143,190,194,.34)';ctx.fillRect(mx+9,my+27,30,40);ctx.strokeStyle='#b9a16d';ctx.lineWidth=2;for(const yy of [my+8,my+77]){ctx.beginPath();ctx.arc(mx+24,yy,9,0,Math.PI*2);ctx.stroke();}ctx.fillStyle='#e0c38a';ctx.beginPath();ctx.arc(mx+24,my+3,4,0,Math.PI*2);ctx.fill();
   }else if(kind==='cable_tray'){
    const bx=cx-42,by=wallY+9;ctx.fillStyle='#26353a';ctx.fillRect(bx,by,84,12);ctx.fillStyle='#89958d';ctx.fillRect(bx,by,84,3);ctx.strokeStyle='#b58c54';ctx.lineWidth=2;for(let q=0;q<5;q++){ctx.beginPath();ctx.moveTo(bx+8+q*17,by+3);ctx.lineTo(bx+8+q*17,by+12);ctx.stroke();}
   }

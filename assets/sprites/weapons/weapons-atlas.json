@@ -1,7 +1,7 @@
 {
   "image": "weapons-atlas.png",
   "format": "RGBA",
-  "columns": 4,
+  "columns": 5,
   "rows": 7,
   "cellWidth": 192,
   "cellHeight": 96,
@@ -11,83 +11,73 @@
       "frames": [
         {
           "state": "idle",
-          "sourceBounds": [
-            73,
-            10,
-            201,
-            124
-          ],
           "cell": [
             0,
             0,
             192,
             96
           ],
-          "trimmedSize": [
-            117,
-            72
+          "pivot": [
+            96,
+            48
           ],
-          "baselineY": 79
+          "source": "drawHeldWeaponVector"
         },
         {
           "state": "aim",
-          "sourceBounds": [
-            460,
-            1,
-            281,
-            145
-          ],
           "cell": [
             192,
             0,
             192,
             96
           ],
-          "trimmedSize": [
-            140,
-            72
+          "pivot": [
+            96,
+            48
           ],
-          "baselineY": 79
+          "source": "drawHeldWeaponVector"
         },
         {
           "state": "fire",
-          "sourceBounds": [
-            856,
-            0,
-            271,
-            146
-          ],
           "cell": [
             384,
             0,
             192,
             96
           ],
-          "trimmedSize": [
-            134,
-            72
+          "pivot": [
+            96,
+            48
           ],
-          "baselineY": 79
+          "source": "drawHeldWeaponVector"
         },
         {
           "state": "reload",
-          "sourceBounds": [
-            1244,
-            0,
-            207,
-            146
-          ],
           "cell": [
             576,
             0,
             192,
             96
           ],
-          "trimmedSize": [
-            102,
-            72
+          "pivot": [
+            96,
+            48
           ],
-          "baselineY": 79
+          "source": "drawHeldWeaponVector"
+        },
+        {
+          "state": "empty",
+          "cell": [
+            768,
+            0,
+            192,
+            96
+          ],
+          "pivot": [
+            96,
+            48
+          ],
+          "source": "drawHeldWeaponVector"
         }
       ]
     },
@@ -96,83 +86,73 @@
       "frames": [
         {
           "state": "idle",
-          "sourceBounds": [
-            9,
-            155,
-            362,
-            138
-          ],
           "cell": [
             0,
             96,
             192,
             96
           ],
-          "trimmedSize": [
-            176,
-            67
+          "pivot": [
+            96,
+            48
           ],
-          "baselineY": 79
+          "source": "drawHeldWeaponVector"
         },
         {
           "state": "aim",
-          "sourceBounds": [
-            391,
-            146,
-            359,
-            133
-          ],
           "cell": [
             192,
             96,
             192,
             96
           ],
-          "trimmedSize": [
-            176,
-            65
+          "pivot": [
+            96,
+            48
           ],
-          "baselineY": 79
+          "source": "drawHeldWeaponVector"
         },
         {
           "state": "fire",
-          "sourceBounds": [
-            777,
-            146,
-            361,
-            134
-          ],
           "cell": [
             384,
             96,
             192,
             96
           ],
-          "trimmedSize": [
-            176,
-            65
+          "pivot": [
+            96,
+            48
           ],
-          "baselineY": 79
+          "source": "drawHeldWeaponVector"
         },
         {
           "state": "reload",
-          "sourceBounds": [
-            1158,
-            146,
-            365,
-            147
-          ],
           "cell": [
             576,
             96,
             192,
             96
           ],
-          "trimmedSize": [
-            176,
-            71
+          "pivot": [
+            96,
+            48
           ],
-          "baselineY": 79
+          "source": "drawHeldWeaponVector"
+        },
+        {
+          "state": "empty",
+          "cell": [
+            768,
+            96,
+            192,
+            96
+          ],
+          "pivot": [
+            96,
+            48
+          ],
+          "source": "drawHeldWeaponVector"
         }
       ]
     },
@@ -181,168 +161,148 @@
       "frames": [
         {
           "state": "idle",
-          "sourceBounds": [
-            8,
-            304,
-            356,
-            100
-          ],
           "cell": [
             0,
             192,
             192,
             96
           ],
-          "trimmedSize": [
-            176,
-            49
+          "pivot": [
+            96,
+            48
           ],
-          "baselineY": 79
+          "source": "drawHeldWeaponVector"
         },
         {
           "state": "aim",
-          "sourceBounds": [
-            386,
-            294,
-            363,
-            145
-          ],
           "cell": [
             192,
             192,
             192,
             96
           ],
-          "trimmedSize": [
-            176,
-            70
+          "pivot": [
+            96,
+            48
           ],
-          "baselineY": 79
+          "source": "drawHeldWeaponVector"
         },
         {
           "state": "fire",
-          "sourceBounds": [
-            771,
-            300,
-            367,
-            139
-          ],
           "cell": [
             384,
             192,
             192,
             96
           ],
-          "trimmedSize": [
-            176,
-            67
+          "pivot": [
+            96,
+            48
           ],
-          "baselineY": 79
+          "source": "drawHeldWeaponVector"
         },
         {
           "state": "reload",
-          "sourceBounds": [
-            1154,
-            293,
-            368,
-            146
-          ],
           "cell": [
             576,
             192,
             192,
             96
           ],
-          "trimmedSize": [
-            176,
-            70
+          "pivot": [
+            96,
+            48
           ],
-          "baselineY": 79
+          "source": "drawHeldWeaponVector"
+        },
+        {
+          "state": "empty",
+          "cell": [
+            768,
+            192,
+            192,
+            96
+          ],
+          "pivot": [
+            96,
+            48
+          ],
+          "source": "drawHeldWeaponVector"
         }
       ]
     },
     {
-      "weapon": "venom-gun",
+      "weapon": "storm-rifle",
       "frames": [
         {
           "state": "idle",
-          "sourceBounds": [
-            6,
-            439,
-            365,
-            146
-          ],
           "cell": [
             0,
             288,
             192,
             96
           ],
-          "trimmedSize": [
-            176,
-            70
+          "pivot": [
+            96,
+            48
           ],
-          "baselineY": 79
+          "source": "drawHeldWeaponVector"
         },
         {
           "state": "aim",
-          "sourceBounds": [
-            388,
-            439,
-            368,
-            146
-          ],
           "cell": [
             192,
             288,
             192,
             96
           ],
-          "trimmedSize": [
-            176,
-            70
+          "pivot": [
+            96,
+            48
           ],
-          "baselineY": 79
+          "source": "drawHeldWeaponVector"
         },
         {
           "state": "fire",
-          "sourceBounds": [
-            769,
-            439,
-            370,
-            146
-          ],
           "cell": [
             384,
             288,
             192,
             96
           ],
-          "trimmedSize": [
-            176,
-            69
+          "pivot": [
+            96,
+            48
           ],
-          "baselineY": 79
+          "source": "drawHeldWeaponVector"
         },
         {
           "state": "reload",
-          "sourceBounds": [
-            1153,
-            439,
-            370,
-            146
-          ],
           "cell": [
             576,
             288,
             192,
             96
           ],
-          "trimmedSize": [
-            176,
-            69
+          "pivot": [
+            96,
+            48
           ],
-          "baselineY": 79
+          "source": "drawHeldWeaponVector"
+        },
+        {
+          "state": "empty",
+          "cell": [
+            768,
+            288,
+            192,
+            96
+          ],
+          "pivot": [
+            96,
+            48
+          ],
+          "source": "drawHeldWeaponVector"
         }
       ]
     },
@@ -351,83 +311,73 @@
       "frames": [
         {
           "state": "idle",
-          "sourceBounds": [
-            6,
-            585,
-            369,
-            146
-          ],
           "cell": [
             0,
             384,
             192,
             96
           ],
-          "trimmedSize": [
-            176,
-            70
+          "pivot": [
+            96,
+            48
           ],
-          "baselineY": 79
+          "source": "drawHeldWeaponVector"
         },
         {
           "state": "aim",
-          "sourceBounds": [
-            388,
-            585,
-            371,
-            146
-          ],
           "cell": [
             192,
             384,
             192,
             96
           ],
-          "trimmedSize": [
-            176,
-            69
+          "pivot": [
+            96,
+            48
           ],
-          "baselineY": 79
+          "source": "drawHeldWeaponVector"
         },
         {
           "state": "fire",
-          "sourceBounds": [
-            772,
-            585,
-            371,
-            146
-          ],
           "cell": [
             384,
             384,
             192,
             96
           ],
-          "trimmedSize": [
-            176,
-            69
+          "pivot": [
+            96,
+            48
           ],
-          "baselineY": 79
+          "source": "drawHeldWeaponVector"
         },
         {
           "state": "reload",
-          "sourceBounds": [
-            1154,
-            585,
-            373,
-            146
-          ],
           "cell": [
             576,
             384,
             192,
             96
           ],
-          "trimmedSize": [
-            176,
-            69
+          "pivot": [
+            96,
+            48
           ],
-          "baselineY": 79
+          "source": "drawHeldWeaponVector"
+        },
+        {
+          "state": "empty",
+          "cell": [
+            768,
+            384,
+            192,
+            96
+          ],
+          "pivot": [
+            96,
+            48
+          ],
+          "source": "drawHeldWeaponVector"
         }
       ]
     },
@@ -436,83 +386,73 @@
       "frames": [
         {
           "state": "idle",
-          "sourceBounds": [
-            10,
-            731,
-            362,
-            147
-          ],
           "cell": [
             0,
             480,
             192,
             96
           ],
-          "trimmedSize": [
-            176,
-            71
+          "pivot": [
+            96,
+            48
           ],
-          "baselineY": 79
+          "source": "drawHeldWeaponVector"
         },
         {
           "state": "aim",
-          "sourceBounds": [
-            394,
-            731,
-            362,
-            147
-          ],
           "cell": [
             192,
             480,
             192,
             96
           ],
-          "trimmedSize": [
-            176,
-            71
+          "pivot": [
+            96,
+            48
           ],
-          "baselineY": 79
+          "source": "drawHeldWeaponVector"
         },
         {
           "state": "fire",
-          "sourceBounds": [
-            777,
-            731,
-            363,
-            147
-          ],
           "cell": [
             384,
             480,
             192,
             96
           ],
-          "trimmedSize": [
-            176,
-            71
+          "pivot": [
+            96,
+            48
           ],
-          "baselineY": 79
+          "source": "drawHeldWeaponVector"
         },
         {
           "state": "reload",
-          "sourceBounds": [
-            1162,
-            731,
-            355,
-            147
-          ],
           "cell": [
             576,
             480,
             192,
             96
           ],
-          "trimmedSize": [
-            174,
-            72
+          "pivot": [
+            96,
+            48
           ],
-          "baselineY": 79
+          "source": "drawHeldWeaponVector"
+        },
+        {
+          "state": "empty",
+          "cell": [
+            768,
+            480,
+            192,
+            96
+          ],
+          "pivot": [
+            96,
+            48
+          ],
+          "source": "drawHeldWeaponVector"
         }
       ]
     },
@@ -521,83 +461,73 @@
       "frames": [
         {
           "state": "idle",
-          "sourceBounds": [
-            9,
-            878,
-            357,
-            102
-          ],
           "cell": [
             0,
             576,
             192,
             96
           ],
-          "trimmedSize": [
-            176,
-            50
+          "pivot": [
+            96,
+            48
           ],
-          "baselineY": 79
+          "source": "drawHeldWeaponVector"
         },
         {
           "state": "aim",
-          "sourceBounds": [
-            392,
-            878,
-            355,
-            103
-          ],
           "cell": [
             192,
             576,
             192,
             96
           ],
-          "trimmedSize": [
-            176,
-            51
+          "pivot": [
+            96,
+            48
           ],
-          "baselineY": 79
+          "source": "drawHeldWeaponVector"
         },
         {
           "state": "fire",
-          "sourceBounds": [
-            777,
-            878,
-            356,
-            103
-          ],
           "cell": [
             384,
             576,
             192,
             96
           ],
-          "trimmedSize": [
-            176,
-            51
+          "pivot": [
+            96,
+            48
           ],
-          "baselineY": 79
+          "source": "drawHeldWeaponVector"
         },
         {
           "state": "reload",
-          "sourceBounds": [
-            1163,
-            878,
-            354,
-            99
-          ],
           "cell": [
             576,
             576,
             192,
             96
           ],
-          "trimmedSize": [
-            176,
-            49
+          "pivot": [
+            96,
+            48
           ],
-          "baselineY": 79
+          "source": "drawHeldWeaponVector"
+        },
+        {
+          "state": "empty",
+          "cell": [
+            768,
+            576,
+            192,
+            96
+          ],
+          "pivot": [
+            96,
+            48
+          ],
+          "source": "drawHeldWeaponVector"
         }
       ]
     }
@@ -606,7 +536,7 @@
     "luger-p08",
     "trench-smg",
     "breach-shotgun",
-    "venom-gun",
+    "storm-rifle",
     "panzerfaust",
     "rail-cannon",
     "tesla-gun"
@@ -615,12 +545,14 @@
     "idle",
     "aim",
     "fire",
-    "reload"
+    "reload",
+    "empty"
   ],
-  "notes": "Separate transparent weapon sprites for idle, aim, fire and reload poses. Rail Cannon and Tesla Gun use visually distinct silhouettes; slot 3 is the Venom Gun, not a conventional rifle.",
+  "notes": "Transparent PNG cells rendered offline from the same drawHeldWeaponVector Canvas models used by the game. The fifth column is the empty Panzerfaust pose; unused empty cells duplicate the corresponding weapon idle pose.",
   "visualDesigns": {
-    "venom-gun": "Compact rotary three-barrel receiver with a green chemical reservoir and lower pistol grip; not a conventional rifle.",
-    "rail-cannon": "Long dual-rail precision cannon with scope, blue capacitor cell, skeleton stock and a heavy muzzle brake.",
-    "tesla-gun": "Shorter bulky induction cannon with copper coil, bright plasma chamber, insulated grip and forked electrical muzzle."
-  }
+    "storm-rifle": "Longer conventional assault rifle with angular receiver, fixed stock, barrel shroud and top sight, matching the existing Canvas Storm Rifle model.",
+    "rail-cannon": "Long precision electromagnetic cannon with dual rails, capacitor housing and heavy receiver, matching its Canvas model.",
+    "tesla-gun": "Bulky electrical projector with a circular induction coil and insulated emitter, clearly distinct from the Rail Cannon Canvas model."
+  },
+  "generation": "scripts/generate-weapon-sprite-atlas.mjs: offline rasterization of js/modules/weapon-renderer.js drawHeldWeaponVector."
 }

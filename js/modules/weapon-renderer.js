@@ -80,7 +80,7 @@ function drawHeldWeaponVector(x,y,offsetY=0,options={}){
  const selectedWeaponIndex=Number.isInteger(options.weaponIndex)?Math.max(0,Math.min(6,options.weaponIndex)):weaponIndex;
  const pickup=options.pickup===true;
  const aim=pickup?0:(Number.isFinite(options.aimAngle)?options.aimAngle:getAimAngle()),localAngle=pickup?0:Math.atan2(Math.sin(aim),player.facing*Math.cos(aim));
- ctx.save();ctx.translate(x+(options.spriteArms?(selectedWeaponIndex===0?30:20):39),y-50+offsetY);
+ ctx.save();ctx.translate(x+(options.spriteArms && options.spriteAnchor !== 'canvas'?(selectedWeaponIndex===0?30:20):39),y-50+offsetY);
  if(options.spritePose){ctx.translate(options.spritePose.x||0,options.spritePose.y||0);ctx.rotate(options.spritePose.angle||0);}
  ctx.rotate(localAngle);
  const dark='#20282b',edge='#566367',metal='#a6b0ac',wood='#79563b';
@@ -217,41 +217,24 @@ function drawHeldWeapon(x, y, offsetY = 0, options = {}) {
     return drawHeldWeaponVector(x, y, offsetY, options);
   }
 
-  // The weapon atlas is authored in 192x96 cells, but the original sizing
-  // treated a full cell as roughly the width of the whole character. These
-  // per-weapon dimensions are calibrated against the 128px body sprite and
-  // keep long weapons forward of the torso without dwarfing the player.
-  const widths = [54, 82, 91, 94, 104, 112, 88];
-  const spriteWidth = widths[selectedWeaponIndex] || 88;
-  const spriteHeight = spriteWidth * PLAYER_WEAPON_SPRITE_LAYOUT.cellHeight /
-    PLAYER_WEAPON_SPRITE_LAYOUT.cellWidth;
-  const gripOffsets = [0.36, 0.38, 0.39, 0.40, 0.32, 0.39, 0.35];
-  const pivotX = x + 14 + spriteWidth * (gripOffsets[selectedWeaponIndex] || 0.38);
+  // The atlas cells are rendered offline from drawHeldWeaponVector. Reuse its
+  // exact origin and native cell size instead of guessing per-weapon scales or
+  // grip ratios; this removes the apparent floating offset in Sprite mode.
+  const pivotX = x + 39;
   const pivotY = y - 50 + offsetY;
   const localAngle = Math.atan2(Math.sin(aim), (player.facing || 1) * Math.cos(aim));
 
   ctx.save();
   ctx.translate(pivotX, pivotY);
   ctx.rotate(localAngle + pose.angle);
-  const left = -spriteWidth * (gripOffsets[selectedWeaponIndex] || 0.38) + pose.x;
-  const top = -spriteHeight * 0.52 + pose.y;
-  const drawn = weaponSpriteAtlas.draw(ctx, pose, left, top, spriteWidth, spriteHeight);
-  if (drawn && selectedWeaponIndex === 4 && !(weapons?.[4]?.ammo > 0)) {
-    // Empty Panzerfaust: keep the launcher body, but expose the hollow cup
-    // instead of displaying a loaded shaped charge from the shared idle cell.
-    ctx.fillStyle = '#11191b';
-    ctx.beginPath(); ctx.ellipse(left + spriteWidth * .91, top + spriteHeight * .51,
-      spriteWidth * .047, spriteHeight * .20, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#a0a99a'; ctx.lineWidth = 1.4;
-    ctx.beginPath(); ctx.ellipse(left + spriteWidth * .91, top + spriteHeight * .51,
-      spriteWidth * .047, spriteHeight * .20, 0, 0, Math.PI * 2); ctx.stroke();
-  }
+  const left = -96 + pose.x;
+  const top = -48 + pose.y;
+  const drawn = weaponSpriteAtlas.draw(ctx, pose, left, top, 192, 96);
   if (drawn && selectedWeaponIndex === 0 && weapons?.[0]?.suppressed) {
-    // The suppressor is a live attachment, not baked into a second pistol model.
     ctx.fillStyle = '#182124';
-    ctx.fillRect(left + spriteWidth * .39, top + spriteHeight * .42, spriteWidth * .16, 5);
+    ctx.fillRect(left + 74, top + 36, 24, 5);
     ctx.fillStyle = '#76837c';
-    ctx.fillRect(left + spriteWidth * .40, top + spriteHeight * .42, spriteWidth * .13, 1.5);
+    ctx.fillRect(left + 77, top + 36, 20, 1.5);
   }
   ctx.restore();
   if (!drawn) drawHeldWeaponVector(x, y, offsetY, options);

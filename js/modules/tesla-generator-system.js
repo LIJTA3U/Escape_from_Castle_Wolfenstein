@@ -30,6 +30,7 @@ export function createTeslaGeneratorSystem({
     }
 
     generator.dead = true;
+    if (game.player) { game.player.portraitReaction = 'tesla'; game.player.portraitReactionTimer = 2.25; }
     game.score += 300;
     game.notice = 'ГЕНЕРАТОР ТЕСЛА УНИЧТОЖЕН · +300';
     trackAchievement('tesla_generator');

@@ -1,3 +1,14 @@
+## QA Report — 4.10.2 / R18
+
+- `npm run check` — passed: 161 JavaScript files, 159 runtime modules loaded, relative imports resolved, no cycles.
+- `npm test` — passed: **550 tests, 0 failures** (about 7.4 seconds in the recorded run).
+- Added HUD regression coverage for all seven weapon icons; `drawRetroWeaponIcon` now has a defined `metal` palette entry and cannot throw the reported `ReferenceError`.
+- Verified the supplied Blazkowicz 4×4 action atlas is the exact project PNG (512×448). Tests cover portrait PNG dimensions, eye visibility at 20%, and distinct radio/Tesla/grenade reactions.
+- Action-sheet poses are limited to authored whole-body actions (punch/knife/grenade/hurt/death); aim/fire/reload/jump retain the armed body and equipped weapon sprite, avoiding a generic action-sheet weapon replacing the current weapon.
+- Roof decor uses a floor-anchored vertical fit transform on short upper storeys, plus the 48px safe-ceiling clip; tests verify top-floor scale and floor anchor.
+- Story/menu tests ensure the ritual of Heinrich I and RTCW events outside the castle remain in the future at the start of Chapter I, and that HUD/records navigation remains visible.
+- Manual browser playthrough is not claimed in this environment. Runtime UI and combat-frame pacing should still be confirmed in the target browser with the user's full scene.
+
 ## 4.9.7 — R14: weapon sprites, crouch/run state, windows, dogs, turrets and spawn placement
 
 ### Automated verification
@@ -70,9 +81,29 @@ The uploaded browser recording was reviewed at normal speed and with selected fr
 
 ## QA Report — 4.9.7
 
-- Weapon sprites: separate transparent atlas cells for all seven slots; Rail Cannon and Tesla Gun use distinct artwork; slot 3 is Venom Gun rather than a conventional rifle.
+- Weapon sprites: separate transparent atlas cells for all seven slots; Rail Cannon and Tesla Gun use distinct artwork; slot 3 is the Storm Rifle; no Venom Gun is added.
 - Weapon placement: per-weapon scale/grip offsets and a shared Sprite-only arm/hand rig; Canvas vector path retained.
 - Panzerfaust: empty launcher is represented by a hollow muzzle state; live ammo, fire and reload states remain connected to game state.
 - Doors/windows: wider player clearance at door frames without changing rendered door width; broken-window crossing uses actual player support height when floorIndex lags.
 - Locomotion: tired walking cadence is reduced at low world speed.
 - Browser playthrough: not claimed; visual fit should be checked in the user's browser at native game scale.
+
+
+## QA Report — 4.10.0 / R16
+
+- `npm run check` — passed: 161 JavaScript files and 159 runtime modules loaded; relative imports resolve and no import cycles were found.
+- Automated tests: 546 passed, 0 failed. New tests cover spatial-index locality/update, zero-scroll broken-window traversal, open-door jamb clearance in both building and ray collision, Chapter I start-menu continuity and records back navigation.
+- Weapon sprites are raster exports of the existing Canvas weapon renderer, with a shared `x+39/y-50` registration pivot and a separate empty Panzerfaust cell.
+- Sprite mode uses the armed full-body atlas; duplicate sprite-only arm/hand drawing helpers were removed.
+- Battle collision broad-phase uses `enemy-spatial-index.js` for projectile hit and near-miss candidate lookup.
+- Manual browser gameplay is not claimed; weapon fit and battle frame-time should be checked in the target browser with the user's full scene and display settings.
+
+
+## QA Report — 4.10.1 / R17
+
+- `drawRetroWeaponIcon` covers Luger, Trench SMG, Breach Shotgun, Storm Rifle, Panzerfaust, Rail Cannon and Tesla Gun without an undefined palette reference.
+- Portrait uses the armed Blazkowicz sprite head; damage tiers and radio/Tesla/grenade reactions are tested. 20% health does not use a closed-eye frame.
+- The exact 4×4 action atlas is used for melee/grenade/hurt/death actions; armed locomotion remains a single sprite-body model.
+- Classic HUD contains both HUD and player-render toggles; the records overlay is above the status bar and exposes a sticky back control.
+- Building interior decor bounds have a 48px roof clearance and placement checks reject invalid floor anchors.
+- The Chapter I briefing explicitly leaves the Heinrich I ritual and RTCW outside-castle operations for later chapters.

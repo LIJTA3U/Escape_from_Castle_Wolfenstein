@@ -64,7 +64,7 @@ export function createCombatSystemGraph({
   let explosionSystem = null;
   const playerDamageController = createPlayerDamageController({ game, noDamageKillStreak, recordSystem,
     getGameLifecycle, showOverlay, addParticles, tone, updateHud, setNotice });
-  const hurt = (damage = 1) => playerDamageController.hurt(damage);
+  const hurt = (damage = 1, cause = 'weapon') => playerDamageController.hurt(damage, cause);
   function trackAchievement(action) {
     const unlockedAchievement = progressionSystem.recordAction(action);
     if (unlockedAchievement) {
@@ -89,6 +89,7 @@ export function createCombatSystemGraph({
       game.shake = Math.max(game.shake, 3.5);
     },
     onEnemyKilled: enemy => {
+      if (enemy.type === 8 && enemy.deathSource === 'knife') trackAchievement('ss_knife_kill');
       if (enemy.type === 12) trackAchievement('shield_kill');
       if (enemy.type === 13) trackAchievement('sniffer_kill');
       else if (enemy.type === 11) trackAchievement('uber_kill');

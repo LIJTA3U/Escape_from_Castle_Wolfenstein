@@ -63,8 +63,8 @@ test('sprite actions keep a stable body, avoid idle crouch-jump, climb without a
   assert.equal(selectPlayerWeaponSpriteFrame({ weaponIndex: 4, player: { panzerLoadTimer: .3 } }).animation, 'panzerLoad');
   assert.equal(selectPlayerWeaponSpriteFrame({ weaponIndex: 4, player: { weaponAmmo: 0 } }).animation, 'empty',
     'an empty Panzerfaust has a dedicated unloaded-launcher state');
-  assert.equal(PLAYER_WEAPON_SPRITE_LAYOUT.weapons[3], 'VENOM GUN',
-    'the game has a Venom Gun slot, not a generic ordinary rifle');
+  assert.equal(PLAYER_WEAPON_SPRITE_LAYOUT.weapons[3], 'STORM RIFLE',
+    'the restored slot is the Storm Rifle, not an unimplemented Venom Gun');
 });
 
 test('Sprite mode draws all seven weapons from a real transparent PNG atlas, while Canvas remains vector-based', async () => {
@@ -74,7 +74,7 @@ test('Sprite mode draws all seven weapons from a real transparent PNG atlas, whi
   const png = await readFile(assetUrl);
   const metadata = JSON.parse(await readFile(metadataUrl, 'utf8'));
   assert.ok((await stat(assetUrl)).size > 30000, 'the project contains a real weapon image atlas');
-  assert.deepEqual([metadata.columns, metadata.rows, metadata.cellWidth, metadata.cellHeight], [4, 7, 192, 96]);
+  assert.deepEqual([metadata.columns, metadata.rows, metadata.cellWidth, metadata.cellHeight], [5, 7, 192, 96]);
   assert.deepEqual(metadata.weaponOrder, PLAYER_WEAPON_SPRITE_LAYOUT.weapons.map(name => name.toLowerCase().replaceAll(' ', '-'))
     .map(name => name === 'luger-p08' ? name : name));
   assert.equal(png.readUInt32BE(0), 0x89504e47, 'the weapon asset is a PNG, not a generated Canvas buffer');
@@ -132,18 +132,18 @@ test('Sprite mode draws all seven weapons from a real transparent PNG atlas, whi
   assert.equal(calls.length, beforeCanvas, 'Canvas mode continues to draw the original vector weapon model');
 });
 
-test('weapon atlas identifies different Rail Cannon, Tesla and Venom sprites at player scale', async () => {
+test('weapon atlas restores Storm Rifle and keeps distinct Rail Cannon/Tesla silhouettes', async () => {
   const { readFile, stat } = await import('node:fs/promises');
   const metadata = JSON.parse(await readFile(new URL('../assets/sprites/weapons/weapons-atlas.json', import.meta.url), 'utf8'));
   const png = await readFile(new URL('../assets/sprites/weapons/weapons-atlas.png', import.meta.url));
   assert.ok((await stat(new URL('../assets/sprites/weapons/weapons-atlas.png', import.meta.url))).size > 30000);
   assert.equal(png.readUInt32BE(0), 0x89504e47);
-  assert.deepEqual(metadata.weaponOrder, ['luger-p08','trench-smg','breach-shotgun','venom-gun','panzerfaust','rail-cannon','tesla-gun']);
+  assert.deepEqual(metadata.weaponOrder, ['luger-p08','trench-smg','breach-shotgun','storm-rifle','panzerfaust','rail-cannon','tesla-gun']);
   assert.equal(metadata.weapons[5].weapon, 'rail-cannon');
   assert.equal(metadata.weapons[6].weapon, 'tesla-gun');
   const renderer = await readFile(new URL('../js/modules/weapon-renderer.js', import.meta.url), 'utf8');
-  assert.match(renderer, /const widths = \[54, 82, 91, 94, 104, 112, 88\]/);
-  assert.doesNotMatch(renderer, /const widths = \[144, 154, 150, 158, 170, 166, 160\]/);
+  assert.match(renderer, /ctx\.translate\(x\+\(options\.spriteArms && options\.spriteAnchor !== 'canvas'\?\(selectedWeaponIndex===0\?30:20\):39\),y-50\+offsetY\)/);
+  assert.match(renderer, /weaponSpriteAtlas\.draw\(ctx, pose, left, top, 192, 96\)/);
 });
 
 test('crouch jump is a low hop, preserves the crouch hitbox in air, and normal jump remains higher', () => {

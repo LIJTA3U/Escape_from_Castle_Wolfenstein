@@ -26,6 +26,7 @@ export function createRadioControlSystem({
 
     center.dead = true;
     center.deadTimer = 4.5;
+    if (game.player) { game.player.portraitReaction = 'radio'; game.player.portraitReactionTimer = 2.15; }
     game.score += 500;
     game.notice = 'ЦЕНТР РАДИОУПРАВЛЕНИЯ УНИЧТОЖЕН · +500';
     trackAchievement('radio_control_center');

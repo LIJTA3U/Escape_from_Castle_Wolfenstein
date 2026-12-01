@@ -1,3 +1,4 @@
+import { updatePlayerDeathSequence } from './modules/player-death-sequence.js';
 import { getBuildingFloorY } from './modules/building-geometry.js';
 import { weapons as GAME_WEAPONS, enemyTypes as GAME_ENEMY_TYPES } from './modules/game-config.js';
 import { createWeaponRuntime, resetWeaponRuntime } from './modules/weapon-runtime.js';
@@ -291,6 +292,7 @@ const worldUpdateSystem = createWorldUpdateSystem({profiler:performanceProfiler,
 }});
 let lastJournalFloor = 0;
 function updateWorld(dt){
+ if (updatePlayerDeathSequence(gameState, dt, { updateEffects: effectsUpdateSystem.update, updateHud: updateHudPhase })) return;
  const floorBefore = player.floorIndex || 0;
  worldUpdateSystem.update(dt);
  const floorAfter = player.floorIndex || 0;
@@ -330,19 +332,23 @@ const playerRenderModeStorage = (() => { try { return window.localStorage; } cat
 const initialPlayerRenderMode = getInitialBlazkowiczRenderMode(window.location?.search || '', playerRenderModeStorage);
 renderRuntime.player.setRenderMode(initialPlayerRenderMode);
 const playerRenderToggle = $('playerRenderToggle');
+const classicPlayerRenderToggle = $('classicPlayerRenderToggle');
+const playerRenderToggleButtons = [playerRenderToggle, classicPlayerRenderToggle].filter(Boolean);
 function updatePlayerRenderToggle(status = null) {
-  if (!playerRenderToggle) return;
   const mode = renderRuntime.player.getRenderMode();
   const spriteStatus = status || renderRuntime.player.getSpriteStatus();
   const loading = mode === 'sprite' && spriteStatus === 'loading';
-  playerRenderToggle.textContent = loading ? 'PLAYER: LOADING' : mode === 'sprite' ? 'PLAYER: SPRITE' : 'PLAYER: CANVAS';
-  playerRenderToggle.dataset.mode = mode;
-  playerRenderToggle.setAttribute('aria-pressed', String(mode === 'sprite'));
-  playerRenderToggle.title = mode === 'sprite'
-    ? 'Сейчас новый спрайтовый рендерер. Нажми для возврата к старому Canvas (F3).'
+  const label = loading ? 'PLAYER: LOADING' : mode === 'sprite' ? 'PLAYER: SPRITE' : 'PLAYER: CANVAS';
+  const title = mode === 'sprite'
+    ? 'Сейчас спрайтовый рендерер. Нажми для возврата к Canvas (F3).'
     : 'Сейчас исходная Canvas-рисовка. Нажми для переключения на спрайты (F3).';
-  playerRenderToggle.disabled = mode !== 'sprite' && spriteStatus === 'failed';
-  if (spriteStatus === 'failed') playerRenderToggle.title = 'Атлас не загрузился; безопасно используется Canvas.';
+  for (const button of playerRenderToggleButtons) {
+    button.textContent = label;
+    button.dataset.mode = mode;
+    button.setAttribute('aria-pressed', String(mode === 'sprite'));
+    button.title = spriteStatus === 'failed' ? 'Атлас не загрузился; безопасно используется Canvas.' : title;
+    button.disabled = mode !== 'sprite' && spriteStatus === 'failed';
+  }
 }
 function togglePlayerRenderMode() {
   const current = renderRuntime.player.getRenderMode();
@@ -372,13 +378,13 @@ const playerRenderStatusCleanup = renderRuntime.player.onSpriteStatusChange(stat
   updatePlayerRenderToggle(status.failed ? 'failed' : status.ready ? 'ready' : 'loading');
 });
 const onPlayerRenderToggleClick = () => togglePlayerRenderMode();
-playerRenderToggle?.addEventListener('click', onPlayerRenderToggleClick);
+for (const button of playerRenderToggleButtons) button.addEventListener('click', onPlayerRenderToggleClick);
 const onPlayerRenderHotkey = event => {
   if (event.code === 'F3' && !event.repeat) { event.preventDefault(); togglePlayerRenderMode(); }
 };
 window.addEventListener('keydown', onPlayerRenderHotkey);
 const playerRenderToggleCleanup = () => {
-  playerRenderToggle?.removeEventListener('click', onPlayerRenderToggleClick);
+  for (const button of playerRenderToggleButtons) button.removeEventListener('click', onPlayerRenderToggleClick);
   window.removeEventListener('keydown', onPlayerRenderHotkey);
   playerRenderStatusCleanup?.();
 };

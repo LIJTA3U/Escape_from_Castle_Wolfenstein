@@ -1,16 +1,42 @@
-# Escape from Castle Wolfenstein — Stage 4.9.7 / R14
+# Escape from Castle Wolfenstein — Stage 4.10.2 / R18
 
 Браузерная 2D action-игра на HTML Canvas и JavaScript ES modules. Игровой мир прокручивается по мере продвижения игрока: встречаются дорожные препятствия, укрытия, патрули, многоэтажные здания, лифты, ловушки и секретные награды. Проект запускается через локальный HTTP-сервер — открытие `index.html` напрямую через `file://` не гарантирует работу ES modules.
 
-## Stage 4.9.7 — R14: real weapon sprites, stable locomotion, safe canine movement and collision cleanup
+## Stage 4.10.2 — R18: action sheet integration, portrait polish and HUD crash fix
 
-- Added a real transparent 4×7 weapon PNG atlas for all seven held weapons. Sprite mode selects the currently equipped row and the idle/aim/fire/reload column; weapon art is no longer synthesized by rasterizing the Canvas model. Original Canvas weapon models and weapon audio/gameplay remain unchanged.
+- Fixed the Wolf3D weapon icon runtime crash by defining the complete local HUD palette, including `metal`; all seven weapon icons now render independently.
+- The supplied 512×448 4×4 Blazkowicz sheet is included byte-for-byte and used for its authored punch, knife, grenade, hurt and death poses. Aim/fire/reload/jump stay on the armed body atlas so the selected weapon PNG cannot be replaced by a generic gun baked into an action frame.
+- Kept the Canvas-derived 5×7 weapon PNG atlas, Storm Rifle slot and Canvas-aligned weapon pivot. Weapon-specific `aim/fire/reload/empty` states remain driven by the live equipped weapon.
+- Upper-floor interior props receive a height-aware fit transform around the floor anchor, with the 48px roof clearance clip retained; tall relics and mirrors no longer protrude onto roof planes.
+- Portrait uses the supplied Blazkowicz art palette, cumulative cheek/temple damage, an open eye at critical health and short Wolf3D-style reactions for radio/Tesla destruction and confirmed grenade kills.
+- Start briefing now explicitly places the game after Wolfenstein 3D and only the in-castle RTCW events; Heinrich I's ritual and the outside-castle RTCW operations are still ahead.
+- The paired HUD/player-render switches remain beside the Wolf3D status bar; the records page keeps a sticky, visible return-to-menu control above the retro HUD.
+- Automated verification: `npm run check` and `npm test` are recorded in `QA_REPORT.md`. Browser playthrough is not claimed.
+
+## Stage 4.10.1 — R17: portrait reactions, classic HUD controls and story continuity
+
+- Fixed the retro HUD weapon icon crash by restoring the `metal` palette color used by the Storm Rifle silhouette.
+- Replaced the low-resolution HUD face with a larger portrait cropped from Blazkowicz’s actual armed sprite atlas; health damage accumulates as bruises/cuts, critical health keeps the eye open, and reactions cover radio control destruction, Tesla generator destruction and grenade kills.
+- The user-provided 4×4 action atlas is loaded for punch/knife/grenade/hurt/death actions, while locomotion remains on the single armed-body atlas.
+- Moved both HUD and player-render toggles into a paired control dock above the Wolfenstein 3D status bar; the records overlay now stays above the HUD and has a sticky back-to-menu button.
+- Increased the interior decoration ceiling clearance and moved wall-mounted props down so furniture and decor cannot clip onto roof planes.
+- Corrected the Chapter I prehistory: Wolfenstein 3D and only the inside-castle portion of RTCW are complete; the Heinrich I ritual and RTCW operations outside the castle are future events.
+
+## Stage 4.10.0 — R16: Canvas-matched weapon sprites, reliable exterior portals and battle optimization
+
+- Added a transparent 5×7 weapon PNG atlas for all seven held weapons. Its pixels are exported offline from the same Canvas vector models; Sprite mode selects the equipped row and idle/aim/fire/reload/empty column. The Canvas runtime renderer remains vector-based and unchanged.
 - Stationary crouching now holds one fixed low frame. Run frames advance from fixed-step gait phase with hysteresis instead of global wall-clock time, removing frame-rate-driven gait jitter while keeping one Blazkowicz body atlas.
 - Broken upper-storey window passage checks the swept player box and derives the physical floor from the player's support Y when `floorIndex` is one tick stale. The passage remains tied to the exact broken pane and does not open intact windows or lower-storey facades.
 - Removed the canine's distant free-endpoint recovery search and generic cover push. Dogs now hold their last safe position at a blocked segment, retry after a short cooldown, use near-full body extents in swept collision, and are spawned outside solid cover. No endpoint-only relocation can move them through a wall.
 - Player contact no longer displaces fixed turret emplacements. Upper-floor loot placement now keeps world-ground geometry separate from the pickup's current floor, and roadside bypass-route bounds use their actual platform elevation.
 - Reduced frame-time spikes by eliminating repeated multi-dozen canine collision probes and reusing a per-ray facade-window broadphase during world collision checks.
 - QA: see `QA_REPORT.md`; full automated tests and syntax/import checks are recorded for this build. A manual browser playthrough is not claimed.
+
+- The 5×7 weapon PNG atlas is exported offline from the same `drawHeldWeaponVector` models used by Canvas; Sprite mode uses the exact Canvas pivot (`x+39`, `y-50`) and native 192×96 cells. The fifth column contains an empty Panzerfaust.
+- Storm Rifle is restored to weapon slot 4; no Venom Gun has been added. The armed Blazkowicz body atlas is the single source for the player silhouette and already contains one pair of arms/hands.
+- A broken upper-storey window stays traversable at zero-scroll jamb contact when the player faces outward. Open exterior door clearance accounts for the complete body at the jamb while preserving the visible door width.
+- Enemy combat queries use a per-tick spatial index for local projectile/near-miss candidates; enemy separation uses a sorted sweep instead of a full all-pairs pass.
+- The start dossier states that Wolfenstein 3D and the castle portion of RTCW are already over; Chapter I begins at the outer perimeter. The records view includes a clear return-to-main-menu control.
 
 ## Stage 4.9.5 — R12: one full-body sprite atlas, window escape and Geist building physics
 
@@ -515,7 +541,7 @@ Dev HUD показывает время обновления и рендера, 
 
 ### Blazkowicz sprite rig v4
 
-The optional `?playerSprites=1` renderer now uses separated trigger/support arm paths with bent elbows and wrist anchors aligned to the live weapon hand positions. Weapon-mode grip marks are rendered as rounded gloves. The regular procedural renderer is unchanged when the query parameter is absent. See `assets/sprites/blazkowicz/ARM-RIG-v4.md`.
+The optional `?playerSprites=1` renderer uses `blazkowicz-atlas-armed.png`, a single full-body atlas whose frames already contain exactly one pair of sleeves and hands. Weapons are drawn from a separate Canvas-matched PNG atlas at the same `x+39/y-50` pivot. No second procedural Sprite arm/hand rig is painted over the body. The regular Canvas renderer is unchanged when the query parameter is absent. See `assets/sprites/blazkowicz/ARM-RIG-v4.md`.
 
 ## Enemy suppression and return-fire balance
 
@@ -526,7 +552,7 @@ Regression coverage: `tests/enemy-suppression-balance.test.mjs`.
 
 ### Blazkowicz full-arm sprite renderer v6
 
-The optional Sprite renderer uses one full-body asset, `assets/sprites/blazkowicz/blazkowicz-full-atlas.png` (42 frames, 6×7). All locomotion and action poses share one art style and one ground anchor; the active weapon and effects stay in their existing layers. The original Canvas character renderer remains intact and is the first-run default.
+The optional Sprite renderer uses one full-body armed asset, `assets/sprites/blazkowicz/blazkowicz-atlas-armed.png` (20 frames, 4×5). All locomotion poses share the same body, one pair of hands and one ground anchor; the active weapon and effects stay in separate layers. The original Canvas character renderer remains intact and is the first-run default.
 
 Switch rendering at runtime with the `PLAYER: CANVAS / SPRITE` button or `F3`. The selected mode is saved to localStorage when available. `?playerSprites=1` and `?playerSprites=0` explicitly override the saved preference. Sprite mode loads exactly one 42-frame full-body atlas for idle, walk, run, crouch, crouch-walk, jump, aim/fire, reload, melee, throws, hit, climb and death. It does not temporarily draw the old Canvas body while the atlas is loading; a real loading failure returns safely to Canvas. See `assets/sprites/blazkowicz/README.md`.
 

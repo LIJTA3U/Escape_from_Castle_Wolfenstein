@@ -10,7 +10,7 @@ test('sprite player uses the atlas arms once and does not overlay a second arm/h
   const end = renderer.indexOf('\nfunction ', start + 10);
   assert.ok(start >= 0 && end > start);
   const spritePath = renderer.slice(start, end);
-  assert.match(spritePath, /drawHeldWeapon\(x,y,weaponOffsetY,\{spriteArms:true\}\)/);
+  assert.match(spritePath, /drawHeldWeapon\(x,y,weaponOffsetY,\{spriteArms:true,spriteAnchor:'canvas'\}\)/);
   assert.doesNotMatch(spritePath, /drawSpriteWeaponArms\(/);
   assert.doesNotMatch(spritePath, /drawSpriteWeaponHands\(/);
 });

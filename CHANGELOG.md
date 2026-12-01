@@ -1,3 +1,14 @@
+## Stage 4.10.2 — R18: action sheet integration, HUD recovery, portrait and roof decor
+
+- Fixed `ReferenceError: metal is not defined` in `drawRetroWeaponIcon`; the Wolf3D HUD no longer aborts the update loop while drawing weapon icons.
+- Kept Storm Rifle as slot 4; no Venom Gun is introduced. HUD artwork and metadata match the seven configured weapons.
+- Included the user's 512×448 4×4 action atlas byte-for-byte. It supplies punch, knife, grenade, damage and death poses. Aim/fire/reload/jump remain on the armed-body atlas and separate equipped-weapon layer so generic baked weapons do not replace the live weapon sprite.
+- Preserved the Canvas-derived 5×7 weapon sprite sheet and exact Canvas registration pivot; selected-weapon recoil/fire/reload states are rendered by the dedicated weapon atlas.
+- Added height-aware vertical fitting for tall interior decorations on short upper storeys. Props are anchored to the floor, shrunk only as needed and clipped below the roof clearance margin.
+- Portrait uses the same Blazkowicz sprite palette and facial proportions, cumulative damage marks, a guaranteed open eye at 20% health, and distinct radio/Tesla/grenade-kill reactions.
+- Chapter I continuity corrected: Wolfenstein 3D and the inside-castle RTCW events are prior history; the Heinrich I ritual and RTCW operations outside the castle are not completed yet.
+- HUD and player-render switches are adjacent above the Wolf3D status bar; records return button remains sticky above the classic HUD.
+
 ## 4.9.6 — R13: real weapon sprite atlas, stable movement and collision performance
 
 - Добавлен отдельный настоящий прозрачный PNG-атлас оружия 4×7 (`assets/sprites/weapons/weapons-atlas.png`): семь строк для семи экипируемых видов оружия и четыре состояния `idle/aim/fire/reload`. Sprite-рендерер берёт изображение непосредственно из PNG-атласа; Canvas-модели оружия больше не растрируются в runtime.
@@ -438,7 +449,27 @@
 ## Stage 4.9.7 — оружие, хват и выходы
 
 - Откалиброваны размеры и точки хвата всех семи видов оружия для единого Sprite-тела; руки и кисти теперь подведены к рукояти/цевью конкретной модели.
-- Rail Cannon и Tesla Gun получили разные прозрачные силуэты; слот 4 переименован в Venom Gun вместо обычной винтовки.
+- Rail Cannon и Tesla Gun получили разные прозрачные силуэты; впоследствии восстановлен исходный Storm Rifle.
 - Добавлена отдельная пустая модель Panzerfaust и сохранены независимые кадры выстрела/перезарядки.
 - Увеличен запас прохода через дверную коробку без изменения её визуальной ширины; выход через разбитое окно учитывает фактическую высоту игрока при устаревшем floorIndex.
 - Замедлен и сглажен темп уставшей ходьбы при низком спринте. Canvas-оружие и Canvas-руки оставлены прежними.
+
+
+## Stage 4.10.0 — R16: Canvas-matched weapons, reliable portals and battle broad-phase
+
+- Оружейный PNG-атлас пересобран офлайн непосредственно из `drawHeldWeaponVector`: те же модели, тот же масштаб и тот же pivot `x+39 / y-50`, что у Canvas-рендера. Пятая колонка содержит отдельную пустую модель Panzerfaust. Canvas-путь в игре оставлен векторным.
+- В Sprite-режиме тело берётся из `blazkowicz-atlas-armed.png`; в нём уже нарисована одна пара рук и кистей. Удалены неиспользуемые дополнительные спрайтовые руки. Storm Rifle восстановлен в четвёртом слоте; Venom Gun не добавляется.
+- Разбитое наружное окно остаётся порталом даже на кадре с нулевой прокруткой, если игрок уже упёрся в проём и направлен наружу. Переход сохраняет фактический этаж и освобождает поддержку верхнего перекрытия.
+- Для открытой наружной двери увеличен только collision-clearance у косяка; видимая ширина/модель двери не меняется.
+- Боевые попадания используют spatial broad-phase по горизонтальным ячейкам и этажам, чтобы пули, near-miss и локальные проверки контакта не сканировали весь список противников. Попарное раздвижение врагов выполняется sweep-and-prune.
+- Стартовое досье кратко фиксирует, что действия Wolfenstein 3D и бои внутри замка RTCW уже завершились; Глава I начинается на внешнем периметре 17 марта 1943 года. В архиве рекордов есть явный возврат в главное меню.
+
+
+## Stage 4.10.1 — R17: portrait reactions, HUD controls, chapter continuity and roof clearance
+
+- Исправлена ошибка `metal is not defined` в `drawRetroWeaponIcon`; силуэты семи оружий, включая Storm Rifle, теперь рисуются без падения HUD.
+- Портрет HUD пересобран из головы Бласковица в его настоящем armed-atlas: увеличено разрешение, добавлены нарастающие ушибы/порезы, открытый глаз при 20% здоровья и отдельные выражения для уничтожения радио, генератора Тесла и убийства гранатой.
+- В Sprite-режиме действия punch/knife/grenade/hurt/death выбираются из точного 4×4 листа пользователя; ходьба/бег остаются на единой armed-body модели.
+- Переключатели FIELD/WOLF 3D HUD и PLAYER CANVAS/SPRITE объединены в панель над классическим HUD; overlay рекордов выведен поверх HUD, кнопка «Назад в главное меню» закреплена сверху списка.
+- Увеличен запас до потолка интерьера и скорректированы базовые Y-координаты настенного декора; невалидный этаж декора пропускается.
+- Исправлено вступление: завершены Wolfenstein 3D и только внутренняя часть замка RTCW; ритуал Генриха I и операции за пределами замка ещё впереди.

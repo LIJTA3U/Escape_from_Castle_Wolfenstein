@@ -37,7 +37,24 @@ export function createEnemyDogUpdateStage({
     const dogDecision = dogAISystem.update(enemy, {
       dt, player, visible: visibleToDog && !blockedCooldown, sameLevel: ai.sameLevel,
       scrollDelta, patrolBounds, heard: senses.heard, scent: senses.scent,
-      packRole: packRole.role, packTargetX: packRole.targetX, packCanAttack: packRole.canAttack
+      packRole: packRole.role, packTargetX: (() => {
+        const goal = Number.isFinite(packRole.targetX) ? packRole.targetX : enemy.dogLastSeenX;
+        if (!Number.isFinite(goal)) return null;
+        const cx = enemy.x + enemy.w * .5, fy = enemy.floorY ?? ground;
+        const cy = (enemy.y ?? fy) - (enemy.h || 60) * .48;
+        if (!isWorldBlocked(cx, cy, goal, cy, fy, null, null, enemy.w * .42, enemy.h * .4)) {
+          enemy.dogBypassTimer = 0; return goal;
+        }
+        if (!(enemy.dogBypassTimer > 0)) {
+          const leftBlocked = isWorldBlocked(cx, cy, cx - 82, cy, fy, null, null, enemy.w * .42, enemy.h * .4);
+          const rightBlocked = isWorldBlocked(cx, cy, cx + 82, cy, fy, null, null, enemy.w * .42, enemy.h * .4);
+          enemy.dogBypassDirection = leftBlocked && !rightBlocked ? 1
+            : rightBlocked && !leftBlocked ? -1 : (enemy.dogBypassDirection || (goal >= cx ? 1 : -1));
+          enemy.dogBypassTimer = 1.25;
+        }
+        enemy.dogBypassTimer = Math.max(0, enemy.dogBypassTimer - dt);
+        return cx + (enemy.dogBypassDirection || 1) * 112;
+      })(), packCanAttack: packRole.canAttack
     });
     if (enemy.dogSfxCooldown <= 0 && enemy.dogState !== dogStateBeforeDecision &&
         ['investigate', 'tracking', 'approach'].includes(enemy.dogState)) {

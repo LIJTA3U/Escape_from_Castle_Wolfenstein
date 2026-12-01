@@ -186,7 +186,7 @@ export function resolveActorCoverCollision(actor, covers, {
  * while moving the enemy to the nearest free side whenever a legal position exists.
  */
 export function resolveEnemyPlayerContact(enemy, playerBox, {
-  covers = [], enemies = [], groundY = 590, padding = 8, maxSearch = 480, movable = true
+  covers = [], enemies = [], groundY = 590, padding = 8, maxSearch = 480, movable = true, isPositionOccupied = null
 } = {}) {
   if (!enemy || enemy.dead || !playerBox || ![enemy.x, enemy.w, enemy.h, playerBox.x,
     playerBox.y, playerBox.w, playerBox.h].every(Number.isFinite)) return false;
@@ -208,7 +208,9 @@ export function resolveEnemyPlayerContact(enemy, playerBox, {
   const isFree = x => {
     const box = { ...current, x };
     if (overlaps(box, playerBox)) return false;
-    if ((Array.isArray(enemies) ? enemies : []).some(other => other && other !== enemy && !other.dead
+    if (typeof isPositionOccupied === 'function') {
+      if (isPositionOccupied(box, enemy)) return false;
+    } else if ((Array.isArray(enemies) ? enemies : []).some(other => other && other !== enemy && !other.dead
       && Math.abs(Number(other.floorY ?? other.y ?? groundY) - floorY) < 44
       && overlaps(box, { x: other.x, y: (Number(other.floorY ?? other.y ?? groundY) - (Number(other.h) || 1)),
         w: Number(other.w) || 1, h: Number(other.h) || 1 }))) return false;

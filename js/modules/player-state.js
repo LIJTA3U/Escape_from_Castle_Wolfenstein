@@ -14,6 +14,7 @@ export function createPlayerState({ x = 210, y = 590, width = 42, height = 86 } 
     stoneThrowAnim: 0, stoneThrowFacing: 1,
     idleTimer: 0, idleGesture: null, idleGestureTimer: 0, idleGestureDuration: 0, idleGestureIndex: 0,
     weaponPickupGlareTimer: 0,
+    portraitReaction: '', portraitReactionTimer: 0,
     pickupAnim: 0,
     damagePulse: 0, damagePulseKind: null,
     fireAnim: 0, grenadeThrowAnim: 0, landAnim: 0, airborneLastFrame: false,

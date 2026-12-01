@@ -14,6 +14,53 @@ export const BLAZKOWICZ_SPRITE_LAYOUT = Object.freeze({
   })
 });
 
+/**
+ * One complete armed-body atlas. Both sleeves and gloved hands are painted
+ * into every frame, so Sprite mode never layers a second procedural pair of
+ * arms over the character. The held gun remains one independent layer.
+ */
+export const BLAZKOWICZ_ARMED_SPRITE_LAYOUT = Object.freeze({
+  columns: 4, rows: 5, frameWidth: 128, frameHeight: 112, frameCount: 20,
+  animations: Object.freeze({
+    idle: Object.freeze({ indices: Object.freeze([0, 1, 2, 3]), fps: 3 }),
+    walk: Object.freeze({ indices: Object.freeze([4, 5, 6, 7]), fps: 6 }),
+    run: Object.freeze({ indices: Object.freeze([8, 9, 10, 11]), fps: 9 }),
+    crouch: Object.freeze({ indices: Object.freeze([12, 13, 14, 15]), fps: 3 }),
+    crouchWalk: Object.freeze({ indices: Object.freeze([16, 17, 18, 19]), fps: 5.5 })
+  })
+});
+
+function makeArmedAtlasFrame(index, animation, frame) {
+  const safeIndex = Math.max(0, Math.min(BLAZKOWICZ_ARMED_SPRITE_LAYOUT.frameCount - 1, Math.trunc(index)));
+  return Object.freeze({
+    animation, frame, atlasFrame: safeIndex, groundAnchorY: 108,
+    sx: (safeIndex % BLAZKOWICZ_ARMED_SPRITE_LAYOUT.columns) * 128,
+    sy: Math.floor(safeIndex / BLAZKOWICZ_ARMED_SPRITE_LAYOUT.columns) * 112,
+    sw: 128, sh: 112
+  });
+}
+
+/** Select locomotion from the same armed model for idle/walk/run/crouch. */
+export function selectBlazkowiczArmedSpriteFrame({ player = {}, worldSpeed = 0, gameClock = 0 } = {}) {
+  const speed = Math.abs(Number(worldSpeed) || 0);
+  const clock = Math.max(0, Number(gameClock) || 0);
+  let animation = 'idle';
+  if (player.crouch) animation = speed > .5 ? 'crouchWalk' : 'crouch';
+  else if (speed >= .5 && (player.spriteRunActive ?? speed >= 13.2)) animation = 'run';
+  else if (speed > .5) animation = 'walk';
+  const descriptor = BLAZKOWICZ_ARMED_SPRITE_LAYOUT.animations[animation];
+  if (animation === 'crouch') {
+    // Static crouch cell prevents idle crouching from cycling a hop-like frame.
+    return makeArmedAtlasFrame(descriptor.indices[0], animation, 0);
+  }
+  const phaseKey = animation === 'run' ? 'spriteRunPhase'
+    : animation === 'walk' ? 'spriteWalkPhase'
+      : animation === 'crouchWalk' ? 'spriteCrouchWalkPhase' : null;
+  const phase = phaseKey && Number.isFinite(player[phaseKey]) ? player[phaseKey] : clock * descriptor.fps;
+  const frame = Math.floor(Math.max(0, phase)) % descriptor.indices.length;
+  return makeArmedAtlasFrame(descriptor.indices[frame], animation, frame);
+}
+
 /** Combat and traversal poses are cells in the same full-body atlas, not a second sprite set. */
 export const BLAZKOWICZ_ACTION_SPRITE_LAYOUT = Object.freeze({
   columns: 6, rows: 7, rowOffset: 0, frameWidth: 128, frameHeight: 112,
@@ -38,6 +85,58 @@ export const BLAZKOWICZ_ACTION_SPRITE_LAYOUT = Object.freeze({
     death: Object.freeze({ frame: 41, groundAnchorY: 108 })
   })
 });
+
+/**
+ * The user's supplied 4x4 action sheet. It is intentionally kept separate
+ * from locomotion so the same full-body base model is used for idle/walk/run,
+ * while punch/knife/grenade/hurt/death use these authored action poses. The equipped
+ * weapon layer handles aim/fire/reload/jump so a generic baked gun is never substituted.
+ */
+export const BLAZKOWICZ_REFERENCE_ACTION_LAYOUT = Object.freeze({
+  columns: 4, rows: 4, frameWidth: 128, frameHeight: 112, frameCount: 16,
+  frames: Object.freeze({
+    jumpUp: 0, jumpApex: 1, jumpDown: 2, landing: 3,
+    fire: 4, damage: 5, reload: 6, aim: 7,
+    punchReady: 8, punchStrike: 9, knifeReady: 10, knifeStrike: 11,
+    grenadeReady: 12, grenadeRelease: 13, hurt: 14, death: 15
+  })
+});
+
+function makeReferenceActionFrame(index, animation, frame = 0) {
+  const safeIndex = Math.max(0, Math.min(15, Math.trunc(index)));
+  return Object.freeze({ animation, frame, atlasFrame: safeIndex,
+    sx: (safeIndex % 4) * 128, sy: Math.floor(safeIndex / 4) * 112,
+    sw: 128, sh: 112, groundAnchorY: 108 });
+}
+
+/** Select an authored frame from the exact 4x4 sheet supplied by the user. */
+export function selectBlazkowiczReferenceActionFrame({ player = {}, aiming = false } = {}) {
+  if (player.hp <= 0 || player.alive === false) {
+    return makeReferenceActionFrame(BLAZKOWICZ_REFERENCE_ACTION_LAYOUT.frames.death, 'death');
+  }
+  const grenadeTime = Math.max(0, Number(player.grenadeThrowAnim) || 0);
+  if (grenadeTime > 0) {
+    const progress = Math.max(0, Math.min(1, 1 - grenadeTime / .48));
+    return makeReferenceActionFrame(progress < .42 ? 12 : 13, progress < .42 ? 'grenadeReady' : 'grenadeRelease', progress < .42 ? 0 : 1);
+  }
+  const meleeTime = Math.max(0, Number(player.meleeAnim) || 0);
+  if (meleeTime > 0) {
+    const strike = meleeTime < .20;
+    const knife = player.meleeAnimKind === 'knife';
+    const index = knife ? (strike ? 11 : 10) : (strike ? 9 : 8);
+    return makeReferenceActionFrame(index, knife ? (strike ? 'knifeStrike' : 'knifeReady') : (strike ? 'punchStrike' : 'punchReady'), strike ? 1 : 0);
+  }
+  if (Number(player.damagePulse) > 0 || (Number(player.portraitReactionTimer) > 0 && player.portraitReaction === 'damage')) {
+    return makeReferenceActionFrame(14, 'hurt');
+  }
+  // Aim, fire, reload and jumping keep the same armed body sprite. The live
+  // selected weapon atlas owns those states, so a generic gun baked into the
+  // reference action sheet can never replace the Storm Rifle/Tesla/Rail gun.
+  // Its recoil, reload pose and rotation stay attached to the player's hands.
+  if (aiming || Number(player.fireAnim) > 0 || Number(player.reloadAnim) > 0 ||
+      Number(player.panzerLoadTimer) > 0 || (!player.crouch && player.onGround === false)) return null;
+  return null;
+}
 
 /** Query-string switch for the sprite renderer. */
 export function isBlazkowiczSpritePreviewEnabled(search = globalThis.location?.search || '') {
@@ -233,7 +332,7 @@ export function getBlazkowiczWeaponArmRig({
 }
 
 /** Loads the local atlas once and draws a selected frame when it is ready. */
-export function createPlayerSpriteAtlas({ documentRef = globalThis.document, src = new URL('../../assets/sprites/blazkowicz/blazkowicz-full-atlas.png', import.meta.url).href } = {}) {
+export function createPlayerSpriteAtlas({ documentRef = globalThis.document, src = new URL('../../assets/sprites/blazkowicz/blazkowicz-atlas-armed.png', import.meta.url).href } = {}) {
   let image = null;
   let ready = false;
   let failed = false;

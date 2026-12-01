@@ -67,7 +67,7 @@ export function createExteriorWindowObjects(building) {
 export function findExteriorWindowCrossing({ building, obstacles = [], floorIndex = 0, playerBox, scroll = 0 } = {}) {
   if (!building || !Array.isArray(building.floorYs) || building.floorYs.length < 2 ||
       !Number.isInteger(floorIndex) || floorIndex < 0 || floorIndex >= building.floorYs.length ||
-      !playerBox || !Number.isFinite(scroll) || Math.abs(scroll) < 1e-6) return null;
+      !playerBox || !Number.isFinite(scroll)) return null;
   const playerTop = playerBox.y;
   const playerBottom = playerBox.y + playerBox.h;
   const candidates = [
@@ -100,14 +100,16 @@ export function findExteriorWindowCrossing({ building, obstacles = [], floorInde
     // small clearance before the wall collision phase commits the crossing.
     const sweptLeft = Math.min(oldCenter, nextCenter) - passageWidth * .5;
     const sweptRight = Math.max(oldCenter, nextCenter) + passageWidth * .5;
-    const crossed = sweptRight >= playerBox.x - .5 && sweptLeft <= playerBox.x + playerBox.w + .5;
-    if (!crossed) continue;
+    const currentOverlap = playerBox.x + playerBox.w >= oldCenter - passageWidth * .5 - 8 &&
+      playerBox.x <= oldCenter + passageWidth * .5 + 8;
+    const sweptOverlap = sweptRight >= playerBox.x - 8 && sweptLeft <= playerBox.x + playerBox.w + 8;
+    if (!currentOverlap && !sweptOverlap) continue;
 
     const top = Number(window.y);
     const bottom = top + (Number(window.h) || 0);
-    const verticalFit = playerTop >= top - 12 && playerBottom <= bottom + 12;
+    const verticalFit = playerTop >= top - 18 && playerBottom <= bottom + 18;
     const supportFloor = Number.isFinite(window.floorY) ? window.floorY : building.floorYs[window.floorIndex];
-    const standingOnThisStorey = Number.isFinite(supportFloor) && Math.abs(playerBottom - supportFloor) <= 58;
+    const standingOnThisStorey = Number.isFinite(supportFloor) && Math.abs(playerBottom - supportFloor) <= 76;
     const requestedFloorMatches = window.floorIndex === floorIndex;
     if (!verticalFit || (!requestedFloorMatches && !standingOnThisStorey)) continue;
     return { window, side: window.wallSide, floorIndex: window.floorIndex, broken, passageWidth,

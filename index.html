@@ -8,9 +8,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="description" content="Escape from Castle Wolfenstein — browser action game">
-<meta name="application-version" content="4.9.8">
+<meta name="application-version" content="4.10.3">
 <title>Escape from Castle Wolfenstein</title>
-<link rel="stylesheet" href="./styles.css?v=4.9.8">
+<link rel="stylesheet" href="./styles.css?v=4.10.3">
 </head>
 <body>
 <div id="shell">
@@ -32,10 +32,14 @@
  </div>
 </div>
 <div id="classicHud" role="group" aria-label="Ретро HUD в стиле Wolfenstein 3D" hidden>
+ <div class="classicHudControls" aria-label="Переключатели интерфейса">
+  <button id="retroHudModeToggle" type="button" aria-pressed="true" title="Вернуться к полевому HUD">FIELD HUD</button>
+  <button id="classicPlayerRenderToggle" type="button" aria-pressed="false" title="Переключить Canvas / спрайты (F3)">PLAYER: CANVAS</button>
+ </div>
  <div class="retroHudCell retroFloor"><small>DISTANCE</small><b id="retroDistance">0000 M</b></div>
  <div class="retroHudCell retroScore"><small>SCORE</small><b id="retroScore">000000</b></div>
  <div class="retroHudCell retroArmor"><small>ARMOR</small><b id="retroArmor">00</b></div>
- <div class="retroFaceCell"><canvas id="classicHudFace" width="48" height="48" aria-label="Анимированный портрет Бласковица"></canvas><span>B.J.</span></div>
+ <div class="retroFaceCell"><canvas id="classicHudFace" width="96" height="96" aria-label="Анимированный портрет Бласковица"></canvas><span>B.J.</span></div>
  <div class="retroHudCell retroHealth"><small>HEALTH</small><b id="retroHealth">100%</b><i class="retroHealthTrack"><i id="retroHealthFill"></i></i></div>
  <div class="retroHudCell retroAmmo"><small>AMMO</small><b id="retroAmmo">12</b></div>
  <div class="retroHudCell retroClips"><small>CLIPS</small><b id="retroClips">4</b></div>
@@ -43,7 +47,7 @@
  <div class="retroHudCell retroSignal retroNoise"><small>NOISE</small><b id="retroNoise">0%</b><i class="retroSignalTrack"><i id="retroNoiseFill"></i></i></div>
  <div class="retroHudCell retroSignal retroVisibility"><small>VISIBILITY</small><b id="retroVisibility">18%</b><i class="retroSignalTrack"><i id="retroVisibilityFill"></i></i></div>
  <div class="retroWeaponCell"><canvas id="classicWeaponIcon" width="80" height="42" aria-hidden="true"></canvas><div><small>WEAPON</small><b id="retroWeaponName">LUGER P08</b></div></div>
- <div class="retroHudCell retroSprint"><small>SPRINT</small><b id="retroSprint">100%</b><i class="retroSignalTrack"><i id="retroSprintFill"></i></i><button id="retroHudModeToggle" type="button" aria-pressed="true" title="Вернуться к полевому HUD">FIELD</button></div>
+ <div class="retroHudCell retroSprint"><small>SPRINT</small><b id="retroSprint">100%</b><i class="retroSignalTrack"><i id="retroSprintFill"></i></i></div>
 </div>
 <div id="signaturePanel" aria-label="Сигнатура игрока">
  <div class="signatureMeter"><div><small>ШУМ</small><b id="noiseValue">0%</b></div><span class="signatureTrack"><i id="noiseBar"></i></span></div>
@@ -55,10 +59,11 @@
 <div id="status"></div>
 <div id="overlay">
  <div class="panel startPanel" id="menuPanel">
-  <div class="menuTopline"><span>CLASSIFIED FIELD DOSSIER</span><span class="menuSerial">1944&nbsp; // &nbsp;EUROPEAN THEATRE&nbsp; // &nbsp;FIELD BUILD 4.9.3</span></div>
+  <div class="menuTopline"><span>CLASSIFIED FIELD DOSSIER</span><span class="menuSerial">17 МАРТА 1943&nbsp; // &nbsp;CASTLE WOLFENSTEIN&nbsp; // &nbsp;FIELD BUILD 4.10.3</span></div>
   <div class="menuHeading"><div class="menuEmblem" aria-hidden="true"><span>W</span></div><div class="menuTitleGroup"><div class="kicker">OPERATION WOLFENSTEIN&nbsp; · &nbsp;TOP SECRET</div><h1 class="logo">Escape from <span>Castle</span><em>Wolfenstein</em></h1></div></div>
-  <div class="subtitle">Б.Дж. Бласковиц уже выбрался из замка и пытается покинуть его окрестности. Впереди — патрульные посты, заводские дворы, дорожные заграждения и радиосекторы. Используй темноту, укрытия, шумовые отвлечения и найденное оружие, чтобы уйти от преследования.</div>
-  <div class="menuMeta"><span>WITHDRAWAL</span><i></i><span>STEALTH</span><i></i><span>COMBAT</span><i></i><span>BUILD 4.9.3</span></div>
+  <div class="subtitle">После Wolfenstein 3D и боёв во внутренних помещениях замка из Return to Castle Wolfenstein Б.Дж. Бласковиц выбрался из казематов. Ритуал Генриха I ещё не остановлен, а внешние операции Паранормальной дивизии остаются впереди. Сейчас нужно вырваться за периметр Вольфенштайна.</div>
+  <div class="chapterBrief"><div class="chapterBriefTop"><span>ПЕРЕХВАЧЕННАЯ СВОДКА · 17.03.1943</span><b>ГЛАВА I / ВНЕШНИЙ ПЕРИМЕТР</b></div><p>Гарнизон СС запирает ворота. Прожекторы прочёсывают долину, радиомачты передают приказ о блокаде. Последний сигнал Сопротивления указывает на старую лесопилку. До линии отхода — казармы, турели и патрульные посты. <strong>Задача: выбраться из окрестностей замка.</strong></p></div>
+  <div class="menuMeta"><span>WITHDRAWAL</span><i></i><span>STEALTH</span><i></i><span>COMBAT</span><i></i><span>BUILD 4.10.3</span></div>
   <div class="menuFeatures" aria-label="Ключевые возможности">
    <div class="menuFeature"><b>НОВЫЙ ПРОТИВНИК</b><strong>НЮХАЧ</strong><span>Ползёт на четырёх конечностях · предупреждает перед ударом</span></div>
    <div class="menuFeature"><b>ЭЛИТНЫЙ ОТРЯД</b><strong>БОЙЦЫ СС</strong><span>Координация, обход с фланга и гранаты против укрытий</span></div>
@@ -77,12 +82,12 @@
    <div><span class="key">R</span> перезарядка</div><div><span class="key">G</span> граната</div>
    <div><span class="key">ESC</span> пауза</div><div><span class="key">T</span> рестарт</div><div><span class="key">F2</span> переключить ретро / полевой HUD</div><div><span class="key">F3</span> переключить Canvas / спрайты игрока</div>
   </div>
-  <div class="actions"><button id="startBtn">НАЧАТЬ ОТХОД</button><button class="secondary" id="soundBtn">ЗВУК: ВКЛ</button></div>
+  <div class="actions"><button id="startBtn">НАЧАТЬ ОТХОД</button><button class="secondary" id="recordsBtn">ТАБЛИЦА РЕКОРДОВ</button><button class="secondary" id="soundBtn">ЗВУК: ВКЛ</button></div>
   <div class="note">Совет: при появлении индикатора атаки уклоняйся до удара. Если боец СС заметит тебя в укрытии, через 8 секунд он бросит противотанковую гранату. Командир подавляет огнём, напарник пытается обойти с фланга. Консоль разработчика: <code>WolfGame.help()</code> — справка, <code>WolfGame.list()</code> — объекты и типы для спавна.</div>
  </div>
 </div>
 </div>
-<script type="module" src="./js/game.js?v=4.9.8"></script>
-<script type="module" src="./js/game-bootstrap.js?v=4.9.8"></script>
+<script type="module" src="./js/game.js?v=4.10.3"></script>
+<script type="module" src="./js/game-bootstrap.js?v=4.10.3"></script>
 </body>
 </html>

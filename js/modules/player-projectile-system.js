@@ -1,6 +1,7 @@
 import { createShieldRicochet, isShieldFrontProjectile, SHIELD_SOLDIER_TYPE } from './shield-soldier.js';
 import { getEnemyShieldHitbox, rectanglesIntersect } from './combat-hitboxes.js';
 import { reportEnemyUnderFire, reportEnemyNearMiss, reportNearbyEnemyFire, reportNearbyEnemyNearMiss } from './enemy-perception.js';
+import { createEnemySpatialIndex } from './enemy-spatial-index.js';
 
 
 const ENEMY_RETURN_FIRE_DELAY = 0.18;
@@ -71,6 +72,10 @@ export function createPlayerProjectileSystem({
     if (!Number.isFinite(dt) || dt < 0) throw new RangeError('PlayerProjectileSystem dt must be non-negative');
     const bullets = game.bullets;
     const enemies = game.enemies;
+    // Enemies have completed their movement phase immediately before projectile
+    // resolution. Build one local broad phase for this tick and reuse it for
+    // every pellet, rail pass, direct hit and near-miss reaction.
+    const enemyIndex = createEnemySpatialIndex(enemies, { ground });
 
     for (const projectile of bullets) {
       let projectileDt = dt;
@@ -136,8 +141,12 @@ export function createPlayerProjectileSystem({
         projectile.previousX = previousX;
         projectile.previousY = previousY;
       }
+      const candidateEnemies = enemyIndex.queryAabb({
+        left: sweptBox.x - 150, right: sweptBox.x + sweptBox.w + 150
+      }, { floorY: projectile.floorY ?? ground, floorTolerance: 96 });
       const railHits = projectile.kind === 'rail'
-        ? getRailEnemyHits({ projectile, sweptBox, enemies, classifyEnemyHit, floorY: ground })
+        ? getRailEnemyHits({ projectile, sweptBox, enemies: candidateEnemies, classifyEnemyHit,
+          floorY: projectile.floorY ?? ground })
         : [];
       let worldHit = traceWorldImpact(previousX, previousY, projectile.x, projectile.y,
         projectile.floorY ?? ground, projectile.w * .5, projectile.h * .5,
@@ -168,7 +177,7 @@ export function createPlayerProjectileSystem({
         if (projectile.kind === 'rail') {
           for (const hit of railHits) if (hit?.enemy && !hit.enemy.dead) directHitEnemies.add(hit.enemy);
         } else {
-          for (const enemy of enemies) {
+          for (const enemy of candidateEnemies) {
             if (!enemy || enemy.dead) continue;
             const directPart = classifyEnemyHit(sweptBox, enemy);
             const shieldSurfaceHit = enemy.type === SHIELD_SOLDIER_TYPE &&
@@ -178,7 +187,7 @@ export function createPlayerProjectileSystem({
           }
         }
         const nearMissed = projectile.nearMissedEnemies || (projectile.nearMissedEnemies = new Set());
-        for (const enemy of enemies) {
+        for (const enemy of candidateEnemies) {
           if (!enemy || enemy.dead || nearMissed.has(enemy) || directHitEnemies.has(enemy)) continue;
           if (Math.abs((enemy.floorY ?? ground) - (projectile.floorY ?? ground)) > 76) continue;
           const headX = enemy.x + enemy.w * .5;
@@ -191,8 +200,11 @@ export function createPlayerProjectileSystem({
           if (distance > Math.max(30, enemy.w * .62)) continue;
           nearMissed.add(enemy);
           reportEnemyNearMiss(enemy, game.player, { duration: 3.5, ground, shot: { x: projectile.x, y: projectile.y, vx: projectile.vx, vy: projectile.vy, floorY: projectile.floorY } });
+          const nearbyAllies = enemyIndex.queryAabb({
+            left: enemy.x - 315, right: enemy.x + enemy.w + 315
+          }, { floorY: enemy.floorY ?? ground, floorTolerance: 72 });
           reportNearbyEnemyNearMiss(enemies, enemy, game.player, { radius: 300, duration: 3.2, ground,
-            excludeEnemies: directHitEnemies,
+            candidateEnemies: nearbyAllies, excludeEnemies: directHitEnemies,
             shot: { x: projectile.x, y: projectile.y, vx: projectile.vx, vy: projectile.vy, floorY: projectile.floorY } });
           emitNoise({ type: 'noise', source: 'player', kind: 'bullet-whizz', x: projectile.x, y: projectile.y,
             floorY: projectile.floorY ?? ground, range: 420, ttl: 2.1, level: 76 });
@@ -209,7 +221,9 @@ export function createPlayerProjectileSystem({
             break;
           }
           reportEnemyUnderFire(enemy, game.player, { duration: 5.2, ground });
-          reportNearbyEnemyFire(enemies, enemy, game.player, { radius: 460, duration: 4.4, ground });
+          reportNearbyEnemyFire(enemies, enemy, game.player, { radius: 460, duration: 4.4, ground,
+            candidateEnemies: enemyIndex.queryAabb({ left: enemy.x - 480, right: enemy.x + enemy.w + 480 },
+              { floorY: enemy.floorY ?? ground, floorTolerance: 72 }) });
           damageEnemy(enemy, railDamage, 'rail');
           enemy.hit = .14;
           primeEnemyReturnFire(enemy);
@@ -225,7 +239,7 @@ export function createPlayerProjectileSystem({
       let struck = false;
       const shotgunPellet = projectile.kind === 'shotgunPellet';
       const hitEnemies = shotgunPellet ? (projectile.hitEnemies || (projectile.hitEnemies = new Set())) : null;
-      const orderedEnemies = shotgunPellet ? [...enemies].sort((a, b) => {
+      const orderedEnemies = shotgunPellet ? [...candidateEnemies].sort((a, b) => {
         const ax = a.x + a.w * .5, bx = b.x + b.w * .5;
         const ap = (ax - previousX) * projectile.vx + ((a.y - a.h * .5) - previousY) * projectile.vy;
         const bp = (bx - previousX) * projectile.vx + ((b.y - b.h * .5) - previousY) * projectile.vy;
@@ -259,7 +273,9 @@ export function createPlayerProjectileSystem({
         const uberBackstab = enemy.type === 11 && shotSide !== Math.sign(enemy.lookDir || 1);
         const dealt = projectile.damage * (headshot ? 2 : 1) * (uberBackstab ? 2 : 1);
         reportEnemyUnderFire(enemy, game.player, { duration: 4.8, ground });
-        reportNearbyEnemyFire(enemies, enemy, game.player, { radius: 460, duration: 4.4, ground });
+        reportNearbyEnemyFire(enemies, enemy, game.player, { radius: 460, duration: 4.4, ground,
+            candidateEnemies: enemyIndex.queryAabb({ left: enemy.x - 480, right: enemy.x + enemy.w + 480 },
+              { floorY: enemy.floorY ?? ground, floorTolerance: 72 }) });
         damageEnemy(enemy, dealt, 'bullet');
         enemy.hit = .1;
 

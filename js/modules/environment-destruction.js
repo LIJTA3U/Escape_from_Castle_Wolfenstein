@@ -116,7 +116,7 @@ export function createEnvironmentDestructionSystem({
 
     if (Math.abs(game.player.x + game.player.w / 2 - cx) < radius &&
         Math.abs(game.player.y - cy) < 95) {
-      hurt();
+      hurt(1, 'explosion');
     }
     return true;
   }

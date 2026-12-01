@@ -175,10 +175,19 @@ test('Interior decoration has a roof clearance margin and portrait transform is 
   const building = { x: 40, w: 720, top: 37, floorYs: [GROUND, GROUND - 193, GROUND - 386] };
   for (let floor = 0; floor < 3; floor++) {
     const bounds = getInteriorDecorBounds(building, floor, GROUND);
-    assert.equal(bounds.safeTop - bounds.ceilingY, 24);
+    assert.equal(bounds.safeTop - bounds.ceilingY, 48);
     assert.ok(bounds.safeBottom < bounds.floorY);
     assert.ok(bounds.height > 0);
+    assert.ok(bounds.decorScaleY > 0 && bounds.decorScaleY <= 1);
   }
+  const topFloorBounds = getInteriorDecorBounds(building, 2, GROUND);
+  assert.ok(topFloorBounds.decorScaleY < 1, 'tall top-floor props are scaled into the ceiling-safe room volume');
+  assert.ok(topFloorBounds.decorBaseY < topFloorBounds.floorY, 'props stay above the floor slab');
+  const reliquaryY = Math.max(topFloorBounds.floorY - 78, topFloorBounds.safeTop + 36);
+  const reliquaryTop = topFloorBounds.decorBaseY + (reliquaryY - 25 - topFloorBounds.floorY) * topFloorBounds.decorScaleY;
+  const reliquaryBottom = topFloorBounds.decorBaseY + (reliquaryY + 74 - topFloorBounds.floorY) * topFloorBounds.decorScaleY;
+  assert.ok(reliquaryTop >= topFloorBounds.safeTop, 'Black Sun relic stays below the roof clearance');
+  assert.ok(reliquaryBottom <= topFloorBounds.safeBottom, 'Black Sun relic stays above the floor clearance');
   const { ctx, calls } = canvasSpy();
   const game = makeGame({ x: 0, y: GROUND, w: 42, h: 80 });
   const renderer = createBuildingRenderer({ ctx, game, width: 1280, height: 720, ground: GROUND });
@@ -210,9 +219,11 @@ test('document branding and start menu use the exact product name and current fi
   const css = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
   assert.match(html, /<title>Escape from Castle Wolfenstein<\/title>/);
   assert.match(html, /aria-label="Escape from Castle Wolfenstein"/);
-  assert.match(html, /FIELD BUILD 4\.9\.3/);
+  assert.match(html, /FIELD BUILD 4\.10\.3/);
   assert.match(html, /menuFeatures/);
-  assert.match(html, /уже выбрался из замка/);
+  assert.match(html, /ГЛАВА I \/ ВНЕШНИЙ ПЕРИМЕТР/);
+  assert.match(html, /выбрался из казематов/);
+  assert.doesNotMatch(html, /остановил ритуал Генриха I/);
   assert.match(html, /B/);
   assert.match(menu, /<h1 class="logo">Escape from <span>Castle<\/span><em>Wolfenstein<\/em><\/h1>/);
   assert.match(menu, /8-секундную подготовку/);

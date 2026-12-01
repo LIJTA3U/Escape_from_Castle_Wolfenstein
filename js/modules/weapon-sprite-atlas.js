@@ -6,13 +6,13 @@
 export const PLAYER_WEAPON_SPRITE_COUNT = 7;
 export const PLAYER_WEAPON_SPRITE_LAYOUT = Object.freeze({
   image: 'weapons-atlas.png',
-  columns: 4,
+  columns: 5,
   rows: PLAYER_WEAPON_SPRITE_COUNT,
   cellWidth: 192,
   cellHeight: 96,
-  states: Object.freeze(['idle', 'aim', 'fire', 'reload']),
+  states: Object.freeze(['idle', 'aim', 'fire', 'reload', 'empty']),
   weapons: Object.freeze([
-    'LUGER P08', 'TRENCH SMG', 'BREACH SHOTGUN', 'VENOM GUN',
+    'LUGER P08', 'TRENCH SMG', 'BREACH SHOTGUN', 'STORM RIFLE',
     'PANZERFAUST', 'RAIL CANNON', 'TESLA GUN'
   ])
 });
@@ -31,12 +31,12 @@ export function selectPlayerWeaponSpriteFrame({
   const fire = Math.max(0, Number(player.fireAnim) || 0);
   let animation = 'idle';
   let progress = 1;
-  if (emptyPanzer) {
-    animation = 'empty';
-    progress = 1;
-  } else if (panzerLoad > 0) {
+  if (panzerLoad > 0) {
     animation = 'panzerLoad';
     progress = 1 - clamp01(panzerLoad / 0.46);
+  } else if (emptyPanzer) {
+    animation = 'empty';
+    progress = 1;
   } else if (reload > 0 && (player.reloadTarget == null || player.reloadTarget === index)) {
     animation = 'reload';
     progress = 1 - clamp01(reload);
@@ -46,7 +46,7 @@ export function selectPlayerWeaponSpriteFrame({
   } else if (Math.abs(Number(aimAngle) || 0) > 0.08 || player.peekState?.active) {
     animation = 'aim';
   }
-  const column = animation === 'panzerLoad' ? 3 : animation === 'empty' ? 0 : PLAYER_WEAPON_SPRITE_LAYOUT.states.indexOf(animation);
+  const column = animation === 'panzerLoad' ? 3 : PLAYER_WEAPON_SPRITE_LAYOUT.states.indexOf(animation);
   const reloadWave = animation === 'reload' || animation === 'panzerLoad' ? Math.sin(progress * Math.PI) : 0;
   const fireWave = animation === 'fire' ? Math.sin(progress * Math.PI) : 0;
   return Object.freeze({

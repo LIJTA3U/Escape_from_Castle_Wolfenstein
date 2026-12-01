@@ -125,6 +125,6 @@ test('five additional achievements can be unlocked through distinct gameplay act
   const actions = ['dog_kill', 'turret_kill', 'full_arsenal', 'clean_streak', 'third_floor_relic'];
   const ids = ['dogcatcher', 'turret_silencer', 'full_arsenal', 'untouchable', 'keep_treasure'];
   for (let index = 0; index < actions.length; index++) assert.equal(progression.recordAction(actions[index]).id, ids[index]);
-  assert.equal(ACHIEVEMENT_DEFINITIONS.length, 19);
+  assert.equal(ACHIEVEMENT_DEFINITIONS.length, 20);
   assert.equal(progression.getProgress().unlockedCount, 5);
 });

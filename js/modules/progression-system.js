@@ -19,6 +19,7 @@ export const ACHIEVEMENT_DEFINITIONS = Object.freeze([
   Object.freeze({ id: 'turret_silencer', title: 'ГНЕЗДО ПОДАВЛЕНО', description: 'Уничтожить автоматическую турель', action: 'turret_kill' }),
   Object.freeze({ id: 'tesla_saboteur', title: 'РАЗРЯДИТЬ ЛАБОРАТОРИЮ', description: 'Уничтожить генератор в лаборатории Тесла', action: 'tesla_generator' }),
   Object.freeze({ id: 'radio_silencer', title: 'РАДИОМОЛЧАНИЕ', description: 'Уничтожить центр управления на крыше радиобункера', action: 'radio_control_center' }),
+  Object.freeze({ id: 'ss_knife_kill', title: 'ИРОНИЯ ПРИЁМОВ', description: 'Убить бойца СС его же ножом. Он явно обучал не того человека.', action: 'ss_knife_kill' }),
   Object.freeze({ id: 'shield_breaker', title: 'ЩИТ ПРОБИТ', description: 'Уничтожить солдата-щитоносца', action: 'shield_kill' }),
   Object.freeze({ id: 'full_arsenal', title: 'ПОЛНЫЙ АРСЕНАЛ', description: 'Собрать все семь видов оружия', action: 'full_arsenal' }),
   Object.freeze({ id: 'untouchable', title: 'БЕЗ ЕДИНОЙ ЦАРАПИНЫ', description: 'Уничтожить 10 противников подряд, не получив урона', action: 'clean_streak' }),

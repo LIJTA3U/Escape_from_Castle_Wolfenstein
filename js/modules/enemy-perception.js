@@ -66,13 +66,13 @@ export function reportEnemyUnderFire(enemy, player, { duration = 4.5, ground = 5
 
 /** Alert nearby allies when a squad member is hit or narrowly missed by fire. */
 export function reportNearbyEnemyFire(enemies, witness, player, {
-  radius = 420, duration = 4.2, ground = 590, floorTolerance = 72
+  radius = 420, duration = 4.2, ground = 590, floorTolerance = 72, candidateEnemies = enemies
 } = {}) {
-  if (!Array.isArray(enemies) || !witness || witness.dead || !player) return 0;
+  if (!Array.isArray(enemies) || !Array.isArray(candidateEnemies) || !witness || witness.dead || !player) return 0;
   const wx = witness.x + (Number(witness.w) || 0) * 0.5;
   const wy = witness.floorY ?? ground;
   let alerted = 0;
-  for (const ally of enemies) {
+  for (const ally of candidateEnemies) {
     if (!ally || ally === witness || ally.dead) continue;
     const allyFloor = ally.floorY ?? ground;
     if (Math.abs(allyFloor - wy) > floorTolerance) continue;
@@ -121,7 +121,8 @@ export function reportNearbyEnemyNearMiss(enemies, witness, player, options = {}
   const wx = witness.x + (witness.w || 0) * .5, wy = witness.floorY ?? options.ground ?? 590;
   let count = 0;
   const excluded = options.excludeEnemies;
-  for (const ally of enemies) {
+  const candidates = Array.isArray(options.candidateEnemies) ? options.candidateEnemies : enemies;
+  for (const ally of candidates) {
     if (!ally || ally === witness || ally.dead || excluded?.has?.(ally)) continue;
     const ax = ally.x + (ally.w || 0) * .5, af = ally.floorY ?? options.ground ?? 590;
     if (Math.abs(af - wy) > (options.floorTolerance ?? 72) || Math.abs(ax - wx) > (options.radius ?? 300)) continue;
