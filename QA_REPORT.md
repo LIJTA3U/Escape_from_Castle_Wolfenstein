@@ -1,3 +1,26 @@
+# QA Report — Stage 4.10.6 / R21
+
+## Verification performed in this container
+
+| Check | Result |
+|---|---|
+| `node scripts/check-imports.mjs` | PASS — 322 JavaScript files, 320 runtime modules loaded, relative imports resolved, no cycles |
+| `node scripts/check-syntax.mjs` | PASS — 322 JavaScript files |
+| `npm test` | PASS — 575 tests, 0 failures |
+| Player atlas | PASS — 768×784 RGBA, 6×7 / 42 frames; climb frames 38–40 retain legs and boots |
+| Weapon atlas | PASS — 960×672 RGBA, 5×7 cells; each row includes its own sleeves and two grip gloves |
+| HUD portrait | PASS — Canvas draws the face crop from the full player atlas and adds progressive injuries at 80/60/40/20 health |
+
+Regression coverage added for: ladder ownership against an overlapping lift/bypass route and correct upper-floor landing; closed-door collision during static overlap and approach from both sides across all building archetypes; safe dog escape from embedded cover; hearing/scent awareness while movement is blocked; falling and landing after mid-air death; eased Canvas corpse collapse; single integrated weapon sleeve/grip layer; and progressively stronger Canvas HUD injuries.
+
+## Not performed
+
+A complete interactive browser playthrough and desktop/mobile visual review were not completed. The headless Chromium process did not finish in this container, so verification is based on automated module, syntax and regression tests plus direct inspection of the regenerated sprite atlas. Test in a normal browser with `?playerSprites=1`, especially the seven weapon grip poses and ladder ascent/descent.
+
+Phaser 4 was not added to the runtime; the recommendation remains documented in `PHASER4_ASSESSMENT.md`.
+
+---
+
 # QA Report — Stage 4.10.5 / R20
 
 ## Verification performed in this container

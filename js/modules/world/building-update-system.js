@@ -53,6 +53,8 @@ export function createBuildingUpdateSystem({
     const box = playerBox();
     const playerRight = box.x + box.w;
     const playerBottom = box.y + box.h;
+    const overlapWidth = (left, right) =>
+      Math.max(0, Math.min(playerRight, right) - Math.max(box.x, left));
     const resolvePhysicalFloorIndex = building => {
       let best = Number.isInteger(player.floorIndex) ? player.floorIndex : 0;
       if (!Array.isArray(building.floorYs) || !Number.isFinite(player.y) ||
@@ -78,12 +80,18 @@ export function createBuildingUpdateSystem({
         if (crossing) windowCrossings.set(`${building.id}:${side}`, crossing);
       }
     }
-    if (Math.abs(proposedScroll) > 1e-6 || windowCrossings.size > 0) {
+    const hasClosedDoorContact = buildings.some(building => (building.doors || []).some(door => {
+      if (door.open || door.floor !== resolvePhysicalFloorIndex(building)) return false;
+      const doorFloor = building.floorYs?.[door.floor] ?? getBuildingFloorY(ground, door.floor);
+      if (box.y > doorFloor + 8 || playerBottom < doorFloor - (door.height ?? BUILDING_DOOR_HEIGHT) - 14) return false;
+      const doorWidth = (door.width ?? BUILDING_DOOR_WIDTH) + 8;
+      const doorLeft = building.x + door.x - doorWidth * .5;
+      return overlapWidth(doorLeft, doorLeft + doorWidth) > .01;
+    }));
+    if (Math.abs(proposedScroll) > 1e-6 || windowCrossings.size > 0 || hasClosedDoorContact) {
       let blockingDoor = null;
       let blockingDoorDistance = Infinity;
       let blockingWall = null;
-      const overlapWidth = (left, right) =>
-        Math.max(0, Math.min(playerRight, right) - Math.max(box.x, left));
       for (const building of buildings) {
         if (player.windowExitTransit?.buildingId === building.id) continue;
         for (const door of building.doors || []) {
@@ -110,13 +118,20 @@ export function createBuildingUpdateSystem({
           const sweptRight = Math.max(left + doorWidth, movedLeft + doorWidth);
           const playerCenter = box.x + box.w * 0.5;
           const doorCenter = left + doorWidth * 0.5;
-          const doorIsAhead = proposedScroll > 0
-            ? doorCenter >= playerCenter - 0.01
-            : doorCenter <= playerCenter + 0.01;
-          // Test the whole movement segment. Endpoint-only overlap checks can
-          // miss a door that crosses the player in one fast frame, or let an
-          // already-contacting door slide through once overlap starts shrinking.
-          if (doorIsAhead && overlapWidth(sweptLeft, sweptRight) > 0.01) {
+          const beforeOverlap = overlapWidth(left, left + doorWidth);
+          const afterOverlap = overlapWidth(movedLeft, movedLeft + doorWidth);
+          const startSide = doorCenter - playerCenter;
+          const endSide = startSide - proposedScroll;
+          const movingTowardDoor = proposedScroll > 0 ? startSide > 0.01 : startSide < -0.01;
+          const crossesPlayerCenter = startSide * endSide <= 0;
+          // A closed leaf blocks a new approach and any sweep that increases
+          // existing body overlap. Retreating away from a door the player was
+          // already touching remains possible; the previous centre-only test
+          // missed some of these edge/corner contacts on short frames.
+          const enteringDoor = beforeOverlap <= 0.01
+            ? movingTowardDoor
+            : afterOverlap >= beforeOverlap - 0.01 || crossesPlayerCenter;
+          if (enteringDoor && overlapWidth(sweptLeft, sweptRight) > 0.01) {
             const distance = Math.abs(doorCenter - playerCenter);
             if (distance < blockingDoorDistance) {
               blockingDoor = door;
@@ -255,7 +270,8 @@ export function createBuildingUpdateSystem({
 
     // A moving lift carries a standing player with its top surface. Jumping
     // clears the attachment in PlayerUpdateSystem before this phase executes.
-    if (player.verticalPlatformId) {
+    const playerTraversing = player.climbTargetY != null || !!player.stairBuildingId;
+    if (player.verticalPlatformId && !playerTraversing) {
       const lift = obstacles.find(obstacle => obstacle.id === player.verticalPlatformId &&
         (obstacle.type === 'vertical_platform' || obstacle.type === 'fortress_lift' || obstacle.type === 'clockwork_lift') && !obstacle.dead);
       const overlapsLift = lift && player.x + player.w > lift.x + 7 && player.x < lift.x + lift.w - 7;
@@ -313,9 +329,12 @@ export function createBuildingUpdateSystem({
     }
 
     // Elevated service gantries provide a traversable route around searchlights and masts.
-    const bypass = obstacles.find(obstacle => obstacle.type === 'bypass_route' &&
+    const standingOnBuildingFloor = player.onGround && buildings.some(building =>
+      player.x + player.w > building.x + 24 && player.x < building.x + building.w - 24 &&
+      (building.floorYs || []).some(floorY => Math.abs(player.y - floorY) < 3));
+    const bypass = playerTraversing || standingOnBuildingFloor ? null : obstacles.find(obstacle => obstacle.type === 'bypass_route' &&
       obstacle.x < player.x + player.w && obstacle.x + obstacle.w > player.x);
-    if (bypass && !player.stairBuildingId && !( !player.onGround && player.vy < 0 )) {
+    if (bypass && !playerTraversing && !( !player.onGround && player.vy < 0 )) {
       if (player.bypassRouteId !== bypass.id) onPlatformLand(bypass);
       const along = player.x + player.w * 0.5 - bypass.x;
       const ramp = 118;
@@ -333,7 +352,7 @@ export function createBuildingUpdateSystem({
       player.vy = 0;
       player.floorIndex = lift > 0.45 ? Math.max(1, Math.round((ground - player.y) / BUILDING_FLOOR_SPACING)) : 0;
       player.bypassRouteId = bypass.id;
-    } else if (player.bypassRouteId && !bypass) {
+    } else if (!playerTraversing && player.bypassRouteId && !bypass) {
       player.y = ground;
       player.onGround = true;
       player.vy = 0;

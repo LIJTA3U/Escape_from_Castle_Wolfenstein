@@ -4,7 +4,8 @@ import { createPlayerState } from '../js/modules/player/player-state.js';
 import { createPlayerUpdateSystem } from '../js/modules/player/player-update-system.js';
 import { createBuildingUpdateSystem } from '../js/modules/world/building-update-system.js';
 import { createPlayerDamageController } from '../js/modules/player/player-damage-controller.js';
-import { updatePlayerDeathSequence } from '../js/modules/player/player-death-sequence.js';
+import { updatePlayerDeathSequence, updateDeadPlayerFall } from '../js/modules/player/player-death-sequence.js';
+import { resolveCanvasDeathPose } from '../js/modules/player/player-renderer.js';
 import { selectBlazkowiczActionSpriteFrame } from '../js/modules/player/player-sprite-atlas.js';
 
 const GROUND = 590;
@@ -83,14 +84,17 @@ test('explosive death sequence advances, then completes exactly once after five 
   const sequence = game.deathSequence;
   let effectDt = 0;
   let hudUpdates = 0;
+  let fallUpdates = 0;
   updatePlayerDeathSequence(game, 2.5, {
-    updateEffects: dt => { effectDt += dt; }, updateHud: () => { hudUpdates += 1; }
+    updateEffects: dt => { effectDt += dt; }, updateHud: () => { hudUpdates += 1; },
+    updateDeathFall: dt => { fallUpdates += dt; }
   });
   assert.equal(sequence.elapsed, 2.5);
   assert.equal(sequence.remaining, 2.5);
   assert.equal(calls.complete, 0);
   updatePlayerDeathSequence(game, 2.5, {
-    updateEffects: dt => { effectDt += dt; }, updateHud: () => { hudUpdates += 1; }
+    updateEffects: dt => { effectDt += dt; }, updateHud: () => { hudUpdates += 1; },
+    updateDeathFall: dt => { fallUpdates += dt; }
   });
   assert.equal(game.deathSequence, null);
   assert.equal(calls.complete, 1);
@@ -98,8 +102,50 @@ test('explosive death sequence advances, then completes exactly once after five 
   assert.equal(calls.hud, 2);
   assert.equal(hudUpdates, 2);
   assert.equal(effectDt, 5);
+  assert.equal(fallUpdates, 5, 'death keeps applying vertical physics throughout the death tableau');
   updatePlayerDeathSequence(game, 1, { updateEffects: quiet, updateHud: quiet });
   assert.equal(calls.complete, 1, 'completion cannot fire twice');
+});
+
+test('a player killed in mid-air keeps falling and lands on the first floor below', () => {
+  const player = { x: 180, y: 418, w: 42, h: 86, vy: 8, onGround: false,
+    floorIndex: 1, crouchJump: true, verticalPlatformId: null };
+  const game = { player, buildings: [{ x: 100, w: 420, floorYs: [GROUND, 445] }], obstacles: [] };
+  let ticks = 0;
+  while (!player.onGround && ticks < 20) {
+    updateDeadPlayerFall(game, .05, { ground: GROUND });
+    ticks += 1;
+  }
+  assert.ok(ticks > 0 && ticks < 20, 'fall advances over multiple simulation steps');
+  assert.equal(player.y, 445, 'the body lands on the upper floor rather than falling through it');
+  assert.equal(player.floorIndex, 1);
+  assert.equal(player.vy, 0);
+  assert.equal(player.onGround, true);
+  assert.equal(player.crouchJump, false);
+});
+
+test('airborne death during an exterior-window exit does not land back on the building facade', () => {
+  const player = { x: 190, y: 380, w: 42, h: 86, vy: 5, onGround: false,
+    windowExitTransit: { buildingId: 'window-building', side: 'right', floorIndex: 1 } };
+  const game = { player, buildings: [{ id: 'window-building', x: 100, w: 400, floorYs: [590, 398] }], obstacles: [] };
+  updateDeadPlayerFall(game, .1, { ground: GROUND });
+  assert.ok(player.y > 398 && player.y < GROUND, 'the corpse continues falling past the building interior floor');
+  assert.equal(player.onGround, false);
+});
+
+test('death fall does not move a player who died while already grounded', () => {
+  const player = { x: 180, y: GROUND, w: 42, h: 86, vy: 0, onGround: true };
+  const game = { player, buildings: [], obstacles: [] };
+  assert.equal(updateDeadPlayerFall(game, .1, { ground: GROUND }), false);
+  assert.equal(player.y, GROUND);
+});
+
+test('Canvas death pose eases into a final prone rotation', () => {
+  const first = resolveCanvasDeathPose(0), mid = resolveCanvasDeathPose(.54), last = resolveCanvasDeathPose(1.1);
+  assert.equal(first.rotation, 0);
+  assert.ok(mid.rotation < 0 && mid.rotation > -1.28);
+  assert.equal(last.rotation, -1.28);
+  assert.equal(last.settled, true);
 });
 
 test('normal non-explosive death remains a corpse instead of converting to ash', () => {

@@ -49,6 +49,8 @@ export function createPlayerTraversalSystem({
     player.climbStartY = player.y;
     player.onGround = false;
     player.vy = 0;
+    player.verticalPlatformId = null;
+    player.bypassRouteId = null;
     player.climbBuildingId = building.id;
     game.worldSpeed = 0;
     game.notice = notice;
@@ -89,6 +91,8 @@ export function createPlayerTraversalSystem({
       player.stairProgress = 0;
       player.onGround = true;
       player.vy = 0;
+      player.verticalPlatformId = null;
+      player.bypassRouteId = null;
       game.worldSpeed = 0;
       game.notice = 'ПОДЪЁМ ПО СТУПЕНЯМ';
       return;
@@ -137,6 +141,8 @@ export function createPlayerTraversalSystem({
       player.stairProgress = 0;
       player.onGround = true;
       player.vy = 0;
+      player.verticalPlatformId = null;
+      player.bypassRouteId = null;
       player.climbTargetY = null;
       game.worldSpeed = 0;
       game.notice = 'СПУСК ПО СТУПЕНЯМ';

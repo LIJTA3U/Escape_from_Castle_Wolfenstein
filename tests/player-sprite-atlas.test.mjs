@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BLAZKOWICZ_SPRITE_LAYOUT, BLAZKOWICZ_ACTION_SPRITE_LAYOUT, BLAZKOWICZ_RENDER_MODE_STORAGE_KEY, createPlayerSpriteAtlas, getBlazkowiczWeaponArmRig, getInitialBlazkowiczRenderMode, isBlazkowiczSpritePreviewEnabled, persistBlazkowiczRenderMode, selectBlazkowiczSpriteFrame, selectBlazkowiczActionSpriteFrame } from '../js/modules/player/player-sprite-atlas.js';
+import { BLAZKOWICZ_SPRITE_LAYOUT, BLAZKOWICZ_ACTION_SPRITE_LAYOUT, BLAZKOWICZ_RENDER_MODE_STORAGE_KEY, createPlayerSpriteAtlas, getInitialBlazkowiczRenderMode, isBlazkowiczSpritePreviewEnabled, persistBlazkowiczRenderMode, selectBlazkowiczSpriteFrame, selectBlazkowiczActionSpriteFrame } from '../js/modules/player/player-sprite-atlas.js';
 
 test('Blazkowicz atlas maps idle, walk, run, crouch and crouch-walk to separate rows', () => {
   const base = { player: { walk: 0 }, worldSpeed: 0, gameClock: 0 };
@@ -66,18 +66,16 @@ test('walk and run flipbooks visibly advance at their intended frame rates', () 
 });
 
 
-test('sprite weapon arms have separated bent paths and wrists aligned to weapon grips', () => {
-  const rig = getBlazkowiczWeaponArmRig({ x: 100, y: 200, weaponIndex: 2, aimAngle: 0, facing: 1 });
-  assert.deepEqual(rig.trigger.wrist, { x: 144, y: 157 });
-  assert.deepEqual(rig.support.wrist, { x: 178, y: 152 });
-  assert.ok(rig.support.elbow.y > rig.support.shoulder.y + 15, 'support elbow bends clearly below the shoulder');
-  assert.ok(rig.trigger.elbow.x > rig.trigger.shoulder.x, 'trigger elbow is offset from the support arm path');
-
-  const pistol = getBlazkowiczWeaponArmRig({ x: 100, y: 200, weaponIndex: 0, aimAngle: 0, facing: 1 });
-  assert.deepEqual(pistol.trigger.wrist, { x: 141.8, y: 153.5 });
-  assert.deepEqual(pistol.support.wrist, { x: 151.6, y: 156.3 });
+test('each weapon sprite carries its own matching sleeves and two painted grip hands', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const generator = await readFile(new URL('../scripts/generate-weapon-sprite-atlas.py', import.meta.url), 'utf8');
+  assert.match(generator, /def draw_arm_sleeves\(d\)/);
+  assert.match(generator, /def draw_grip_hands\(d\)/);
+  assert.match(generator, /draw_arm_sleeves\(d\)\s*\n\s*DRAWERS\[weapon_index\]\(d, state\)\s*\n\s*draw_grip_hands\(d\)/,
+    'the arm layer is painted into every weapon row before the front-most glove details');
+  assert.match(generator, /poly\(d,\[\(96,48\).*?\(109,55\)/s);
+  assert.match(generator, /poly\(d,\[\(130,45\).*?\(144,52\)/s);
 });
-
 
 test('player render mode is safely resolved and persisted with Canvas as the default', () => {
   const values = new Map();
@@ -125,6 +123,7 @@ test('Sprite mode keeps one 42-frame model and a separate hand-authored weapon l
   assert.match(block, /playerSpriteAtlas\.draw\(ctx,frame,x-43,spriteTop,128,112\)/);
   assert.match(block, /playerSpriteAtlas/);
   assert.match(block, /drawHeldWeapon\(x,y,weaponOffsetY,\{spriteArms:true,spriteAnchor:'unified'\}\)/);
+  assert.doesNotMatch(block, /drawSpriteWeaponSleeves/, 'the weapon atlas already contains its own arm sleeves and glove grips; no second arm layer is painted');
   assert.match(block, /selectBlazkowiczActionSpriteFrame/);
   assert.match(block, /selectBlazkowiczSpriteFrame/);
   assert.doesNotMatch(block, /drawWeaponArms\(/, 'the armed atlas already contains one pair of arms');

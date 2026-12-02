@@ -21,7 +21,10 @@ export function drawRetroBlazkowiczFace(canvas, { health = 100, time = 0, hurt =
     (portraitImage.naturalWidth || portraitImage.width || 0) > 0 && typeof ctx.drawImage === 'function';
   if (portraitReady) {
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(portraitImage, 0, 0, w, h);
+    // Idle frame 0 supplies the same profile without a baked rifle crossing the jaw (33x44 at 48,2).
+    // Draw it directly from the 42-frame player atlas; Canvas remains responsible
+    // for the HUD scaling, blink/reaction overlay and health-dependent injuries.
+    ctx.drawImage(portraitImage, 48, 2, 33, 44, 0, 0, w, h);
     const px = (x, y, pw, ph, color) => { ctx.fillStyle = color; ctx.fillRect(x * w / 64, y * h / 64, pw * w / 64, ph * h / 64); };
     // Wolfenstein-style progressive damage is painted on the same player's
     // profile: first a cheek cut, then temple bruising and finally broad blood
@@ -47,6 +50,39 @@ export function drawRetroBlazkowiczFace(canvas, { health = 100, time = 0, hurt =
     if (health <= 0) {
       px(33, 34, 17, 7, '#4b252a'); px(38, 42, 13, 8, '#672630');
       px(44, 49, 8, 4, '#3c2226');
+    }
+    // Canvas-painted injuries become progressively larger and more legible as
+    // health falls. They stay on the cheek/temple/jaw, away from the visible eye.
+    const woundLine = (points, color, width) => {
+      ctx.save(); ctx.scale(w / 64, h / 64); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#351f25'; ctx.lineWidth = width + 1.5;
+      ctx.beginPath(); ctx.moveTo(points[0][0], points[0][1]);
+      for (let i = 1; i < points.length; i += 1) ctx.lineTo(points[i][0], points[i][1]);
+      ctx.stroke(); ctx.strokeStyle = color; ctx.lineWidth = width;
+      ctx.beginPath(); ctx.moveTo(points[0][0], points[0][1]);
+      for (let i = 1; i < points.length; i += 1) ctx.lineTo(points[i][0], points[i][1]);
+      ctx.stroke(); ctx.restore();
+    };
+    if (health <= 80 && health > 0) {
+      woundLine([[43, 32], [46, 35], [48, 39]], '#b84b48', 1.7);
+    }
+    if (health <= 60 && health > 0) {
+      ctx.save(); ctx.scale(w / 64, h / 64);
+      ctx.fillStyle = 'rgba(83,38,47,.68)'; ctx.beginPath(); ctx.ellipse(46, 37, 4.3, 3.2, -.25, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      woundLine([[42, 36], [45, 39], [50, 42]], '#c1544d', 2.2);
+    }
+    if (health <= 40 && health > 0) {
+      woundLine([[48, 37], [50, 42], [52, 47]], '#b63840', 2.8);
+      woundLine([[40, 43], [44, 46], [46, 50]], '#87333a', 2.1);
+      px(47, 42, 3, 5, '#a5363d'); px(50, 46, 2, 4, '#6d2933');
+    }
+    if (health <= 20 && health > 0) {
+      ctx.save(); ctx.scale(w / 64, h / 64);
+      ctx.fillStyle = 'rgba(65,29,39,.82)'; ctx.beginPath(); ctx.ellipse(49, 43, 6.3, 4.8, .45, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      woundLine([[39, 35], [44, 39], [49, 44], [53, 49]], '#c13d43', 3.2);
+      woundLine([[44, 48], [48, 52], [51, 54]], '#752833', 2.6);
     }
     if (reaction === 'radio' || reaction === 'tesla' || reaction === 'grenade') {
       // Small status glints communicate reactions without changing anatomy.
@@ -289,7 +325,7 @@ export function createWolfensteinHudController({ game, documentRef = globalThis.
     if (typeof documentRef.createElement === 'function') {
       portraitImage = documentRef.createElement('img');
       portraitImage.decoding = 'async';
-      portraitImage.src = new URL('../../../assets/sprites/blazkowicz/blazkowicz-portrait.png', import.meta.url).href;
+      portraitImage.src = new URL('../../../assets/sprites/blazkowicz/blazkowicz-full-atlas.png', import.meta.url).href;
     }
   } catch { portraitImage = null; }
   let persistence = storage;

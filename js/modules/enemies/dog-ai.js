@@ -91,20 +91,6 @@ export function createDogAISystem({ random = Math.random, config = DOG_AI_CONFIG
     }
     initializePatrol(enemy);
 
-    // A blocked canine waits in place while the attack controller counts down
-    // its short retry delay. Do not let the patrol state machine move it during
-    // that pause or immediately steer it back into the same obstruction.
-    if ((enemy.dogBlockedDoorCooldown || 0) > 0) {
-      enemy.facing = enemy.dogBlockedFacing || enemy.facing || -1;
-      enemy.dogState = 'search';
-      enemy.dogWindup = 0; enemy.dogLeap = 0; enemy.dogLatch = 0;
-      enemy.dogObstacleHop = null;
-      enemy.aim = 0;
-      enemy.y = enemy.floorY ?? 590;
-      return Object.freeze({ alerted: !!enemy.dogAlerted, visible: false, heard: false, scent: false,
-        targetX: enemy.dogLastSeenX ?? null, canAttack: false, blockedWait: true });
-    }
-
     // Patrol anchors follow the scrolling world so the dog stays inside its
     // five-metre lane relative to the building/ground instead of drifting away.
     if (scrollDelta !== 0) {
@@ -177,6 +163,21 @@ export function createDogAISystem({ random = Math.random, config = DOG_AI_CONFIG
         enemy.dogPatrolMaxX = center + patrolWidth * 0.5;
         enemy.dogPatrolDirection = enemy.facing || -1;
       }
+    }
+
+    // Collision recovery may pause movement, but sound and scent must still
+    // update the dog's memory during the pause. Otherwise a blocked dog ignores
+    // gunshots, footsteps and nearby movement until the retry timer expires.
+    if ((enemy.dogBlockedDoorCooldown || 0) > 0) {
+      enemy.facing = enemy.dogBlockedFacing || enemy.facing || -1;
+      enemy.dogState = 'search';
+      enemy.dogWindup = 0; enemy.dogLeap = 0; enemy.dogLatch = 0;
+      enemy.dogObstacleHop = null;
+      enemy.aim = 0;
+      enemy.y = enemy.floorY ?? 590;
+      return Object.freeze({ alerted: !!enemy.dogAlerted, visible: false,
+        heard: !!heardTarget, scent: !!scentTarget, targetX: enemy.dogLastSeenX ?? null,
+        targetSource: enemy.dogTargetSource ?? null, canAttack: false, blockedWait: true });
     }
 
     if (!enemy.dogAlerted) {

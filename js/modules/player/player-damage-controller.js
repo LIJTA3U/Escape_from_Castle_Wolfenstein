@@ -51,14 +51,15 @@ export function createPlayerDamageController({
       if (!game.deathSequence) {
         const savedRun = recordSystem.save(game.score, game.distance);
         const cx = game.player.x + game.player.w * .5;
-        const floorY = game.player.floorY ?? game.player.y ?? 590;
+        const floorY = Number.isFinite(game.player.y) ? game.player.y : 590;
         const isExplosiveCause = value => /explosion|blast|mine|grenade|panzer|rocket|barrel|bomb|dynamite|artillery/i.test(String(value || ''));
         const explosive = isExplosiveCause(cause) || isExplosiveCause(game.player.lastDamageCause) || hitScale >= 4;
         game.player.deathPose = true;
         game.deathSequence = { elapsed: 0, remaining: 5, savedRun, explosive, completed: false };
         game.visualFx ||= [];
         game.visualFx.push({ kind: explosive ? 'playerAshPile' : 'playerDeathBlood',
-          x: cx, y: floorY, life: 5, max: 5, radius: explosive ? 28 : 38 });
+          x: cx, y: floorY, life: 5, max: 5, radius: explosive ? 28 : 38,
+          followPlayer: game.player.onGround === false });
         game.keys && Object.keys(game.keys).forEach(key => { game.keys[key] = false; });
         game.deathSequence.onComplete = () => {
           getGameLifecycle()?.gameOver?.();

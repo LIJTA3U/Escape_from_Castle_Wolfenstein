@@ -107,16 +107,16 @@ def main() -> None:
         x, y = (index % COLS) * CELL_W, (index // COLS) * CELL_H
         tile = atlas.crop((x, y, x + CELL_W, y + CELL_H))
         for yy in range(CELL_H):
-            for xx in range(75, CELL_W):
+            for xx in range(81, CELL_W):
                 tile.putpixel((xx, yy), (0, 0, 0, 0))
         atlas.paste(tile, (x, y))  # replace the old ladder pixels instead of blending transparency over them
 
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     atlas.save(OUTPUT, optimize=True)
 
-    # HUD portrait is cropped from the exact same player model used in-game.
-    portrait_source = atlas.crop((0, 4 * CELL_H, CELL_W, 5 * CELL_H))
-    portrait_head = portrait_source.crop((45, 0, 81, 44)).resize((128, 128), Image.Resampling.NEAREST)
+    # HUD portrait uses the idle face crop, avoiding the rifle baked into aim frame 24.
+    portrait_source = atlas.crop((0, 0, CELL_W, CELL_H))
+    portrait_head = portrait_source.crop((48, 2, 81, 46)).resize((128, 128), Image.Resampling.NEAREST)
     portrait = Image.new('RGBA', (128, 128), (0, 0, 0, 0))
     portrait.alpha_composite(portrait_head)
     ImageDraw.Draw(portrait).rectangle((0, 120, 127, 127), fill=(43, 55, 43, 255))

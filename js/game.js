@@ -1,4 +1,4 @@
-import { updatePlayerDeathSequence } from './modules/player/player-death-sequence.js';
+import { updatePlayerDeathSequence, updateDeadPlayerFall } from './modules/player/player-death-sequence.js';
 import { getBuildingFloorY } from './modules/world/building-geometry.js';
 import { weapons as GAME_WEAPONS, enemyTypes as GAME_ENEMY_TYPES } from './modules/core/game-config.js';
 import { createWeaponRuntime, resetWeaponRuntime } from './modules/weapons/weapon-runtime.js';
@@ -293,7 +293,8 @@ const worldUpdateSystem = createWorldUpdateSystem({profiler:performanceProfiler,
 }});
 let lastJournalFloor = 0;
 function updateWorld(dt){
- if (updatePlayerDeathSequence(gameState, dt, { updateEffects: effectsUpdateSystem.update, updateHud: updateHudPhase })) return;
+ if (updatePlayerDeathSequence(gameState, dt, { updateEffects: effectsUpdateSystem.update, updateHud: updateHudPhase,
+   updateDeathFall: step => updateDeadPlayerFall(gameState, step, { ground: GROUND }) })) return;
  const floorBefore = player.floorIndex || 0;
  worldUpdateSystem.update(dt);
  const floorAfter = player.floorIndex || 0;

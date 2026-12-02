@@ -1,5 +1,18 @@
 # Changelog
 
+## 4.10.6 / R21 — ladder and door ownership, sprite grips, dog recovery and HUD portrait
+
+- Ladder travel now owns the player's vertical position for the entire climb. Lift/bypass support no longer overrides the climbing state or snaps the player off the upper landing; bypass platforms also yield to a player standing on a building floor.
+- Closed-door checks now run during stationary contact as well as world scrolling, and swept collision continues to block both approach directions while allowing retreat.
+- Removed the extra procedural sleeve overlay from Sprite mode. The selected weapon PNG already contains its own paired sleeves and grip gloves; it is now drawn once at its grip-aligned pivot. The weapon sprite is scaled to its intended in-world size and remains unique to the equipped slot.
+- Restored the lower part of climb cells 38–40 in the full-body atlas. The old cleanup mask cut through the last 53 pixels of the frames, removing legs and boots; atlas generation now preserves the complete lower silhouette.
+- Fatal hits during a jump retain vertical velocity and use a small death-only fall solver to land on the first floor/platform below. Death smoke/ash follows the falling player and stops following on landing.
+- Canvas death presentation now eases from the impact pose into a final prone pose instead of applying an immediate fixed rotation; the corpse remains rendered even though the live actor is no longer visible.
+- Embedded dogs are guided through the nearest collision-safe side of the cover instead of being frozen in place. Hearing/scent processing runs before the blocked-movement wait so a dog can still investigate sounds while movement is temporarily obstructed.
+- The HUD portrait is painted through Canvas from the actual Blazkowicz atlas face crop. Canvas overlays add increasingly visible cheek, temple and jaw injuries at 80/60/40/20 health thresholds.
+- Added R21 regression coverage for climb/lift and bypass interaction, closed doors across all building archetypes, embedded dogs, blocked-dog hearing, airborne death, Canvas death posture, weapon grip layers and progressive HUD injuries.
+- Bumped app/cache version to 4.10.6.
+
 ## 4.10.5 / R20 — Sprite, mine, traversal and menu fixes
 
 - Reworked full-body atlas cleanup at the source generator: per-tile edge-connected background removal and small-island cleanup eliminate stray pixels around the head; climb cells are composited with alpha replacement so no ladder from the source sheet remains baked into the character.
@@ -146,18 +159,6 @@
 - Automated verification: 472/472 tests, import and syntax checks pass.
 
 # Changelog
-
-## 4.10.5 / R20 — Sprite, mine, traversal and menu fixes
-
-- Reworked full-body atlas cleanup at the source generator: per-tile edge-connected background removal and small-island cleanup eliminate stray pixels around the head; climb cells are composited with alpha replacement so no ladder from the source sheet remains baked into the character.
-- Sprite action selection no longer layers a generic rifle from the body atlas over the separate equipped weapon. Fire, aim and reload are rendered through the selected weapon's own unique atlas row; ladder pose is selected only during actual vertical ladder traversal, not ordinary diagonal stair movement.
-- Walk/run/crouch gait phases advance from absolute movement speed while moving backward; the same forward-authored locomotion clip is reused.
-- Contact mines now invoke `destroyObstacle` and the normal blast pipeline, with one player damage event. Expanded explosive cause classification so fatal mine/grenade/Panzerfaust/rocket/barrel/bomb damage plays the explosion death sequence; reduced lethal screen shake from 8 to 2.
-- Broken exterior-window portal detection is now keyed independently by building and facade side. Added full integration coverage for every generated upper-storey pane in all building archetypes and both exterior directions.
-- The discovered secret-archive portal gets an edge hint while off-screen; the hint remains as long as the player is still inside the containing building, including the bitmap-cache fallback path.
-- Moved the Tesla-lab chest clear of generator footprints and explicitly rejected pickups inside Tesla-generator footprints.
-- Main-menu tips now rotate across SS tactics, sound/noise, searchlights, dogs, mines, Tesla generators, stamina, windows and heavy-enemy behavior.
-- Bumped app/cache version to 4.10.5 and added regression tests for the requested issues.
 
 ## 4.10.4 / R19 — Unified sprites, death and module organization
 

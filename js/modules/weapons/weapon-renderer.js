@@ -226,14 +226,20 @@ function drawHeldWeapon(x, y, offsetY = 0, options = {}) {
   ctx.save();
   ctx.translate(pivotX, pivotY);
   ctx.rotate(localAngle + pose.angle);
-  const left = -111 + pose.x;
-  const top = -56 + pose.y;
-  const drawn = weaponSpriteAtlas.draw(ctx, pose, left, top, 192, 96);
+  // Held sprites are intentionally smaller than pickup icons. This places
+  // the two painted glove centres at x+33/x+60 and keeps the receiver inside
+  // the player's shoulder/forearm silhouette instead of floating ahead of it.
+  const spriteScale = 0.8;
+  const spriteWidth = PLAYER_WEAPON_SPRITE_LAYOUT.cellWidth * spriteScale;
+  const spriteHeight = PLAYER_WEAPON_SPRITE_LAYOUT.cellHeight * spriteScale;
+  const left = -89 + pose.x;
+  const top = -45 + pose.y;
+  const drawn = weaponSpriteAtlas.draw(ctx, pose, left, top, spriteWidth, spriteHeight);
   if (drawn && selectedWeaponIndex === 0 && weapons?.[0]?.suppressed) {
     ctx.fillStyle = '#182124';
-    ctx.fillRect(left + 148, top + 40, 35, 7);
+    ctx.fillRect(left + 119, top + 32, 28, 5.6);
     ctx.fillStyle = '#76837c';
-    ctx.fillRect(left + 151, top + 41, 28, 2);
+    ctx.fillRect(left + 121, top + 32.8, 22.4, 1.6);
   }
   ctx.restore();
   // A missing/failed PNG never falls back to a visually different Canvas gun.

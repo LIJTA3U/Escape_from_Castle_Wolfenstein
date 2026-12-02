@@ -242,47 +242,6 @@ export function selectBlazkowiczActionSpriteFrame({ player = {}, gameClock = 0, 
  * The support arm takes a low, bent path; the trigger arm stays compact and
  * behind it, avoiding the old crossed-elbow knot at the centre of the chest.
  */
-export function getBlazkowiczWeaponArmRig({
-  x = 0,
-  y = 0,
-  crouched = false,
-  weaponIndex = 1,
-  aimAngle = 0,
-  facing = 1
-} = {}) {
-  const pistol = weaponIndex === 0;
-  const offsetY = crouched ? 12 : 0;
-  const scale = pistol ? 0.7 : 1;
-  const pivotX = x + 39;
-  const pivotY = y - 50 + offsetY;
-  const angle = Math.atan2(Math.sin(aimAngle), (facing || 1) * Math.cos(aimAngle));
-  const rotatePoint = (localX, localY) => ({
-    x: pivotX + localX * scale * Math.cos(angle) - localY * scale * Math.sin(angle),
-    y: pivotY + localX * scale * Math.sin(angle) + localY * scale * Math.cos(angle)
-  });
-
-  // WeaponRenderer grip centres: pistol trigger/support = (4,5)/(18,9);
-  // rifles and heavy weapons = (5,7)/(39,2), all relative to its pivot.
-  const triggerWrist = rotatePoint(pistol ? 4 : 5, pistol ? 5 : 7);
-  const supportWrist = rotatePoint(pistol ? 18 : 39, pistol ? 9 : 2);
-
-  const support = {
-    shoulder: { x: x + 13, y: y - 62 + offsetY },
-    elbow: { x: x + (pistol ? 25 : 28), y: y - (pistol ? 46 : 42) + offsetY },
-    wrist: supportWrist,
-    width: pistol ? 5.8 : 6.2,
-    layer: 'near'
-  };
-  const trigger = {
-    shoulder: { x: x + (pistol ? 41 : 41), y: y - 62 + offsetY },
-    elbow: { x: x + (pistol ? 47 : 50), y: y - (pistol ? 53 : 54) + offsetY },
-    wrist: triggerWrist,
-    width: pistol ? 4.8 : 5.1,
-    layer: 'far'
-  };
-
-  return Object.freeze({ trigger, support });
-}
 
 /** Loads the local atlas once and draws a selected frame when it is ready. */
 export function createPlayerSpriteAtlas({ documentRef = globalThis.document, consoleRef = globalThis.console, src = new URL('../../../assets/sprites/blazkowicz/blazkowicz-full-atlas.png', import.meta.url).href } = {}) {

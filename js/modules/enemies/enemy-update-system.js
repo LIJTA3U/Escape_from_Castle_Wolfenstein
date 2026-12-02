@@ -66,7 +66,7 @@ export function createEnemyUpdateSystem({
     throw new TypeError('Enemy update requires game collections and AI/attack/collision dependencies');
   }
 
-  const resolveDogWorldOverlap = createDogWorldOverlapResolver({ isWorldBlocked, ground });
+  const resolveDogWorldOverlap = createDogWorldOverlapResolver({ isWorldBlocked, ground, getCovers: () => game.covers });
   const enemyTacticalSurround = createEnemyTacticalSurroundSystem({ ground, maxFlankers: 3, minThreats: 2 });
   const enemyFlankPlanner = createEnemyFlankPlanner({ ground, isWorldBlocked });
   const coverMeleeController = createEnemyCoverMeleeController({ ground, damageCover, addParticles, tone });
@@ -117,7 +117,7 @@ export function createEnemyUpdateSystem({
 
       enemy.enemyFamily = getEnemyFamily(enemy.type);
       advanceEnemyStatus(enemy, dt);
-      if (enemy.type === 7) resolveDogWorldOverlap.resolve(enemy);
+      if (enemy.type === 7) resolveDogWorldOverlap.resolve(enemy, dt);
       enemySpatialIndex.update(enemy);
       enemy.geistSenseTimer = Math.max(0, (enemy.geistSenseTimer || 0) - dt);
       // Stair travel owns the actor for its full interpolation. Advance it before

@@ -1,16 +1,23 @@
-# Escape from Castle Wolfenstein — Stage 4.10.5 / R20
+# Escape from Castle Wolfenstein — Stage 4.10.6 / R21
 
 Браузерная 2D action-игра на HTML Canvas и JavaScript ES modules. Игровой мир прокручивается по мере продвижения игрока: встречаются дорожные препятствия, укрытия, патрули, многоэтажные здания, лифты, ловушки и секретные награды. Проект запускается через локальный HTTP-сервер — открытие `index.html` напрямую через `file://` не гарантирует работу ES modules.
 
+## Stage 4.10.6 — R21: traversal, weapon grip, death, canine AI and HUD portrait fixes
+
+- Ladder travel owns vertical motion until the landing is complete; nearby lift/bypass platforms cannot steal support on the way up or snap the player off the upper floor.
+- Closed doors block static overlap and both moving approach directions, but the player can retreat from a closed doorway.
+- Sprite weapons render one integrated layer per equipped weapon: the weapon atlas already contains the matching sleeves and grip gloves, so the duplicate procedural arms have been removed.
+- Restored the feet and boots cut off by the previous climb-frame cleanup mask in frames 38–40.
+- Airborne death retains gravity and lands on the first floor/platform. Canvas death smoothly collapses into the final prone pose.
+- Dogs can move out of cover they are already embedded in and still process sounds/scent while temporarily blocked.
+- HUD portrait is drawn through Canvas from the player's actual sprite face, with progressive facial injuries at multiple health thresholds.
+- Added targeted regression tests for all reported issues.
+
 ## Stage 4.10.5 — R20: sprite cleanup, weapon grip and world interaction fixes
 
-- Cleaned the player atlas per sprite tile using connected background removal; the climb frames no longer contain the detached ladder or isolated head noise.
-- Removed baked generic-gun action frames from Sprite selection; each equipped weapon is drawn only from its own row in the seven-weapon atlas. Ordinary stair movement no longer selects the ladder-climb pose.
-- Fixed reverse gait phase so the same walk cycle advances in either direction.
-- Player-triggered mines now enter the standard explosion/destruction pipeline; explosive fatal causes use the death animation and lethal screen shake is reduced to one quarter.
-- Broken window crossings are tracked per facade and per floor, and the secret archive remains indicated until the player leaves its building.
-- Tesla-generator footprints are excluded from chest/pickup placement. Start-screen advice rotates across tactics, enemy behavior and gameplay mechanics.
-- Regression checks cover all generated upper-floor windows and the requested Sprite/world interactions.
+- Cleaned the player atlas per sprite tile using connected background removal; the climb frames no longer contain detached ladder or isolated head noise.
+- Removed baked generic-gun action frames from Sprite selection; each equipped weapon is drawn only from its own row in the seven-weapon atlas.
+- Fixed reverse gait phase, mine detonation, explosive death, secret archive visibility, exterior windows, Tesla loot placement and menu tips.
 
 ## Stage 4.10.4 — R19: single player atlas, unique weapon sprites, death sequence and module layout
 

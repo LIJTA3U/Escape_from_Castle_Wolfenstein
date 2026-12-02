@@ -150,7 +150,12 @@ test('weapon atlas restores Storm Rifle and keeps distinct Rail Cannon/Tesla sil
   assert.equal(metadata.weapons[6].weapon, 'tesla-gun');
   const renderer = await readFile(new URL('../js/modules/weapons/weapon-renderer.js', import.meta.url), 'utf8');
   assert.match(renderer, /ctx\.translate\(x\+\(options\.spriteArms && options\.spriteAnchor !== 'canvas'\?\(selectedWeaponIndex===0\?30:20\):39\),y-50\+offsetY\)/);
-  assert.match(renderer, /weaponSpriteAtlas\.draw\(ctx, pose, left, top, 192, 96\)/);
+  assert.match(renderer, /const spriteScale = 0\.8/);
+  assert.match(renderer, /weaponSpriteAtlas\.draw\(ctx, pose, left, top, spriteWidth, spriteHeight\)/);
+  const generator = await readFile(new URL('../scripts/generate-weapon-sprite-atlas.py', import.meta.url), 'utf8');
+  assert.match(generator, /draw_arm_sleeves\(d\)/);
+  assert.match(generator, /draw_grip_hands\(d\)/);
+  assert.match(renderer, /spriteWidth = PLAYER_WEAPON_SPRITE_LAYOUT\.cellWidth \* spriteScale/);
 });
 
 test('reverse movement advances the same walk cycle without a reverse-only animation', () => {
