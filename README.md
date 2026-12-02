@@ -1,6 +1,16 @@
-# Escape from Castle Wolfenstein — Stage 4.10.4 / R19
+# Escape from Castle Wolfenstein — Stage 4.10.5 / R20
 
 Браузерная 2D action-игра на HTML Canvas и JavaScript ES modules. Игровой мир прокручивается по мере продвижения игрока: встречаются дорожные препятствия, укрытия, патрули, многоэтажные здания, лифты, ловушки и секретные награды. Проект запускается через локальный HTTP-сервер — открытие `index.html` напрямую через `file://` не гарантирует работу ES modules.
+
+## Stage 4.10.5 — R20: sprite cleanup, weapon grip and world interaction fixes
+
+- Cleaned the player atlas per sprite tile using connected background removal; the climb frames no longer contain the detached ladder or isolated head noise.
+- Removed baked generic-gun action frames from Sprite selection; each equipped weapon is drawn only from its own row in the seven-weapon atlas. Ordinary stair movement no longer selects the ladder-climb pose.
+- Fixed reverse gait phase so the same walk cycle advances in either direction.
+- Player-triggered mines now enter the standard explosion/destruction pipeline; explosive fatal causes use the death animation and lethal screen shake is reduced to one quarter.
+- Broken window crossings are tracked per facade and per floor, and the secret archive remains indicated until the player leaves its building.
+- Tesla-generator footprints are excluded from chest/pickup placement. Start-screen advice rotates across tactics, enemy behavior and gameplay mechanics.
+- Regression checks cover all generated upper-floor windows and the requested Sprite/world interactions.
 
 ## Stage 4.10.4 — R19: single player atlas, unique weapon sprites, death sequence and module layout
 
@@ -10,7 +20,7 @@
 - Added animated impact/collapse frames. Explosions and mines dissolve the player into an ash mound; the death tableau lasts 5 seconds before Game Over.
 - Added `deathSequence` to the sealed game-state contract and initialized building-update frame coordinates before player-motion early returns. This fixes the reported `deathSequence` TypeError and the subsequent finite `dt/scroll/previousPlayerY` RangeError.
 - Reorganized 160 modules into system folders under `js/modules/` and rewrote relative imports.
-- Version/cache key: 4.10.4. Phaser 4 is evaluated separately in `PHASER4_ASSESSMENT.md`; it is not added as a runtime dependency.
+- Version/cache key for R19: 4.10.4. Phaser 4 is evaluated separately in `PHASER4_ASSESSMENT.md`; it is not added as a runtime dependency.
 
 ## Stage 4.10.2 — R18: action sheet integration, portrait polish and HUD crash fix
 

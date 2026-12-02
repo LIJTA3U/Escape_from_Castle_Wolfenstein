@@ -160,7 +160,7 @@ export function createBuildingBlueprint(id, x, buildingType, ground, random = Ma
 
   // Chest and pickup anchors stay inside navigable room spans, away from doorways.
   const chestSlots = type === 6 ? [{ x: 575, floor: 2, room: 'THRONE CHAMBER' }] : singleStorey
-    ? [{ x: type === 8 ? 780 : type === 7 ? 755 : type === 5 ? 625 : 470, floor: 0, room: type === 8 ? 'CAPACITOR VAULT' : type === 7 ? 'FREIGHT LOCKER' : type === 5 ? 'POWER CELL' : 'H3' }]
+    ? [{ x: type === 8 ? 655 : type === 7 ? 755 : type === 5 ? 625 : 470, floor: 0, room: type === 8 ? 'CAPACITOR VAULT' : type === 7 ? 'FREIGHT LOCKER' : type === 5 ? 'POWER CELL' : 'H3' }]
     : type === 3
       ? [{ x: 430, floor: 1, room: 'ORGAN GALLERY' }]
       : type === 4

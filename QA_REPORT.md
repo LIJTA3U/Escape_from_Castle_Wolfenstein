@@ -1,3 +1,26 @@
+# QA Report — Stage 4.10.5 / R20
+
+## Verification performed in this container
+
+| Check | Result |
+|---|---|
+| `node scripts/check-imports.mjs` | PASS — 322 JavaScript files, 320 runtime modules loaded, relative imports resolved, no cycles |
+| `node scripts/check-syntax.mjs` | PASS — 322 JavaScript files |
+| `npm test` | PASS — 565 tests, 0 failures |
+| Player atlas | PASS — 768×784 RGBA, 6×7 / 42 frames; source generator now cleans each tile and removes the painted ladder from climb cells |
+| Weapon atlas | PASS — 960×672 RGBA, 5×7 cells / 7 distinct weapon models × 5 states |
+| HUD portrait | PASS — 128×128 RGBA, regenerated from the cleaned player art |
+
+Regression coverage added/updated for: action-frame suppression of baked generic weapons, live weapon-row selection, ladder-vs-stair pose choice, reverse gait, every generated upper-storey window in both facade directions, contact-mine full detonation, explosive fatal damage classification and reduced death shake, archive entrance hint persistence, Tesla generator loot clearance and rotating menu tips.
+
+## Not performed
+
+A real-browser playthrough and visual review on desktop/mobile were not available in this container. Check the Sprite mode using `?playerSprites=1`, especially the weapon hand grip and player silhouette at native game scale. Automated tests validate atlas selection and layout, but cannot fully judge subjective visual fit or timing in a live browser.
+
+Phaser 4 was not added to the runtime; the recommendation remains documented in `PHASER4_ASSESSMENT.md`.
+
+---
+
 # QA Report — Stage 4.10.4 / R19
 
 ## Verification performed in this container

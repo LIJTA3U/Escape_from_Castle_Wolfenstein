@@ -64,7 +64,7 @@ export function createExteriorWindowObjects(building) {
  * A pane elsewhere on the same facade is not a doorway: traversal is granted
  * only when this exact pane intersects the player on the same storey.
  */
-export function findExteriorWindowCrossing({ building, obstacles = [], floorIndex = 0, playerBox, scroll = 0 } = {}) {
+export function findExteriorWindowCrossing({ building, obstacles = [], floorIndex = 0, playerBox, scroll = 0, side = null } = {}) {
   if (!building || !Array.isArray(building.floorYs) || building.floorYs.length < 2 ||
       !Number.isInteger(floorIndex) || floorIndex < 0 || floorIndex >= building.floorYs.length ||
       !playerBox || !Number.isFinite(scroll)) return null;
@@ -78,7 +78,7 @@ export function findExteriorWindowCrossing({ building, obstacles = [], floorInde
   const outerWall = Math.max(8, Math.min(building.w * .5, Number(building.geometry?.outerWall) || 28));
   for (const window of candidates) {
     if (!Number.isInteger(window.floorIndex) || window.floorIndex < 1 ||
-        !window.wallSide || !Number.isFinite(window.x)) continue;
+        !window.wallSide || (side && window.wallSide !== side) || !Number.isFinite(window.x)) continue;
     const width = Number(window.w) || 0;
     if (width <= 0 || (window.wallSide !== 'left' && window.wallSide !== 'right')) continue;
     const localX = Number.isFinite(window.localX) ? window.localX : window.x - building.x;

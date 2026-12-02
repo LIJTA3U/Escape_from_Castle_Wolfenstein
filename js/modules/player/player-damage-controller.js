@@ -40,7 +40,7 @@ export function createPlayerDamageController({
     if (result.armorAbsorbed) setNotice('БРОНЯ ПОГЛОТИЛА УРОН');
     else setNotice(game.notice);
     game.flash = 0.24;
-    game.shake = 8;
+    game.shake = result.defeated ? 2 : 8;
     navigatorRef?.vibrate?.(18);
     tone(78, 0.25, 'sawtooth', 0.08);
     addParticles(game.player.x + 20, game.player.y - 45, '#e36f65', 12);
@@ -52,9 +52,8 @@ export function createPlayerDamageController({
         const savedRun = recordSystem.save(game.score, game.distance);
         const cx = game.player.x + game.player.w * .5;
         const floorY = game.player.floorY ?? game.player.y ?? 590;
-        const explosiveCauses = new Set(['explosion', 'mine', 'grenade-explosion', 'panzer-explosion', 'barrel-explosion']);
-        const explosive = explosiveCauses.has(String(cause).toLowerCase()) ||
-          explosiveCauses.has(String(game.player.lastDamageCause || '').toLowerCase()) || hitScale >= 4;
+        const isExplosiveCause = value => /explosion|blast|mine|grenade|panzer|rocket|barrel|bomb|dynamite|artillery/i.test(String(value || ''));
+        const explosive = isExplosiveCause(cause) || isExplosiveCause(game.player.lastDamageCause) || hitScale >= 4;
         game.player.deathPose = true;
         game.deathSequence = { elapsed: 0, remaining: 5, savedRun, explosive, completed: false };
         game.visualFx ||= [];

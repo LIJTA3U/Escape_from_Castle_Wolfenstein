@@ -1,6 +1,6 @@
 /** Player-versus-hazard world collision phase. Runs after environment motion and enemy AI. */
 export function createEnvironmentCollisionSystem({ game, ground = 590, rectHit, hurt, detonateBarrel,
-  addParticles, tone } = {}) {
+  destroyObstacle = null, addParticles, tone } = {}) {
   if (!game || typeof rectHit !== 'function' || typeof hurt !== 'function' ||
       typeof detonateBarrel !== 'function' || typeof addParticles !== 'function' || typeof tone !== 'function') {
     throw new TypeError('Environment collision system requires game state and collision side effects');
@@ -51,11 +51,18 @@ export function createEnvironmentCollisionSystem({ game, ground = 590, rectHit, 
       if (obstacle.type === 'mine') {
         if (!obstacle.triggered) {
           obstacle.triggered = true;
-          obstacle.dead = true;
-          addParticles(obstacle.x + obstacle.w / 2, ground - 9, '#ff995d', 18);
-          if (Math.abs((obstacle.x + obstacle.w / 2) - (player.x + player.w / 2)) < 92) hurt(1, 'mine');
-          game.shake = Math.max(game.shake, 4);
-          tone(72, .2, 'sawtooth', .06);
+          // Use the same blast pipeline as projectile-triggered mines. This
+          // produces the fireball, shockwave, debris, noise and radius damage.
+          const detonated = typeof destroyObstacle === 'function' && destroyObstacle(obstacle);
+          if (!detonated) {
+            // Compatibility fallback for isolated systems that do not inject
+            // EnvironmentDestructionSystem (including lightweight test rigs).
+            obstacle.dead = true;
+            addParticles(obstacle.x + obstacle.w / 2, ground - 9, '#ff995d', 18);
+            if (Math.abs((obstacle.x + obstacle.w / 2) - (player.x + player.w / 2)) < 92) hurt(1, 'mine-explosion');
+            game.shake = Math.max(game.shake, 4);
+            tone(72, .2, 'sawtooth', .06);
+          }
         }
       } else if (game.damageCooldown <= 0) {
         hurt();

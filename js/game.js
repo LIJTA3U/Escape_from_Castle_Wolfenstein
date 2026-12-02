@@ -218,7 +218,7 @@ function updateEnemies(frame){
 }
 
 const environmentCollisionSystem = createEnvironmentCollisionSystem({
- game:gameState,ground:GROUND,rectHit,hurt,detonateBarrel,addParticles,tone
+ game:gameState,ground:GROUND,rectHit,hurt,detonateBarrel,destroyObstacle,addParticles,tone
 });
 function resolveEnvironmentCollisions(frame){environmentCollisionSystem.update({playerBox:frame.playerBox||playerBox()})}
 

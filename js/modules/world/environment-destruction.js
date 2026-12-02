@@ -154,6 +154,16 @@ export function createEnvironmentDestructionSystem({
         damageForTarget: hit => hit.enemy === sourceEnemy ? Math.max(4, Math.ceil(8 * hit.falloff)) : hit.damage,
         onTarget: ({ enemy }) => { enemy.stun = Math.max(enemy.stun || 0, 1.0); enemy.hit = .22; }
       });
+      // The shared blast collector targets enemies; resolve the player here so
+      // a proximity/contact detonation is a real explosion rather than a flash.
+      const player = game.player;
+      const playerX = player.x + (player.w || 42) * .5;
+      const playerY = (Number.isFinite(player.y) ? player.y : ground) - (player.h || 86) * .5;
+      const playerFloorY = Number.isFinite(player.floorY) ? player.floorY
+        : Number.isFinite(player.y) ? player.y : ground;
+      if (Math.abs(playerFloorY - floorY) <= 90 && Math.hypot(playerX - x, playerY - y) <= radius) {
+        hurt(2, 'mine-explosion');
+      }
       if (sourceEnemy && !sourceEnemy.dead && selfDistance > radius) {
         // Defensive fallback for malformed floor metadata; normal mine blasts
         // include the boss through the shared blast target collector above.

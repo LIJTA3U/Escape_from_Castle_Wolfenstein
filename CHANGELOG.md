@@ -1,5 +1,17 @@
 # Changelog
 
+## 4.10.5 / R20 — Sprite, mine, traversal and menu fixes
+
+- Reworked full-body atlas cleanup at the source generator: per-tile edge-connected background removal and small-island cleanup eliminate stray pixels around the head; climb cells are composited with alpha replacement so no ladder from the source sheet remains baked into the character.
+- Sprite action selection no longer layers a generic rifle from the body atlas over the separate equipped weapon. Fire, aim and reload are rendered through the selected weapon's own unique atlas row; ladder pose is selected only during actual vertical ladder traversal, not ordinary diagonal stair movement.
+- Walk/run/crouch gait phases advance from absolute movement speed while moving backward; the same forward-authored locomotion clip is reused.
+- Contact mines now invoke `destroyObstacle` and the normal blast pipeline, with one player damage event. Expanded explosive cause classification so fatal mine/grenade/Panzerfaust/rocket/barrel/bomb damage plays the explosion death sequence; reduced lethal screen shake from 8 to 2.
+- Broken exterior-window portal detection is now keyed independently by building and facade side. Added full integration coverage for every generated upper-storey pane in all building archetypes and both exterior directions.
+- The discovered secret-archive portal gets an edge hint while off-screen; the hint remains as long as the player is still inside the containing building, including the bitmap-cache fallback path.
+- Moved the Tesla-lab chest clear of generator footprints and explicitly rejected pickups inside Tesla-generator footprints.
+- Main-menu tips now rotate across SS tactics, sound/noise, searchlights, dogs, mines, Tesla generators, stamina, windows and heavy-enemy behavior.
+- Bumped app/cache version to 4.10.5 and added regression tests for the requested issues.
+
 ## 4.10.4 / R19 — Unified sprites, death and module organization
 
 - Replaced the two-body Sprite path with one 42-frame Blazkowicz atlas; the reference 4×4 action sheet is retained but no longer loaded as a second body model.
@@ -134,6 +146,20 @@
 - Automated verification: 472/472 tests, import and syntax checks pass.
 
 # Changelog
+
+## 4.10.5 / R20 — Sprite, mine, traversal and menu fixes
+
+- Reworked full-body atlas cleanup at the source generator: per-tile edge-connected background removal and small-island cleanup eliminate stray pixels around the head; climb cells are composited with alpha replacement so no ladder from the source sheet remains baked into the character.
+- Sprite action selection no longer layers a generic rifle from the body atlas over the separate equipped weapon. Fire, aim and reload are rendered through the selected weapon's own unique atlas row; ladder pose is selected only during actual vertical ladder traversal, not ordinary diagonal stair movement.
+- Walk/run/crouch gait phases advance from absolute movement speed while moving backward; the same forward-authored locomotion clip is reused.
+- Contact mines now invoke `destroyObstacle` and the normal blast pipeline, with one player damage event. Expanded explosive cause classification so fatal mine/grenade/Panzerfaust/rocket/barrel/bomb damage plays the explosion death sequence; reduced lethal screen shake from 8 to 2.
+- Broken exterior-window portal detection is now keyed independently by building and facade side. Added full integration coverage for every generated upper-storey pane in all building archetypes and both exterior directions.
+- The discovered secret-archive portal gets an edge hint while off-screen; the hint remains as long as the player is still inside the containing building, including the bitmap-cache fallback path.
+- Moved the Tesla-lab chest clear of generator footprints and explicitly rejected pickups inside Tesla-generator footprints.
+- Main-menu tips now rotate across SS tactics, sound/noise, searchlights, dogs, mines, Tesla generators, stamina, windows and heavy-enemy behavior.
+- Bumped app/cache version to 4.10.5 and added regression tests for the requested issues.
+
+## 4.10.4 / R19 — Unified sprites, death and module organization
 
 ## 4.8.7 — P4 visual/gameplay correction pass
 

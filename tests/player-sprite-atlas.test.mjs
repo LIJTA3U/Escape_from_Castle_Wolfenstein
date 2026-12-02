@@ -138,8 +138,8 @@ test('one 6x7 full-body atlas covers locomotion, traversal, combat, reload, thro
   assert.equal(bytes.readUInt32BE(20), 784);
   assert.equal(selectBlazkowiczActionSpriteFrame({ player: { onGround: false, vy: -5 } }).animation, 'jumpUp');
   assert.equal(selectBlazkowiczActionSpriteFrame({ player: { meleeAnim: .1, meleeAnimKind: 'knife' } }).animation, 'knifeStrike');
-  assert.equal(selectBlazkowiczActionSpriteFrame({ player: { reloadAnim: .6, onGround: true } }).animation, 'reload',
-    'the same body atlas has a reload pose while the selected weapon PNG supplies the unique gun');
+  assert.equal(selectBlazkowiczActionSpriteFrame({ player: { reloadAnim: .6, onGround: true } }), null,
+    'the generic reload frame is not layered over the selected weapon; reload motion belongs to the equipped weapon atlas');
   assert.equal(selectBlazkowiczActionSpriteFrame({ player: { grenadeThrowAnim: .4 } }).animation, 'grenadeReady');
   assert.equal(selectBlazkowiczActionSpriteFrame({ player: { pickupAnim: .2, onGround: true } }), null,
     'pickup keeps the same body pose instead of borrowing an unrelated action frame');

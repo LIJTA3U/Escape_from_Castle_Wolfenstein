@@ -11,7 +11,10 @@ import { createBuildingUpdateSystem } from '../js/modules/world/building-update-
 import { createBuildingLootSystem } from '../js/modules/world/building-loot.js';
 import { createBuildingPopulationSystem } from '../js/modules/world/building-population.js';
 import { createPickupSystem } from '../js/modules/world/pickup-system.js';
-import { drawSecretArchivePortalFrame } from '../js/modules/world/building-renderer.js';
+import { drawSecretArchivePortalFrame, drawSecretArchiveEntryHint } from '../js/modules/world/building-renderer.js';
+import { createEnvironmentCollisionSystem } from '../js/modules/world/environment-collision-system.js';
+import { createEnvironmentDestructionSystem } from '../js/modules/world/environment-destruction.js';
+import { START_MENU_TIPS } from '../js/modules/ui/menu-controller.js';
 
 const GROUND = 590;
 const quiet = () => {};
@@ -46,11 +49,15 @@ test('sprite actions keep a stable body, avoid idle crouch-jump, climb without a
   assert.equal(crouchHop.animation, 'crouchJump');
   const climb = selectBlazkowiczActionSpriteFrame({ player: { onGround: false, climbTargetY: 400 }, gameClock: .2 });
   assert.equal(climb.animation, 'climb');
-  assert.ok([39, 38, 40].includes(climb.atlasFrame), 'climbing uses dedicated full-body climb cells with the painted ladder removed');
-  assert.equal(selectBlazkowiczActionSpriteFrame({ player: { fireAnim: .12, onGround: true } }).animation, 'fire',
-    'the unified body has a firing pose while the selected weapon PNG is drawn on top');
-  assert.equal(selectBlazkowiczActionSpriteFrame({ player: { reloadAnim: .5, onGround: true } }).animation, 'reload',
-    'the unified body has a reload pose while the selected weapon PNG is drawn on top');
+  assert.ok([39, 38, 40].includes(climb.atlasFrame), 'actual ladder traversal uses dedicated full-body climb cells');
+  assert.equal(selectBlazkowiczActionSpriteFrame({ player: { climbTargetY: null, stairBuildingId: 'stair-1', onGround: true } }), null,
+    'ordinary diagonal stair travel does not show the player-painted ladder pose');
+  assert.equal(selectBlazkowiczActionSpriteFrame({ player: { fireAnim: .12, onGround: true } }), null,
+    'body frames with a baked generic gun are not layered over the selected weapon');
+  assert.equal(selectBlazkowiczActionSpriteFrame({ player: { reloadAnim: .5, onGround: true } }), null,
+    'reload is animated by the selected weapon atlas, not a second baked rifle');
+  assert.equal(selectBlazkowiczActionSpriteFrame({ player: { peekState: { active: true }, onGround: true }, aiming: true }), null,
+    'aiming keeps the body free of the generic rifle so only the equipped model is visible');
   assert.equal(selectBlazkowiczActionSpriteFrame({ player: { grenadeThrowAnim: .2 } }).atlasFrame, 35,
     'the release pose is selected once the throw animation passes its wind-up phase');
   assert.equal(PLAYER_WEAPON_SPRITE_COUNT, 7);
@@ -146,6 +153,122 @@ test('weapon atlas restores Storm Rifle and keeps distinct Rail Cannon/Tesla sil
   assert.match(renderer, /weaponSpriteAtlas\.draw\(ctx, pose, left, top, 192, 96\)/);
 });
 
+test('reverse movement advances the same walk cycle without a reverse-only animation', () => {
+  const keys = { backward: true };
+  const player = createPlayerState({ y: GROUND });
+  player.onGround = false; // even if the support flag lags, moving backward must not freeze the legs
+  const motion = makeMotion(keys, player);
+  for (let frame = 0; frame < 5; frame += 1) motion.system.updateMotion({ dt: 1 / 60 });
+  assert.ok(motion.game.worldSpeed < 0, 'backward input still scrolls the world in reverse');
+  assert.ok(player.spriteWalkPhase > 0, 'the regular walk phase continues while moving backward');
+  const gait = selectBlazkowiczSpriteFrame({ player, worldSpeed: motion.game.worldSpeed });
+  assert.equal(gait.animation, 'walk', 'backward movement reuses the ordinary walk animation');
+});
+
+test('all broken exterior-window openings remain discoverable after their pane objects are removed', () => {
+  for (let type = 0; type <= 8; type += 1) {
+    const building = createBuildingBlueprint(`all-window-passages-${type}`, 180, type, GROUND, () => .5);
+    const panes = createExteriorWindowObjects(building);
+    for (const pane of panes) {
+      pane.dead = true;
+      building.brokenExteriorWindows ||= [];
+      building.brokenExteriorWindows.push({ id: pane.id, wallSide: pane.wallSide, localX: pane.localX,
+        passageLocalX: pane.passageLocalX, passageWidth: pane.passageWidth, y: pane.y, w: pane.w, h: pane.h,
+        floorIndex: pane.floorIndex, floorY: pane.floorY });
+      const center = building.x + pane.passageLocalX + pane.passageWidth / 2;
+      const box = { x: center - 21, y: pane.y + pane.h - 86, w: 42, h: 86 };
+      for (const scroll of [-18, 18]) {
+        const crossing = findExteriorWindowCrossing({ building, obstacles: [], floorIndex: pane.floorIndex,
+          playerBox: box, scroll });
+        assert.ok(crossing, `${building.archetype} ${pane.wallSide} floor ${pane.floorIndex} remains traversable`);
+        assert.equal(crossing.side, pane.wallSide);
+        assert.equal(crossing.broken, true);
+      }
+    }
+  }
+});
+
+test('every generated upper-floor broken window enters its matching exterior transit', () => {
+  for (let type = 0; type <= 8; type += 1) {
+    const blueprint = createBuildingBlueprint(`all-window-transit-${type}`, 180, type, GROUND, () => .5);
+    for (const originalPane of createExteriorWindowObjects(blueprint)) {
+      const building = createBuildingBlueprint(`all-window-transit-${type}-${originalPane.wallSide}-${originalPane.floorIndex}-${originalPane.id}`, 180, type, GROUND, () => .5);
+      const pane = createExteriorWindowObjects(building).find(item => item.wallSide === originalPane.wallSide &&
+        item.floorIndex === originalPane.floorIndex && item.anchorIndex === originalPane.anchorIndex);
+      assert.ok(pane, `pane recreated for ${building.archetype}`);
+      const direction = pane.wallSide === 'right' ? 1 : -1;
+      const scroll = direction * 10;
+      const player = { x: 190, y: building.floorYs[pane.floorIndex], w: 42, h: 86, crouch: true,
+        floorIndex: pane.floorIndex, facing: direction, onGround: true, vy: 0, climbTargetY: null,
+        climbBuildingId: null, climbStartY: null, stairBuildingId: null, verticalPlatformId: null,
+        bypassRouteId: null, windowExitTransit: null };
+      const playerBox = () => ({ x: player.x, y: player.y - 44, w: player.w, h: 44 });
+      const playerCenter = player.x + player.w * .5;
+      const portalCenter = playerCenter + direction * 10;
+      building.x = portalCenter - (pane.passageLocalX + pane.passageWidth * .5);
+      pane.x = building.x + pane.localX;
+      pane.dead = true;
+      building.brokenExteriorWindows = [{ id: pane.id, wallSide: pane.wallSide,
+        localX: pane.localX, passageLocalX: pane.passageLocalX, passageWidth: pane.passageWidth,
+        y: pane.y, w: pane.w, h: pane.h, floorIndex: pane.floorIndex, floorY: pane.floorY }];
+      for (const door of building.doors || []) door.open = true;
+      const game = { player, buildings: [building], obstacles: [pane], covers: [], pickups: [],
+        worldSpeed: scroll, worldOffset: 0, distance: 0, score: 0, notice: '' };
+      const update = createBuildingUpdateSystem({ game, ground: GROUND, width: 1280, playerBox,
+        getBuildingFloorY: (ground, floor) => building.floorYs[floor] ?? ground,
+        updateStairTraversal: quiet });
+      const frame = { dt: 1 / 60, scroll, previousPlayerY: player.y };
+      update.update(frame);
+      assert.equal(player.lastWindowTraversal?.side, pane.wallSide,
+        `${building.archetype} ${pane.wallSide} floor ${pane.floorIndex} is detected in the full collision pipeline`);
+      assert.equal(player.lastWindowTraversal?.floorIndex, pane.floorIndex);
+      assert.equal(player.windowExitTransit?.side, pane.wallSide,
+        `${building.archetype} ${pane.wallSide} starts the correct outward transit`);
+    }
+  }
+});
+
+test('a contact mine uses the full explosion pipeline and damages the player', () => {
+  const player = { x: 10, y: 100, floorY: 100, w: 30, h: 100, floorIndex: 0 };
+  const mine = { type: 'mine', x: 10, y: 76, w: 30, h: 24, floorY: 100, dead: false, triggered: false };
+  const game = { player, obstacles: [mine], visualFx: [], shake: 0, flash: 0, damageCooldown: 0 };
+  const damage = [];
+  const destruction = createEnvironmentDestructionSystem({ game, ground: 100,
+    hurt: (amount, cause) => damage.push([amount, cause]), applyBlast: () => {},
+    addParticles: () => {}, tone: () => {} });
+  const collision = createEnvironmentCollisionSystem({ game, ground: 100, rectHit: () => true,
+    hurt: () => assert.fail('the compatibility fallback must not run when full destruction is wired'),
+    detonateBarrel: () => {}, destroyObstacle: destruction.destroyObstacle,
+    addParticles: () => {}, tone: () => {} });
+  collision.update({ playerBox: { x: 10, y: 0, w: 30, h: 100 } });
+  collision.update({ playerBox: { x: 10, y: 0, w: 30, h: 100 } });
+  assert.equal(mine.dead, true);
+  assert.ok(game.visualFx.some(effect => effect.kind === 'blast'));
+  assert.ok(game.visualFx.some(effect => effect.kind === 'mineExplosion'));
+  assert.deepEqual(damage, [[2, 'mine-explosion']], 'contact only detonates and damages once');
+});
+
+test('archive hint remains visible at the view edge until the player leaves its building', () => {
+  const calls = [];
+  const ctx = { save: quiet, restore: quiet, fillRect: (...args) => calls.push(['fillRect', ...args]),
+    strokeRect: (...args) => calls.push(['strokeRect', ...args]), fillText: (...args) => calls.push(['fillText', ...args]),
+    beginPath: quiet, moveTo: quiet, lineTo: quiet, stroke: quiet };
+  const building = { x: -220, w: 1160, secretRoom: { wallDestroyed: true, wallX: 179, top: 210, bottom: 354 } };
+  const hint = drawSecretArchiveEntryHint(ctx, building, { x: 200, w: 42 }, 1280, 720);
+  assert.ok(hint && hint.visible, 'discovered portal is represented even though its actual x is outside the viewport');
+  assert.ok(calls.some(call => call[0] === 'fillText'));
+  assert.equal(drawSecretArchiveEntryHint(ctx, building, { x: 980, w: 42 }, 1280, 720), false,
+    'the hint disappears after the player has exited the building');
+});
+
+test('menu tip rotation covers enemy behavior and gameplay mechanics beyond SS tactics', () => {
+  assert.ok(START_MENU_TIPS.length >= 8);
+  assert.ok(START_MENU_TIPS.some(tip => tip.includes('шум')));
+  assert.ok(START_MENU_TIPS.some(tip => tip.includes('Мины')));
+  assert.ok(START_MENU_TIPS.some(tip => tip.includes('Собаки')));
+  assert.ok(START_MENU_TIPS.some(tip => tip.includes('Генераторы Теслы')));
+});
+
 test('crouch jump is a low hop, preserves the crouch hitbox in air, and normal jump remains higher', () => {
   const crouchKeys = { crouch: true, jump: true };
   const crouch = makeMotion(crouchKeys);
@@ -198,6 +321,30 @@ test('exterior windows stay inside their owning facade even when a blueprint anc
   const clamped = createExteriorWindowObjects(malformed);
   assert.equal(clamped.length, 2);
   assert.ok(clamped.every(window => window.x >= malformed.x && window.x + window.w <= malformed.x + malformed.w));
+});
+
+test('Tesla laboratory chest and its loot are kept out of generator collision boxes', () => {
+  const blueprint = createBuildingBlueprint('tesla-safe-chest', 250, 8, GROUND, () => .5);
+  assert.equal(blueprint.chestSlots[0].x, 655, 'the chest anchor is in the clear span between generator banks');
+  const game = { buildingSerial: 0, buildings: [], obstacles: [], covers: [], pickups: [], enemies: [],
+    weapons: [], unlocked: [], player: createPlayerState({ y: GROUND }), notice: '', visualFx: [] };
+  const population = createBuildingPopulationSystem({ game, width: 1280, ground: GROUND,
+    random: () => .5, createBuildingBlueprint, chooseBuildingType: () => 8, spawnEnemy: () => null, rand: () => 0 });
+  population.spawnBuilding(8, 0);
+  const generators = game.obstacles.filter(item => item.type === 'tesla_generator');
+  const chestLoot = createBuildingLootSystem({ game, ground: GROUND, random: () => .1 });
+  chestLoot.openChest(game.buildings[0], game.buildings[0].chests[0]);
+  for (const pickup of game.pickups) {
+    for (const generator of generators) {
+      const generatorBox = { x: generator.x, y: GROUND - generator.h, w: generator.w, h: generator.h };
+      assert.equal(pickup.x < generatorBox.x + generatorBox.w && pickup.x + pickup.w > generatorBox.x &&
+        pickup.y < generatorBox.y + generatorBox.h && pickup.y + pickup.h > generatorBox.y, false,
+        `${pickup.kind} does not overlap a Tesla generator`);
+    }
+  }
+  const chestLeft = blueprint.chestSlots[0].x - 24;
+  assert.ok(chestLeft > generators[1].x - game.buildings[0].x + generators[1].w);
+  assert.ok(chestLeft + 48 < generators[2].x - game.buildings[0].x);
 });
 
 test('a low crouch-hop can pass through a broken pane but not intact glass', () => {

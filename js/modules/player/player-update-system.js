@@ -135,13 +135,16 @@ export function createPlayerUpdateSystem({
     if (player.crouch || gaitSpeed < .5) player.spriteRunActive = false;
     else if (!player.spriteRunActive && gaitSpeed >= 13.2) player.spriteRunActive = true;
     else if (player.spriteRunActive && gaitSpeed <= 11.8) player.spriteRunActive = false;
-    if (gaitSpeed > .5 && player.onGround && !player.crouch) {
-      player.walk += dt * gaitSpeed * .9;
+    const onLadder = player.climbTargetY !== null;
+    const onStairs = !!player.stairBuildingId;
+    if (gaitSpeed > .5 && !onLadder && !onStairs && !player.crouch) {
+      if (player.onGround) player.walk += dt * gaitSpeed * .9;
       const runRate = Math.min(10, 8.6 + Math.max(0, gaitSpeed - 13.2) * .045);
       const tiredWalkRate = 3.4 + Math.min(1, gaitSpeed / 13.2) * 3.8;
       if (gaitSpeed >= 13.2) player.spriteRunPhase = (player.spriteRunPhase || 0) + dt * runRate;
       else player.spriteWalkPhase = (player.spriteWalkPhase || 0) + dt * tiredWalkRate;
-    } else if (gaitSpeed > .5 && player.onGround && player.crouch) {
+    } else if (gaitSpeed > .5 && !onLadder && !onStairs && player.crouch) {
+      // Same crouch gait for forward and reverse movement; no reverse-only clip.
       player.spriteCrouchWalkPhase = (player.spriteCrouchWalkPhase || 0) + dt * 7;
     }
 

@@ -54,6 +54,42 @@ export function drawSecretArchivePortal(ctx, building) {
  return { x:portalX, top:apexY, bottom:bottomY, width:half*2, open:!!room.wallDestroyed };
 }
 
+/** Keep a discovered archive entrance discoverable while the player is still inside its building. */
+export function drawSecretArchiveEntryHint(ctx, building, player, width = 1280, height = 720) {
+ const room = building?.secretRoom;
+ if (!ctx || !room?.wallDestroyed || !player || !Number.isFinite(player.x) ||
+     !Number.isFinite(building?.x) || !Number.isFinite(building?.w)) return false;
+ const playerCenter = player.x + (Number(player.w) || 42) * .5;
+ if (playerCenter < building.x || playerCenter > building.x + building.w) return false;
+ const portalX = building.x + (room.wallX ?? 179);
+ const outsideX = portalX < 0 || portalX > width;
+ const outsideY = room.top < 0 || room.bottom > height;
+ if (!outsideX && !outsideY) return false;
+ const x = outsideX ? (portalX < 0 ? 18 : width - 18) : Math.max(34, Math.min(width - 34, portalX));
+ const y = outsideY ? (room.top < 0 ? 76 : height - 58) : 104;
+ ctx.save();
+ ctx.globalAlpha = .94;
+ ctx.fillStyle = 'rgba(7,19,25,.86)';
+ ctx.fillRect(x - 43, y - 15, 86, 27);
+ ctx.strokeStyle = '#79e5e5'; ctx.lineWidth = 1.4; ctx.strokeRect(x - 43, y - 15, 86, 27);
+ ctx.fillStyle = '#c9ffff'; ctx.font = 'bold 9px Consolas'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+ ctx.fillText('СЕКРЕТНЫЙ АРХИВ', x, y - 1);
+ ctx.strokeStyle = '#9cf4ed'; ctx.lineWidth = 2;
+ ctx.beginPath();
+ if (outsideX) {
+  const dir = portalX < 0 ? -1 : 1;
+  ctx.moveTo(x + dir * 30, y - 1); ctx.lineTo(x + dir * 38, y - 1);
+  ctx.lineTo(x + dir * 34, y - 5); ctx.moveTo(x + dir * 38, y - 1); ctx.lineTo(x + dir * 34, y + 3);
+ } else {
+  const dir = room.top < 0 ? -1 : 1;
+  ctx.moveTo(x, y + dir * 9); ctx.lineTo(x, y + dir * 14);
+  ctx.moveTo(x, y + dir * 14); ctx.lineTo(x - 4, y + dir * 10);
+  ctx.moveTo(x, y + dir * 14); ctx.lineTo(x + 4, y + dir * 10);
+ }
+ ctx.stroke(); ctx.restore();
+ return { x, y, portalX, visible: true };
+}
+
 /** Foreground-only portal trim, drawn after the player so the opening remains legible. */
 export function drawSecretArchivePortalFrame(ctx, building) {
  const room=building?.secretRoom;
@@ -659,6 +695,7 @@ function drawBuilding(b) {
  if (b?.buildingType !== 6 || !document?.createElement || typeof ctx?.drawImage !== 'function') {
   drawBuildingUncached(b);
   drawBrokenExteriorOpenings(b);
+  drawSecretArchiveEntryHint(ctx, b, player, W, H);
   return;
  }
  if (b.x > W + 180 || b.x + b.w < -40) return;
@@ -677,6 +714,7 @@ function drawBuilding(b) {
   if (!cacheContext) {
    drawBuildingUncached(b);
    drawBrokenExteriorOpenings(b);
+   drawSecretArchiveEntryHint(ctx, b, player, W, H);
    return;
   }
   entry = { canvas, context: cacheContext, width: cacheWidth, height: cacheHeight,
@@ -704,11 +742,13 @@ function drawBuilding(b) {
   }
  }
  ctx.drawImage(entry.canvas, cacheLeft, cacheTop - 12);
+ drawSecretArchiveEntryHint(ctx, b, player, W, H);
 }
 
   return Object.freeze({ beginFrame() { frameActive = false; sync(); frameActive = true; }, endFrame() { frameActive = false; },      drawBarracksDoor( ...args ) { sync(); return drawBarracksDoor(...args); },
     drawTreasureChests( ...args ) { sync(); return drawTreasureChests(...args); },
     drawBuildingDecor( ...args ) { sync(); return drawBuildingDecor(...args); },
     drawBuilding( ...args ) { sync(); return drawBuilding(...args); },
-    drawSecretArchivePortalFrame( ...args ) { sync(); return drawSecretArchivePortalFrame(ctx,...args); } });
+    drawSecretArchivePortalFrame( ...args ) { sync(); return drawSecretArchivePortalFrame(ctx,...args); },
+    drawSecretArchiveEntryHint( ...args ) { sync(); return drawSecretArchiveEntryHint(ctx,...args,W,H); } });
 }

@@ -32,6 +32,9 @@ export function isPickupPlacementClear(pickup, {
       const deckY = Number.isFinite(obstacle.platformY)
         ? obstacle.platformY : ground - obstacle.h;
       bounds = { x: obstacle.x, y: deckY - 5, w: obstacle.w, h: Math.max(10, obstacle.h + 5) };
+    } else if (obstacle.type === 'tesla_generator') {
+      // Generator coordinates store the floor baseline, not its top edge.
+      bounds = { x: obstacle.x, y: ground - obstacle.h, w: obstacle.w, h: obstacle.h };
     } else if (obstacle.type === 'overhang') {
       bounds = { x: obstacle.x, y: ground - 148, w: obstacle.w, h: 54 };
     } else {

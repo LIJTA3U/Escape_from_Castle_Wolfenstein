@@ -70,9 +70,13 @@ export function createBuildingUpdateSystem({
     const windowCrossings = new Map();
     for (const building of buildings) {
       if (player.windowExitTransit?.buildingId === building.id) continue;
-      const crossing = findExteriorWindowCrossing({ building, obstacles,
-        floorIndex: resolvePhysicalFloorIndex(building), playerBox: box, scroll: proposedScroll });
-      if (crossing) windowCrossings.set(building.id, crossing);
+      // Keep each facade portal independent. A crossing found on one side must
+      // never mask a second aperture on the opposite side of the same building.
+      for (const side of ['left', 'right']) {
+        const crossing = findExteriorWindowCrossing({ building, obstacles, side,
+          floorIndex: resolvePhysicalFloorIndex(building), playerBox: box, scroll: proposedScroll });
+        if (crossing) windowCrossings.set(`${building.id}:${side}`, crossing);
+      }
     }
     if (Math.abs(proposedScroll) > 1e-6 || windowCrossings.size > 0) {
       let blockingDoor = null;
@@ -89,7 +93,7 @@ export function createBuildingUpdateSystem({
           const doorSide = door.x < building.w * .5 ? 'left' : 'right';
           // A window can replace only the exterior facade wall; it never
           // bypasses a closed door between two rooms.
-          const windowPortal = windowCrossings.get(building.id);
+          const windowPortal = windowCrossings.get(`${building.id}:${doorSide}`);
           const doorWidthForPortal = door.width ?? BUILDING_DOOR_WIDTH;
           const doorLeftForPortal = door.x - doorWidthForPortal * .5;
           const portalSharesDoorAperture = windowPortal && windowPortal.side === doorSide &&
@@ -136,7 +140,7 @@ export function createBuildingUpdateSystem({
             const movedLeft = wallLeft - proposedScroll;
             const sweptLeft = Math.min(wallLeft, movedLeft);
             const sweptRight = Math.max(wallLeft + wall, movedLeft + wall);
-            const windowCrossing = windowCrossings.get(building.id) || (() => {
+            const windowCrossing = windowCrossings.get(`${building.id}:${side}`) || (() => {
               const pane = obstacles.find(item => item?.type === 'exterior_window' && item.buildingId === building.id &&
                 item.dead && item.floorIndex === resolvePhysicalFloorIndex(building) && item.wallSide === side &&
                 box.y >= item.y - 8 && box.y + box.h <= item.y + item.h + 8 &&

@@ -66,11 +66,12 @@ test('deathSequence is a declared mutable slot on the sealed game-state facade',
 });
 
 test('mine and explosion deaths create an ash mound and retain the five-second tableau', () => {
-  for (const cause of ['mine', 'explosion']) {
+  for (const cause of ['mine', 'explosion', 'mine-explosion', 'grenade-impact', 'panzerfaust-impact', 'barrel-blast']) {
     const { game } = killWithCause(cause);
     assert.equal(game.deathSequence.remaining, 5);
     assert.equal(game.deathSequence.elapsed, 0);
     assert.equal(game.deathSequence.explosive, true, `${cause} is an explosive death cause`);
+    assert.equal(game.shake, 2, 'death shake is one quarter of the previous 8px hit shake');
     assert.equal(game.player.deathPose, true);
     assert.equal(game.visualFx[0].kind, 'playerAshPile');
     assert.equal(game.visualFx[0].life, 5);

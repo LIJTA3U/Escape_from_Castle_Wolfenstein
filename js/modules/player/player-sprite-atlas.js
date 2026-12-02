@@ -201,7 +201,9 @@ export function selectBlazkowiczActionSpriteFrame({ player = {}, gameClock = 0, 
   const panzerLoadTime = Math.max(0, Number(player.panzerLoadTimer) || 0);
   const fireTime = Math.max(0, Number(player.fireAnim) || 0);
 
-  if (player.climbTargetY != null || player.stairBuildingId || player.climbBuildingId) {
+  // Stairs are ordinary floor geometry: only an active vertical ladder
+  // transition may select the ladder pose (whose source art once included rungs).
+  if (player.climbTargetY != null) {
     const frames = BLAZKOWICZ_ACTION_SPRITE_LAYOUT.animations.climb.frames;
     return getFrame('climb', Math.floor(clock * 7) % frames.length);
   }
@@ -218,16 +220,10 @@ export function selectBlazkowiczActionSpriteFrame({ player = {}, gameClock = 0, 
     const elapsed = Math.max(0, 1 - Math.max(throwTime, stoneTime, weaponThrowTime) / .48);
     return getFrame(elapsed < .42 ? 'grenadeReady' : 'grenadeRelease');
   }
-  if (reloadTime > 0 || panzerLoadTime > 0) {
-    const duration = panzerLoadTime > 0 ? .46 : .9;
-    const progress = 1 - Math.max(reloadTime, panzerLoadTime) / duration;
-    return getFrame('reload', Math.min(2, Math.floor(Math.max(0, progress) * 3)));
-  }
-  if (fireTime > 0) {
-    // The full-body action cells share the live weapon hand position; the
-    // selected PNG weapon layer supplies the unique model and muzzle flash.
-    return getFrame('fire', Math.floor((1 - fireTime / .18) * 2) % 2);
-  }
+  // Aim, fire and reload poses must not come from the full-body sheet: those
+  // cells contain a baked generic rifle. The selected weapon atlas supplies
+  // the complete weapon/arms silhouette for every slot and action state.
+  if (reloadTime > 0 || panzerLoadTime > 0 || fireTime > 0) return null;
   if (Number(player.landAnim) > 0) return getFrame('landing');
   if (!player.onGround) {
     const vy = Number(player.vy) || 0;
@@ -235,7 +231,7 @@ export function selectBlazkowiczActionSpriteFrame({ player = {}, gameClock = 0, 
     if (player.windowExitTransit) return null;
     return getFrame(vy < -2.5 ? 'jumpUp' : vy > 2.5 ? 'jumpDown' : 'jumpApex');
   }
-  if (player.peekState?.active || aiming) return getFrame('aim');
+  if (player.peekState?.active || aiming) return null;
   return null;
 }
 
