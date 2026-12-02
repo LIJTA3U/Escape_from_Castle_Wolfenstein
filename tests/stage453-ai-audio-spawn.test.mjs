@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { createEnemyAISystem } from '../js/modules/enemy-ai.js';
-import { createEnemySpawnSystem } from '../js/modules/enemy-spawn.js';
-import { resolveGeistBlinkDestination } from '../js/modules/enemy-blink.js';
-import { createAudioManager } from '../js/modules/audio-manager.js';
-import { resolveAdaptiveMusicState } from '../js/modules/music-state-director.js';
-import { enemyTypes } from '../js/modules/game-config.js';
+import { createEnemyAISystem } from '../js/modules/enemies/enemy-ai.js';
+import { createEnemySpawnSystem } from '../js/modules/enemies/enemy-spawn.js';
+import { resolveGeistBlinkDestination } from '../js/modules/enemies/enemy-blink.js';
+import { createAudioManager } from '../js/modules/audio/audio-manager.js';
+import { resolveAdaptiveMusicState } from '../js/modules/audio/music-state-director.js';
+import { enemyTypes } from '../js/modules/core/game-config.js';
 
 const GROUND = 590;
 
@@ -117,7 +117,7 @@ test('AudioManager owns looping music, pause/resume, mute and music intensity', 
 });
 
 test('Grenadier model has additional segmented torso, hip and ankle armour without changing its envelope', async () => {
-  const source = await readFile(new URL('../js/modules/enemy-renderer-mutants.js', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../js/modules/enemies/rendering/enemy-renderer-mutants.js', import.meta.url), 'utf8');
   assert.match(source, /Extra segmented rib guards reinforce the upper torso/);
   assert.match(source, /Additional field armour: a short abdominal fauld/);
   assert.match(source, /Riveted ankle guard and small outer shin segment/);

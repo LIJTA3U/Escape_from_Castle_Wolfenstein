@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { advanceEnemyNavigation } from '../js/modules/enemy-navigation.js';
-import { createEnemyNavigationStage } from '../js/modules/enemy-ai-navigation-stage.js';
-import { resolveEnemySeparation } from '../js/modules/enemy-separation.js';
+import { advanceEnemyNavigation } from '../js/modules/enemies/enemy-navigation.js';
+import { createEnemyNavigationStage } from '../js/modules/enemies/enemy-ai-navigation-stage.js';
+import { resolveEnemySeparation } from '../js/modules/enemies/enemy-separation.js';
 
 const GROUND = 590;
 

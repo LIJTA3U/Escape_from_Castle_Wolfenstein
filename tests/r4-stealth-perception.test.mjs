@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { createDogPerceptionSystem } from '../js/modules/dog-perception.js';
-import { createPerceptionEventBus } from '../js/modules/perception-event-bus.js';
-import { createPlayerSignatureSystem } from '../js/modules/player-signature-system.js';
-import { evaluateEnemyAwareness, isPlayerHiddenFromEnemy, reportEnemiesToNoise } from '../js/modules/enemy-perception.js';
-import { getEnemyTargeting } from '../js/modules/enemy-targeting-system.js';
-import { createEnemySpawnSystem } from '../js/modules/enemy-spawn.js';
-import { enemyTypes } from '../js/modules/game-config.js';
+import { createDogPerceptionSystem } from '../js/modules/enemies/dog-perception.js';
+import { createPerceptionEventBus } from '../js/modules/core/perception-event-bus.js';
+import { createPlayerSignatureSystem } from '../js/modules/player/player-signature-system.js';
+import { evaluateEnemyAwareness, isPlayerHiddenFromEnemy, reportEnemiesToNoise } from '../js/modules/enemies/enemy-perception.js';
+import { getEnemyTargeting } from '../js/modules/enemies/enemy-targeting-system.js';
+import { createEnemySpawnSystem } from '../js/modules/enemies/enemy-spawn.js';
+import { enemyTypes } from '../js/modules/core/game-config.js';
 
 const GROUND = 590;
 const dog = (x, floorY = GROUND) => ({ type: 7, x, y: floorY, floorY, w: 70, h: 64, dead: false });
@@ -139,8 +139,8 @@ test('spawned regular infantry carry a persistent direction that the renderer ca
   const ss = spawn.spawnEnemy(0, 8, { x: 100, ignoreCap: true });
   assert.equal(ss.guardLookDir, -1, 'SS patrols share the directional guard vision contract');
 
-  const renderer = await readFile(new URL('../js/modules/enemy-renderer-humanoids.js', import.meta.url), 'utf8');
+  const renderer = await readFile(new URL('../js/modules/enemies/rendering/enemy-renderer-humanoids.js', import.meta.url), 'utf8');
   assert.match(renderer, /ctx\.scale\(facingDir,1\)/);
-  const graphSource = await readFile(new URL('../js/modules/ai-system-graph.js', import.meta.url), 'utf8');
+  const graphSource = await readFile(new URL('../js/modules/enemies/ai-system-graph.js', import.meta.url), 'utf8');
   assert.match(graphSource, /isWorldBlocked:\s*enemy\.type\s*===\s*10\s*\?\s*null\s*:\s*isWorldBlocked/);
 });

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createRecordSystem, RECORDS_STORAGE_KEY } from '../js/modules/record-system.js';
-import { SS_ATTACK_WINDUP } from '../js/modules/enemy-attack-system.js';
+import { createRecordSystem, RECORDS_STORAGE_KEY } from '../js/modules/progression/record-system.js';
+import { SS_ATTACK_WINDUP } from '../js/modules/enemies/enemy-attack-system.js';
 
 function memoryStorage() { const data = new Map(); return { getItem: k => data.get(k) ?? null, setItem: (k,v) => data.set(k,v), removeItem: k => data.delete(k) }; }
 

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BLAZKOWICZ_SPRITE_LAYOUT, BLAZKOWICZ_ACTION_SPRITE_LAYOUT, BLAZKOWICZ_RENDER_MODE_STORAGE_KEY, createPlayerSpriteAtlas, getBlazkowiczWeaponArmRig, getInitialBlazkowiczRenderMode, isBlazkowiczSpritePreviewEnabled, persistBlazkowiczRenderMode, selectBlazkowiczSpriteFrame, selectBlazkowiczActionSpriteFrame } from '../js/modules/player-sprite-atlas.js';
+import { BLAZKOWICZ_SPRITE_LAYOUT, BLAZKOWICZ_ACTION_SPRITE_LAYOUT, BLAZKOWICZ_RENDER_MODE_STORAGE_KEY, createPlayerSpriteAtlas, getBlazkowiczWeaponArmRig, getInitialBlazkowiczRenderMode, isBlazkowiczSpritePreviewEnabled, persistBlazkowiczRenderMode, selectBlazkowiczSpriteFrame, selectBlazkowiczActionSpriteFrame } from '../js/modules/player/player-sprite-atlas.js';
 
 test('Blazkowicz atlas maps idle, walk, run, crouch and crouch-walk to separate rows', () => {
   const base = { player: { walk: 0 }, worldSpeed: 0, gameClock: 0 };
@@ -93,10 +93,10 @@ test('player render mode is safely resolved and persisted with Canvas as the def
   assert.equal(persistBlazkowiczRenderMode('canvas', throwingStorage), false);
 });
 
-test('armed sprite atlas publishes load/failure changes to UI subscribers', () => {
+test('single full-body atlas publishes load/failure changes to UI subscribers', () => {
   const image = { src: '', onload: null, onerror: null };
   const documentRef = { createElement: tag => tag === 'img' ? image : null };
-  const atlas = createPlayerSpriteAtlas({ documentRef, src: 'armed-atlas.png' });
+  const atlas = createPlayerSpriteAtlas({ documentRef, src: 'full-atlas.png', consoleRef: { warn() {} } });
   const statuses = [];
   const unsubscribe = atlas.subscribe(status => statuses.push(status));
   assert.equal(statuses.at(-1).ready, false);
@@ -116,15 +116,17 @@ test('full-body sprite PNG is the expected 6x7 RGBA atlas', async () => {
   assert.equal(bytes.readUInt32BE(20), 784);
 });
 
-test('Sprite mode keeps one armed locomotion model without swapping to the action atlas', async () => {
+test('Sprite mode keeps one 42-frame model and a separate hand-authored weapon layer', async () => {
   const { readFile } = await import('node:fs/promises');
-  const source = await readFile(new URL('../js/modules/player-renderer.js', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../js/modules/player/player-renderer.js', import.meta.url), 'utf8');
   const block = source.slice(source.indexOf('function drawExperimentalSpritePlayer'), source.indexOf('function drawPlayer'));
   assert.match(block, /const spriteTop=y-\(frame\.groundAnchorY\?\?frame\.sh\)/);
   assert.doesNotMatch(block, /playerActionSpriteAtlas/);
   assert.match(block, /playerSpriteAtlas\.draw\(ctx,frame,x-43,spriteTop,128,112\)/);
   assert.match(block, /playerSpriteAtlas/);
-  assert.match(block, /drawHeldWeapon\(x,y,weaponOffsetY,\{spriteArms:true,spriteAnchor:'canvas'\}\)/);
+  assert.match(block, /drawHeldWeapon\(x,y,weaponOffsetY,\{spriteArms:true,spriteAnchor:'unified'\}\)/);
+  assert.match(block, /selectBlazkowiczActionSpriteFrame/);
+  assert.match(block, /selectBlazkowiczSpriteFrame/);
   assert.doesNotMatch(block, /drawWeaponArms\(/, 'the armed atlas already contains one pair of arms');
 });
 
@@ -136,13 +138,13 @@ test('one 6x7 full-body atlas covers locomotion, traversal, combat, reload, thro
   assert.equal(bytes.readUInt32BE(20), 784);
   assert.equal(selectBlazkowiczActionSpriteFrame({ player: { onGround: false, vy: -5 } }).animation, 'jumpUp');
   assert.equal(selectBlazkowiczActionSpriteFrame({ player: { meleeAnim: .1, meleeAnimKind: 'knife' } }).animation, 'knifeStrike');
-  assert.equal(selectBlazkowiczActionSpriteFrame({ player: { reloadAnim: .6, onGround: true } }), null,
-    'reload animation is rendered by the currently equipped weapon sprite, not the atlas rifle');
+  assert.equal(selectBlazkowiczActionSpriteFrame({ player: { reloadAnim: .6, onGround: true } }).animation, 'reload',
+    'the same body atlas has a reload pose while the selected weapon PNG supplies the unique gun');
   assert.equal(selectBlazkowiczActionSpriteFrame({ player: { grenadeThrowAnim: .4 } }).animation, 'grenadeReady');
   assert.equal(selectBlazkowiczActionSpriteFrame({ player: { pickupAnim: .2, onGround: true } }), null,
-    'pickup keeps the same body pose instead of borrowing the atlas rifle frame');
+    'pickup keeps the same body pose instead of borrowing an unrelated action frame');
   assert.equal(selectBlazkowiczActionSpriteFrame({ player: { onGround: true, idleGesture: 'lookAround', idleGestureTimer: .8 } }), null,
-    'idle gesture does not switch the body to a baked-rifle atlas frame');
+    'idle gesture keeps the same player model');
   assert.equal(selectBlazkowiczActionSpriteFrame({ player: { onGround: true, crouch: true }, aiming: true }), null, 'aiming must not override crouch stance');
   const action = selectBlazkowiczActionSpriteFrame({ player: { meleeAnim: .1, meleeAnimKind: 'knife' } });
   assert.equal(action.sy, Math.floor(action.atlasFrame / 6) * 112, 'action cells are coordinates in the same new atlas');
@@ -152,13 +154,13 @@ test('one 6x7 full-body atlas covers locomotion, traversal, combat, reload, thro
 
 test('sprite renderer never falls back to the Canvas character for aim, melee, stone throw or thrown-weapon states', async () => {
   const { readFile } = await import('node:fs/promises');
-  const source = await readFile(new URL('../js/modules/player-renderer.js', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../js/modules/player/player-renderer.js', import.meta.url), 'utf8');
   const block = source.slice(source.indexOf('function drawExperimentalSpritePlayer'), source.indexOf('function drawPlayer'));
   assert.match(block, /if\(playerRenderMode!=='sprite'\)return false/);
   assert.match(block, /if\(!playerSpriteAtlas\.ready\)return true/);
   assert.doesNotMatch(block, /if\(meleeActive\|\|throwingStone\|\|player\.weaponThrown\|\|aimAngle>0\.34\)return false/);
   assert.doesNotMatch(block, /aimAngle\s*>\s*0\.34/);
-  assert.match(block, /character body MUST remain a sprite for every gameplay state/);
+  assert.match(block, /Sprite mode uses one 42-frame model for the entire player lifecycle/);
   assert.match(block, /return true;/);
 });
 

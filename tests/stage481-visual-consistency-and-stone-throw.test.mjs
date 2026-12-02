@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { BLAZKOWICZ_HAIR } from '../js/modules/player-visual-palette.js';
-import { drawRetroBlazkowiczFace, drawRetroWeaponIcon, createWolfensteinHudController } from '../js/modules/wolfenstein-retro-hud.js';
-import { drawMutantModel } from '../js/modules/enemy-renderer-mutants.js';
-import { createWeaponRenderer } from '../js/modules/weapon-renderer.js';
-import { createPlayerProjectileSystem } from '../js/modules/player-projectile-system.js';
+import { BLAZKOWICZ_HAIR } from '../js/modules/player/player-visual-palette.js';
+import { drawRetroBlazkowiczFace, drawRetroWeaponIcon, createWolfensteinHudController } from '../js/modules/ui/wolfenstein-retro-hud.js';
+import { drawMutantModel } from '../js/modules/enemies/rendering/enemy-renderer-mutants.js';
+import { createWeaponRenderer } from '../js/modules/weapons/weapon-renderer.js';
+import { createPlayerProjectileSystem } from '../js/modules/player/player-projectile-system.js';
 
 function canvasRecorder(width = 48, height = 48) {
   const calls = [];
@@ -47,8 +47,8 @@ const quiet = () => {};
 
 test('in-world Blazkowicz and retro portrait use one hair palette, and his face has no scars', async () => {
   const [playerSource, hudSource] = await Promise.all([
-    readFile(new URL('../js/modules/player-renderer.js', import.meta.url), 'utf8'),
-    readFile(new URL('../js/modules/wolfenstein-retro-hud.js', import.meta.url), 'utf8')
+    readFile(new URL('../js/modules/player/player-renderer.js', import.meta.url), 'utf8'),
+    readFile(new URL('../js/modules/ui/wolfenstein-retro-hud.js', import.meta.url), 'utf8')
   ]);
   assert.match(playerSource, /import \{ BLAZKOWICZ_HAIR \}/);
   assert.match(playerSource, /fillStyle=BLAZKOWICZ_HAIR\.base/);
@@ -104,11 +104,11 @@ test('retro weapon slot draws a silhouette based on weapon identity', () => {
 });
 
 test('player restores the main-build arm anchors and crouch while retaining backpack/throw animations', async () => {
-  const source = await readFile(new URL('../js/modules/player-renderer.js', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../js/modules/player/player-renderer.js', import.meta.url), 'utf8');
   assert.match(source, /function drawWeaponArms\(x,y,crouched=false\)/);
   assert.match(source, /Support forearm reaches the fore-end instead of ending in mid-air/);
   assert.match(source, /rotatePoint\(pistol\?13:30,pistol\?6:2\)/);
-  const weaponSource = await readFile(new URL('../js/modules/weapon-renderer.js', import.meta.url), 'utf8');
+  const weaponSource = await readFile(new URL('../js/modules/weapons/weapon-renderer.js', import.meta.url), 'utf8');
   assert.match(weaponSource, /Supporting palm wraps the front of the pistol grip/);
   assert.match(source, /ctx\.fillRect\(x\+5,y-39,36,22\)/, 'crouch uses the older compressed silhouette');
   assert.match(source, /drawStoneThrowArm\(x,y,t\)/);
@@ -159,7 +159,7 @@ test('stone is held during the wind-up and only becomes a moving projectile on r
 });
 
 test('unreleased stone is hidden in the hand and flight renderer draws an irregular rock after release', async () => {
-  const rendererSource = await readFile(new URL('../js/modules/weapon-renderer.js', import.meta.url), 'utf8');
+  const rendererSource = await readFile(new URL('../js/modules/weapons/weapon-renderer.js', import.meta.url), 'utf8');
   assert.match(rendererSource, /if\(b\.launched===false\)\{ctx\.restore\(\);return;\}/);
   const calls = [];
   const values = {};

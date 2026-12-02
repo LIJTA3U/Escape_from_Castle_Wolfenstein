@@ -1,16 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createBuildingBlueprint } from '../js/modules/building-generation.js';
-import { createExteriorWindowObjects, createExteriorWindowSystem } from '../js/modules/exterior-window-system.js';
-import { createWorldCollisionSystem } from '../js/modules/world-collision.js';
-import { classifyEnemyHit, getEnemyHitboxes } from '../js/modules/combat-hitboxes.js';
-import { applyDamage } from '../js/modules/damage-system.js';
-import { reportEnemyUnderFire } from '../js/modules/enemy-perception.js';
-import { advanceEnemyNavigation } from '../js/modules/enemy-navigation.js';
-import { createDogAISystem } from '../js/modules/dog-ai.js';
-import { getTeslaDamageMultiplier } from '../js/modules/player-actions.js';
-import { createEnemyRenderer } from '../js/modules/enemy-renderer.js';
-import { enemyTypes } from '../js/modules/game-config.js';
+import { createBuildingBlueprint } from '../js/modules/world/building-generation.js';
+import { createExteriorWindowObjects, createExteriorWindowSystem } from '../js/modules/world/exterior-window-system.js';
+import { createWorldCollisionSystem } from '../js/modules/world/world-collision.js';
+import { classifyEnemyHit, getEnemyHitboxes } from '../js/modules/combat/combat-hitboxes.js';
+import { applyDamage } from '../js/modules/combat/damage-system.js';
+import { reportEnemyUnderFire } from '../js/modules/enemies/enemy-perception.js';
+import { advanceEnemyNavigation } from '../js/modules/enemies/enemy-navigation.js';
+import { createDogAISystem } from '../js/modules/enemies/dog-ai.js';
+import { getTeslaDamageMultiplier } from '../js/modules/player/player-actions.js';
+import { createEnemyRenderer } from '../js/modules/enemies/rendering/enemy-renderer.js';
+import { enemyTypes } from '../js/modules/core/game-config.js';
 
 const GROUND = 590;
 const quiet = () => {};

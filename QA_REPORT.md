@@ -1,3 +1,26 @@
+# QA Report — Stage 4.10.4 / R19
+
+## Verification performed in this container
+
+| Check | Result |
+|---|---|
+| `node scripts/check-imports.mjs` | PASS — 162 JavaScript files, 160 runtime modules, relative imports resolved, no cycles |
+| `node scripts/check-syntax.mjs` | PASS — 162 JavaScript files |
+| `npm test` | PASS — 558 tests, 0 failures |
+| Player atlas | PASS — 768×784 RGBA, 6×7 / 42 frames |
+| Weapon atlas | PASS — 960×672 RGBA, 5×7 cells / 7 models × 5 states |
+| HUD portrait | PASS — 128×128 RGBA, derived from the unified player art |
+
+Regression coverage added for: declared `deathSequence` on the sealed game-state facade; mine/explosion classification; the five-second ash/corpse tableau; one-shot Game Over completion; impact/collapse/prone sprite frames; and finite `scroll`/`previousPlayerY` when player movement exits early on death.
+
+## Not performed
+
+A real-browser playthrough and visual review on desktop/mobile were not available in this container. The sprite offsets/scale, grip alignment, HUD damage placement and the mine/explosion dissolve should still be checked in the game using `?playerSprites=1`. Static syntax/import checks and automated tests do not replace that visual QA.
+
+Phaser 4 was not added to the runtime; the recommendation is documented in `PHASER4_ASSESSMENT.md`.
+
+---
+
 ## QA Report — 4.10.2 / R18
 
 - `npm run check` — passed: 161 JavaScript files, 159 runtime modules loaded, relative imports resolved, no cycles.

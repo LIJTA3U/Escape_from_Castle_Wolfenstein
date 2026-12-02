@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { advanceEnemyStatus } from '../js/modules/enemy-status-system.js';
-import { getEnemyTargeting } from '../js/modules/enemy-targeting-system.js';
-import { BUILDING_FLOOR_SPACING, getBuildingFloorY } from '../js/modules/building-geometry.js';
+import { advanceEnemyStatus } from '../js/modules/enemies/enemy-status-system.js';
+import { getEnemyTargeting } from '../js/modules/enemies/enemy-targeting-system.js';
+import { BUILDING_FLOOR_SPACING, getBuildingFloorY } from '../js/modules/world/building-geometry.js';
 
 test('enemy status system advances shared timers without changing health or identity', () => {
   const enemy={type:0,stun:.5,hit:.2,launchRecoil:6,attackPhase:1,runPhase:0,walkBlend:0,hp:40,alerted:false};

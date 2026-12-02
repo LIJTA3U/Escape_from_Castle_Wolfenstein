@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createPickupSystem } from '../js/modules/pickup-system.js';
-import { applyAmmoPickup, collectWeaponPickup } from '../js/modules/weapon-inventory.js';
+import { createPickupSystem } from '../js/modules/world/pickup-system.js';
+import { applyAmmoPickup, collectWeaponPickup } from '../js/modules/weapons/weapon-inventory.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 

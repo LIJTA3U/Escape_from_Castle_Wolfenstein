@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createBuildingLootSystem } from '../js/modules/building-loot.js';
-import { createPlayerActions, getTeslaDamageMultiplier } from '../js/modules/player-actions.js';
-import { formatRocketAmmo } from '../js/modules/ammo-format.js';
-import { buildHudSnapshot } from '../js/modules/hud-system.js';
-import { enemyTypes, weapons } from '../js/modules/game-config.js';
+import { createBuildingLootSystem } from '../js/modules/world/building-loot.js';
+import { createPlayerActions, getTeslaDamageMultiplier } from '../js/modules/player/player-actions.js';
+import { formatRocketAmmo } from '../js/modules/weapons/ammo-format.js';
+import { buildHudSnapshot } from '../js/modules/ui/hud-system.js';
+import { enemyTypes, weapons } from '../js/modules/core/game-config.js';
 
 const quiet = () => {};
 

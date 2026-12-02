@@ -1,0 +1,234 @@
+import { BUILDING_DOOR_WIDTH } from './building-geometry.js';
+
+const DECOR_HALF_WIDTH = Object.freeze({
+  wall_torch: 18,
+  stained_glass: 32,
+  stone_column: 23,
+  chandelier: 36,
+  candelabra: 26,
+  tapestry: 31,
+  painting: 30,
+  iron_grille: 34,
+  gothic_arch: 38,
+  signal_lamp: 18,
+  radar_console: 48,
+  steel_cabinet: 34,
+  cable_tray: 44,
+  gothic_organ: 36,
+  strasser_portrait: 40,
+  ornate_mirror: 30,
+  black_sun_reliquary: 18
+});
+
+const overlaps = (a, b) => a.left < b.right && b.left < a.right;
+
+/** Window anchors are expressed in building-local X and never cross doors, ladders or chests. */
+export function getInteriorWindowAnchors(building) {
+  const anchors = [];
+  const floorCount = Math.max(1, building?.floorYs?.length || 2);
+  for (const floor of Array.from({ length: floorCount }, (_, index) => floorCount - 1 - index)) {
+    for (const room of (building?.rooms || []).filter(item => item.floor === floor)) {
+      const roomWidth = room.x1 - room.x0;
+      const fractions = roomWidth > 330 ? [0.32, 0.68] : [0.5];
+      for (const fraction of fractions) {
+        const center = room.x0 + roomWidth * fraction;
+        const nearDoor = (building.doors || []).some(door => door.floor === floor &&
+          Math.abs(door.x - center) < (door.width ?? BUILDING_DOOR_WIDTH) * 0.5 + 47);
+        const nearLadder = Math.abs((building.ladderOffset ?? -1000) - center) < 69;
+        const nearChest = (building.chestSlots || []).some(chest => chest.floor === floor && Math.abs(chest.x - center) < 66);
+        const links = building.stairLinks || [{ fromFloor: 0, toFloor: 1, fromX: (building.stairStart + building.stairEnd) * .5, toX: building.stairEnd }];
+        // Use the centre of each authored flight as the layout keep-out anchor;
+        // the full endpoints remain authoritative for movement and rendering.
+        const layoutLinks = links.map(link => ({ ...link, fromX: (link.fromX + link.toX) * .5 }));
+        const nearStairs = layoutLinks.some(link => (floor === link.fromFloor && Math.abs(center - link.fromX) < 108) || (floor === link.toFloor && Math.abs(center - link.toX) < 78));
+        const nearStairLanding = links.some(link => floor === link.toFloor && Math.abs(link.toX - center) < 76);
+        if (nearDoor || nearLadder || nearChest || nearStairs || nearStairLanding ||
+            center - 29 < room.x0 + 5 || center + 29 > room.x1 - 5) continue;
+        anchors.push({ floor, center, room: room.name });
+      }
+    }
+  }
+  return anchors;
+}
+
+function interval(center, half, kind) {
+  return { left: center - half, right: center + half, center, kind };
+}
+
+function insideRoom(room, center, half) {
+  return center - half >= room.x0 + 5 && center + half <= room.x1 - 5;
+}
+
+function isClear(candidate, reserved, clearance = 2) {
+  const expanded = { left: candidate.left - clearance, right: candidate.right + clearance };
+  return reserved.every(other => !overlaps(expanded, other));
+}
+
+function findSafeAnchor(room, half, reserved, preferred = null) {
+  const min = Math.ceil((room.x0 + half + 8) / 8) * 8;
+  const max = Math.floor((room.x1 - half - 8) / 8) * 8;
+  if (max < min) return null;
+  const candidates = [];
+  for (let center = min; center <= max; center += 8) {
+    if (!insideRoom(room, center, half)) continue;
+    const item = interval(center, half, 'candidate');
+    if (!isClear(item, reserved)) continue;
+    const nearest = reserved.reduce((distance, other) => Math.min(distance,
+      Math.max(0, Math.max(other.left - item.right, item.left - other.right))), Infinity);
+    const roomCenter = (room.x0 + room.x1) * 0.5;
+    const centerBias = preferred == null ? 0 : Math.abs(center - preferred) * 0.02;
+    candidates.push({ center, score: nearest - Math.abs(center - roomCenter) * 0.015 - centerBias });
+  }
+  candidates.sort((a, b) => b.score - a.score || a.center - b.center);
+  return candidates.length ? candidates[0].center : null;
+}
+
+/**
+ * Builds a single non-overlapping layout shared by windows, furniture and wall/floor decor.
+ * Coordinates are building-local, so the same layout can be used by rendering and validation.
+ */
+export function createInteriorLayout(building) {
+  if (!building) return null;
+  if (building.singleStorey) {
+    const reserved = [];
+    const reserve = (center, half, kind) => reserved.push(interval(center, half, kind));
+    for (const door of building.doors || []) reserve(door.x, (door.width ?? BUILDING_DOOR_WIDTH) * 0.5 + 18, 'door');
+    // These anchors match the three fixed bunks and the locker drawn by the one-storey renderer.
+    for (let index = 0; index < 3; index += 1) reserve(58 + index * 185 + 53, 58, 'bunk');
+    reserve(38, 25, 'locker');
+    reserve(116, 29, 'window');
+    reserve(building.w - 126, 29, 'window');
+    for (const chest of building.chestSlots || []) reserve(chest.x, 31, 'chest');
+    const decor = [];
+    (building.decor || []).forEach((kind, index) => {
+      const half = DECOR_HALF_WIDTH[kind] ?? 30;
+      let placement = null;
+      for (const room of (building.rooms || []).filter(item => item.floor === 0)) {
+        const center = findSafeAnchor(room, half + 2, reserved);
+        if (center == null) continue;
+        const score = Math.min(center - room.x0, room.x1 - center);
+        if (!placement || score > placement.score) placement = { center, room: room.name, score };
+      }
+      if (placement) {
+        decor.push({ kind, index, floor: 0, center: placement.center, width: half * 2, room: placement.room });
+        reserve(placement.center, half + 5, `decor:${kind}`);
+      }
+    });
+    return { windows: [], furniture: [], decor };
+  }
+  const floors = Array.from({ length: Math.max(1, building.floorYs?.length || 2) }, (_, index) => index);
+  const reserved = new Map(floors.map(floor => [floor, []]));
+  const reserve = (floor, center, half, kind) => {
+    if (!reserved.has(floor) || !Number.isFinite(center) || !Number.isFinite(half) || half <= 0) return;
+    reserved.get(floor).push(interval(center, half, kind));
+  };
+
+  const windows = getInteriorWindowAnchors(building).map(anchor => ({ ...anchor, width: 58 }));
+  for (const window of windows) reserve(window.floor, window.center, window.width * 0.5 + 5, 'window');
+
+  for (const door of building.doors || []) reserve(door.floor, door.x, (door.width ?? BUILDING_DOOR_WIDTH) * 0.5 + 18, 'door');
+  const links = building.stairLinks || [{ fromFloor: 0, toFloor: 1, fromX: (building.stairStart + building.stairEnd) * .5, toX: building.stairEnd }];
+  for (const link of links) {
+    reserve(link.fromFloor, (link.fromX + link.toX) * .5, 72, 'stairs');
+    reserve(link.toFloor, link.toX, 28, 'stair-landing');
+  }
+  for (const floor of floors) reserve(floor, building.ladderOffset, 34, 'ladder');
+  for (const chest of building.chestSlots || []) reserve(chest.floor, chest.x, 31, 'chest');
+
+  const furniture = [];
+  for (const floor of floors) {
+    const rooms = (building.rooms || []).filter(room => room.floor === floor);
+    let best = null;
+    for (const room of rooms) {
+      const center = findSafeAnchor(room, 36, reserved.get(floor));
+      if (center == null) continue;
+      const candidate = { floor, center, width: 68, room: room.name };
+      const score = Math.min(center - room.x0, room.x1 - center);
+      if (!best || score > best.score) best = { ...candidate, score };
+    }
+    if (best) {
+      furniture.push({ floor: best.floor, center: best.center, width: best.width, room: best.room });
+      reserve(floor, best.center, best.width * 0.5 + 5, 'furniture');
+    }
+  }
+
+  const decor = [];
+  (building.decor || []).forEach((kind, index) => {
+    const preferredFloor = kind === 'black_sun_reliquary' ? floors.length - 1 : floors[index % floors.length];
+    const floorOrder = [preferredFloor, ...floors.filter(floor => floor !== preferredFloor)];
+    const half = DECOR_HALF_WIDTH[kind] ?? 30;
+    let placement = null;
+    let placementFloor = preferredFloor;
+    // Prefer the authored floor, but fall back to another clear wall instead of silently dropping signature props.
+    for (const floor of floorOrder) {
+      const rooms = (building.rooms || []).filter(room => room.floor === floor);
+      for (const room of rooms) {
+        const center = findSafeAnchor(room, half + 2, reserved.get(floor));
+        if (center == null) continue;
+        const score = Math.min(center - room.x0, room.x1 - center);
+        if (!placement || score > placement.score) placement = { center, room: room.name, score, floor };
+      }
+      if (placement) { placementFloor = placement.floor; break; }
+    }
+    if (placement) {
+      decor.push({ kind, index, floor: placementFloor, center: placement.center, width: half * 2, room: placement.room });
+      reserve(placementFloor, placement.center, half + 5, `decor:${kind}`);
+    }
+  });
+
+  return { windows, furniture, decor };
+}
+
+/** Returns geometry errors if any placed object intersects another on the same floor. */
+export function validateInteriorLayout(building, layout = building?.interiorLayout) {
+  const errors = [];
+  if (!layout) return Object.freeze({ valid: false, errors: Object.freeze(['building is missing an interior layout']) });
+  const staticObstacles = [];
+  const reserve = (floor, center, half, kind) => {
+    if (Number.isFinite(center) && Number.isFinite(half) && half > 0) {
+      staticObstacles.push({ floor, kind, interval: interval(center, half, kind) });
+    }
+  };
+  for (const door of building.doors || []) reserve(door.floor, door.x,
+    (door.width ?? BUILDING_DOOR_WIDTH) * 0.5 + 18, 'door');
+  for (const chest of building.chestSlots || []) reserve(chest.floor, chest.x, 31, 'chest');
+  if (building.singleStorey) {
+    for (let index = 0; index < 3; index += 1) reserve(0, 58 + index * 185 + 53, 58, 'bunk');
+    reserve(0, 38, 25, 'locker');
+    reserve(0, 116, 29, 'fixed-window');
+    reserve(0, building.w - 126, 29, 'fixed-window');
+  } else {
+    const links = building.stairLinks || [{ fromFloor: 0, toFloor: 1, fromX: (building.stairStart + building.stairEnd) * .5, toX: building.stairEnd }];
+    for (const link of links) {
+      reserve(link.fromFloor, (link.fromX + link.toX) * .5, 72, 'stairs');
+      reserve(link.toFloor, link.toX, 28, 'stair-landing');
+    }
+    for (let floor = 0; floor < (building.floorYs?.length || 2); floor++) reserve(floor, building.ladderOffset, 34, 'ladder');
+  }
+
+  const placed = [];
+  for (const [kind, entries] of [['window', layout.windows], ['furniture', layout.furniture], ['decor', layout.decor]]) {
+    for (const entry of entries || []) {
+      const width = kind === 'window' ? (entry.width ?? 58) : (entry.width ?? 60);
+      if (!Number.isFinite(entry.center) || !Number.isFinite(width) || width <= 0 ||
+          !insideRoom((building.rooms || []).find(room => room.floor === entry.floor && room.name === entry.room) ||
+            (building.rooms || []).find(room => room.floor === entry.floor && entry.center >= room.x0 && entry.center <= room.x1) ||
+            { x0: Infinity, x1: -Infinity }, entry.center, width * 0.5)) {
+        errors.push(`${kind} anchor is outside its room`);
+      }
+      const current = interval(entry.center, width * 0.5, kind);
+      for (const obstacle of staticObstacles) {
+        if (obstacle.floor === entry.floor && overlaps(current, obstacle.interval)) {
+          errors.push(`${kind} overlaps ${obstacle.kind} on floor ${entry.floor}`);
+        }
+      }
+      for (const previous of placed) {
+        if (previous.floor === entry.floor && overlaps(current, previous.interval)) {
+          errors.push(`${kind} overlaps ${previous.kind} on floor ${entry.floor}`);
+        }
+      }
+      placed.push({ floor: entry.floor, kind, interval: current });
+    }
+  }
+  return Object.freeze({ valid: errors.length === 0, errors: Object.freeze(errors) });
+}

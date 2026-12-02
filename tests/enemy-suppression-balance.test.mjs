@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { reportEnemyNearMiss } from '../js/modules/enemy-perception.js';
-import { createRangedAttackController } from '../js/modules/enemy-attack-controllers/ranged-attack-controller.js';
-import { createPlayerProjectileSystem } from '../js/modules/player-projectile-system.js';
-import { advanceEnemyStatus } from '../js/modules/enemy-status-system.js';
-import { classifyEnemyHit } from '../js/modules/combat-hitboxes.js';
-import { sweptRect } from '../js/modules/geometry.js';
+import { reportEnemyNearMiss } from '../js/modules/enemies/enemy-perception.js';
+import { createRangedAttackController } from '../js/modules/enemies/attack-controllers/ranged-attack-controller.js';
+import { createPlayerProjectileSystem } from '../js/modules/player/player-projectile-system.js';
+import { advanceEnemyStatus } from '../js/modules/enemies/enemy-status-system.js';
+import { classifyEnemyHit } from '../js/modules/combat/combat-hitboxes.js';
+import { sweptRect } from '../js/modules/utils/geometry.js';
 
 const GROUND = 590;
 const quiet = () => {};

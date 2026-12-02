@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createBuildingBlueprint } from '../js/modules/building-generation.js';
+import { createBuildingBlueprint } from '../js/modules/world/building-generation.js';
 
 test('all exterior building exits are placed on ground floor', () => {
   for (const type of [0, 1, 3, 4]) {

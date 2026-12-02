@@ -2,16 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   createBuildingBlueprint, validateBuildingBlueprint
-} from '../js/modules/building-generation.js';
-import { createRandomSystem, createRandomSeed, createRunSeedManager } from '../js/modules/random-system.js';
-import { createEnemySpawnSystem } from '../js/modules/enemy-spawn.js';
-import { createEnvironmentSpawnSystem } from '../js/modules/environment-spawn.js';
-import { enemyTypes } from '../js/modules/game-config.js';
-import { createVerticalCover, getObstacleDimensions } from '../js/modules/world-generation.js';
-import { createGameLifecycle } from '../js/modules/game-lifecycle.js';
-import { createGameLoop } from '../js/modules/game-loop.js';
-import { createWorldRenderer } from '../js/modules/world-renderer.js';
-import { createBuildingPopulationSystem } from '../js/modules/building-population.js';
+} from '../js/modules/world/building-generation.js';
+import { createRandomSystem, createRandomSeed, createRunSeedManager } from '../js/modules/core/random-system.js';
+import { createEnemySpawnSystem } from '../js/modules/enemies/enemy-spawn.js';
+import { createEnvironmentSpawnSystem } from '../js/modules/world/environment-spawn.js';
+import { enemyTypes } from '../js/modules/core/game-config.js';
+import { createVerticalCover, getObstacleDimensions } from '../js/modules/world/world-generation.js';
+import { createGameLifecycle } from '../js/modules/core/game-lifecycle.js';
+import { createGameLoop } from '../js/modules/core/game-loop.js';
+import { createWorldRenderer } from '../js/modules/world/world-renderer.js';
+import { createBuildingPopulationSystem } from '../js/modules/world/building-population.js';
 
 function getOpening(seed) {
   const rng = createRandomSystem({ seed });

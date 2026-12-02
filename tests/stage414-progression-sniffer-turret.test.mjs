@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createProgressionSystem, DISTANCE_MILESTONES, ACHIEVEMENT_DEFINITIONS } from '../js/modules/progression-system.js';
-import { createEnemyAttackRuntime } from '../js/modules/enemy-attack-runtime.js';
-import { SNIFFER_ATTACK_WINDUP } from '../js/modules/enemy-attack-system.js';
-import { classifyEnemyHit, getEnemyHitboxes } from '../js/modules/combat-hitboxes.js';
-import { createEnvironmentRenderer } from '../js/modules/environment-renderer.js';
-import { createWorldSpawnSystem } from '../js/modules/world-spawn-system.js';
-import { createEnvironmentSpawnSystem } from '../js/modules/environment-spawn.js';
-import { getObstacleDimensions, createVerticalCover } from '../js/modules/world-generation.js';
+import { createProgressionSystem, DISTANCE_MILESTONES, ACHIEVEMENT_DEFINITIONS } from '../js/modules/progression/progression-system.js';
+import { createEnemyAttackRuntime } from '../js/modules/enemies/enemy-attack-runtime.js';
+import { SNIFFER_ATTACK_WINDUP } from '../js/modules/enemies/enemy-attack-system.js';
+import { classifyEnemyHit, getEnemyHitboxes } from '../js/modules/combat/combat-hitboxes.js';
+import { createEnvironmentRenderer } from '../js/modules/world/environment-renderer.js';
+import { createWorldSpawnSystem } from '../js/modules/world/world-spawn-system.js';
+import { createEnvironmentSpawnSystem } from '../js/modules/world/environment-spawn.js';
+import { getObstacleDimensions, createVerticalCover } from '../js/modules/world/world-generation.js';
 
 function memoryStorage(){
   const values=new Map();
@@ -103,8 +103,8 @@ test('moving upper platform caches remain attached to the lift deck',()=>{
 
 test('menu exposes a standalone records screen and its progression API',async()=>{
   const {readFile}=await import('node:fs/promises');
-  const menu=await readFile(new URL('../js/modules/menu-controller.js',import.meta.url),'utf8');
-  const game=await readFile(new URL('../js/modules/developer-console.js',import.meta.url),'utf8');
+  const menu=await readFile(new URL('../js/modules/ui/menu-controller.js',import.meta.url),'utf8');
+  const game=await readFile(new URL('../js/modules/ui/developer-console.js',import.meta.url),'utf8');
   assert.match(menu,/id="recordsBtn"/);
   assert.match(menu,/kind === 'records'/);
   assert.match(menu,/ЛИЧНАЯ <span>ИСТОРИЯ<\/span>/);
@@ -114,7 +114,7 @@ test('menu exposes a standalone records screen and its progression API',async()=
 });
 
 test('gothic bypass route is a traversable sloped alternative to jumping onto the platform',async()=>{
-  const {createBuildingUpdateSystem}=await import('../js/modules/building-update-system.js');
+  const {createBuildingUpdateSystem}=await import('../js/modules/world/building-update-system.js');
   const route={id:'test-bypass',type:'bypass_route',x:100,y:590,w:382,h:145,platformY:445,linkedType:'gothic_step'};
   const player={x:145,y:590,w:42,h:80,vy:0,onGround:true,floorIndex:0,stairBuildingId:null,
     climbTargetY:null,bypassRouteId:null,verticalPlatformId:null};

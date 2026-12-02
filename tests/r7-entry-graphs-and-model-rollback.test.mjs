@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { createBuildingBlueprint } from '../js/modules/building-generation.js';
-import { createBuildingUpdateSystem } from '../js/modules/building-update-system.js';
-import { createBuildingLootSystem } from '../js/modules/building-loot.js';
+import { createBuildingBlueprint } from '../js/modules/world/building-generation.js';
+import { createBuildingUpdateSystem } from '../js/modules/world/building-update-system.js';
+import { createBuildingLootSystem } from '../js/modules/world/building-loot.js';
 
 const GROUND = 590;
 const quiet = () => {};
@@ -56,7 +56,7 @@ test('closed exterior door can be opened after the facade stops scroll, then the
 });
 
 test('ordinary Wehrmacht appearance uses the original walk sway, hand anchors and face; SS variants remain isolated', async () => {
-  const source = await readFile(new URL('../js/modules/enemy-renderer-humanoids.js', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../js/modules/enemies/rendering/enemy-renderer-humanoids.js', import.meta.url), 'utf8');
   assert.match(source, /const classicSway=Math\.sin\(\(e\.runPhase\|\|0\)\*1\.7\)\*1\.8\*gait/);
   assert.match(source, /const step=ss\?Math\.sin[\s\S]*?:Math\.sin\(\(e\.runPhase\|\|0\)\*3\.2\)\*6\*gait/);
   assert.match(source, /ctx\.arc\(x\+18,y-61,5,0,Math\.PI\*2\);ctx\.arc\(x\+48,y-65,5,0,Math\.PI\*2\)/);
@@ -65,7 +65,7 @@ test('ordinary Wehrmacht appearance uses the original walk sway, hand anchors an
 });
 
 test('SS cap brim stays above the eyes and face is clean-shaven with compact Wolf3D facial proportions', async () => {
-  const source = await readFile(new URL('../js/modules/enemy-renderer-humanoids.js', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../js/modules/enemies/rendering/enemy-renderer-humanoids.js', import.meta.url), 'utf8');
   assert.match(source, /Clean-shaven, square-jawed service-soldier face with compact Wolf3D proportions/);
   assert.match(source, /ctx\.ellipse\(x\+38,y-138,23,3\.2/);
   assert.match(source, /ctx\.fillRect\(x\+29,y-128,6,3\)/);
@@ -74,7 +74,7 @@ test('SS cap brim stays above the eyes and face is clean-shaven with compact Wol
 });
 
 test('Grenadier has added armour plates on both shoulders without adding a launcher hand', async () => {
-  const source = await readFile(new URL('../js/modules/enemy-renderer-mutants.js', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../js/modules/enemies/rendering/enemy-renderer-mutants.js', import.meta.url), 'utf8');
   assert.match(source, /Asymmetric shoulder pauldrons break up the bare pink upper-arm silhouette/);
   assert.match(source, /ctx\.moveTo\(x\+9,y-84\);ctx\.lineTo\(x\+20,y-91\)/);
   assert.match(source, /Layered shoulder and forearm plates follow the launcher-side arm/);
@@ -87,14 +87,14 @@ test('Grenadier has added armour plates on both shoulders without adding a launc
 });
 
 test('three domain graphs are independent modules and are exposed separately by the composition root', async () => {
-  const root = await readFile(new URL('../js/modules/game-system-graph.js', import.meta.url), 'utf8');
+  const root = await readFile(new URL('../js/modules/core/game-system-graph.js', import.meta.url), 'utf8');
   assert.match(root, /createWorldSystemGraph/);
   assert.match(root, /createCombatSystemGraph/);
   assert.match(root, /createAISystemGraph/);
   assert.match(root, /graphs: Object\.freeze\(\{ world: worldGraph, combat: combatGraph, ai: aiGraph \}\)/);
   const graphSources = {};
-  for (const file of ['world-system-graph.js', 'combat-system-graph.js', 'ai-system-graph.js']) {
-    graphSources[file] = await readFile(new URL(`../js/modules/${file}`, import.meta.url), 'utf8');
+  for (const [file, path] of [['world-system-graph.js','world/world-system-graph.js'], ['combat-system-graph.js','combat/combat-system-graph.js'], ['ai-system-graph.js','enemies/ai-system-graph.js']]) {
+    graphSources[file] = await readFile(new URL(`../js/modules/${path}`, import.meta.url), 'utf8');
     assert.match(graphSources[file], /export function create(?:World|Combat|AI)SystemGraph/);
     assert.doesNotMatch(graphSources[file], /from ['\"]\.\/(?:world|combat|ai)-system-graph\.js['\"]/,
       `${file} must not import a peer graph; cross-domain services are injected`);

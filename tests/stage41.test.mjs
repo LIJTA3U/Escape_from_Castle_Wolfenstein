@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applyPlayerDamage } from '../js/modules/player-damage-system.js';
-import { createPlayerDamageController } from '../js/modules/player-damage-controller.js';
+import { applyPlayerDamage } from '../js/modules/player/player-damage-system.js';
+import { createPlayerDamageController } from '../js/modules/player/player-damage-controller.js';
 
 test('armor absorbs one hit before health is reduced', () => {
   const player = { hp: 5, armor: 40, invuln: 0 };

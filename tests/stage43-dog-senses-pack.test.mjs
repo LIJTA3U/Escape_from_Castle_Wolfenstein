@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createDogPerceptionSystem } from '../js/modules/dog-perception.js';
-import { createDogPackSystem } from '../js/modules/dog-pack-system.js';
-import { createDogAISystem } from '../js/modules/dog-ai.js';
-import { BUILDING_DOOR_HEIGHT, BUILDING_DOOR_WIDTH } from '../js/modules/building-geometry.js';
-import { createWorldCollisionSystem } from '../js/modules/world-collision.js';
-import { createBuildingBlueprint } from '../js/modules/building-generation.js';
-import { createBuildingPopulationSystem } from '../js/modules/building-population.js';
+import { createDogPerceptionSystem } from '../js/modules/enemies/dog-perception.js';
+import { createDogPackSystem } from '../js/modules/enemies/dog-pack-system.js';
+import { createDogAISystem } from '../js/modules/enemies/dog-ai.js';
+import { BUILDING_DOOR_HEIGHT, BUILDING_DOOR_WIDTH } from '../js/modules/world/building-geometry.js';
+import { createWorldCollisionSystem } from '../js/modules/world/world-collision.js';
+import { createBuildingBlueprint } from '../js/modules/world/building-generation.js';
+import { createBuildingPopulationSystem } from '../js/modules/world/building-population.js';
 
 const player = { x: 100, y: 590, w: 42, h: 80, floorIndex: 0 };
 const dog = (x, overrides = {}) => ({ type: 7, x, y: 590, floorY: 590, w: 70, h: 64, dead: false, stun: 0, dogState: 'patrol', facing: -1, ...overrides });
@@ -89,9 +89,9 @@ test('developer building population can force any existing archetype without cha
 });
 
 test('enemy update coordinator passes heard stimuli into the live dog AI before attack runtime', async () => {
-  const { enemyTypes } = await import('../js/modules/game-config.js');
-  const { createEnemyAISystem } = await import('../js/modules/enemy-ai.js');
-  const { createEnemyUpdateSystem } = await import('../js/modules/enemy-update-system.js');
+  const { enemyTypes } = await import('../js/modules/core/game-config.js');
+  const { createEnemyAISystem } = await import('../js/modules/enemies/enemy-ai.js');
+  const { createEnemyUpdateSystem } = await import('../js/modules/enemies/enemy-update-system.js');
   const senses = createDogPerceptionSystem();
   const listener = dog(400);
   const game = { player: { ...player }, enemies: [listener], buildings: [], covers: [], obstacles: [],
@@ -119,8 +119,8 @@ test('enemy update coordinator passes heard stimuli into the live dog AI before 
 });
 
 test('building windows and the alpine fortress background render through Canvas primitives', async () => {
-  const { createBuildingRenderer } = await import('../js/modules/building-renderer.js');
-  const { createWorldRendererSystems } = await import('../js/modules/world-renderer-systems.js');
+  const { createBuildingRenderer } = await import('../js/modules/world/building-renderer.js');
+  const { createWorldRendererSystems } = await import('../js/modules/world/world-renderer-systems.js');
   const calls = [];
   const ctx = new Proxy({}, {
     get(_target, key) {

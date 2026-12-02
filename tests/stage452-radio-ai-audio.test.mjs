@@ -1,15 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { createPlayerState } from '../js/modules/player-state.js';
-import { createPlayerUpdateSystem } from '../js/modules/player-update-system.js';
-import { createAudioRuntime } from '../js/modules/audio-runtime.js';
-import { createWeaponAudio } from '../js/modules/weapon-audio.js';
-import { createRadioControlSystem } from '../js/modules/radio-control-system.js';
-import { reportEnemyNearMiss, reportNearbyEnemyFire } from '../js/modules/enemy-perception.js';
-import { createEnvironmentSpawnSystem } from '../js/modules/environment-spawn.js';
-import { createBuildingPopulationSystem } from '../js/modules/building-population.js';
-import { createBuildingBlueprint } from '../js/modules/building-generation.js';
+import { createPlayerState } from '../js/modules/player/player-state.js';
+import { createPlayerUpdateSystem } from '../js/modules/player/player-update-system.js';
+import { createAudioRuntime } from '../js/modules/audio/audio-runtime.js';
+import { createWeaponAudio } from '../js/modules/weapons/weapon-audio.js';
+import { createRadioControlSystem } from '../js/modules/combat/radio-control-system.js';
+import { reportEnemyNearMiss, reportNearbyEnemyFire } from '../js/modules/enemies/enemy-perception.js';
+import { createEnvironmentSpawnSystem } from '../js/modules/world/environment-spawn.js';
+import { createBuildingPopulationSystem } from '../js/modules/world/building-population.js';
+import { createBuildingBlueprint } from '../js/modules/world/building-generation.js';
 
 const GROUND = 590;
 
@@ -26,7 +26,7 @@ test('backward sprint turns the player around and reuses the normal walking gait
 });
 
 test('player renderer has no dedicated backward-walk pose and uses the ordinary gait cycle', async () => {
-  const source = await readFile(new URL('../js/modules/player-renderer.js', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../js/modules/player/player-renderer.js', import.meta.url), 'utf8');
   assert.doesNotMatch(source, /backpedal|retreatStep|heelLift/);
   assert.match(source, /const phase=player\.walk\*1\.25/);
 });
@@ -49,7 +49,7 @@ test('near-missed bullets alert their target and nearby colleagues on the same f
 });
 
 test('player projectile simulation checks shot paths for near misses and shares direct-hit reports', async () => {
-  const source = await readFile(new URL('../js/modules/player-projectile-system.js', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../js/modules/player/player-projectile-system.js', import.meta.url), 'utf8');
   assert.match(source, /pointSegmentDistance\(headX, headY, previousX, previousY, projectile\.x, projectile\.y\)/);
   assert.match(source, /reportEnemyNearMiss\(enemy, game\.player/);
   assert.match(source, /reportNearbyEnemyFire\(enemies, enemy, game\.player/);
@@ -134,7 +134,7 @@ test('radio bunker receives a dedicated rooftop control target and extra aerial 
   assert.ok(center, 'radio bunker spawn includes its roof command centre');
   assert.equal(center.y, bunker.top - 54);
   assert.equal(center.buildingId, bunker.id);
-  const renderer = await readFile(new URL('../js/modules/building-renderer.js', import.meta.url), 'utf8');
+  const renderer = await readFile(new URL('../js/modules/world/building-renderer.js', import.meta.url), 'utf8');
   assert.match(renderer, /radio/);
   assert.match(renderer, /antenna|dish|relay/i);
 });

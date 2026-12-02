@@ -1,16 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createBuildingBlueprint } from '../js/modules/building-generation.js';
-import { createWorldCollisionSystem } from '../js/modules/world-collision.js';
-import { isPlayerHiddenFromEnemy } from '../js/modules/enemy-perception.js';
-import { advanceEnemyBuildingNavigation, createBuildingNavigationGraph } from '../js/modules/enemy-navigation.js';
-import { applyAmmoPickup } from '../js/modules/weapon-inventory.js';
-import { weapons as weaponDefinitions } from '../js/modules/game-config.js';
-import { createWeaponRuntime } from '../js/modules/weapon-runtime.js';
-import { createEnvironmentSpawnSystem } from '../js/modules/environment-spawn.js';
-import { getObstacleDimensions, createVerticalCover } from '../js/modules/world-generation.js';
-import { findPlayerCover, isCoveredFromEnemy } from '../js/modules/cover-system.js';
-import { createProgressionSystem, ACHIEVEMENT_DEFINITIONS } from '../js/modules/progression-system.js';
+import { createBuildingBlueprint } from '../js/modules/world/building-generation.js';
+import { createWorldCollisionSystem } from '../js/modules/world/world-collision.js';
+import { isPlayerHiddenFromEnemy } from '../js/modules/enemies/enemy-perception.js';
+import { advanceEnemyBuildingNavigation, createBuildingNavigationGraph } from '../js/modules/enemies/enemy-navigation.js';
+import { applyAmmoPickup } from '../js/modules/weapons/weapon-inventory.js';
+import { weapons as weaponDefinitions } from '../js/modules/core/game-config.js';
+import { createWeaponRuntime } from '../js/modules/weapons/weapon-runtime.js';
+import { createEnvironmentSpawnSystem } from '../js/modules/world/environment-spawn.js';
+import { getObstacleDimensions, createVerticalCover } from '../js/modules/world/world-generation.js';
+import { findPlayerCover, isCoveredFromEnemy } from '../js/modules/world/cover-system.js';
+import { createProgressionSystem, ACHIEVEMENT_DEFINITIONS } from '../js/modules/progression/progression-system.js';
 
 const GROUND = 590;
 

@@ -1,16 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { createEnemyFlankPlanner, FLANK_ELIGIBLE_TYPES, FLANK_MAX_VAULT_HEIGHT } from '../js/modules/enemy-flank-planner.js';
-import { advanceEnemyNavigation } from '../js/modules/enemy-navigation.js';
-import { isCoveredFromEnemy, resolveActorCoverCollision } from '../js/modules/cover-system.js';
-import { createBuildingBlueprint } from '../js/modules/building-generation.js';
-import { createExteriorWindowObjects, createExteriorWindowSystem } from '../js/modules/exterior-window-system.js';
-import { createWorldCollisionSystem } from '../js/modules/world-collision.js';
-import { createEnvironmentSpawnSystem } from '../js/modules/environment-spawn.js';
-import { createEnemyRenderer } from '../js/modules/enemy-renderer.js';
-import { enemyTypes } from '../js/modules/game-config.js';
-import { getStairFlightTreads } from '../js/modules/stair-geometry.js';
+import { createEnemyFlankPlanner, FLANK_ELIGIBLE_TYPES, FLANK_MAX_VAULT_HEIGHT } from '../js/modules/enemies/enemy-flank-planner.js';
+import { advanceEnemyNavigation } from '../js/modules/enemies/enemy-navigation.js';
+import { isCoveredFromEnemy, resolveActorCoverCollision } from '../js/modules/world/cover-system.js';
+import { createBuildingBlueprint } from '../js/modules/world/building-generation.js';
+import { createExteriorWindowObjects, createExteriorWindowSystem } from '../js/modules/world/exterior-window-system.js';
+import { createWorldCollisionSystem } from '../js/modules/world/world-collision.js';
+import { createEnvironmentSpawnSystem } from '../js/modules/world/environment-spawn.js';
+import { createEnemyRenderer } from '../js/modules/enemies/rendering/enemy-renderer.js';
+import { enemyTypes } from '../js/modules/core/game-config.js';
+import { getStairFlightTreads } from '../js/modules/world/stair-geometry.js';
 
 const GROUND = 590;
 function flankFixture(blocked = () => false) {
@@ -291,7 +291,7 @@ test('intact façade glass blocks actor passage; breaking it creates a body-widt
 });
 
 test('developer console exposes sidewall windows and only permits documents inside top-floor rooms', async () => {
-  const source = await readFile(new URL('../js/modules/developer-console.js', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../js/modules/ui/developer-console.js', import.meta.url), 'utf8');
   const gameSource = await readFile(new URL('../js/game.js', import.meta.url), 'utf8');
   assert.match(source, /api\.spawnCover/);
   assert.match(source, /api\.spawnWindow/);

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createEnemyProjectileSystem } from '../js/modules/enemy-projectile-system.js';
-import { collectBlastTargets } from '../js/modules/explosion-system.js';
+import { createEnemyProjectileSystem } from '../js/modules/enemies/enemy-projectile-system.js';
+import { collectBlastTargets } from '../js/modules/combat/explosion-system.js';
 
 function fixture(overrides = {}) {
   const game = {

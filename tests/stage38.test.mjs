@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createPlayerProjectileImpactSystem } from '../js/modules/player-projectile-impact.js';
+import { createPlayerProjectileImpactSystem } from '../js/modules/player/player-projectile-impact.js';
 
 function makeSystem(overrides = {}) {
   const game = { score: 0, notice: '', visualFx: [] };

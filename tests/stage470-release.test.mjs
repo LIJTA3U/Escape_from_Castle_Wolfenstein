@@ -1,23 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, stat } from 'node:fs/promises';
-import { createPerceptionEventBus } from '../js/modules/perception-event-bus.js';
-import { reportEnemiesToNoise, reportEnemyNearMiss } from '../js/modules/enemy-perception.js';
-import { resolveEnemyPlayerContact } from '../js/modules/cover-system.js';
-import { findPickupPlacement, isPickupPlacementClear } from '../js/modules/pickup-placement.js';
-import { createPlayerActions } from '../js/modules/player-actions.js';
-import { createPlayerProjectileSystem } from '../js/modules/player-projectile-system.js';
-import { createBuildingPopulationSystem } from '../js/modules/building-population.js';
-import { createBuildingBlueprint } from '../js/modules/building-generation.js';
-import { createSecretArchiveSystem } from '../js/modules/secret-archive-system.js';
-import { createProgressionSystem, ACHIEVEMENT_DEFINITIONS } from '../js/modules/progression-system.js';
-import { weapons, enemyTypes } from '../js/modules/game-config.js';
+import { createPerceptionEventBus } from '../js/modules/core/perception-event-bus.js';
+import { reportEnemiesToNoise, reportEnemyNearMiss } from '../js/modules/enemies/enemy-perception.js';
+import { resolveEnemyPlayerContact } from '../js/modules/world/cover-system.js';
+import { findPickupPlacement, isPickupPlacementClear } from '../js/modules/world/pickup-placement.js';
+import { createPlayerActions } from '../js/modules/player/player-actions.js';
+import { createPlayerProjectileSystem } from '../js/modules/player/player-projectile-system.js';
+import { createBuildingPopulationSystem } from '../js/modules/world/building-population.js';
+import { createBuildingBlueprint } from '../js/modules/world/building-generation.js';
+import { createSecretArchiveSystem } from '../js/modules/progression/secret-archive-system.js';
+import { createProgressionSystem, ACHIEVEMENT_DEFINITIONS } from '../js/modules/progression/progression-system.js';
+import { weapons, enemyTypes } from '../js/modules/core/game-config.js';
 
 const quiet = () => {};
 
 
 test('broken exterior window render uses the exact original pane rectangle without extending into doorways', async () => {
-  const source = await readFile(new URL('../js/modules/building-renderer.js', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../js/modules/world/building-renderer.js', import.meta.url), 'utf8');
   assert.match(source, /Render a real jagged hole/);
   assert.match(source, /rgba\(5,9,12,\.54\)/);
   assert.match(source, /fragment|shard/i);
@@ -25,7 +25,7 @@ test('broken exterior window render uses the exact original pane rectangle witho
 });
 
 test('Grenadier launcher terminates in an integrated mechanical forearm with no hand', async () => {
-  const source = await readFile(new URL('../js/modules/enemy-renderer-mutants.js', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../js/modules/enemies/rendering/enemy-renderer-mutants.js', import.meta.url), 'utf8');
   assert.match(source, /Left arm is a heavy claw; right arm is visibly fused to a steel grenade launcher/);
   assert.match(source, /Small, riveted elbow guard and a reinforced cuff/);
   assert.match(source, /Layered shoulder and forearm plates follow the launcher-side arm/);
@@ -40,10 +40,10 @@ test('Grenadier launcher terminates in an integrated mechanical forearm with no 
 });
 
 test('outer-window frame overdraw now retains a visible masonry gap from entrance portals', async () => {
-  const source = await readFile(new URL('../js/modules/building-generation.js', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../js/modules/world/building-generation.js', import.meta.url), 'utf8');
   assert.match(source, /side === 'left' \? 8 : blueprint\.w - 8/);
-  const { createBuildingBlueprint } = await import('../js/modules/building-generation.js');
-  const { createExteriorWindowObjects } = await import('../js/modules/exterior-window-system.js');
+  const { createBuildingBlueprint } = await import('../js/modules/world/building-generation.js');
+  const { createExteriorWindowObjects } = await import('../js/modules/world/exterior-window-system.js');
   for (let type = 0; type <= 8; type++) {
     const building = createBuildingBlueprint(1000 + type, 200, type, 590, () => .5);
     const panes = createExteriorWindowObjects(building);
@@ -189,7 +189,7 @@ test('the three-storey Black Sun Keep guarantees the secret archive and the docu
 });
 
 test('Blazkowicz keeps the earlier organic field-soldier silhouette with a short sandy haircut and detailed face', async () => {
-  const source = await readFile(new URL('../js/modules/player-renderer.js', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../js/modules/player/player-renderer.js', import.meta.url), 'utf8');
   assert.match(source, /function drawBlazkowiczFace/);
   assert.match(source, /square jaw|broad jaw/);
   assert.match(source, /blue eyes|#5b87a4/);
@@ -205,7 +205,7 @@ test('new Iron Horizon combat cue is bundled separately from the slower explorat
   const [battle, exploration] = await Promise.all([stat(battlePath), stat(explorationPath)]);
   assert.ok(battle.size > 800_000);
   assert.ok(exploration.size > battle.size);
-  const audioSource = await readFile(new URL('../js/modules/audio-manager.js', import.meta.url), 'utf8');
+  const audioSource = await readFile(new URL('../js/modules/audio/audio-manager.js', import.meta.url), 'utf8');
   assert.match(audioSource, /IRON_HORIZON_Breach_Protocol\.mp3/);
 });
 

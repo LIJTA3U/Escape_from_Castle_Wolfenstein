@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { drawRetroBlazkowiczFace, drawRetroWeaponIcon } from '../js/modules/wolfenstein-retro-hud.js';
-import { BLAZKOWICZ_REFERENCE_ACTION_LAYOUT, selectBlazkowiczReferenceActionFrame } from '../js/modules/player-sprite-atlas.js';
+import { drawRetroBlazkowiczFace, drawRetroWeaponIcon } from '../js/modules/ui/wolfenstein-retro-hud.js';
+import { BLAZKOWICZ_REFERENCE_ACTION_LAYOUT, selectBlazkowiczReferenceActionFrame } from '../js/modules/player/player-sprite-atlas.js';
 
 function makeCanvas(width = 64, height = 64) {
   const calls = [];
@@ -32,7 +32,7 @@ test('retro HUD weapon icons render all seven live weapon names without undefine
   }
 });
 
-test('the portrait image is the project version of the supplied 4x4 action sheet and matches Blazkowicz palette', async () => {
+test('the HUD portrait is cropped from the unified player model and matches the live sprite palette', async () => {
   const actionBytes = await readFile(new URL('../assets/sprites/blazkowicz/blazkowicz-action-atlas.png', import.meta.url));
   const portraitBytes = await readFile(new URL('../assets/sprites/blazkowicz/blazkowicz-portrait.png', import.meta.url));
   assert.equal(actionBytes.readUInt32BE(16), 512);
@@ -55,17 +55,16 @@ test('the portrait image is the project version of the supplied 4x4 action sheet
     'aiming rotates the equipped weapon layer instead of swapping the whole body');
 });
 
-test('critical 20 percent portrait keeps the visible eye open on the real face position', () => {
+test('critical 20 percent portrait adds Wolf3D cheek/jaw damage without repainting the source eye', () => {
   const canvas = makeCanvas(64, 64);
   const portraitImage = { complete: true, width: 128, height: 128, naturalWidth: 128 };
   assert.equal(drawRetroBlazkowiczFace(canvas, { health: 20, time: 1, portraitImage }), true);
   assert.ok(canvas.calls.some(call => call[0] === 'drawImage' && call[1] === portraitImage));
-  const openEye = canvas.calls.find(call => call[0] === 'fillRect' &&
-    call[1] === 36 && call[2] === 19 && call[3] === 9 && call[4] === 4 && call[5] === '#e8d9bf');
-  const blueIris = canvas.calls.find(call => call[0] === 'fillRect' &&
-    call[1] === 39 && call[2] === 19 && call[3] === 5 && call[4] === 4 && call[5] === '#4f86ae');
-  assert.ok(openEye, 'white of the real profile eye remains visible at 20%');
-  assert.ok(blueIris, 'blue iris remains visible at 20%');
+  const damage = canvas.calls.filter(call => call[0] === 'fillRect' &&
+    ['#71313a', '#96373d', '#672630', '#4e282b'].includes(call[5]));
+  assert.ok(damage.length >= 5, 'critical health adds several cumulative cheek and jaw cuts');
+  assert.equal(canvas.calls.some(call => call[0] === 'fillRect' && call[1] === 36 && call[2] === 19 && call[3] === 9 && call[4] === 4), false,
+    'the HUD does not paint synthetic eye pixels over the actual portrait artwork');
 });
 
 test('radio, Tesla generator and grenade kills produce distinct Wolfenstein face reactions', () => {

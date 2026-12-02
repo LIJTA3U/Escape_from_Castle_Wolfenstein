@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { enemyTypes } from '../js/modules/game-config.js';
-import { createEnemySpawnSystem } from '../js/modules/enemy-spawn.js';
-import { createEnemyAttackRuntime } from '../js/modules/enemy-attack-runtime.js';
-import { getSSRangedWindup, SS_ATTACK_WINDUP } from '../js/modules/enemy-attack-system.js';
-import { createEnemyRenderer } from '../js/modules/enemy-renderer.js';
-import { createEnvironmentRenderer } from '../js/modules/environment-renderer.js';
-import { createEnvironmentSpawnSystem } from '../js/modules/environment-spawn.js';
-import { createBuildingUpdateSystem } from '../js/modules/building-update-system.js';
-import { createVerticalCover, getObstacleDimensions } from '../js/modules/world-generation.js';
+import { enemyTypes } from '../js/modules/core/game-config.js';
+import { createEnemySpawnSystem } from '../js/modules/enemies/enemy-spawn.js';
+import { createEnemyAttackRuntime } from '../js/modules/enemies/enemy-attack-runtime.js';
+import { getSSRangedWindup, SS_ATTACK_WINDUP } from '../js/modules/enemies/enemy-attack-system.js';
+import { createEnemyRenderer } from '../js/modules/enemies/rendering/enemy-renderer.js';
+import { createEnvironmentRenderer } from '../js/modules/world/environment-renderer.js';
+import { createEnvironmentSpawnSystem } from '../js/modules/world/environment-spawn.js';
+import { createBuildingUpdateSystem } from '../js/modules/world/building-update-system.js';
+import { createVerticalCover, getObstacleDimensions } from '../js/modules/world/world-generation.js';
 
 const GROUND = 590;
 

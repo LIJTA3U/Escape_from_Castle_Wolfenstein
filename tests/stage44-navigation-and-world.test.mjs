@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createBuildingBlueprint } from '../js/modules/building-generation.js';
-import { getEnemyTargeting } from '../js/modules/enemy-targeting-system.js';
-import { createBuildingNavigationGraph, advanceEnemyBuildingNavigation } from '../js/modules/enemy-navigation.js';
-import { createBuildingUpdateSystem } from '../js/modules/building-update-system.js';
-import { advanceLadderTraversal, getPlayerRenderPose } from '../js/modules/player-controller.js';
-import { createWorldSpawnSystem } from '../js/modules/world-spawn-system.js';
-import { getObstacleDimensions } from '../js/modules/world-generation.js';
-import { createEnvironmentSpawnSystem } from '../js/modules/environment-spawn.js';
-import { getInteriorWindowAnchors } from '../js/modules/building-renderer.js';
+import { createBuildingBlueprint } from '../js/modules/world/building-generation.js';
+import { getEnemyTargeting } from '../js/modules/enemies/enemy-targeting-system.js';
+import { createBuildingNavigationGraph, advanceEnemyBuildingNavigation } from '../js/modules/enemies/enemy-navigation.js';
+import { createBuildingUpdateSystem } from '../js/modules/world/building-update-system.js';
+import { advanceLadderTraversal, getPlayerRenderPose } from '../js/modules/player/player-controller.js';
+import { createWorldSpawnSystem } from '../js/modules/world/world-spawn-system.js';
+import { getObstacleDimensions } from '../js/modules/world/world-generation.js';
+import { createEnvironmentSpawnSystem } from '../js/modules/world/environment-spawn.js';
+import { getInteriorWindowAnchors } from '../js/modules/world/building-renderer.js';
 
 const GROUND = 590;
 

@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { enemyTypes } from '../js/modules/game-config.js';
-import { createEnemySpawnSystem } from '../js/modules/enemy-spawn.js';
-import { createEnemyAttackProjectiles } from '../js/modules/enemy-attack-system.js';
-import { createEnemyAttackRuntime } from '../js/modules/enemy-attack-runtime.js';
-import { getEnemyHitboxes, classifyEnemyHit } from '../js/modules/combat-hitboxes.js';
-import { createBuildingBlueprint } from '../js/modules/building-generation.js';
-import { createBuildingPopulationSystem } from '../js/modules/building-population.js';
-import { createRandomSystem } from '../js/modules/random-system.js';
+import { enemyTypes } from '../js/modules/core/game-config.js';
+import { createEnemySpawnSystem } from '../js/modules/enemies/enemy-spawn.js';
+import { createEnemyAttackProjectiles } from '../js/modules/enemies/enemy-attack-system.js';
+import { createEnemyAttackRuntime } from '../js/modules/enemies/enemy-attack-runtime.js';
+import { getEnemyHitboxes, classifyEnemyHit } from '../js/modules/combat/combat-hitboxes.js';
+import { createBuildingBlueprint } from '../js/modules/world/building-generation.js';
+import { createBuildingPopulationSystem } from '../js/modules/world/building-population.js';
+import { createRandomSystem } from '../js/modules/core/random-system.js';
 
 const GROUND = 590;
 
@@ -89,7 +89,7 @@ test('radio bunker is a single-storey variant with the same three-enemy mutant-l
 });
 
 test('turret renderer draws distinct mounted gun assemblies, optic cores and articulated barrels', async () => {
-  const { createEnemyRenderer } = await import('../js/modules/enemy-renderer.js');
+  const { createEnemyRenderer } = await import('../js/modules/enemies/rendering/enemy-renderer.js');
   const calls = [];
   const ctx = new Proxy({}, {
     get(_target, key) {

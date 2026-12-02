@@ -1,17 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createPlayerState } from '../js/modules/player-state.js';
-import { createPlayerUpdateSystem } from '../js/modules/player-update-system.js';
-import { BLAZKOWICZ_SPRITE_LAYOUT, selectBlazkowiczSpriteFrame, selectBlazkowiczActionSpriteFrame } from '../js/modules/player-sprite-atlas.js';
-import { PLAYER_WEAPON_SPRITE_COUNT, PLAYER_WEAPON_SPRITE_LAYOUT, createWeaponSpriteAtlas, selectPlayerWeaponSpriteFrame } from '../js/modules/weapon-sprite-atlas.js';
-import { createWeaponRenderer } from '../js/modules/weapon-renderer.js';
-import { createBuildingBlueprint } from '../js/modules/building-generation.js';
-import { createExteriorWindowObjects, createExteriorWindowSystem, findExteriorWindowCrossing } from '../js/modules/exterior-window-system.js';
-import { createBuildingUpdateSystem } from '../js/modules/building-update-system.js';
-import { createBuildingLootSystem } from '../js/modules/building-loot.js';
-import { createBuildingPopulationSystem } from '../js/modules/building-population.js';
-import { createPickupSystem } from '../js/modules/pickup-system.js';
-import { drawSecretArchivePortalFrame } from '../js/modules/building-renderer.js';
+import { createPlayerState } from '../js/modules/player/player-state.js';
+import { createPlayerUpdateSystem } from '../js/modules/player/player-update-system.js';
+import { BLAZKOWICZ_SPRITE_LAYOUT, selectBlazkowiczSpriteFrame, selectBlazkowiczActionSpriteFrame } from '../js/modules/player/player-sprite-atlas.js';
+import { PLAYER_WEAPON_SPRITE_COUNT, PLAYER_WEAPON_SPRITE_LAYOUT, createWeaponSpriteAtlas, selectPlayerWeaponSpriteFrame } from '../js/modules/weapons/weapon-sprite-atlas.js';
+import { createWeaponRenderer } from '../js/modules/weapons/weapon-renderer.js';
+import { createBuildingBlueprint } from '../js/modules/world/building-generation.js';
+import { createExteriorWindowObjects, createExteriorWindowSystem, findExteriorWindowCrossing } from '../js/modules/world/exterior-window-system.js';
+import { createBuildingUpdateSystem } from '../js/modules/world/building-update-system.js';
+import { createBuildingLootSystem } from '../js/modules/world/building-loot.js';
+import { createBuildingPopulationSystem } from '../js/modules/world/building-population.js';
+import { createPickupSystem } from '../js/modules/world/pickup-system.js';
+import { drawSecretArchivePortalFrame } from '../js/modules/world/building-renderer.js';
 
 const GROUND = 590;
 const quiet = () => {};
@@ -46,13 +46,13 @@ test('sprite actions keep a stable body, avoid idle crouch-jump, climb without a
   assert.equal(crouchHop.animation, 'crouchJump');
   const climb = selectBlazkowiczActionSpriteFrame({ player: { onGround: false, climbTargetY: 400 }, gameClock: .2 });
   assert.equal(climb.animation, 'climb');
-  assert.ok([3, 4, 5].includes(climb.atlasFrame), 'climbing reuses clean walk cells without the atlas ladder');
-  assert.equal(selectBlazkowiczActionSpriteFrame({ player: { fireAnim: .12, onGround: true } }), null,
-    'body atlas rifle is never used for firing');
-  assert.equal(selectBlazkowiczActionSpriteFrame({ player: { reloadAnim: .5, onGround: true } }), null,
-    'body atlas rifle is never used for reloading');
-  assert.equal(selectBlazkowiczActionSpriteFrame({ player: { grenadeThrowAnim: .2 } }).atlasFrame, 34,
-    'throw uses the clean release-ready cell rather than the black-streak cell');
+  assert.ok([39, 38, 40].includes(climb.atlasFrame), 'climbing uses dedicated full-body climb cells with the painted ladder removed');
+  assert.equal(selectBlazkowiczActionSpriteFrame({ player: { fireAnim: .12, onGround: true } }).animation, 'fire',
+    'the unified body has a firing pose while the selected weapon PNG is drawn on top');
+  assert.equal(selectBlazkowiczActionSpriteFrame({ player: { reloadAnim: .5, onGround: true } }).animation, 'reload',
+    'the unified body has a reload pose while the selected weapon PNG is drawn on top');
+  assert.equal(selectBlazkowiczActionSpriteFrame({ player: { grenadeThrowAnim: .2 } }).atlasFrame, 35,
+    'the release pose is selected once the throw animation passes its wind-up phase');
   assert.equal(PLAYER_WEAPON_SPRITE_COUNT, 7);
   for (let weaponIndex = 0; weaponIndex < PLAYER_WEAPON_SPRITE_COUNT; weaponIndex += 1) {
     assert.equal(selectPlayerWeaponSpriteFrame({ weaponIndex }).weaponIndex, weaponIndex,
@@ -141,7 +141,7 @@ test('weapon atlas restores Storm Rifle and keeps distinct Rail Cannon/Tesla sil
   assert.deepEqual(metadata.weaponOrder, ['luger-p08','trench-smg','breach-shotgun','storm-rifle','panzerfaust','rail-cannon','tesla-gun']);
   assert.equal(metadata.weapons[5].weapon, 'rail-cannon');
   assert.equal(metadata.weapons[6].weapon, 'tesla-gun');
-  const renderer = await readFile(new URL('../js/modules/weapon-renderer.js', import.meta.url), 'utf8');
+  const renderer = await readFile(new URL('../js/modules/weapons/weapon-renderer.js', import.meta.url), 'utf8');
   assert.match(renderer, /ctx\.translate\(x\+\(options\.spriteArms && options\.spriteAnchor !== 'canvas'\?\(selectedWeaponIndex===0\?30:20\):39\),y-50\+offsetY\)/);
   assert.match(renderer, /weaponSpriteAtlas\.draw\(ctx, pose, left, top, 192, 96\)/);
 });

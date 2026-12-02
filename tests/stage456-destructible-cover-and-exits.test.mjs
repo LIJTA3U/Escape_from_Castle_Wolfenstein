@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { createCoverDestructionSystem, COVER_MATERIALS } from '../js/modules/cover-destruction.js';
-import { createEnemyBuildingExitQueue } from '../js/modules/enemy-building-exit-queue.js';
-import { createEnemyFlankPlanner } from '../js/modules/enemy-flank-planner.js';
-import { createEnemyCoverMeleeController } from '../js/modules/enemy-cover-melee-controller.js';
-import { createRangedAttackController } from '../js/modules/enemy-attack-controllers/ranged-attack-controller.js';
-import { createEnemyProjectileSystem } from '../js/modules/enemy-projectile-system.js';
-import { segmentBlockedByCover } from '../js/modules/cover-system.js';
+import { createCoverDestructionSystem, COVER_MATERIALS } from '../js/modules/world/cover-destruction.js';
+import { createEnemyBuildingExitQueue } from '../js/modules/enemies/enemy-building-exit-queue.js';
+import { createEnemyFlankPlanner } from '../js/modules/enemies/enemy-flank-planner.js';
+import { createEnemyCoverMeleeController } from '../js/modules/enemies/enemy-cover-melee-controller.js';
+import { createRangedAttackController } from '../js/modules/enemies/attack-controllers/ranged-attack-controller.js';
+import { createEnemyProjectileSystem } from '../js/modules/enemies/enemy-projectile-system.js';
+import { segmentBlockedByCover } from '../js/modules/world/cover-system.js';
 
 const GROUND = 590;
 const quiet = () => {};
@@ -186,7 +186,7 @@ test('SS cover grenade destroys its marked cover outright', () => {
 });
 
 test('player cover model renders material damage and an integrity indicator', async () => {
-  const source = await readFile(new URL('../js/modules/environment-renderer.js', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../js/modules/world/environment-renderer.js', import.meta.url), 'utf8');
   assert.match(source, /Damage becomes visible on the actual material as integrity falls/);
   assert.match(source, /const barW=Math.max\(30,Math.min\(c.w-12,76\)\)/);
   assert.match(source, /if\(c.hitFlash>0\)/);

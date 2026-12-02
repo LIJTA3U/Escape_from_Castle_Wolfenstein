@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createBuildingBlueprint } from '../js/modules/building-generation.js';
-import { advanceEnemyBuildingNavigation } from '../js/modules/enemy-navigation.js';
-import { clampEnemyToBuildingFloor } from '../js/modules/enemy-update-system.js';
-import { createPlayerState } from '../js/modules/player-state.js';
-import { createPlayerTraversalSystem } from '../js/modules/player-traversal-system.js';
-import { createStairTravel, advanceStairTraversal } from '../js/modules/player-controller.js';
-import { interpolateStairFlight, getStairFlightTreads } from '../js/modules/stair-geometry.js';
-import { createPlayerUpdateSystem } from '../js/modules/player-update-system.js';
-import { createBuildingUpdateSystem } from '../js/modules/building-update-system.js';
+import { createBuildingBlueprint } from '../js/modules/world/building-generation.js';
+import { advanceEnemyBuildingNavigation } from '../js/modules/enemies/enemy-navigation.js';
+import { clampEnemyToBuildingFloor } from '../js/modules/enemies/enemy-update-system.js';
+import { createPlayerState } from '../js/modules/player/player-state.js';
+import { createPlayerTraversalSystem } from '../js/modules/player/player-traversal-system.js';
+import { createStairTravel, advanceStairTraversal } from '../js/modules/player/player-controller.js';
+import { interpolateStairFlight, getStairFlightTreads } from '../js/modules/world/stair-geometry.js';
+import { createPlayerUpdateSystem } from '../js/modules/player/player-update-system.js';
+import { createBuildingUpdateSystem } from '../js/modules/world/building-update-system.js';
 
 const GROUND = 590;
 const noOp = () => {};

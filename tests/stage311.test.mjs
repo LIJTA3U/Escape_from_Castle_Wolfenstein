@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { weapons as definitions } from '../js/modules/game-config.js';
-import { createWeaponRuntime, resetWeaponRuntime } from '../js/modules/weapon-runtime.js';
-import { createSimulation } from '../js/modules/simulation.js';
-import { createWeaponAudio } from '../js/modules/weapon-audio.js';
+import { weapons as definitions } from '../js/modules/core/game-config.js';
+import { createWeaponRuntime, resetWeaponRuntime } from '../js/modules/weapons/weapon-runtime.js';
+import { createSimulation } from '../js/modules/core/simulation.js';
+import { createWeaponAudio } from '../js/modules/weapons/weapon-audio.js';
 
 test('weapon definitions are immutable and runtime ammo is isolated per game session', () => {
   assert.equal(Object.isFrozen(definitions), true);

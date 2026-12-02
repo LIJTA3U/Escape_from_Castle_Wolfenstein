@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { createEnvironmentUpdateSystem } from '../js/modules/environment-update-system.js';
-import { createEnemyUpdateSystem } from '../js/modules/enemy-update-system.js';
-import { createPlayerActions } from '../js/modules/player-actions.js';
-import { createDogPerceptionSystem } from '../js/modules/dog-perception.js';
-import { createDogAISystem } from '../js/modules/dog-ai.js';
-import { createBuildingBlueprint } from '../js/modules/building-generation.js';
-import { enemyTypes, weapons } from '../js/modules/game-config.js';
-import { createDeveloperConsole } from '../js/modules/developer-console.js';
+import { createEnvironmentUpdateSystem } from '../js/modules/world/environment-update-system.js';
+import { createEnemyUpdateSystem } from '../js/modules/enemies/enemy-update-system.js';
+import { createPlayerActions } from '../js/modules/player/player-actions.js';
+import { createDogPerceptionSystem } from '../js/modules/enemies/dog-perception.js';
+import { createDogAISystem } from '../js/modules/enemies/dog-ai.js';
+import { createBuildingBlueprint } from '../js/modules/world/building-generation.js';
+import { enemyTypes, weapons } from '../js/modules/core/game-config.js';
+import { createDeveloperConsole } from '../js/modules/ui/developer-console.js';
 
 const GROUND = 590;
 const quiet = () => {};
@@ -86,7 +86,7 @@ test('the three-storey Black Sun Keep receives its unique top-floor reliquary', 
 });
 
 test('Grenadier renderer keeps the main-build arm orientation and integrated launcher details', async () => {
-  const source = await readFile(new URL('../js/modules/enemy-renderer-mutants.js', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../js/modules/enemies/rendering/enemy-renderer-mutants.js', import.meta.url), 'utf8');
   assert.match(source, /Left arm is a heavy claw; right arm is visibly fused to a steel grenade launcher/);
   assert.match(source, /Small, riveted elbow guard and a reinforced cuff protect the exposed claw arm/);
   assert.match(source, /Layered shoulder and forearm plates follow the launcher-side arm/);

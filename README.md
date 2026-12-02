@@ -1,6 +1,16 @@
-# Escape from Castle Wolfenstein — Stage 4.10.2 / R18
+# Escape from Castle Wolfenstein — Stage 4.10.4 / R19
 
 Браузерная 2D action-игра на HTML Canvas и JavaScript ES modules. Игровой мир прокручивается по мере продвижения игрока: встречаются дорожные препятствия, укрытия, патрули, многоэтажные здания, лифты, ловушки и секретные награды. Проект запускается через локальный HTTP-сервер — открытие `index.html` напрямую через `file://` не гарантирует работу ES modules.
+
+## Stage 4.10.4 — R19: single player atlas, unique weapon sprites, death sequence and module layout
+
+- Sprite mode now loads one 6×7, 42-frame Blazkowicz body atlas. The old 4×5 armed model is no longer used as a second body; the supplied 4×4 action sheet remains in the project as an art reference.
+- Replaced Canvas-captured weapon PNGs with seven separately illustrated sprite models (Luger P08, Trench SMG, Breach Shotgun, Storm Rifle, Panzerfaust, Rail Cannon and Tesla Gun), each with idle/aim/fire/reload/empty states and grip hands.
+- Rebuilt the HUD portrait from the same player art. Damage is cumulative on the cheek/jaw and does not repaint the face's source eye.
+- Added animated impact/collapse frames. Explosions and mines dissolve the player into an ash mound; the death tableau lasts 5 seconds before Game Over.
+- Added `deathSequence` to the sealed game-state contract and initialized building-update frame coordinates before player-motion early returns. This fixes the reported `deathSequence` TypeError and the subsequent finite `dt/scroll/previousPlayerY` RangeError.
+- Reorganized 160 modules into system folders under `js/modules/` and rewrote relative imports.
+- Version/cache key: 4.10.4. Phaser 4 is evaluated separately in `PHASER4_ASSESSMENT.md`; it is not added as a runtime dependency.
 
 ## Stage 4.10.2 — R18: action sheet integration, portrait polish and HUD crash fix
 
@@ -89,7 +99,7 @@
 - На интегрированной гранатомётной руке Гренадёра нет отдельной кисти; противоположная органическая клешня оставлена.
 - Рюкзак Бласковица детализирован как единый центральный ранец без второго бокового объёма.
 - Вход в секретный архив совмещён с проёмом слабой стены на третьем этаже и рисуется поверх фасадного декора; документы гарантированы.
-- Создание доменных подсистем вынесено в `js/modules/game-system-graph.js`. `js/game.js` теперь отвечает за браузерный runtime/orchestration и сокращён с 579 до 372 строки.
+- Создание доменных подсистем вынесено в `js/modules/core/game-system-graph.js`. `js/game.js` теперь отвечает за браузерный runtime/orchestration и сокращён с 579 до 372 строки.
 - Подробности R6, включая ограничения визуальной проверки, находятся в `R6_REVIEW.md`.
 - QA: `npm test` — 480/480; `npm run check` — 153 JS-файла, 151 runtime-модуль, циклов нет.
 
@@ -529,19 +539,17 @@ Dev HUD показывает время обновления и рендера, 
 - `ARCHITECTURE_RECOMMENDATIONS.md` — технические рекомендации по развитию.
 - `STEALTH_AND_WOLF3D_DESIGN.md` — концепт развития стелса и классического HUD; предложения в нём не следует считать уже реализованными функциями.
 - `QA_REPORT.md` — автоматизированный отчёт по качеству.
+- `PHASER4_ASSESSMENT.md` — отдельная оценка целесообразности Phaser 4.
 
 ## Экспериментальные спрайты Бласковица
 
-Новый необязательный pixel-art renderer можно включить кнопкой `PLAYER: CANVAS / SPRITE` в правом верхнем углу или клавишей `F3`; также поддерживается параметр `?playerSprites=1`. Единственный полноанимационный атлас и описание кадров находятся в `assets/sprites/blazkowicz/`. Обычный Canvas-рендерер остаётся режимом по умолчанию; hitbox 42×86, физика и управление не изменяются. Подробности: `assets/sprites/blazkowicz/README.md`.
+Новый необязательный pixel-art renderer можно включить кнопкой `PLAYER: CANVAS / SPRITE` или клавишей `F3`; также поддерживается параметр `?playerSprites=1`. Sprite-режим загружает один полнотелый атлас 6×7 (42 кадра) и отдельный оружейный атлас 5×7 с семью уникальными моделями оружия. Canvas-рендерер остаётся режимом по умолчанию; hitbox 42×86, физика и управление не изменяются.
 
+HUD-портрет построен из того же арта. Смерть проходит анимацию удара/падения; взрыв или мина превращают игрока в анимированную гору пепла. Сцена смерти удерживается 5 секунд, затем выводится Game Over. Подробности и карта кадров: `PLAYER_RENDER_MODES.md` и `SPRITE_ANIMATION_ROADMAP.md`.
 
 ## Диагностика экспериментальных спрайтов
 
-С Live Server открой `http://127.0.0.1:5500/index.html?playerSprites=1` (если Live Server выбрал другой порт, используй именно его). Адрес без `?playerSprites=1` запускает обычный рендерер. В консоли браузера должно появиться сообщение `[Blazkowicz sprites] Экспериментальный рендерер включён`. Если PNG недоступен, консоль укажет точный путь к единому атласу, после чего игра безопасно вернётся в Canvas. Сам атлас доступен по адресу `/assets/sprites/blazkowicz/blazkowicz-full-atlas.png`.
-
-### Blazkowicz sprite rig v4
-
-The optional `?playerSprites=1` renderer uses `blazkowicz-atlas-armed.png`, a single full-body atlas whose frames already contain exactly one pair of sleeves and hands. Weapons are drawn from a separate Canvas-matched PNG atlas at the same `x+39/y-50` pivot. No second procedural Sprite arm/hand rig is painted over the body. The regular Canvas renderer is unchanged when the query parameter is absent. See `assets/sprites/blazkowicz/ARM-RIG-v4.md`.
+С Live Server открой `http://127.0.0.1:5500/index.html?playerSprites=1` (если Live Server выбрал другой порт, используй именно его). Адрес без `?playerSprites=1` запускает обычный рендерер. В консоли браузера должно появиться сообщение `[Blazkowicz sprites] Экспериментальный рендерер включён`. Основной атлас: `/assets/sprites/blazkowicz/blazkowicz-full-atlas.png`; оружие: `/assets/sprites/weapons/weapons-atlas.png`.
 
 ## Enemy suppression and return-fire balance
 
@@ -550,10 +558,4 @@ Player gunfire still alerts enemies and near-misses still update their search/la
 Regression coverage: `tests/enemy-suppression-balance.test.mjs`.
 
 
-### Blazkowicz full-arm sprite renderer v6
-
-The optional Sprite renderer uses one full-body armed asset, `assets/sprites/blazkowicz/blazkowicz-atlas-armed.png` (20 frames, 4×5). All locomotion poses share the same body, one pair of hands and one ground anchor; the active weapon and effects stay in separate layers. The original Canvas character renderer remains intact and is the first-run default.
-
-Switch rendering at runtime with the `PLAYER: CANVAS / SPRITE` button or `F3`. The selected mode is saved to localStorage when available. `?playerSprites=1` and `?playerSprites=0` explicitly override the saved preference. Sprite mode loads exactly one 42-frame full-body atlas for idle, walk, run, crouch, crouch-walk, jump, aim/fire, reload, melee, throws, hit, climb and death. It does not temporarily draw the old Canvas body while the atlas is loading; a real loading failure returns safely to Canvas. See `assets/sprites/blazkowicz/README.md`.
-
-Подробности режимов и привязки спрайта к полу: `PLAYER_RENDER_MODES.md`. Полный перечень текущих механик игрока и поэтапный план переноса всех действий на спрайтовые клипы: `SPRITE_ANIMATION_ROADMAP.md`.
+Режимы рендеринга и death-sequence: `PLAYER_RENDER_MODES.md`; карта кадров и дальнейшая полировка: `SPRITE_ANIMATION_ROADMAP.md`; оценка Phaser 4: `PHASER4_ASSESSMENT.md`.

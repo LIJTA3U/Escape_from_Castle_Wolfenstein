@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const renderer = readFileSync(new URL('../js/modules/player-renderer.js', import.meta.url), 'utf8');
+const renderer = readFileSync(new URL('../js/modules/player/player-renderer.js', import.meta.url), 'utf8');
 const styles = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
 
 test('sprite player uses the atlas arms once and does not overlay a second arm/hand rig', () => {
@@ -10,7 +10,7 @@ test('sprite player uses the atlas arms once and does not overlay a second arm/h
   const end = renderer.indexOf('\nfunction ', start + 10);
   assert.ok(start >= 0 && end > start);
   const spritePath = renderer.slice(start, end);
-  assert.match(spritePath, /drawHeldWeapon\(x,y,weaponOffsetY,\{spriteArms:true,spriteAnchor:'canvas'\}\)/);
+  assert.match(spritePath, /drawHeldWeapon\(x,y,weaponOffsetY,\{spriteArms:true,spriteAnchor:'unified'\}\)/);
   assert.doesNotMatch(spritePath, /drawSpriteWeaponArms\(/);
   assert.doesNotMatch(spritePath, /drawSpriteWeaponHands\(/);
 });

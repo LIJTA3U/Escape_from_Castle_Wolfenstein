@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createBuildingPopulationSystem } from '../js/modules/building-population.js';
-import { createBuildingBlueprint } from '../js/modules/building-generation.js';
-import { createCoverDestructionSystem, COVER_MATERIALS } from '../js/modules/cover-destruction.js';
-import { createBattleMusicDirector } from '../js/modules/battle-music-director.js';
-import { createAudioManager } from '../js/modules/audio-manager.js';
-import { createPlayerState } from '../js/modules/player-state.js';
-import { createPlayerUpdateSystem } from '../js/modules/player-update-system.js';
-import { weapons } from '../js/modules/game-config.js';
+import { createBuildingPopulationSystem } from '../js/modules/world/building-population.js';
+import { createBuildingBlueprint } from '../js/modules/world/building-generation.js';
+import { createCoverDestructionSystem, COVER_MATERIALS } from '../js/modules/world/cover-destruction.js';
+import { createBattleMusicDirector } from '../js/modules/audio/battle-music-director.js';
+import { createAudioManager } from '../js/modules/audio/audio-manager.js';
+import { createPlayerState } from '../js/modules/player/player-state.js';
+import { createPlayerUpdateSystem } from '../js/modules/player/player-update-system.js';
+import { weapons } from '../js/modules/core/game-config.js';
 
 const quiet = () => {};
 

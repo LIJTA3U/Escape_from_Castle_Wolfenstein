@@ -1,15 +1,15 @@
 import test from 'node:test';
 import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
-import { enemyTypes } from '../js/modules/game-config.js';
-import { buildHudSnapshot } from '../js/modules/hud-system.js';
-import { createEnemyUpdateSystem } from '../js/modules/enemy-update-system.js';
-import { assignSSSquadRoles, getSSFlankTargetX } from '../js/modules/ss-squad-system.js';
-import { createEnemyProjectileSystem } from '../js/modules/enemy-projectile-system.js';
-import { advanceEnemyProjectile } from '../js/modules/projectile-system.js';
-import { createWorldRendererSystems } from '../js/modules/world-renderer-systems.js';
-import { createEnemyRenderer } from '../js/modules/enemy-renderer.js';
-import { createBuildingRenderer, getInteriorDecorBounds } from '../js/modules/building-renderer.js';
+import { enemyTypes } from '../js/modules/core/game-config.js';
+import { buildHudSnapshot } from '../js/modules/ui/hud-system.js';
+import { createEnemyUpdateSystem } from '../js/modules/enemies/enemy-update-system.js';
+import { assignSSSquadRoles, getSSFlankTargetX } from '../js/modules/enemies/ss-squad-system.js';
+import { createEnemyProjectileSystem } from '../js/modules/enemies/enemy-projectile-system.js';
+import { advanceEnemyProjectile } from '../js/modules/combat/projectile-system.js';
+import { createWorldRendererSystems } from '../js/modules/world/world-renderer-systems.js';
+import { createEnemyRenderer } from '../js/modules/enemies/rendering/enemy-renderer.js';
+import { createBuildingRenderer, getInteriorDecorBounds } from '../js/modules/world/building-renderer.js';
 
 const GROUND = 590;
 
@@ -215,11 +215,11 @@ test('Shield soldier pelvis and upper-thigh drawings overlap the leg tops', () =
 
 test('document branding and start menu use the exact product name and current field briefing', async () => {
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
-  const menu = await readFile(new URL('../js/modules/menu-controller.js', import.meta.url), 'utf8');
+  const menu = await readFile(new URL('../js/modules/ui/menu-controller.js', import.meta.url), 'utf8');
   const css = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
   assert.match(html, /<title>Escape from Castle Wolfenstein<\/title>/);
   assert.match(html, /aria-label="Escape from Castle Wolfenstein"/);
-  assert.match(html, /FIELD BUILD 4\.10\.3/);
+  assert.match(html, /FIELD BUILD 4\.10\.4/);
   assert.match(html, /menuFeatures/);
   assert.match(html, /ГЛАВА I \/ ВНЕШНИЙ ПЕРИМЕТР/);
   assert.match(html, /выбрался из казематов/);

@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { evaluateEnemyAwareness, reportEnemyUnderFire, scanSearchlights } from '../js/modules/enemy-perception.js';
-import { applyPlayerDamage } from '../js/modules/player-damage-system.js';
-import { isCoverFlankLocked } from '../js/modules/cover-system.js';
-import { createPlayerUpdateSystem } from '../js/modules/player-update-system.js';
+import { evaluateEnemyAwareness, reportEnemyUnderFire, scanSearchlights } from '../js/modules/enemies/enemy-perception.js';
+import { applyPlayerDamage } from '../js/modules/player/player-damage-system.js';
+import { isCoverFlankLocked } from '../js/modules/world/cover-system.js';
+import { createPlayerUpdateSystem } from '../js/modules/player/player-update-system.js';
 
 test('enemy perception passes through suspicion, alert and search without attacking during suspicion', () => {
   const enemy = { type: 0, x: 120, w: 48, h: 92, floorY: 590, alerted: false };
@@ -69,7 +69,7 @@ test('enemy flank planning never locks player movement; physical collision remai
 });
 
 test('building roofs use matching fill and stroke contours without a second offset gable', async () => {
-  const renderer = await readFile(new URL('../js/modules/building-renderer.js', import.meta.url), 'utf8');
+  const renderer = await readFile(new URL('../js/modules/world/building-renderer.js', import.meta.url), 'utf8');
   assert.match(renderer, /Each building archetype uses one closed roof contour for both fill and stroke/);
   assert.match(renderer, /const roofPath=\(\)=>\{ctx\.beginPath\(\);ctx\.moveTo\(x-12,top\+20\)/);
   assert.doesNotMatch(renderer, /moveTo\(x\+94,top\+22\)/);

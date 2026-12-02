@@ -1,18 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createPlayerUpdateSystem } from '../js/modules/player-update-system.js';
-import { createPickupSystem } from '../js/modules/pickup-system.js';
+import { createPlayerUpdateSystem } from '../js/modules/player/player-update-system.js';
+import { createPickupSystem } from '../js/modules/world/pickup-system.js';
 import {
   advanceProjectileMotion, advancePlayerProjectile, advanceEnemyProjectile
-} from '../js/modules/projectile-system.js';
-import { applyAmmoPickup, collectWeaponPickup } from '../js/modules/weapon-inventory.js';
-import { weapons as weaponDefinitions } from '../js/modules/game-config.js';
-import { createEnemyUpdateSystem } from '../js/modules/enemy-update-system.js';
-import { createEnemyAISystem } from '../js/modules/enemy-ai.js';
-import { createEnemyAttackRuntime } from '../js/modules/enemy-attack-runtime.js';
-import { enemyTypes } from '../js/modules/game-config.js';
-import { specialHeadHitbox, classifyEnemyHit } from '../js/modules/combat-hitboxes.js';
-import { createEnemyRenderer } from '../js/modules/enemy-renderer.js';
+} from '../js/modules/combat/projectile-system.js';
+import { applyAmmoPickup, collectWeaponPickup } from '../js/modules/weapons/weapon-inventory.js';
+import { weapons as weaponDefinitions } from '../js/modules/core/game-config.js';
+import { createEnemyUpdateSystem } from '../js/modules/enemies/enemy-update-system.js';
+import { createEnemyAISystem } from '../js/modules/enemies/enemy-ai.js';
+import { createEnemyAttackRuntime } from '../js/modules/enemies/enemy-attack-runtime.js';
+import { enemyTypes } from '../js/modules/core/game-config.js';
+import { specialHeadHitbox, classifyEnemyHit } from '../js/modules/combat/combat-hitboxes.js';
+import { createEnemyRenderer } from '../js/modules/enemies/rendering/enemy-renderer.js';
 
 test('player update system advances recovery, reload, action cooldowns and fire in coordinator order', () => {
   const player = {

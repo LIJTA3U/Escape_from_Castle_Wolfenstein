@@ -1,0 +1,76 @@
+import { applyPlayerDamage } from './player-damage-system.js';
+
+/** Player hit reaction, invulnerability and run termination orchestration. */
+export function createPlayerDamageController({
+  game,
+  applyDamage = applyPlayerDamage,
+  noDamageKillStreak,
+  recordSystem,
+  getGameLifecycle = () => null,
+  showOverlay = () => {},
+  addParticles = () => {},
+  tone = () => {},
+  navigatorRef = globalThis.navigator,
+  setNotice = message => { game.notice = message; },
+  updateHud = () => {}
+} = {}) {
+  if (!game || !game.player || !noDamageKillStreak || !recordSystem || typeof applyDamage !== 'function') {
+    throw new TypeError('PlayerDamageController requires game, streak, records and damage dependencies');
+  }
+
+  function hurt(damage = 1, cause = 'weapon') {
+    if (game.deathSequence) return false;
+    const hitScale = Math.max(1, Math.floor(Number(damage) || 1));
+    const result = applyDamage(game.player, {
+      cooldown: game.damageCooldown,
+      cooldownDuration: 1.1,
+      invulnerabilityDuration: 1.2,
+      armorDamage: 25 * hitScale,
+      healthDamage: hitScale
+    });
+    if (!result.applied) return false;
+    game.player.lastDamageCause = cause;
+    noDamageKillStreak.reset();
+    game.damageCooldown = result.cooldown;
+    // World-only impact cue; the classic HUD portrait keeps its existing flash path.
+    game.player.damagePulse = 0.62;
+    game.player.damagePulseKind = result.armorAbsorbed ? 'armor' : 'health';
+    game.player.portraitReaction = 'damage';
+    game.player.portraitReactionTimer = Math.max(game.player.portraitReactionTimer || 0, .48);
+    if (result.armorAbsorbed) setNotice('БРОНЯ ПОГЛОТИЛА УРОН');
+    else setNotice(game.notice);
+    game.flash = 0.24;
+    game.shake = 8;
+    navigatorRef?.vibrate?.(18);
+    tone(78, 0.25, 'sawtooth', 0.08);
+    addParticles(game.player.x + 20, game.player.y - 45, '#e36f65', 12);
+    if (result.defeated) {
+      // applyPlayerDamage already clamps HP; enforce the terminal value here as
+      // well so third-party damage adapters cannot leave a fractional remnant.
+      game.player.hp = 0;
+      if (!game.deathSequence) {
+        const savedRun = recordSystem.save(game.score, game.distance);
+        const cx = game.player.x + game.player.w * .5;
+        const floorY = game.player.floorY ?? game.player.y ?? 590;
+        const explosiveCauses = new Set(['explosion', 'mine', 'grenade-explosion', 'panzer-explosion', 'barrel-explosion']);
+        const explosive = explosiveCauses.has(String(cause).toLowerCase()) ||
+          explosiveCauses.has(String(game.player.lastDamageCause || '').toLowerCase()) || hitScale >= 4;
+        game.player.deathPose = true;
+        game.deathSequence = { elapsed: 0, remaining: 5, savedRun, explosive, completed: false };
+        game.visualFx ||= [];
+        game.visualFx.push({ kind: explosive ? 'playerAshPile' : 'playerDeathBlood',
+          x: cx, y: floorY, life: 5, max: 5, radius: explosive ? 28 : 38 });
+        game.keys && Object.keys(game.keys).forEach(key => { game.keys[key] = false; });
+        game.deathSequence.onComplete = () => {
+          getGameLifecycle()?.gameOver?.();
+          updateHud();
+          showOverlay('gameover', savedRun);
+        };
+        updateHud();
+      }
+    }
+    return true;
+  }
+
+  return Object.freeze({ hurt });
+}

@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { classifyEnemyHit, getEnemyHitboxes } from '../js/modules/combat-hitboxes.js';
-import { createStairTravel, advanceLadderTraversal } from '../js/modules/player-controller.js';
-import { createBuildingUpdateSystem } from '../js/modules/building-update-system.js';
-import { isPlayerInsideEnemyBuilding, updateEnemyOffscreenLifecycle } from '../js/modules/enemy-lifecycle.js';
-import { getObstacleDimensions } from '../js/modules/world-generation.js';
-import { createEnvironmentSpawnSystem } from '../js/modules/environment-spawn.js';
-import { enemyTypes } from '../js/modules/game-config.js';
+import { classifyEnemyHit, getEnemyHitboxes } from '../js/modules/combat/combat-hitboxes.js';
+import { createStairTravel, advanceLadderTraversal } from '../js/modules/player/player-controller.js';
+import { createBuildingUpdateSystem } from '../js/modules/world/building-update-system.js';
+import { isPlayerInsideEnemyBuilding, updateEnemyOffscreenLifecycle } from '../js/modules/enemies/enemy-lifecycle.js';
+import { getObstacleDimensions } from '../js/modules/world/world-generation.js';
+import { createEnvironmentSpawnSystem } from '../js/modules/world/environment-spawn.js';
+import { enemyTypes } from '../js/modules/core/game-config.js';
 
 const GROUND = 590;
 function canvasRecorder() {
@@ -95,7 +95,7 @@ test('shell crater is a registered ground obstacle and can be selected by enviro
     spawnEnemy: () => null, chooseEnemyType: () => 0 });
   assert.equal(spawn.spawnObstacle(90, 'shell_crater'), true);
   assert.equal(game.obstacles[0].type, 'shell_crater');
-  const { createEnvironmentRenderer } = await import('../js/modules/environment-renderer.js');
+  const { createEnvironmentRenderer } = await import('../js/modules/world/environment-renderer.js');
   const recorder = canvasRecorder();
   const renderGame = { player: {}, enemies: [], covers: [], obstacles: game.obstacles, pickups: [], bullets: [], enemyBullets: [],
     hazards: [], particles: [], muzzleFlashes: [], visualFx: [], drops: [], buildings: [], unlocked: [], weapons: [],
@@ -108,7 +108,7 @@ test('shell crater is a registered ground obstacle and can be selected by enviro
 });
 
 test('Wehrmacht infantry, assault and scout render visibly different weapon silhouettes', async () => {
-  const { createEnemyRenderer } = await import('../js/modules/enemy-renderer.js');
+  const { createEnemyRenderer } = await import('../js/modules/enemies/rendering/enemy-renderer.js');
   const signatures = [];
   for (const type of [0, 1, 2]) {
     const recorder = canvasRecorder();
@@ -126,7 +126,7 @@ test('Wehrmacht infantry, assault and scout render visibly different weapon silh
 });
 
 test('Ubermutant uses a redesigned human face and swept-back hair while atmosphere FX remain layered', async () => {
-  const { drawUberMutantSprite } = await import('../js/modules/uber-mutant-renderer.js');
+  const { drawUberMutantSprite } = await import('../js/modules/enemies/rendering/uber-mutant-renderer.js');
   const face = canvasRecorder();
   drawUberMutantSprite(face.ctx, { x: 100, y: GROUND, runPhase: 1 }, 1.2);
   assert.ok(face.calls.filter(([name]) => name === 'lineTo').length > 20);
@@ -136,7 +136,7 @@ test('Ubermutant uses a redesigned human face and swept-back hair while atmosphe
   assert.ok(face.calls.some(([name, x, y, w, h]) => name === 'fillRect'
     && x === 133 && y === GROUND - 183 && w === 51 && h === 43), 'the face must be a broad, square, pale human shape');
 
-  const { createEffectsRenderer } = await import('../js/modules/effects-renderer.js');
+  const { createEffectsRenderer } = await import('../js/modules/rendering/effects-renderer.js');
   const atmosphere = canvasRecorder();
   const game = { player: {}, enemies: [], covers: [], obstacles: [], pickups: [], bullets: [], enemyBullets: [],
     hazards: [], particles: [], muzzleFlashes: [], visualFx: [], drops: [], buildings: [], unlocked: [], weapons: [],

@@ -21,7 +21,7 @@
             96,
             48
           ],
-          "source": "drawHeldWeaponVector"
+          "source": "hand-authored pixel-art sprite"
         },
         {
           "state": "aim",
@@ -35,7 +35,7 @@
             96,
             48
           ],
-          "source": "drawHeldWeaponVector"
+          "source": "hand-authored pixel-art sprite"
         },
         {
           "state": "fire",
@@ -49,7 +49,7 @@
             96,
             48
           ],
-          "source": "drawHeldWeaponVector"
+          "source": "hand-authored pixel-art sprite"
         },
         {
           "state": "reload",
@@ -63,7 +63,7 @@
             96,
             48
           ],
-          "source": "drawHeldWeaponVector"
+          "source": "hand-authored pixel-art sprite"
         },
         {
           "state": "empty",
@@ -77,7 +77,7 @@
             96,
             48
           ],
-          "source": "drawHeldWeaponVector"
+          "source": "hand-authored pixel-art sprite"
         }
       ]
     },
@@ -96,7 +96,7 @@
             96,
             48
           ],
-          "source": "drawHeldWeaponVector"
+          "source": "hand-authored pixel-art sprite"
         },
         {
           "state": "aim",
@@ -110,7 +110,7 @@
             96,
             48
           ],
-          "source": "drawHeldWeaponVector"
+          "source": "hand-authored pixel-art sprite"
         },
         {
           "state": "fire",
@@ -124,7 +124,7 @@
             96,
             48
           ],
-          "source": "drawHeldWeaponVector"
+          "source": "hand-authored pixel-art sprite"
         },
         {
           "state": "reload",
@@ -138,7 +138,7 @@
             96,
             48
           ],
-          "source": "drawHeldWeaponVector"
+          "source": "hand-authored pixel-art sprite"
         },
         {
           "state": "empty",
@@ -152,7 +152,7 @@
             96,
             48
           ],
-          "source": "drawHeldWeaponVector"
+          "source": "hand-authored pixel-art sprite"
         }
       ]
     },
@@ -171,7 +171,7 @@
             96,
             48
           ],
-          "source": "drawHeldWeaponVector"
+          "source": "hand-authored pixel-art sprite"
         },
         {
           "state": "aim",
@@ -185,7 +185,7 @@
             96,
             48
           ],
-          "source": "drawHeldWeaponVector"
+          "source": "hand-authored pixel-art sprite"
         },
         {
           "state": "fire",
@@ -199,7 +199,7 @@
             96,
             48
           ],
-          "source": "drawHeldWeaponVector"
+          "source": "hand-authored pixel-art sprite"
         },
         {
           "state": "reload",
@@ -213,7 +213,7 @@
             96,
             48
           ],
-          "source": "drawHeldWeaponVector"
+          "source": "hand-authored pixel-art sprite"
         },
         {
           "state": "empty",
@@ -227,7 +227,7 @@
             96,
             48
           ],
-          "source": "drawHeldWeaponVector"
+          "source": "hand-authored pixel-art sprite"
         }
       ]
     },
@@ -246,7 +246,7 @@
             96,
             48
           ],
-          "source": "drawHeldWeaponVector"
+          "source": "hand-authored pixel-art sprite"
         },
         {
           "state": "aim",
@@ -260,7 +260,7 @@
             96,
             48
           ],
-          "source": "drawHeldWeaponVector"
+          "source": "hand-authored pixel-art sprite"
         },
         {
           "state": "fire",
@@ -274,7 +274,7 @@
             96,
             48
           ],
-          "source": "drawHeldWeaponVector"
+          "source": "hand-authored pixel-art sprite"
         },
         {
           "state": "reload",
@@ -288,7 +288,7 @@
             96,
             48
           ],
-          "source": "drawHeldWeaponVector"
+          "source": "hand-authored pixel-art sprite"
         },
         {
           "state": "empty",
@@ -302,7 +302,7 @@
             96,
             48
           ],
-          "source": "drawHeldWeaponVector"
+          "source": "hand-authored pixel-art sprite"
         }
       ]
     },
@@ -321,7 +321,7 @@
             96,
             48
           ],
-          "source": "drawHeldWeaponVector"
+          "source": "hand-authored pixel-art sprite"
         },
         {
           "state": "aim",
@@ -335,7 +335,7 @@
             96,
             48
           ],
-          "source": "drawHeldWeaponVector"
+          "source": "hand-authored pixel-art sprite"
         },
         {
           "state": "fire",
@@ -349,7 +349,7 @@
             96,
             48
           ],
-          "source": "drawHeldWeaponVector"
+          "source": "hand-authored pixel-art sprite"
         },
         {
           "state": "reload",
@@ -363,7 +363,7 @@
             96,
             48
           ],
-          "source": "drawHeldWeaponVector"
+          "source": "hand-authored pixel-art sprite"
         },
         {
           "state": "empty",
@@ -377,7 +377,7 @@
             96,
             48
           ],
-          "source": "drawHeldWeaponVector"
+          "source": "hand-authored pixel-art sprite"
         }
       ]
     },
@@ -396,7 +396,7 @@
             96,
             48
           ],
-          "source": "drawHeldWeaponVector"
+          "source": "hand-authored pixel-art sprite"
         },
         {
           "state": "aim",
@@ -410,7 +410,7 @@
             96,
             48
           ],
-          "source": "drawHeldWeaponVector"
+          "source": "hand-authored pixel-art sprite"
         },
         {
           "state": "fire",
@@ -424,7 +424,7 @@
             96,
             48
           ],
-          "source": "drawHeldWeaponVector"
+          "source": "hand-authored pixel-art sprite"
         },
         {
           "state": "reload",
@@ -438,7 +438,7 @@
             96,
             48
           ],
-          "source": "drawHeldWeaponVector"
+          "source": "hand-authored pixel-art sprite"
         },
         {
           "state": "empty",
@@ -452,7 +452,7 @@
             96,
             48
           ],
-          "source": "drawHeldWeaponVector"
+          "source": "hand-authored pixel-art sprite"
         }
       ]
     },
@@ -471,7 +471,7 @@
             96,
             48
           ],
-          "source": "drawHeldWeaponVector"
+          "source": "hand-authored pixel-art sprite"
         },
         {
           "state": "aim",
@@ -485,7 +485,7 @@
             96,
             48
           ],
-          "source": "drawHeldWeaponVector"
+          "source": "hand-authored pixel-art sprite"
         },
         {
           "state": "fire",
@@ -499,7 +499,7 @@
             96,
             48
           ],
-          "source": "drawHeldWeaponVector"
+          "source": "hand-authored pixel-art sprite"
         },
         {
           "state": "reload",
@@ -513,7 +513,7 @@
             96,
             48
           ],
-          "source": "drawHeldWeaponVector"
+          "source": "hand-authored pixel-art sprite"
         },
         {
           "state": "empty",
@@ -527,7 +527,7 @@
             96,
             48
           ],
-          "source": "drawHeldWeaponVector"
+          "source": "hand-authored pixel-art sprite"
         }
       ]
     }
@@ -548,11 +548,15 @@
     "reload",
     "empty"
   ],
-  "notes": "Transparent PNG cells rendered offline from the same drawHeldWeaponVector Canvas models used by the game. The fifth column is the empty Panzerfaust pose; unused empty cells duplicate the corresponding weapon idle pose.",
+  "notes": "All seven rows are independently illustrated sprite models with unique silhouettes and details. Five states per weapon: idle, aim, fire, reload and empty. No frame is captured from the Canvas weapon renderer.",
   "visualDesigns": {
-    "storm-rifle": "Longer conventional assault rifle with angular receiver, fixed stock, barrel shroud and top sight, matching the existing Canvas Storm Rifle model.",
-    "rail-cannon": "Long precision electromagnetic cannon with dual rails, capacitor housing and heavy receiver, matching its Canvas model.",
-    "tesla-gun": "Bulky electrical projector with a circular induction coil and insulated emitter, clearly distinct from the Rail Cannon Canvas model."
+    "luger-p08": "toggle-lock service pistol with a raked wood grip, stepped upper receiver and long barrel",
+    "trench-smg": "compact trench submachine gun with wooden stock, ventilated receiver and stick magazine",
+    "breach-shotgun": "long pump-action shotgun with walnut stock, tubular magazine and ribbed fore-end",
+    "storm-rifle": "assault rifle with folding stock, slanted magazine, angular receiver and handguard",
+    "panzerfaust": "tube launcher with a flared venturi, conical warhead and folding fins",
+    "rail-cannon": "electromagnetic rifle with twin conductive rails, copper induction rings and capacitor pack",
+    "tesla-gun": "bulky electrical projector with insulated housing, copper coils and cyan emitter chamber"
   },
-  "generation": "scripts/generate-weapon-sprite-atlas.mjs: offline rasterization of js/modules/weapon-renderer.js drawHeldWeaponVector."
+  "generation": "scripts/generate-weapon-sprite-atlas.py (Pillow); not derived from drawHeldWeaponVector."
 }

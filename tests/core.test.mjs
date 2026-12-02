@@ -1,20 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { weapons } from '../js/modules/game-config.js';
-import { createBuildingBlueprint, chooseBuildingType, isLocalPointInsideRoom } from '../js/modules/building-generation.js';
-import { collectBlastTargets } from '../js/modules/explosion-system.js';
-import { findPlayerCover, getPeekState, getPlayerCombatBox, isCoveredFromEnemy, resolveActorCoverCollision, isMuzzleOutsideCover, pointBlockedByCover, rectBlockedByCover, segmentBlockedByCover } from '../js/modules/cover-system.js';
-import { getSearchlightPose, pointInSearchlight } from '../js/modules/spotlight-system.js';
-import { getObstacleDimensions, createVerticalCover, VERTICAL_COVER_TYPES } from '../js/modules/world-generation.js';
-import { specialHeadHitbox, getEnemyHitboxes, classifyEnemyHit } from '../js/modules/combat-hitboxes.js';
-import { createPlayerState } from '../js/modules/player-state.js';
-import { createStairTravel, advanceStairTraversal, advanceLadderTraversal, getPlayerRenderPose } from '../js/modules/player-controller.js';
-import { applyDamage, claimDeath } from '../js/modules/damage-system.js';
-import { getPlayerMuzzlePose, createPlayerProjectiles } from '../js/modules/player-combat.js';
-import { buildHudSnapshot } from '../js/modules/hud-system.js';
-import { bindTouchInput } from '../js/modules/touch-input.js';
-import { evaluateEnemyAwareness } from '../js/modules/enemy-perception.js';
-import { advanceEnemyInvestigation } from '../js/modules/enemy-navigation.js';
+import { weapons } from '../js/modules/core/game-config.js';
+import { createBuildingBlueprint, chooseBuildingType, isLocalPointInsideRoom } from '../js/modules/world/building-generation.js';
+import { collectBlastTargets } from '../js/modules/combat/explosion-system.js';
+import { findPlayerCover, getPeekState, getPlayerCombatBox, isCoveredFromEnemy, resolveActorCoverCollision, isMuzzleOutsideCover, pointBlockedByCover, rectBlockedByCover, segmentBlockedByCover } from '../js/modules/world/cover-system.js';
+import { getSearchlightPose, pointInSearchlight } from '../js/modules/world/spotlight-system.js';
+import { getObstacleDimensions, createVerticalCover, VERTICAL_COVER_TYPES } from '../js/modules/world/world-generation.js';
+import { specialHeadHitbox, getEnemyHitboxes, classifyEnemyHit } from '../js/modules/combat/combat-hitboxes.js';
+import { createPlayerState } from '../js/modules/player/player-state.js';
+import { createStairTravel, advanceStairTraversal, advanceLadderTraversal, getPlayerRenderPose } from '../js/modules/player/player-controller.js';
+import { applyDamage, claimDeath } from '../js/modules/combat/damage-system.js';
+import { getPlayerMuzzlePose, createPlayerProjectiles } from '../js/modules/player/player-combat.js';
+import { buildHudSnapshot } from '../js/modules/ui/hud-system.js';
+import { bindTouchInput } from '../js/modules/input/touch-input.js';
+import { evaluateEnemyAwareness } from '../js/modules/enemies/enemy-perception.js';
+import { advanceEnemyInvestigation } from '../js/modules/enemies/enemy-navigation.js';
 
 test('PANZERFAUST, RAIL CANNON and TESLA GUN have stable independent slots', () => {
   assert.equal(weapons.length, 7);

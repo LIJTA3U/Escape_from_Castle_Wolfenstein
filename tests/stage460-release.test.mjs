@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, stat } from 'node:fs/promises';
-import { createBattleMusicDirector } from '../js/modules/battle-music-director.js';
-import { createPlayerSignatureSystem } from '../js/modules/player-signature-system.js';
-import { createDogPerceptionSystem } from '../js/modules/dog-perception.js';
-import { createPlayerActions } from '../js/modules/player-actions.js';
-import { createEnemyRewardSystem } from '../js/modules/enemy-rewards.js';
-import { createPlayerState } from '../js/modules/player-state.js';
-import { weapons, enemyTypes } from '../js/modules/game-config.js';
-import { createAudioManager } from '../js/modules/audio-manager.js';
+import { createBattleMusicDirector } from '../js/modules/audio/battle-music-director.js';
+import { createPlayerSignatureSystem } from '../js/modules/player/player-signature-system.js';
+import { createDogPerceptionSystem } from '../js/modules/enemies/dog-perception.js';
+import { createPlayerActions } from '../js/modules/player/player-actions.js';
+import { createEnemyRewardSystem } from '../js/modules/enemies/enemy-rewards.js';
+import { createPlayerState } from '../js/modules/player/player-state.js';
+import { weapons, enemyTypes } from '../js/modules/core/game-config.js';
+import { createAudioManager } from '../js/modules/audio/audio-manager.js';
 
 function makeEventBus() {
   const listeners = new Map();
@@ -126,8 +126,8 @@ test('knife mode toggles on its own command and three timed hits form a combo fo
 });
 
 test('pickup renderer has distinct silhouettes and menu exposes the knife toggle and escape setting', async () => {
-  const renderer = await readFile(new URL('../js/modules/environment-renderer.js', import.meta.url), 'utf8');
-  const menu = await readFile(new URL('../js/modules/menu-controller.js', import.meta.url), 'utf8');
+  const renderer = await readFile(new URL('../js/modules/world/environment-renderer.js', import.meta.url), 'utf8');
+  const menu = await readFile(new URL('../js/modules/ui/menu-controller.js', import.meta.url), 'utf8');
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
   assert.match(renderer, /p\.kind==='knife'/);
   assert.match(renderer, /p\.kind==='luger_suppressor'/);

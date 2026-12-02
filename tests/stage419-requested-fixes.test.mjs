@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createPlayerActions } from '../js/modules/player-actions.js';
-import { createEnemyProjectileSystem } from '../js/modules/enemy-projectile-system.js';
-import { advanceEnemyProjectile } from '../js/modules/projectile-system.js';
-import { createPlayerTraversalSystem } from '../js/modules/player-traversal-system.js';
-import { createEnemyAttackRuntime } from '../js/modules/enemy-attack-runtime.js';
-import { drawUberMutantSprite } from '../js/modules/uber-mutant-renderer.js';
+import { createPlayerActions } from '../js/modules/player/player-actions.js';
+import { createEnemyProjectileSystem } from '../js/modules/enemies/enemy-projectile-system.js';
+import { advanceEnemyProjectile } from '../js/modules/combat/projectile-system.js';
+import { createPlayerTraversalSystem } from '../js/modules/player/player-traversal-system.js';
+import { createEnemyAttackRuntime } from '../js/modules/enemies/enemy-attack-runtime.js';
+import { drawUberMutantSprite } from '../js/modules/enemies/rendering/uber-mutant-renderer.js';
 
 const GROUND = 590;
 

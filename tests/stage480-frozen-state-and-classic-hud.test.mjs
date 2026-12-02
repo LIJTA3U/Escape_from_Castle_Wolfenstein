@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { createWolfensteinHudController, drawRetroBlazkowiczFace, drawRetroWeaponIcon } from '../js/modules/wolfenstein-retro-hud.js';
+import { createWolfensteinHudController, drawRetroBlazkowiczFace, drawRetroWeaponIcon } from '../js/modules/ui/wolfenstein-retro-hud.js';
 
 function fakeCanvas(width = 48, height = 48) {
   const calls = [];
@@ -111,18 +111,18 @@ test('retro HUD is wired into the live browser update and offers a visible toggl
   assert.match(html, /rightHudStack/);
   assert.match(html, /classicHudControls[\s\S]*?retroHudModeToggle[\s\S]*?classicPlayerRenderToggle/);
   assert.doesNotMatch(html, /retroSprint[\s\S]*?retroHudModeToggle/);
-  assert.match(html, /application-version" content="4\.10\.3"/);
+  assert.match(html, /application-version" content="4\.10\.4"/);
 });
 
 test('current records interface is local history, not an online or top-ten leaderboard', async () => {
-  const menu = await readFile(new URL('../js/modules/menu-controller.js', import.meta.url), 'utf8');
+  const menu = await readFile(new URL('../js/modules/ui/menu-controller.js', import.meta.url), 'utf8');
   assert.match(menu, /ЛУЧШИЕ ЛИЧНЫЕ РЕЗУЛЬТАТЫ/);
   assert.match(menu, /ИСТОРИЯ ЗАБЕГОВ/);
   assert.doesNotMatch(menu, /ТОП[- ]?(?:5|10)|TOP\s*10|онлайн-рейтинг|online leaderboard/i);
 });
 
 test('castle uses the historical 4.5.9 placement and scale, not the undersized raised variant', async () => {
-  const source = await readFile(new URL('../js/modules/world-renderer-systems.js', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../js/modules/world/world-renderer-systems.js', import.meta.url), 'utf8');
   assert.match(source, /ctx\.translate\(-worldOffset\*\.022,0\)/);
   assert.match(source, /drawCastle\(i\*1320\+160,GROUND,1\.08\)/);
   assert.doesNotMatch(source, /drawCastle\(i\*1820\+160,GROUND-88,\.56\)/);

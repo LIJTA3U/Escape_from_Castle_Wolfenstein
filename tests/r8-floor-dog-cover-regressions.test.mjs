@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { getCombatPlayerFloor } from '../js/modules/combat-system-graph.js';
-import { getBuildingFloorY } from '../js/modules/building-geometry.js';
-import { createEnemyAISystem } from '../js/modules/enemy-ai.js';
-import { createDogAISystem } from '../js/modules/dog-ai.js';
-import { createDogAttackController } from '../js/modules/enemy-attack-controllers/dog-attack-controller.js';
-import { resolveDogSeparation } from '../js/modules/enemy-separation.js';
-import { createEnvironmentSpawnSystem, MIN_COVER_GAP } from '../js/modules/environment-spawn.js';
+import { getCombatPlayerFloor } from '../js/modules/combat/combat-system-graph.js';
+import { getBuildingFloorY } from '../js/modules/world/building-geometry.js';
+import { createEnemyAISystem } from '../js/modules/enemies/enemy-ai.js';
+import { createDogAISystem } from '../js/modules/enemies/dog-ai.js';
+import { createDogAttackController } from '../js/modules/enemies/attack-controllers/dog-attack-controller.js';
+import { resolveDogSeparation } from '../js/modules/enemies/enemy-separation.js';
+import { createEnvironmentSpawnSystem, MIN_COVER_GAP } from '../js/modules/world/environment-spawn.js';
 
 const GROUND = 590;
 const player = { x: 120, y: GROUND, w: 42, h: 86, onGround: true, floorIndex: 0 };
@@ -145,7 +145,7 @@ test('cover spawner enforces a 240px edge-to-edge minimum gap', () => {
 });
 
 test('Grenadier renderer has prominent layered armour shells on both shoulders', async () => {
-  const source = await readFile(new URL('../js/modules/enemy-renderer-mutants.js', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../js/modules/enemies/rendering/enemy-renderer-mutants.js', import.meta.url), 'utf8');
   assert.match(source, /Prominent shoulder pauldrons|Broad, clearly readable shoulder pauldrons/);
   assert.match(source, /ctx\.moveTo\(x\+4,y-87\);ctx\.lineTo\(x\+12,y-97\)/);
   assert.match(source, /ctx\.moveTo\(x\+53,y-88\);ctx\.lineTo\(x\+61,y-98\)/);

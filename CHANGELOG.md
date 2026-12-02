@@ -1,3 +1,16 @@
+# Changelog
+
+## 4.10.4 / R19 — Unified sprites, death and module organization
+
+- Replaced the two-body Sprite path with one 42-frame Blazkowicz atlas; the reference 4×4 action sheet is retained but no longer loaded as a second body model.
+- Replaced Canvas-captured weapon PNGs with seven distinct hand-authored sprite models, each with idle/aim/fire/reload/empty states and grip-arm details. Sprite mode and world pickups use the unique PNGs; there is no Canvas weapon substitution while Sprite assets load.
+- Rebuilt the HUD portrait from the same player artwork and repositioned progressive damage marks to the cheek/jaw without painting over the source eye.
+- Added impact/collapse death frames. Mine/explosion deaths dissolve into a layered ash mound with smoke/embers; the sequence lasts five seconds and completes once.
+- Added `deathSequence` to the fixed game-state contract; initialized finite world frame `scroll`/`previousPlayerY` before player-motion early returns to resolve the reported runtime exceptions.
+- Reorganized 160 modules into 12 domain directories under `js/modules/` and updated relative imports.
+- Bumped runtime cache version to 4.10.4. Phaser 4 evaluation is documented separately; Phaser is not a dependency.
+- Added regression coverage for death-state mutability, mine/explosion classification, five-second completion, death animation frames and building update after a player death early-return.
+
 ## Stage 4.10.2 — R18: action sheet integration, HUD recovery, portrait and roof decor
 
 - Fixed `ReferenceError: metal is not defined` in `drawRetroWeaponIcon`; the Wolf3D HUD no longer aborts the update loop while drawing weapon icons.
@@ -99,7 +112,7 @@
 - Для архива гарантированно размещаются документы на третьем этаже; есть безопасная детерминированная позиция на случай, когда общий placement resolver не находит свободную точку.
 
 ### P2 — архитектура и разгрузка координатора
-- Составление игровых доменных систем вынесено из `js/game.js` в `js/modules/game-system-graph.js`. Граф владеет созданием и соединением подсистем боя, урона, врагов, зданий, окон, лестниц, секретного архива, снарядов, укрытий, освещения, стелса и спавна.
+- Составление игровых доменных систем вынесено из `js/game.js` в `js/modules/core/game-system-graph.js`. Граф владеет созданием и соединением подсистем боя, урона, врагов, зданий, окон, лестниц, секретного архива, снарядов, укрытий, освещения, стелса и спавна.
 - `game.js` оставлен браузерным composition root для Canvas/DOM, ввода, звука, состояния приложения, HUD, рендера и игрового цикла. Он передаёт живые зависимости в граф и использует возвращённые сервисы; gameplay-модули не получают доступ к DOM.
 - `game.js` сокращён с 579 до 372 строки (−207 строк, около 36%). Удалены ставшие ненужными прямые импорты фабрик и коллизий; зависимости графа передаются явно.
 - Добавлен интеграционный тест, который создаёт граф со всеми обязательными зависимостями и проверяет наличие ключевых runtime-систем.

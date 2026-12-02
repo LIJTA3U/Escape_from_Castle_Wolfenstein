@@ -1,17 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { enemyTypes } from '../js/modules/game-config.js';
-import { createEnemySpawnSystem } from '../js/modules/enemy-spawn.js';
-import { createEnemyAttackProjectiles } from '../js/modules/enemy-attack-system.js';
-import { createShieldRicochet, isShieldFrontProjectile, isShieldFrontSource, updateShieldFacing } from '../js/modules/shield-soldier.js';
-import { createPlayerProjectileSystem } from '../js/modules/player-projectile-system.js';
-import { advancePlayerProjectile } from '../js/modules/projectile-system.js';
-import { sweptRect } from '../js/modules/geometry.js';
-import { classifyEnemyHit, getEnemyHitboxes, getEnemyShieldHitbox, rectanglesIntersect } from '../js/modules/combat-hitboxes.js';
-import { getRailEnemyHits, filterRailHitsBeforeImpact, registerRailEnemyHit } from '../js/modules/rail-cannon.js';
-import { createExplosionSystem } from '../js/modules/explosion-system.js';
-import { createBuildingBlueprint, validateBuildingBlueprint } from '../js/modules/building-generation.js';
-import { validateInteriorLayout } from '../js/modules/building-interior-layout.js';
+import { enemyTypes } from '../js/modules/core/game-config.js';
+import { createEnemySpawnSystem } from '../js/modules/enemies/enemy-spawn.js';
+import { createEnemyAttackProjectiles } from '../js/modules/enemies/enemy-attack-system.js';
+import { createShieldRicochet, isShieldFrontProjectile, isShieldFrontSource, updateShieldFacing } from '../js/modules/enemies/shield-soldier.js';
+import { createPlayerProjectileSystem } from '../js/modules/player/player-projectile-system.js';
+import { advancePlayerProjectile } from '../js/modules/combat/projectile-system.js';
+import { sweptRect } from '../js/modules/utils/geometry.js';
+import { classifyEnemyHit, getEnemyHitboxes, getEnemyShieldHitbox, rectanglesIntersect } from '../js/modules/combat/combat-hitboxes.js';
+import { getRailEnemyHits, filterRailHitsBeforeImpact, registerRailEnemyHit } from '../js/modules/weapons/rail-cannon.js';
+import { createExplosionSystem } from '../js/modules/combat/explosion-system.js';
+import { createBuildingBlueprint, validateBuildingBlueprint } from '../js/modules/world/building-generation.js';
+import { validateInteriorLayout } from '../js/modules/world/building-interior-layout.js';
 
 const GROUND = 590;
 
@@ -207,7 +207,7 @@ test('every building archetype creates an interior layout with no overlapping pr
 });
 
 test('Canvas shield soldier renderer composes the armoured sprite and interpolated turn pose', async () => {
-  const { createEnemyRenderer } = await import('../js/modules/enemy-renderer.js');
+  const { createEnemyRenderer } = await import('../js/modules/enemies/rendering/enemy-renderer.js');
   const calls = [];
   const ctx = new Proxy({}, {
     get(_target, key) {

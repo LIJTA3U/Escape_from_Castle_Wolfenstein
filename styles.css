@@ -1,4 +1,3 @@
-
 :root{--bg:#0b1118;--panel:#141e28;--line:#334351;--text:#e9f0ed;--muted:#91a3ad;--gold:#e5b85d;--mint:#7ce0bd;--red:#e36f65}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#070c11;color:var(--text);font-family:Consolas,Menlo,monospace;overscroll-behavior:none}body{position:fixed;inset:0}
 #shell{position:fixed;inset:0;width:100vw;height:100dvh;aspect-ratio:auto;background:#101a23;overflow:hidden;border:0;box-shadow:none;isolation:isolate}

@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createWorldCollisionSystem } from '../js/modules/world-collision.js';
-import { pointBlockedByCover } from '../js/modules/cover-system.js';
-import { createBuildingBlueprint } from '../js/modules/building-generation.js';
-import { createBuildingRenderer } from '../js/modules/building-renderer.js';
-import { createEnemyRenderer, HUNTER_VISUAL_PALETTE } from '../js/modules/enemy-renderer.js';
-import { enemyTypes } from '../js/modules/game-config.js';
+import { createWorldCollisionSystem } from '../js/modules/world/world-collision.js';
+import { pointBlockedByCover } from '../js/modules/world/cover-system.js';
+import { createBuildingBlueprint } from '../js/modules/world/building-generation.js';
+import { createBuildingRenderer } from '../js/modules/world/building-renderer.js';
+import { createEnemyRenderer, HUNTER_VISUAL_PALETTE } from '../js/modules/enemies/rendering/enemy-renderer.js';
+import { enemyTypes } from '../js/modules/core/game-config.js';
 
 const GROUND = 590;
 

@@ -1,21 +1,21 @@
 import test from 'node:test';
 import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
-import { createBuildingBlueprint, validateBuildingBlueprint } from '../js/modules/building-generation.js';
-import { createBuildingPopulationSystem } from '../js/modules/building-population.js';
-import { createEnvironmentSpawnSystem } from '../js/modules/environment-spawn.js';
-import { createWorldSpawnSystem } from '../js/modules/world-spawn-system.js';
-import { getObstacleDimensions, createVerticalCover } from '../js/modules/world-generation.js';
-import { createNoDamageKillStreakSystem, getNoDamageKillMultiplier, isNoDamageKillMilestone } from '../js/modules/no-damage-kill-streak.js';
-import { createEnemyRewardSystem } from '../js/modules/enemy-rewards.js';
-import { enemyTypes } from '../js/modules/game-config.js';
-import { createWorldCollisionSystem } from '../js/modules/world-collision.js';
-import { isMeleeTargetReachable } from '../js/modules/melee-targeting.js';
-import { createEnemyRenderer, HUNTER_VISUAL_PALETTE } from '../js/modules/enemy-renderer.js';
-import { createEnvironmentRenderer } from '../js/modules/environment-renderer.js';
-import { createWeaponRenderer } from '../js/modules/weapon-renderer.js';
-import { createPickupSystem } from '../js/modules/pickup-system.js';
-import { applyAmmoPickup } from '../js/modules/weapon-inventory.js';
+import { createBuildingBlueprint, validateBuildingBlueprint } from '../js/modules/world/building-generation.js';
+import { createBuildingPopulationSystem } from '../js/modules/world/building-population.js';
+import { createEnvironmentSpawnSystem } from '../js/modules/world/environment-spawn.js';
+import { createWorldSpawnSystem } from '../js/modules/world/world-spawn-system.js';
+import { getObstacleDimensions, createVerticalCover } from '../js/modules/world/world-generation.js';
+import { createNoDamageKillStreakSystem, getNoDamageKillMultiplier, isNoDamageKillMilestone } from '../js/modules/progression/no-damage-kill-streak.js';
+import { createEnemyRewardSystem } from '../js/modules/enemies/enemy-rewards.js';
+import { enemyTypes } from '../js/modules/core/game-config.js';
+import { createWorldCollisionSystem } from '../js/modules/world/world-collision.js';
+import { isMeleeTargetReachable } from '../js/modules/combat/melee-targeting.js';
+import { createEnemyRenderer, HUNTER_VISUAL_PALETTE } from '../js/modules/enemies/rendering/enemy-renderer.js';
+import { createEnvironmentRenderer } from '../js/modules/world/environment-renderer.js';
+import { createWeaponRenderer } from '../js/modules/weapons/weapon-renderer.js';
+import { createPickupSystem } from '../js/modules/world/pickup-system.js';
+import { applyAmmoPickup } from '../js/modules/weapons/weapon-inventory.js';
 
 function canvasSpy() {
   const calls = [];
@@ -67,7 +67,7 @@ test('Iron Foundry is a distinct one-storey building with the shared three-guard
 
 
 test('developer console registers Tesla Laboratory and accepts archetype 8', async () => {
-  const source = await readFile(new URL('../js/modules/developer-console.js', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../js/modules/ui/developer-console.js', import.meta.url), 'utf8');
   assert.match(source, /tesla_lab\s*:\s*8/);
   assert.match(source, /type\s*>\s*8/);
   assert.match(source, /'tesla_lab'/);
@@ -264,7 +264,7 @@ test('gold rewards render as distinct physical artifacts without a yellow square
 });
 
 test('Ubermutant has a high-contrast swept-back hair crest and classic uniform silhouette', async () => {
-  const { drawUberMutantSprite } = await import('../js/modules/uber-mutant-renderer.js');
+  const { drawUberMutantSprite } = await import('../js/modules/enemies/rendering/uber-mutant-renderer.js');
   const recorder = canvasSpy();
   drawUberMutantSprite(recorder.ctx, { x: 100, y: 590, runPhase: .4 }, 0);
   assert.ok(recorder.calls.some(([name, x, y]) => name === 'lineTo' && x === 157 && y === 374), 'new swept-back crest extends above the face');

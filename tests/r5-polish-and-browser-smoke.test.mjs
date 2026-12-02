@@ -1,18 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { createBuildingBlueprint } from '../js/modules/building-generation.js';
-import { advanceEnemyBuildingNavigation } from '../js/modules/enemy-navigation.js';
+import { createBuildingBlueprint } from '../js/modules/world/building-generation.js';
+import { advanceEnemyBuildingNavigation } from '../js/modules/enemies/enemy-navigation.js';
 
 test('SS ranged fighters have a real ranged-fire visibility path and are not excluded from ranged attacks', async () => {
-  const source = await readFile(new URL('../js/modules/enemy-update-system.js', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../js/modules/enemies/enemy-update-system.js', import.meta.url), 'utf8');
   assert.match(source, /enemy\.type === 8\s*\?\s*sameLevel && Math\.abs\(dx\) > 40/);
   assert.doesNotMatch(source, /enemy\.type !== 7 && enemy\.type !== 8 && enemy\.type !== 9/);
   assert.match(source, /runAttack\(\(enemy\.type === 5 \|\| enemy\.type === 6\) \? 'turret' : 'soldier', 'updateRanged'/);
 });
 
 test('SS face uses visible human eye whites, pupils and a neutral mouth instead of the old stretched zombie expression', async () => {
-  const source = await readFile(new URL('../js/modules/enemy-renderer-humanoids.js', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../js/modules/enemies/rendering/enemy-renderer-humanoids.js', import.meta.url), 'utf8');
   assert.match(source, /Clean-shaven, square-jawed service-soldier face/);
   assert.match(source, /ctx\.fillStyle='#e4d6c5';ctx\.fillRect\(x\+29,y-128,6,3\)/);
   assert.match(source, /ctx\.fillStyle='#263039';ctx\.fillRect\(x\+32,y-128,2,3\)/);
@@ -21,7 +21,7 @@ test('SS face uses visible human eye whites, pupils and a neutral mouth instead 
 });
 
 test('SS ranged model explicitly draws the MP40 and both gripping hands, while knife mode uses the shared knife', async () => {
-  const source = await readFile(new URL('../js/modules/enemy-renderer-humanoids.js', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../js/modules/enemies/rendering/enemy-renderer-humanoids.js', import.meta.url), 'utf8');
   assert.match(source, /drawWehrmachtWeapon\(1,x\+1,y\+4\)/);
   assert.match(source, /ctx\.ellipse\(x\+27,y-70,4\.8,3\.5/);
   assert.match(source, /ctx\.ellipse\(x\+48,y-76,4\.8,3\.5/);
@@ -29,7 +29,7 @@ test('SS ranged model explicitly draws the MP40 and both gripping hands, while k
 });
 
 test('Grenadier launcher arm is a mechanical forearm ending at the integrated cannon, without a hand', async () => {
-  const source = await readFile(new URL('../js/modules/enemy-renderer-mutants.js', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../js/modules/enemies/rendering/enemy-renderer-mutants.js', import.meta.url), 'utf8');
   const start = source.indexOf('The launcher arm terminates in the integrated cannon receiver');
   const end = source.indexOf('// Massive, broad mutant pelvis', start);
   const arm = source.slice(start, end);
@@ -40,7 +40,7 @@ test('Grenadier launcher arm is a mechanical forearm ending at the integrated ca
 });
 
 test('Player backpack is one centered pack with no side-pouch silhouette', async () => {
-  const source = await readFile(new URL('../js/modules/player-renderer.js', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../js/modules/player/player-renderer.js', import.meta.url), 'utf8');
   const start = source.indexOf('function drawBackpack');
   const end = source.indexOf('function drawGripGloves', start);
   const backpack = source.slice(start, end);
@@ -50,7 +50,7 @@ test('Player backpack is one centered pack with no side-pouch silhouette', async
 });
 
 test('Archive portal is repainted after generic decor and doors so the secret entrance cannot disappear under later layers', async () => {
-  const source = await readFile(new URL('../js/modules/building-renderer.js', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../js/modules/world/building-renderer.js', import.meta.url), 'utf8');
   const keep = source.slice(source.indexOf("if(b.buildingType===6)"), source.indexOf("// Open-front multi-level building", source.indexOf("if(b.buildingType===6)")));
   const doors = keep.indexOf('drawBuildingDecor(b);drawTreasureChests(b);');
   const repaint = keep.indexOf('Repaint the archive portal last');

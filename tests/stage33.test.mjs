@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createEnemyAttackProjectiles, chooseHunterMeleeVariant } from '../js/modules/enemy-attack-system.js';
-import { createBuildingBlueprint } from '../js/modules/building-generation.js';
+import { createEnemyAttackProjectiles, chooseHunterMeleeVariant } from '../js/modules/enemies/enemy-attack-system.js';
+import { createBuildingBlueprint } from '../js/modules/world/building-generation.js';
 
 test('hunter fires exactly two acid projectiles in one attack event', () => {
   const result = createEnemyAttackProjectiles({ type: 4, x: 100, y: 590, w: 60, floorY: 590 }, 300, 590, () => .5);

@@ -123,5 +123,7 @@
       ],
       "fps": 1
     }
-  }
+  },
+  "origin": "bottom-center; frame origin follows the shared ground anchor",
+  "modelSource": "blazkowicz-full-atlas-preview.jpg; one consistent Blazkowicz model"
 }

@@ -1,18 +1,18 @@
 import test from 'node:test';
-import { createEnvironmentUpdateSystem } from '../js/modules/environment-update-system.js';
+import { createEnvironmentUpdateSystem } from '../js/modules/world/environment-update-system.js';
 import assert from 'node:assert/strict';
-import { weapons } from '../js/modules/game-config.js';
-import { RAIL_CANNON_DAMAGE } from '../js/modules/rail-cannon.js';
-import { PANZER_BLAST_RADIUS } from '../js/modules/environment-destruction.js';
-import { createPlayerProjectiles } from '../js/modules/player-combat.js';
-import { createBuildingBlueprint, chooseBuildingType } from '../js/modules/building-generation.js';
-import { createBuildingPopulationSystem } from '../js/modules/building-population.js';
-import { createTeslaGeneratorSystem } from '../js/modules/tesla-generator-system.js';
-import { createPlayerActions } from '../js/modules/player-actions.js';
-import { createEnemyProjectileSystem } from '../js/modules/enemy-projectile-system.js';
-import { createWorldCollisionSystem } from '../js/modules/world-collision.js';
-import { createRunSession } from '../js/modules/run-session.js';
-import { getEnemyHitboxes, classifyEnemyHit } from '../js/modules/combat-hitboxes.js';
+import { weapons } from '../js/modules/core/game-config.js';
+import { RAIL_CANNON_DAMAGE } from '../js/modules/weapons/rail-cannon.js';
+import { PANZER_BLAST_RADIUS } from '../js/modules/world/environment-destruction.js';
+import { createPlayerProjectiles } from '../js/modules/player/player-combat.js';
+import { createBuildingBlueprint, chooseBuildingType } from '../js/modules/world/building-generation.js';
+import { createBuildingPopulationSystem } from '../js/modules/world/building-population.js';
+import { createTeslaGeneratorSystem } from '../js/modules/weapons/tesla-generator-system.js';
+import { createPlayerActions } from '../js/modules/player/player-actions.js';
+import { createEnemyProjectileSystem } from '../js/modules/enemies/enemy-projectile-system.js';
+import { createWorldCollisionSystem } from '../js/modules/world/world-collision.js';
+import { createRunSession } from '../js/modules/core/run-session.js';
+import { getEnemyHitboxes, classifyEnemyHit } from '../js/modules/combat/combat-hitboxes.js';
 
 const GROUND = 590;
 

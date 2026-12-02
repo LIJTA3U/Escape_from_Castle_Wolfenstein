@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createPerformanceProfiler } from '../js/modules/performance-profiler.js';
-import { createEventJournal } from '../js/modules/event-journal.js';
+import { createPerformanceProfiler } from '../js/modules/core/performance-profiler.js';
+import { createEventJournal } from '../js/modules/core/event-journal.js';
 
 test('performance profiler retains bounded slow-frame snapshots with entity counts', () => {
   let clock = 0;

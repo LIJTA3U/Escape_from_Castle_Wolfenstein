@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createBuildingUpdateSystem } from '../js/modules/building-update-system.js';
-import { createEnvironmentUpdateSystem } from '../js/modules/environment-update-system.js';
-import { createEnvironmentCollisionSystem } from '../js/modules/environment-collision-system.js';
-import { createEnemyAISystem } from '../js/modules/enemy-ai.js';
-import { createEnemyAttackRuntime } from '../js/modules/enemy-attack-runtime.js';
-import { createEnemyUpdateSystem } from '../js/modules/enemy-update-system.js';
-import { enemyTypes } from '../js/modules/game-config.js';
+import { createBuildingUpdateSystem } from '../js/modules/world/building-update-system.js';
+import { createEnvironmentUpdateSystem } from '../js/modules/world/environment-update-system.js';
+import { createEnvironmentCollisionSystem } from '../js/modules/world/environment-collision-system.js';
+import { createEnemyAISystem } from '../js/modules/enemies/enemy-ai.js';
+import { createEnemyAttackRuntime } from '../js/modules/enemies/enemy-attack-runtime.js';
+import { createEnemyUpdateSystem } from '../js/modules/enemies/enemy-update-system.js';
+import { enemyTypes } from '../js/modules/core/game-config.js';
 
 const rectHit = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 

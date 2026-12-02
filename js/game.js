@@ -1,37 +1,37 @@
-import { updatePlayerDeathSequence } from './modules/player-death-sequence.js';
-import { getBuildingFloorY } from './modules/building-geometry.js';
-import { weapons as GAME_WEAPONS, enemyTypes as GAME_ENEMY_TYPES } from './modules/game-config.js';
-import { createWeaponRuntime, resetWeaponRuntime } from './modules/weapon-runtime.js';
-import { createWorldUpdateSystem } from './modules/world-update-system.js';
-import { createPerformanceProfiler } from './modules/performance-profiler.js';
-import { createEventJournal } from './modules/event-journal.js';
-import { createGameState } from './modules/game-state.js';
-import { createGameSystemGraph } from './modules/game-system-graph.js';
-import { reportEnemiesToNoise, reportEnemiesToAlarm, reportGeistPresence } from './modules/enemy-perception.js';
-import { createProgressionSystem } from './modules/progression-system.js';
-import { createDogPerceptionSystem } from './modules/dog-perception.js';
-import { createPerceptionEventBus } from './modules/perception-event-bus.js';
-import { createPlayerSignatureSystem } from './modules/player-signature-system.js';
-import { createEnvironmentCollisionSystem } from './modules/environment-collision-system.js';
-import { drawUberMutantSprite } from './modules/uber-mutant-renderer.js';
-import { sweptRect } from './modules/geometry.js';
-import { getSearchlightPose } from './modules/spotlight-system.js';
-import { getPeekState, getPlayerCombatBox, findPlayerCover } from './modules/cover-system.js';
-import { createPlayerState } from './modules/player-state.js';
-import { advanceLadderTraversal, getPlayerRenderPose } from './modules/player-controller.js';
-import { getPlayerMuzzlePose } from './modules/player-combat.js';
-import { createHudController } from './modules/hud-controller.js';
-import { createWolfensteinHudController } from './modules/wolfenstein-retro-hud.js';
-import { createPlayerActions } from './modules/player-actions.js';
-import { createRandomSystem, createRunSeedManager } from './modules/random-system.js';
-import { createAudioRuntime as createAudioManager } from './modules/audio-runtime.js';
-import { resolveAdaptiveMusicState } from './modules/music-state-director.js';
-import { createBattleMusicDirector } from './modules/battle-music-director.js';
-import { createRenderRuntime } from './modules/render-runtime.js';
-import { createInputRuntime } from './modules/input-runtime.js';
-import { createGameRuntime } from './modules/game-runtime.js';
-import { createDeveloperConsole } from './modules/developer-console.js';
-import { getInitialBlazkowiczRenderMode, persistBlazkowiczRenderMode } from './modules/player-sprite-atlas.js';
+import { updatePlayerDeathSequence } from './modules/player/player-death-sequence.js';
+import { getBuildingFloorY } from './modules/world/building-geometry.js';
+import { weapons as GAME_WEAPONS, enemyTypes as GAME_ENEMY_TYPES } from './modules/core/game-config.js';
+import { createWeaponRuntime, resetWeaponRuntime } from './modules/weapons/weapon-runtime.js';
+import { createWorldUpdateSystem } from './modules/world/world-update-system.js';
+import { createPerformanceProfiler } from './modules/core/performance-profiler.js';
+import { createEventJournal } from './modules/core/event-journal.js';
+import { createGameState } from './modules/core/game-state.js';
+import { createGameSystemGraph } from './modules/core/game-system-graph.js';
+import { reportEnemiesToNoise, reportEnemiesToAlarm, reportGeistPresence } from './modules/enemies/enemy-perception.js';
+import { createProgressionSystem } from './modules/progression/progression-system.js';
+import { createDogPerceptionSystem } from './modules/enemies/dog-perception.js';
+import { createPerceptionEventBus } from './modules/core/perception-event-bus.js';
+import { createPlayerSignatureSystem } from './modules/player/player-signature-system.js';
+import { createEnvironmentCollisionSystem } from './modules/world/environment-collision-system.js';
+import { drawUberMutantSprite } from './modules/enemies/rendering/uber-mutant-renderer.js';
+import { sweptRect } from './modules/utils/geometry.js';
+import { getSearchlightPose } from './modules/world/spotlight-system.js';
+import { getPeekState, getPlayerCombatBox, findPlayerCover } from './modules/world/cover-system.js';
+import { createPlayerState } from './modules/player/player-state.js';
+import { advanceLadderTraversal, getPlayerRenderPose } from './modules/player/player-controller.js';
+import { getPlayerMuzzlePose } from './modules/player/player-combat.js';
+import { createHudController } from './modules/ui/hud-controller.js';
+import { createWolfensteinHudController } from './modules/ui/wolfenstein-retro-hud.js';
+import { createPlayerActions } from './modules/player/player-actions.js';
+import { createRandomSystem, createRunSeedManager } from './modules/core/random-system.js';
+import { createAudioRuntime as createAudioManager } from './modules/audio/audio-runtime.js';
+import { resolveAdaptiveMusicState } from './modules/audio/music-state-director.js';
+import { createBattleMusicDirector } from './modules/audio/battle-music-director.js';
+import { createRenderRuntime } from './modules/rendering/render-runtime.js';
+import { createInputRuntime } from './modules/input/input-runtime.js';
+import { createGameRuntime } from './modules/core/game-runtime.js';
+import { createDeveloperConsole } from './modules/ui/developer-console.js';
+import { getInitialBlazkowiczRenderMode, persistBlazkowiczRenderMode } from './modules/player/player-sprite-atlas.js';
 
 let activeRuntime = null;
 let gameLifecycle = null;
@@ -67,7 +67,7 @@ let state='start',keys=Object.create(null),soundOn=true;
 let mouseAim=null,mouseAimActive=false,exitWallBlocked=false,secretWallBlocked=false,blockedOuterDoor=null,gameClock=0,hudTimer=0,nextBuildingDistance=520,buildingSerial=1;
 let distance=0,score=0,worldSpeed=0,worldOffset=0,runCharge=0,spawnTimer=1.4,coverTimer=3.1,healthNext=520,flash=0,shake=0;
 let enemies=[],covers=[],obstacles=[],pickups=[],bullets=[],enemyBullets=[],hazards=[],particles=[],muzzleFlashes=[],visualFx=[],drops=[],buildings=[],unlocked=[true,false,false,false,false,false,false];
-let player=createPlayerState({x:PLAYER_X,y:GROUND}),weaponIndex=0,attackCooldown=0,meleeCooldown=0,damageCooldown=0,notice='',noticeTimer=0;
+let player=createPlayerState({x:PLAYER_X,y:GROUND}),weaponIndex=0,attackCooldown=0,meleeCooldown=0,damageCooldown=0,notice='',noticeTimer=0,deathSequence=null;
 const initialWeaponReloads=index=>[4,3,4,3,0,0,3][index]??0;
 const weapons=GAME_WEAPONS.map((definition,index)=>createWeaponRuntime(definition,{reloads:initialWeaponReloads(index)}));
 const progressionSystem = createProgressionSystem();
@@ -80,6 +80,7 @@ const gameState = createGameState({
   exitWallBlocked: { get: () => exitWallBlocked, set: value => exitWallBlocked = value },
   secretWallBlocked: { get: () => secretWallBlocked, set: value => secretWallBlocked = value },
   blockedOuterDoor: { get: () => blockedOuterDoor, set: value => blockedOuterDoor = value },
+  deathSequence: { get: () => deathSequence, set: value => deathSequence = value },
   gameClock: { get: () => gameClock, set: value => gameClock = value },
   hudTimer: { get: () => hudTimer, set: value => hudTimer = value },
   nextBuildingDistance: { get: () => nextBuildingDistance, set: value => nextBuildingDistance = value },

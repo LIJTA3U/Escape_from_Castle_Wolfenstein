@@ -1,35 +1,35 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGameLoop } from '../js/modules/game-loop.js';
-import { createGameState } from '../js/modules/game-state.js';
-import { createInputCommandBus } from '../js/modules/input-command-bus.js';
-import { bindKeyboardInput } from '../js/modules/keyboard-input.js';
-import { bindMouseInput } from '../js/modules/mouse-input.js';
-import { createEnemyDeathSystem } from '../js/modules/enemy-death.js';
-import { createEnemyRewardSystem } from '../js/modules/enemy-rewards.js';
-import { createEnemySpawnSystem } from '../js/modules/enemy-spawn.js';
-import { createBuildingPopulationSystem } from '../js/modules/building-population.js';
-import { createBuildingLootSystem } from '../js/modules/building-loot.js';
-import { createEnvironmentSpawnSystem } from '../js/modules/environment-spawn.js';
-import { createWorldCollisionSystem } from '../js/modules/world-collision.js';
-import { getObstacleDimensions, createVerticalCover } from '../js/modules/world-generation.js';
-import { pointBlockedByCover } from '../js/modules/cover-system.js';
-import { createBuildingBlueprint } from '../js/modules/building-generation.js';
-import { createPlayerState } from '../js/modules/player-state.js';
-import { getEnemyHitboxes } from '../js/modules/combat-hitboxes.js';
-import { weapons, enemyTypes } from '../js/modules/game-config.js';
-import { createWorldRendererSystems } from '../js/modules/world-renderer-systems.js';
-import { createEnemyRenderer, GEIST_BASE_RENDER_SCALE, GEIST_RENDER_SCALE } from '../js/modules/enemy-renderer.js';
-import { createWeaponRenderer } from '../js/modules/weapon-renderer.js';
-import { createPlayerRenderer } from '../js/modules/player-renderer.js';
-import { createEnvironmentRenderer } from '../js/modules/environment-renderer.js';
-import { createBuildingRenderer } from '../js/modules/building-renderer.js';
-import { createEffectsRenderer } from '../js/modules/effects-renderer.js';
-import { createWorldRenderer } from '../js/modules/world-renderer.js';
+import { createGameLoop } from '../js/modules/core/game-loop.js';
+import { createGameState } from '../js/modules/core/game-state.js';
+import { createInputCommandBus } from '../js/modules/input/input-command-bus.js';
+import { bindKeyboardInput } from '../js/modules/input/keyboard-input.js';
+import { bindMouseInput } from '../js/modules/input/mouse-input.js';
+import { createEnemyDeathSystem } from '../js/modules/enemies/enemy-death.js';
+import { createEnemyRewardSystem } from '../js/modules/enemies/enemy-rewards.js';
+import { createEnemySpawnSystem } from '../js/modules/enemies/enemy-spawn.js';
+import { createBuildingPopulationSystem } from '../js/modules/world/building-population.js';
+import { createBuildingLootSystem } from '../js/modules/world/building-loot.js';
+import { createEnvironmentSpawnSystem } from '../js/modules/world/environment-spawn.js';
+import { createWorldCollisionSystem } from '../js/modules/world/world-collision.js';
+import { getObstacleDimensions, createVerticalCover } from '../js/modules/world/world-generation.js';
+import { pointBlockedByCover } from '../js/modules/world/cover-system.js';
+import { createBuildingBlueprint } from '../js/modules/world/building-generation.js';
+import { createPlayerState } from '../js/modules/player/player-state.js';
+import { getEnemyHitboxes } from '../js/modules/combat/combat-hitboxes.js';
+import { weapons, enemyTypes } from '../js/modules/core/game-config.js';
+import { createWorldRendererSystems } from '../js/modules/world/world-renderer-systems.js';
+import { createEnemyRenderer, GEIST_BASE_RENDER_SCALE, GEIST_RENDER_SCALE } from '../js/modules/enemies/rendering/enemy-renderer.js';
+import { createWeaponRenderer } from '../js/modules/weapons/weapon-renderer.js';
+import { createPlayerRenderer } from '../js/modules/player/player-renderer.js';
+import { createEnvironmentRenderer } from '../js/modules/world/environment-renderer.js';
+import { createBuildingRenderer } from '../js/modules/world/building-renderer.js';
+import { createEffectsRenderer } from '../js/modules/rendering/effects-renderer.js';
+import { createWorldRenderer } from '../js/modules/world/world-renderer.js';
 
 function makeStateBindings() {
   const initial = {
-    state: 'playing', keys: {}, mouseAim: null, mouseAimActive: false, exitWallBlocked: false, secretWallBlocked: false, blockedOuterDoor: null,
+    state: 'playing', keys: {}, mouseAim: null, mouseAimActive: false, exitWallBlocked: false, secretWallBlocked: false, blockedOuterDoor: null, deathSequence: null,
     gameClock: 0, hudTimer: 0,
     nextBuildingDistance: 520, buildingSerial: 1, distance: 0, score: 0,
     worldSpeed: 0, worldOffset: 0, runCharge: 0, spawnTimer: 1, coverTimer: 2,

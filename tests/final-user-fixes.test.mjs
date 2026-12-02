@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createDogWorldOverlapResolver } from '../js/modules/dog-world-overlap.js';
-import { createEnemySpawnSystem } from '../js/modules/enemy-spawn.js';
-import { enemyTypes } from '../js/modules/game-config.js';
-import { resolveActorCoverCollision, resolveEnemyPlayerContact } from '../js/modules/cover-system.js';
-import { isPickupPlacementClear } from '../js/modules/pickup-placement.js';
-import { createEnemyRewardSystem } from '../js/modules/enemy-rewards.js';
+import { createDogWorldOverlapResolver } from '../js/modules/enemies/dog-world-overlap.js';
+import { createEnemySpawnSystem } from '../js/modules/enemies/enemy-spawn.js';
+import { enemyTypes } from '../js/modules/core/game-config.js';
+import { resolveActorCoverCollision, resolveEnemyPlayerContact } from '../js/modules/world/cover-system.js';
+import { isPickupPlacementClear } from '../js/modules/world/pickup-placement.js';
+import { createEnemyRewardSystem } from '../js/modules/enemies/enemy-rewards.js';
 
 const GROUND = 590;
 

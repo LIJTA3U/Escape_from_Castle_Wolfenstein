@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createProgressionSystem, ACHIEVEMENT_DEFINITIONS } from '../js/modules/progression-system.js';
-import { createPickupSystem } from '../js/modules/pickup-system.js';
-import { isPickupPlacementClear, findPickupPlacement } from '../js/modules/pickup-placement.js';
-import { createEnvironmentCollisionSystem } from '../js/modules/environment-collision-system.js';
-import { createEnemyAttackRuntime } from '../js/modules/enemy-attack-runtime.js';
-import { createDogPerceptionSystem, DOG_SENSE_CONFIG } from '../js/modules/dog-perception.js';
+import { createProgressionSystem, ACHIEVEMENT_DEFINITIONS } from '../js/modules/progression/progression-system.js';
+import { createPickupSystem } from '../js/modules/world/pickup-system.js';
+import { isPickupPlacementClear, findPickupPlacement } from '../js/modules/world/pickup-placement.js';
+import { createEnvironmentCollisionSystem } from '../js/modules/world/environment-collision-system.js';
+import { createEnemyAttackRuntime } from '../js/modules/enemies/enemy-attack-runtime.js';
+import { createDogPerceptionSystem, DOG_SENSE_CONFIG } from '../js/modules/enemies/dog-perception.js';
 
 const quiet = () => {};
 
@@ -99,7 +99,7 @@ test('dog senses retain short-lived gunfire and scent trails with increased dete
 
 test('runtime split is active and the bootstrap entry follows DOM readiness', async () => {
   const { readFile } = await import('node:fs/promises');
-  const names = ['game-runtime.js', 'render-runtime.js', 'audio-runtime.js', 'input-runtime.js', '../game-bootstrap.js'];
+  const names = ['core/game-runtime.js', 'rendering/render-runtime.js', 'audio/audio-runtime.js', 'input/input-runtime.js', '../game-bootstrap.js'];
   const contents = await Promise.all(names.map(name => readFile(new URL(`../js/modules/${name}`, import.meta.url), 'utf8')));
   for (const source of contents.slice(0, 4)) assert.match(source, /export function create/);
   const bootstrap = contents[4];
@@ -107,13 +107,13 @@ test('runtime split is active and the bootstrap entry follows DOM readiness', as
   const game = await readFile(new URL('../js/game.js', import.meta.url), 'utf8');
   assert.match(bootstrap, /DOMContentLoaded/);
   assert.match(html, /\.\/js\/game-bootstrap\.js/);
-  for (const file of ['game-runtime', 'render-runtime', 'audio-runtime', 'input-runtime']) {
-    assert.match(game, new RegExp(`from ['\"]\\.\\/modules\\/${file}\\.js['\"]`));
+  for (const path of ['core/game-runtime.js', 'rendering/render-runtime.js', 'audio/audio-runtime.js', 'input/input-runtime.js']) {
+    assert.ok(game.includes(`from './modules/${path}'`), `composition root imports ${path}`);
   }
 });
 
 test('war dog preserves the original angular ear silhouette from Main', async () => {
-  const { createEnemyRenderer } = await import('../js/modules/enemy-renderer.js');
+  const { createEnemyRenderer } = await import('../js/modules/enemies/rendering/enemy-renderer.js');
   const calls = [];
   const ctx = new Proxy({}, {
     get(_target, key) { return (...args) => calls.push([key, ...args]); },
@@ -131,7 +131,7 @@ test('war dog preserves the original angular ear silhouette from Main', async ()
 });
 
 test('Looper renderer uses the RtCW necroborg palette and retains the original model envelope', async () => {
-  const { createEnemyRenderer } = await import('../js/modules/enemy-renderer.js');
+  const { createEnemyRenderer } = await import('../js/modules/enemies/rendering/enemy-renderer.js');
   const calls = [];
   const ctx = new Proxy({}, {
     get(_target, key) {

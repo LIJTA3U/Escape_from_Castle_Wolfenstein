@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { createEnvironmentCollisionSystem } from '../js/modules/environment-collision-system.js';
-import { createPlayerUpdateSystem } from '../js/modules/player-update-system.js';
-import { createGameState } from '../js/modules/game-state.js';
-import { createRunSession } from '../js/modules/run-session.js';
+import { createEnvironmentCollisionSystem } from '../js/modules/world/environment-collision-system.js';
+import { createPlayerUpdateSystem } from '../js/modules/player/player-update-system.js';
+import { createGameState } from '../js/modules/core/game-state.js';
+import { createRunSession } from '../js/modules/core/run-session.js';
 
 const noop = () => {};
 
@@ -44,7 +44,7 @@ test('reverse movement remains stopped while the player presses into AUSGANG and
 });
 
 test('enemy awareness badge is drawn beside the head and flips side near the viewport edge', async () => {
-  const source = await readFile(new URL('../js/modules/enemy-renderer.js', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../js/modules/enemies/rendering/enemy-renderer.js', import.meta.url), 'utf8');
   assert.match(source, /const rightX=e\.x\+e\.w\+5;/);
   assert.match(source, /const x=rightX\+9<=W\?rightX:e\.x-5;/);
   assert.match(source, /const y=e\.y-e\.h\+8;/);
@@ -52,14 +52,14 @@ test('enemy awareness badge is drawn beside the head and flips side near the vie
 });
 
 test('the escaped player sees the castle receding as a distant landmark', async () => {
-  const source = await readFile(new URL('../js/modules/world-renderer-systems.js', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../js/modules/world/world-renderer-systems.js', import.meta.url), 'utf8');
   assert.match(source, /drawCastle\(i\*1320\+160,GROUND,1\.08\)/);
   assert.match(source, /Restore the original fortress landmark anchor, ground baseline and scale/);
   assert.doesNotMatch(source, /Deep footing overlaps the ridge top/);
 });
 
 test('the initial exit is registered as a non-decorative solid player blocker', async () => {
-  const source = await readFile(new URL('../js/modules/run-session.js', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../js/modules/core/run-session.js', import.meta.url), 'utf8');
   assert.match(source, /decorative: false, solidForPlayer: true/);
   assert.match(source, /game\.exitWallBlocked = false/);
   assert.match(source, /game\.secretWallBlocked = false/);
@@ -68,7 +68,7 @@ test('the initial exit is registered as a non-decorative solid player blocker', 
 
 test('starting a new run resets exitWallBlocked through the sealed game-state facade', () => {
   const values = {
-    state: 'start', keys: {}, mouseAim: null, mouseAimActive: false, exitWallBlocked: true, secretWallBlocked: false, blockedOuterDoor: null,
+    state: 'start', keys: {}, mouseAim: null, mouseAimActive: false, exitWallBlocked: true, secretWallBlocked: false, blockedOuterDoor: null, deathSequence: null,
     gameClock: 12, hudTimer: 0, nextBuildingDistance: 520, buildingSerial: 1,
     distance: 0, score: 0, worldSpeed: 0, worldOffset: 0, runCharge: 0,
     spawnTimer: 0, coverTimer: 0, healthNext: 520, flash: 0, shake: 0,
@@ -116,7 +116,7 @@ test('starting a new run resets exitWallBlocked through the sealed game-state fa
 test('sealed game-state facade accepts secret wall collision state without mutation errors', () => {
   const values = {
     state: 'playing', keys: {}, mouseAim: null, mouseAimActive: false,
-    exitWallBlocked: false, secretWallBlocked: false, blockedOuterDoor: null, gameClock: 0, hudTimer: 0,
+    exitWallBlocked: false, secretWallBlocked: false, blockedOuterDoor: null, deathSequence: null, gameClock: 0, hudTimer: 0,
     nextBuildingDistance: 500, buildingSerial: 1, distance: 0, score: 0,
     worldSpeed: 12, worldOffset: 0, runCharge: 0, spawnTimer: 1, coverTimer: 1,
     healthNext: 500, flash: 0, shake: 0, enemies: [], covers: [],

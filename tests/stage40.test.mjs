@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { collectBlastTargets, createExplosionSystem } from '../js/modules/explosion-system.js';
+import { collectBlastTargets, createExplosionSystem } from '../js/modules/combat/explosion-system.js';
 
 test('blast target collection respects radius, floor and blockers', () => {
   const near = { x: 10, y: 100, w: 20, h: 40, floorY: 100 };

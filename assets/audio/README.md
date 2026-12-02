@@ -6,7 +6,7 @@ The previous attached reference informed only broad atmosphere: ominous military
 
 ## In-game use
 
-`js/modules/audio-manager.js` loads the MP3 and loops it while a run is active. The adaptive music director selects one of four intensity states: `explore`, `alert`, `combat`, and `boss`. Pause/menu stops playback. The sound toggle mutes both the music and synthesized effects.
+`js/modules/audio/audio-manager.js` loads the MP3 and loops it while a run is active. The adaptive music director selects one of four intensity states: `explore`, `alert`, `combat`, and `boss`. Pause/menu stops playback. The sound toggle mutes both the music and synthesized effects.
 
 ## Regeneration
 

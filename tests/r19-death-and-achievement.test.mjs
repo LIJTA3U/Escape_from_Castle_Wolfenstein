@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { updatePlayerDeathSequence } from '../js/modules/player-death-sequence.js';
-import { createProgressionSystem } from '../js/modules/progression-system.js';
+import { updatePlayerDeathSequence } from '../js/modules/player/player-death-sequence.js';
+import { createProgressionSystem } from '../js/modules/progression/progression-system.js';
 
 test('death tableau freezes world, counts down five seconds and completes once', () => {
   const events=[]; const game={gameClock:0,deathSequence:{remaining:5,onComplete:()=>events.push('complete')}};

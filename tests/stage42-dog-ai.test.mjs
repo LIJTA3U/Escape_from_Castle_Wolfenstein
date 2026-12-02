@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createDogAISystem, DOG_AI_CONFIG } from '../js/modules/dog-ai.js';
-import { createEnemyAttackRuntime } from '../js/modules/enemy-attack-runtime.js';
-import { createEnemyRenderer } from '../js/modules/enemy-renderer.js';
+import { createDogAISystem, DOG_AI_CONFIG } from '../js/modules/enemies/dog-ai.js';
+import { createEnemyAttackRuntime } from '../js/modules/enemies/enemy-attack-runtime.js';
+import { createEnemyRenderer } from '../js/modules/enemies/rendering/enemy-renderer.js';
 
 function dog(overrides = {}) {
   return {
@@ -123,9 +123,9 @@ test('dog commits to its leap point during wind-up and can miss a last-moment do
 });
 
 test('enemy update integration keeps a dog on patrol until sight is clear, then switches it to pursuit', async () => {
-  const { enemyTypes } = await import('../js/modules/game-config.js');
-  const { createEnemyAISystem } = await import('../js/modules/enemy-ai.js');
-  const { createEnemyUpdateSystem } = await import('../js/modules/enemy-update-system.js');
+  const { enemyTypes } = await import('../js/modules/core/game-config.js');
+  const { createEnemyAISystem } = await import('../js/modules/enemies/enemy-ai.js');
+  const { createEnemyUpdateSystem } = await import('../js/modules/enemies/enemy-update-system.js');
   const enemy = dog({ x: 650 });
   const game = {
     player: { ...player }, enemies: [enemy], buildings: [], covers: [], obstacles: [],

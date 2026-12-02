@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createEnemySpatialIndex } from '../js/modules/enemy-spatial-index.js';
-import { resolveEnemySeparation } from '../js/modules/enemy-separation.js';
-import { BLAZKOWICZ_ARMED_SPRITE_LAYOUT, selectBlazkowiczArmedSpriteFrame, createPlayerSpriteAtlas } from '../js/modules/player-sprite-atlas.js';
-import { createBuildingBlueprint } from '../js/modules/building-generation.js';
-import { createExteriorWindowObjects } from '../js/modules/exterior-window-system.js';
-import { createBuildingUpdateSystem } from '../js/modules/building-update-system.js';
-import { createWorldCollisionSystem } from '../js/modules/world-collision.js';
+import { createEnemySpatialIndex } from '../js/modules/enemies/enemy-spatial-index.js';
+import { resolveEnemySeparation } from '../js/modules/enemies/enemy-separation.js';
+import { BLAZKOWICZ_ARMED_SPRITE_LAYOUT, selectBlazkowiczArmedSpriteFrame, createPlayerSpriteAtlas } from '../js/modules/player/player-sprite-atlas.js';
+import { createBuildingBlueprint } from '../js/modules/world/building-generation.js';
+import { createExteriorWindowObjects } from '../js/modules/world/exterior-window-system.js';
+import { createBuildingUpdateSystem } from '../js/modules/world/building-update-system.js';
+import { createWorldCollisionSystem } from '../js/modules/world/world-collision.js';
 
 const GROUND = 590;
 const quiet = () => {};
@@ -31,14 +31,14 @@ test('enemy spatial broad phase returns only nearby same-floor candidates and tr
 
 test('armed player atlas supplies one body model and the same hand-ready pose for every locomotion state', () => {
   assert.deepEqual([BLAZKOWICZ_ARMED_SPRITE_LAYOUT.columns, BLAZKOWICZ_ARMED_SPRITE_LAYOUT.rows,
-    BLAZKOWICZ_ARMED_SPRITE_LAYOUT.frameWidth, BLAZKOWICZ_ARMED_SPRITE_LAYOUT.frameHeight], [4,5,128,112]);
+    BLAZKOWICZ_ARMED_SPRITE_LAYOUT.frameWidth, BLAZKOWICZ_ARMED_SPRITE_LAYOUT.frameHeight], [6,7,128,112]);
   const idle = selectBlazkowiczArmedSpriteFrame({ player: {}, worldSpeed: 0 });
   const walk = selectBlazkowiczArmedSpriteFrame({ player: { spriteWalkPhase: 1 }, worldSpeed: 8 });
   const run = selectBlazkowiczArmedSpriteFrame({ player: { spriteRunActive: true, spriteRunPhase: 2 }, worldSpeed: 15 });
   const crouch = selectBlazkowiczArmedSpriteFrame({ player: { crouch: true }, worldSpeed: 0, gameClock: 10 });
   assert.deepEqual([idle.sw,idle.sh,walk.sw,walk.sh,run.sw,run.sh,crouch.sw,crouch.sh],
     [128,112,128,112,128,112,128,112]);
-  assert.equal(crouch.atlasFrame, 12, 'stationary crouch holds its one static low-ready image');
+  assert.equal(crouch.atlasFrame, 18, 'stationary crouch holds its one static low-ready image in the single atlas');
 });
 
 test('enemy separation broad phase does not issue collision probes for distant combatants', () => {
@@ -55,7 +55,7 @@ test('enemy separation broad phase does not issue collision probes for distant c
 test('the player sprite loader defaults to the full-body armed atlas rather than an alternate arm overlay', () => {
   const image = { src: '', onload: null, onerror: null };
   const atlas = createPlayerSpriteAtlas({ documentRef: { createElement: tag => tag === 'img' ? image : null } });
-  assert.match(image.src, /blazkowicz-atlas-armed\.png$/);
+  assert.match(image.src, /blazkowicz-full-atlas\.png$/);
   assert.equal(atlas.failed, false);
 });
 
@@ -124,7 +124,7 @@ test('open exterior doors also clear the world-collision facade query', () => {
 
 test('start dossier contains the Chapter I post-Wolf3D/RTCW briefing and records return control', async () => {
   const { readFile } = await import('node:fs/promises');
-  const menu = await readFile(new URL('../js/modules/menu-controller.js', import.meta.url), 'utf8');
+  const menu = await readFile(new URL('../js/modules/ui/menu-controller.js', import.meta.url), 'utf8');
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
   assert.match(menu, /После операций Wolfenstein 3D и боёв внутри замка из Return to Castle Wolfenstein/);
   assert.match(menu, /ГЛАВА I \/ ВНЕШНИЙ ПЕРИМЕТР/);

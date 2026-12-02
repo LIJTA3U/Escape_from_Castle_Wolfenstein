@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { WORLD_UPDATE_ORDER, createWorldUpdateSystem } from '../js/modules/world-update-system.js';
-import { createEffectsUpdateSystem } from '../js/modules/effects-update-system.js';
-import { createPlayerProjectileSystem } from '../js/modules/player-projectile-system.js';
-import { createGameLifecycle } from '../js/modules/game-lifecycle.js';
-import { sweptRect } from '../js/modules/geometry.js';
-import { advancePlayerProjectile } from '../js/modules/projectile-system.js';
-import { classifyEnemyHit } from '../js/modules/combat-hitboxes.js';
-import { getRailEnemyHits } from '../js/modules/rail-cannon.js';
+import { WORLD_UPDATE_ORDER, createWorldUpdateSystem } from '../js/modules/world/world-update-system.js';
+import { createEffectsUpdateSystem } from '../js/modules/rendering/effects-update-system.js';
+import { createPlayerProjectileSystem } from '../js/modules/player/player-projectile-system.js';
+import { createGameLifecycle } from '../js/modules/core/game-lifecycle.js';
+import { sweptRect } from '../js/modules/utils/geometry.js';
+import { advancePlayerProjectile } from '../js/modules/combat/projectile-system.js';
+import { classifyEnemyHit } from '../js/modules/combat/combat-hitboxes.js';
+import { getRailEnemyHits } from '../js/modules/weapons/rail-cannon.js';
 
 function createNoopWorldSystems(overrides = {}) {
   return Object.fromEntries(WORLD_UPDATE_ORDER.map(name => [name, overrides[name] || (() => {})]));

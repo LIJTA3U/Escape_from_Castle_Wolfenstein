@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { createPlayerState } from '../js/modules/player-state.js';
-import { createPlayerDamageController } from '../js/modules/player-damage-controller.js';
-import { createPlayerUpdateSystem } from '../js/modules/player-update-system.js';
-import { drawPlayerDamageFeedback } from '../js/modules/player-damage-feedback-renderer.js';
+import { createPlayerState } from '../js/modules/player/player-state.js';
+import { createPlayerDamageController } from '../js/modules/player/player-damage-controller.js';
+import { createPlayerUpdateSystem } from '../js/modules/player/player-update-system.js';
+import { drawPlayerDamageFeedback } from '../js/modules/player/player-damage-feedback-renderer.js';
 
 const noop = () => {};
 
@@ -66,7 +66,7 @@ test('damage feedback fades with simulation time and clears its impact kind', ()
 });
 
 test('SS readability accents preserve its established body scale and do not alter its combat data', async () => {
-  const source = await readFile(new URL('../js/modules/enemy-renderer-humanoids.js', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../js/modules/enemies/rendering/enemy-renderer-humanoids.js', import.meta.url), 'utf8');
   assert.match(source, /ctx\.scale\(ss\?\.8316:\.74844,\.6666\)/);
   assert.match(source, /Cool, low-intensity edge accents keep the black tunic readable/);
   assert.match(source, /ctx\.strokeStyle='#87949a'/);
@@ -75,7 +75,7 @@ test('SS readability accents preserve its established body scale and do not alte
 });
 
 test('headshot confirmation has a compact focal spark and a separate restrained ring', async () => {
-  const source = await readFile(new URL('../js/modules/effects-renderer.js', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../js/modules/rendering/effects-renderer.js', import.meta.url), 'utf8');
   assert.match(source, /Compact, bright confirmation at the hit point/);
   assert.match(source, /for\(let i=0;i<8;i\+\+\)/);
   assert.match(source, /ctx\.globalAlpha=k\*\.18/);
@@ -100,7 +100,7 @@ test('critical-health pulse is subtle and is not shown for a defeated player', (
 });
 
 test('world renderer invokes the presentation-only damage cue after the existing flash pass', async () => {
-  const source = await readFile(new URL('../js/modules/world-renderer.js', import.meta.url), 'utf8');
-  assert.match(source, /import \{ drawPlayerDamageFeedback \} from '\.\/player-damage-feedback-renderer\.js'/);
+  const source = await readFile(new URL('../js/modules/world/world-renderer.js', import.meta.url), 'utf8');
+  assert.match(source, /import \{ drawPlayerDamageFeedback \} from '\.\.\/player\/player-damage-feedback-renderer\.js'/);
   assert.match(source, /if \(flash > 0\)[\s\S]*?drawPlayerDamageFeedback\(ctx, currentPlayer, W, H, game\.gameClock\)/);
 });

@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { drawCombatKnife } from '../js/modules/knife-renderer.js';
-import { drawRetroBlazkowiczFace } from '../js/modules/wolfenstein-retro-hud.js';
-import { createEnvironmentRenderer } from '../js/modules/environment-renderer.js';
-import { createBuildingBlueprint } from '../js/modules/building-generation.js';
-import { advanceEnemyBuildingNavigation } from '../js/modules/enemy-navigation.js';
+import { drawCombatKnife } from '../js/modules/combat/knife-renderer.js';
+import { drawRetroBlazkowiczFace } from '../js/modules/ui/wolfenstein-retro-hud.js';
+import { createEnvironmentRenderer } from '../js/modules/world/environment-renderer.js';
+import { createBuildingBlueprint } from '../js/modules/world/building-generation.js';
+import { advanceEnemyBuildingNavigation } from '../js/modules/enemies/enemy-navigation.js';
 
 const quiet = () => {};
 
@@ -28,10 +28,10 @@ function makeCanvasSpy(width = 48, height = 48) {
 }
 
 test('player and SS knife fighters use the same shared knife renderer and no legacy SS gun silhouette', async () => {
-  const player = await readFile(new URL('../js/modules/player-renderer.js', import.meta.url), 'utf8');
-  const humanoid = await readFile(new URL('../js/modules/enemy-renderer-humanoids.js', import.meta.url), 'utf8');
-  assert.match(player, /import \{ drawCombatKnife \} from '\.\/knife-renderer\.js'/);
-  assert.match(humanoid, /import \{ drawCombatKnife \} from '\.\/knife-renderer\.js'/);
+  const player = await readFile(new URL('../js/modules/player/player-renderer.js', import.meta.url), 'utf8');
+  const humanoid = await readFile(new URL('../js/modules/enemies/rendering/enemy-renderer-humanoids.js', import.meta.url), 'utf8');
+  assert.match(player, /import \{ drawCombatKnife \} from '\.\.\/combat\/knife-renderer\.js'/);
+  assert.match(humanoid, /import \{ drawCombatKnife \} from '(?:\.\.\/){1,2}combat\/knife-renderer\.js'/);
   assert.match(player, /drawCombatKnife\(ctx,/);
   assert.match(humanoid, /drawCombatKnife\(ctx,\{x:x\+44\.5,y:y-69/);
   assert.doesNotMatch(humanoid, /ctx\.fillRect\(x\+9,y-75,49,6\)/);
@@ -43,8 +43,8 @@ test('player and SS knife fighters use the same shared knife renderer and no leg
 });
 
 test('weapon pickup keeps the predatory grin active for the full 3.5-second timer', async () => {
-  const pickup = await readFile(new URL('../js/modules/pickup-system.js', import.meta.url), 'utf8');
-  const hud = await readFile(new URL('../js/modules/wolfenstein-retro-hud.js', import.meta.url), 'utf8');
+  const pickup = await readFile(new URL('../js/modules/world/pickup-system.js', import.meta.url), 'utf8');
+  const hud = await readFile(new URL('../js/modules/ui/wolfenstein-retro-hud.js', import.meta.url), 'utf8');
   assert.match(pickup, /player\.weaponPickupGlareTimer\s*=\s*3\.5/);
   assert.match(hud, /newWeapon:\s*\(Number\(player\.weaponPickupGlareTimer\)\s*\|\|\s*0\)\s*>\s*0/);
   assert.match(hud, /const pickupGrin = !!newWeapon && !painBlink/);
@@ -65,7 +65,7 @@ test('Blazkowicz portrait rests with open eyes at normal and moderately damaged 
 });
 
 test('SS faces receive restrained cheek, eye and jaw details without altering body scale', async () => {
-  const source = await readFile(new URL('../js/modules/enemy-renderer-humanoids.js', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../js/modules/enemies/rendering/enemy-renderer-humanoids.js', import.meta.url), 'utf8');
   assert.match(source, /Faces deliberately differ by unit family/);
   assert.match(source, /ctx\.fillStyle='#e4d6c5'/);
   assert.match(source, /ctx\.fillStyle='#263039'/);
@@ -75,7 +75,7 @@ test('SS faces receive restrained cheek, eye and jaw details without altering bo
 });
 
 test('Grenadier launcher arm includes a connected piston actuator, rails, pivots and feed details', async () => {
-  const source = await readFile(new URL('../js/modules/enemy-renderer-mutants.js', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../js/modules/enemies/rendering/enemy-renderer-mutants.js', import.meta.url), 'utf8');
   assert.match(source, /Exposed elbow actuator bridges the organic upper arm to the mechanical forearm/);
   assert.match(source, /ctx\.lineTo\(x\+72,y-58\)/);
   assert.match(source, /Exposed Winter-Soldier-style prosthetic rails run under the integrated cannon/);
@@ -104,7 +104,7 @@ test('committed enemy stair traversal continues even when a firing-position hold
 });
 
 test('enemy update suppresses attacks on the same tick a stair transition begins', async () => {
-  const source = await readFile(new URL('../js/modules/enemy-update-system.js', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../js/modules/enemies/enemy-update-system.js', import.meta.url), 'utf8');
   const navCall = source.lastIndexOf('aiSystem.updateBuildingNavigation(enemy, {');
   const transitionGate = source.indexOf('if (enemy.buildingNavTransition)', navCall);
   const attackCall = source.indexOf('runAttack(', navCall);
@@ -133,8 +133,8 @@ test('destroyed secret archive masonry stops rendering while its state object re
 });
 
 test('three-storey archive is part of the fortress render cache and open portal reflects wall destruction', async () => {
-  const buildingRenderer = await readFile(new URL('../js/modules/building-renderer.js', import.meta.url), 'utf8');
-  const population = await readFile(new URL('../js/modules/building-population.js', import.meta.url), 'utf8');
+  const buildingRenderer = await readFile(new URL('../js/modules/world/building-renderer.js', import.meta.url), 'utf8');
+  const population = await readFile(new URL('../js/modules/world/building-population.js', import.meta.url), 'utf8');
   assert.match(buildingRenderer, /drawSecretArchiveRoom\(b\);[\s\S]*?ctx\.restore\(\);return;/);
   assert.match(buildingRenderer, /secretRoom: building\.secretRoom \? \[building\.secretRoom\.id, building\.secretRoom\.wallDestroyed, building\.secretRoom\.wallX, building\.secretRoom\.portalWidth/);
   assert.match(buildingRenderer, /if\(room\.wallDestroyed\)\{/);

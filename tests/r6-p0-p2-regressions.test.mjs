@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createBuildingBlueprint } from '../js/modules/building-generation.js';
-import { createExteriorWindowObjects } from '../js/modules/exterior-window-system.js';
-import { createBuildingUpdateSystem } from '../js/modules/building-update-system.js';
-import { createPlayerProjectileSystem } from '../js/modules/player-projectile-system.js';
-import { classifyEnemyHit } from '../js/modules/combat-hitboxes.js';
-import { sweptRect } from '../js/modules/geometry.js';
-import { reportEnemyNearMiss } from '../js/modules/enemy-perception.js';
-import { drawSecretArchivePortal } from '../js/modules/building-renderer.js';
-import { createBuildingPopulationSystem } from '../js/modules/building-population.js';
+import { createBuildingBlueprint } from '../js/modules/world/building-generation.js';
+import { createExteriorWindowObjects } from '../js/modules/world/exterior-window-system.js';
+import { createBuildingUpdateSystem } from '../js/modules/world/building-update-system.js';
+import { createPlayerProjectileSystem } from '../js/modules/player/player-projectile-system.js';
+import { classifyEnemyHit } from '../js/modules/combat/combat-hitboxes.js';
+import { sweptRect } from '../js/modules/utils/geometry.js';
+import { reportEnemyNearMiss } from '../js/modules/enemies/enemy-perception.js';
+import { drawSecretArchivePortal } from '../js/modules/world/building-renderer.js';
+import { createBuildingPopulationSystem } from '../js/modules/world/building-population.js';
 
 const quiet = () => {};
 const ground = 590;
@@ -115,7 +115,7 @@ test('Black Sun archive has a player-width opening and never loses its guarantee
 
 test('launcher-side Grenadier arm has no hand while the opposite biological claw remains', async () => {
   const { readFile } = await import('node:fs/promises');
-  const source = await readFile(new URL('../js/modules/enemy-renderer-mutants.js', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../js/modules/enemies/rendering/enemy-renderer-mutants.js', import.meta.url), 'utf8');
   const from = source.indexOf('The launcher arm terminates in the integrated cannon receiver');
   const to = source.indexOf('// Massive, broad mutant pelvis', from);
   const launcherArm = source.slice(from, to);
@@ -132,8 +132,8 @@ test('game.js delegates domain-system composition to a dedicated graph module', 
 });
 
 test('domain system graph initializes with explicit live gameplay dependencies', async () => {
-  const { createGameSystemGraph } = await import('../js/modules/game-system-graph.js');
-  const { enemyTypes } = await import('../js/modules/game-config.js');
+  const { createGameSystemGraph } = await import('../js/modules/core/game-system-graph.js');
+  const { enemyTypes } = await import('../js/modules/core/game-config.js');
   const arrays = () => [];
   const game = {
     state: 'start', keys: {}, distance: 0, score: 0, worldSpeed: 0, worldOffset: 0,

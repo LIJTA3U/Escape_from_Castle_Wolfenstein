@@ -1,16 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createBuildingBlueprint, validateBuildingBlueprint } from '../js/modules/building-generation.js';
-import { createBuildingPopulationSystem } from '../js/modules/building-population.js';
-import { createEnemySpawnSystem } from '../js/modules/enemy-spawn.js';
-import { createRandomSystem } from '../js/modules/random-system.js';
-import { enemyTypes } from '../js/modules/game-config.js';
-import { chooseSnifferAttack } from '../js/modules/enemy-attack-system.js';
-import { createEnemyAttackRuntime } from '../js/modules/enemy-attack-runtime.js';
-import { createPickupSystem } from '../js/modules/pickup-system.js';
-import { getObstacleDimensions } from '../js/modules/world-generation.js';
-import { createEnemyRewardSystem } from '../js/modules/enemy-rewards.js';
-import { createEnemyRenderer } from '../js/modules/enemy-renderer.js';
+import { createBuildingBlueprint, validateBuildingBlueprint } from '../js/modules/world/building-generation.js';
+import { createBuildingPopulationSystem } from '../js/modules/world/building-population.js';
+import { createEnemySpawnSystem } from '../js/modules/enemies/enemy-spawn.js';
+import { createRandomSystem } from '../js/modules/core/random-system.js';
+import { enemyTypes } from '../js/modules/core/game-config.js';
+import { chooseSnifferAttack } from '../js/modules/enemies/enemy-attack-system.js';
+import { createEnemyAttackRuntime } from '../js/modules/enemies/enemy-attack-runtime.js';
+import { createPickupSystem } from '../js/modules/world/pickup-system.js';
+import { getObstacleDimensions } from '../js/modules/world/world-generation.js';
+import { createEnemyRewardSystem } from '../js/modules/enemies/enemy-rewards.js';
+import { createEnemyRenderer } from '../js/modules/enemies/rendering/enemy-renderer.js';
 
 test('Castlevania signature props appear in gothic chapel, command crypt and Black Sun Keep layouts', () => {
   for (const type of [3, 4, 6]) {

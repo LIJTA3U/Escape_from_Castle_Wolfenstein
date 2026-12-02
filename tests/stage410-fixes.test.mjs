@@ -1,19 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BUILDING_FLOOR_SPACING } from '../js/modules/building-geometry.js';
-import { createBuildingBlueprint } from '../js/modules/building-generation.js';
-import { createBuildingPopulationSystem } from '../js/modules/building-population.js';
-import { createEnemySpawnSystem } from '../js/modules/enemy-spawn.js';
-import { createRandomSystem } from '../js/modules/random-system.js';
-import { enemyTypes } from '../js/modules/game-config.js';
-import { clampEnemyToBuildingFloor } from '../js/modules/enemy-update-system.js';
-import { createEnemyMovementStage } from '../js/modules/enemy-update-movement-stage.js';
-import { advanceEnemyBuildingNavigation } from '../js/modules/enemy-navigation.js';
-import { createEnemyRenderer } from '../js/modules/enemy-renderer.js';
-import { createPickupSystem } from '../js/modules/pickup-system.js';
-import { getObstacleDimensions, createVerticalCover } from '../js/modules/world-generation.js';
-import { createEnvironmentSpawnSystem } from '../js/modules/environment-spawn.js';
-import { createWorldSpawnSystem } from '../js/modules/world-spawn-system.js';
+import { BUILDING_FLOOR_SPACING } from '../js/modules/world/building-geometry.js';
+import { createBuildingBlueprint } from '../js/modules/world/building-generation.js';
+import { createBuildingPopulationSystem } from '../js/modules/world/building-population.js';
+import { createEnemySpawnSystem } from '../js/modules/enemies/enemy-spawn.js';
+import { createRandomSystem } from '../js/modules/core/random-system.js';
+import { enemyTypes } from '../js/modules/core/game-config.js';
+import { clampEnemyToBuildingFloor } from '../js/modules/enemies/enemy-update-system.js';
+import { createEnemyMovementStage } from '../js/modules/enemies/enemy-update-movement-stage.js';
+import { advanceEnemyBuildingNavigation } from '../js/modules/enemies/enemy-navigation.js';
+import { createEnemyRenderer } from '../js/modules/enemies/rendering/enemy-renderer.js';
+import { createPickupSystem } from '../js/modules/world/pickup-system.js';
+import { getObstacleDimensions, createVerticalCover } from '../js/modules/world/world-generation.js';
+import { createEnvironmentSpawnSystem } from '../js/modules/world/environment-spawn.js';
+import { createWorldSpawnSystem } from '../js/modules/world/world-spawn-system.js';
 
 test('Black Sun Keep keeps both top-storey defenders on floor 3 during the enemy clamp phase', () => {
   const rng = createRandomSystem({ seed: 0x4103 });

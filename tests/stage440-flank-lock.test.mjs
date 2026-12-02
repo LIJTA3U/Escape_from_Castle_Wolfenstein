@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isCoverFlankLocked } from '../js/modules/cover-system.js';
+import { isCoverFlankLocked } from '../js/modules/world/cover-system.js';
 
 test('enemy flanking never freezes player input; actor collision is resolved independently', () => {
   const cover = { x: 100, w: 70, h: 52 };
