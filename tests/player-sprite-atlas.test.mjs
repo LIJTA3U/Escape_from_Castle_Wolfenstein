@@ -66,15 +66,24 @@ test('walk and run flipbooks visibly advance at their intended frame rates', () 
 });
 
 
-test('each weapon sprite carries its own matching sleeves and two painted grip hands', async () => {
+test('weapon atlas owns firearm geometry only and uses the player pose as its single arm/hand rig', async () => {
   const { readFile } = await import('node:fs/promises');
   const generator = await readFile(new URL('../scripts/generate-weapon-sprite-atlas.py', import.meta.url), 'utf8');
-  assert.match(generator, /def draw_arm_sleeves\(d\)/);
-  assert.match(generator, /def draw_grip_hands\(d\)/);
-  assert.match(generator, /draw_arm_sleeves\(d\)\s*\n\s*DRAWERS\[weapon_index\]\(d, state\)\s*\n\s*draw_grip_hands\(d\)/,
-    'the arm layer is painted into every weapon row before the front-most glove details');
-  assert.match(generator, /poly\(d,\[\(96,48\).*?\(109,55\)/s);
-  assert.match(generator, /poly\(d,\[\(130,45\).*?\(144,52\)/s);
+  const weaponRig = await readFile(new URL('../js/modules/weapons/weapon-sprite-atlas.js', import.meta.url), 'utf8');
+  const playerRenderer = await readFile(new URL('../js/modules/player/player-renderer.js', import.meta.url), 'utf8');
+  assert.match(generator, /firearm geometry only/);
+  assert.match(generator, /def render_cell\(weapon_index, state\):[\s\S]*?DRAWERS\[weapon_index\]\(d, state\)/);
+  assert.doesNotMatch(generator, /def draw_arms\(|def glove\(|def draw_grip_overlay\(/,
+    'the weapon atlas must not add another pair of sleeves or palms');
+  assert.match(weaponRig, /PLAYER_WEAPON_HAND_RIG/);
+  assert.match(weaponRig, /pistol:[\s\S]*?longGun:/,
+    'pistol and long-gun grips use dedicated attachment transforms');
+  assert.match(playerRenderer, /drawHeldWeapon\(x,y,0,\{spriteAtlas:true,facing,aimAngle\}\)/,
+    'the firearm attaches to the authored player pose; hands remain part of the player model');
+  assert.match(generator, /def draw_mp40\(d, state\)/);
+  assert.match(generator, /def draw_mp43\(d, state\)/);
+  assert.doesNotMatch(generator, /def bolt\(|image\.rotate|d\.ellipse\(/,
+    'weapon art has no decorative circular bolts, blobs or whole-image rotations');
 });
 
 test('player render mode is safely resolved and persisted with Canvas as the default', () => {
@@ -120,13 +129,21 @@ test('Sprite mode keeps one 42-frame model and a separate hand-authored weapon l
   const block = source.slice(source.indexOf('function drawExperimentalSpritePlayer'), source.indexOf('function drawPlayer'));
   assert.match(block, /const spriteTop=y-\(frame\.groundAnchorY\?\?frame\.sh\)/);
   assert.doesNotMatch(block, /playerActionSpriteAtlas/);
-  assert.match(block, /playerSpriteAtlas\.draw\(ctx,frame,x-43,spriteTop,128,112\)/);
+  assert.match(block, /drawPlayerSpriteComposition/);
+  const compositor = await readFile(new URL('../js/modules/player/rendering/player-sprite-compositor.js', import.meta.url), 'utf8');
+  assert.match(compositor, /armedSeamY: 80/);
+  assert.match(compositor, /atlas\.draw\(ctx, lowerFrame, x, top \+ armedSeamY, width, height - armedSeamY\)/);
+  assert.match(compositor, /atlas\.draw\(ctx, upperFrame, x, top, width, armedSeamY\)/);
+  assert.match(block, /BLAZKOWICZ_WEAPON_READY_FRAME/);
   assert.match(block, /playerSpriteAtlas/);
-  assert.match(block, /drawHeldWeapon\(x,y,weaponOffsetY,\{spriteArms:true,spriteAnchor:'unified'\}\)/);
-  assert.doesNotMatch(block, /drawSpriteWeaponSleeves/, 'the weapon atlas already contains its own arm sleeves and glove grips; no second arm layer is painted');
+  assert.match(block, /drawHeldWeapon\(x,y,0,\{spriteAtlas:true,facing,aimAngle\}\)/);
+  assert.doesNotMatch(block, /drawSpriteWeaponSleeves/, 'the player pose owns the only arm/hand layer');
   assert.match(block, /selectBlazkowiczActionSpriteFrame/);
   assert.match(block, /selectBlazkowiczSpriteFrame/);
-  assert.doesNotMatch(block, /drawWeaponArms\(/, 'the armed atlas already contains one pair of arms');
+  assert.doesNotMatch(block, /handLayer|playerWeaponPoseAtlas|ctx\.clip\(/, 'there is no second hand patch or duplicated arm pass');
+  assert.match(block, /BLAZKOWICZ_WEAPON_READY_FRAME/);
+  assert.match(block, /drawHeldWeapon\(x,y,0,\{spriteAtlas:true,facing,aimAngle\}\)/, 'the selected weapon overlays the grip of the canonical full-body pose');
+  assert.doesNotMatch(block, /drawWeaponArms\(/, 'the selected player pose owns the only pair of arms');
 });
 
 test('one 6x7 full-body atlas covers locomotion, traversal, combat, reload, throws, damage and death', async () => {
@@ -151,15 +168,16 @@ test('one 6x7 full-body atlas covers locomotion, traversal, combat, reload, thro
 });
 
 
-test('sprite renderer never falls back to the Canvas character for aim, melee, stone throw or thrown-weapon states', async () => {
+test('Canvas remains a procedural model and Sprite falls back only while its atlas loads', async () => {
   const { readFile } = await import('node:fs/promises');
   const source = await readFile(new URL('../js/modules/player/player-renderer.js', import.meta.url), 'utf8');
   const block = source.slice(source.indexOf('function drawExperimentalSpritePlayer'), source.indexOf('function drawPlayer'));
   assert.match(block, /if\(playerRenderMode!=='sprite'\)return false/);
-  assert.match(block, /if\(!playerSpriteAtlas\.ready\)return true/);
+  assert.match(block, /if\(!playerSpriteAtlas\.ready\)return false/);
+  assert.match(block, /ctx\.imageSmoothingEnabled=false/);
   assert.doesNotMatch(block, /if\(meleeActive\|\|throwingStone\|\|player\.weaponThrown\|\|aimAngle>0\.34\)return false/);
   assert.doesNotMatch(block, /aimAngle\s*>\s*0\.34/);
-  assert.match(block, /Sprite mode uses one 42-frame model for the entire player lifecycle/);
+  assert.match(block, /drawPlayerSpriteComposition/);
   assert.match(block, /return true;/);
 });
 

@@ -1,8 +1,11 @@
 import { getPlayerRenderPose } from './player-controller.js';
 import { BLAZKOWICZ_HAIR } from './player-visual-palette.js';
+import { drawPlayerSpriteComposition } from './rendering/player-sprite-compositor.js';
 import { drawCombatKnife } from '../combat/knife-renderer.js';
 import { createPlayerSpriteAtlas, isBlazkowiczSpritePreviewEnabled,
-  selectBlazkowiczSpriteFrame, selectBlazkowiczActionSpriteFrame } from './player-sprite-atlas.js';
+  selectBlazkowiczSpriteFrame, selectBlazkowiczActionSpriteFrame,
+  BLAZKOWICZ_WEAPON_READY_FRAME } from './player-sprite-atlas.js';
+import { PLAYER_WEAPON_HAND_RIG } from '../weapons/weapon-sprite-atlas.js';
 /** Smooth Canvas corpse collapse; the sprite atlas owns its own authored death frames. */
 export function resolveCanvasDeathPose(elapsed = 0) {
  const t = Math.max(0, Math.min(1, ((Number(elapsed) || 0) - .08) / .92));
@@ -290,11 +293,16 @@ function drawIdleGesture(x,y,crouched=false){
 }
 
 
-function drawWeaponArms(x,y,crouched=false){
+function facingFromAim(aimAngle, fallback = 1) {
+ const horizontal = Math.cos(Number(aimAngle) || 0);
+ return Math.abs(horizontal) > .22 ? (horizontal < 0 ? -1 : 1) : (fallback === -1 ? -1 : 1);
+}
+
+function drawWeaponArms(x,y,crouched=false,facing=player.facing||1,aimAngle=getAimAngle()){
  // Original Canvas-only arm rig is intentionally preserved for the fallback renderer.
  // Support forearm reaches the fore-end instead of ending in mid-air.
  const pistol=weaponIndex===0;
- const angle=Math.atan2(Math.sin(getAimAngle()),(player.facing||1)*Math.cos(getAimAngle()));
+ const angle=Math.atan2(Math.sin(aimAngle),facing*Math.cos(aimAngle));
  const offsetY=crouched?12:0,scale=pistol?0.7:1;
  const pivotX=x+39,pivotY=y-50+offsetY;
  const rotatePoint=(lx,ly)=>({x:pivotX+(lx*scale)*Math.cos(angle)-(ly*scale)*Math.sin(angle),y:pivotY+(lx*scale)*Math.sin(angle)+(ly*scale)*Math.cos(angle)});
@@ -311,34 +319,37 @@ function drawWeaponArms(x,y,crouched=false){
 
 
 function drawExperimentalSpritePlayer(x,y){
- // Sprite mode uses one 42-frame model for the entire player lifecycle.
+ // Canvas is a real procedural model, not an alias for the PNG atlas. Sprite
+ // mode stays opt-in and temporarily falls back to Canvas while its atlas loads.
  if(playerRenderMode!=='sprite')return false;
- if(!playerSpriteAtlas.ready)return true;
+ if(!playerSpriteAtlas.ready)return false;
  const elapsedDeath=Math.max(0,Number(deathSequence?.elapsed)||0);
- // Explosive and mine deaths turn into ash after the brief hit/recoil beat.
  if(deathSequence?.explosive&&elapsedDeath>=.82)return true;
  const meleeActive=player.meleeAnim>0;
  const aimAngle=getAimAngle();
  const actionFrame=selectBlazkowiczActionSpriteFrame({player,gameClock,aiming:Math.abs(aimAngle)>.08||!!player.peekState?.active,deathSequence});
  const frame=actionFrame||selectBlazkowiczSpriteFrame({player,worldSpeed,gameClock});
+ const throwing=player.grenadeThrowAnim>0||player.stoneThrowAnim>0||player.throwAnim>0;
+ const climbing=player.climbTargetY!=null;
+ const weaponAtlasReady=weaponRenderer.getWeaponSpriteStatus?.()==='ready';
+ const showHeldWeapon=weaponAtlasReady&&!deathSequence&&!meleeActive&&!throwing&&!climbing&&!player.weaponThrown&&!actionFrame;
+ const facing=facingFromAim(aimAngle,player.facing||1);
+ const dx=x-43;
+ const spriteTop=y-(frame.groundAnchorY??frame.sh);
  ctx.save();
+ ctx.imageSmoothingEnabled=false;
  if(player.invuln>0&&Math.floor(performance.now()/90)%2)ctx.globalAlpha=.45;
  if(deathSequence?.explosive&&elapsedDeath>.55)ctx.globalAlpha*=Math.max(0,1-(elapsedDeath-.55)/.27);
- const facing=player.facing||1;
  ctx.translate(x+21,y);ctx.scale(facing,1);ctx.translate(-(x+21),-y);
  if(player.peekState?.active&&!deathSequence){ctx.translate(x+21,y-26);ctx.rotate(-player.peekState.side*.14);ctx.translate(-(x+21),-(y-26));}
- const spriteTop=y-(frame.groundAnchorY??frame.sh);
- const drawn=playerSpriteAtlas.draw(ctx,frame,x-43,spriteTop,128,112);
- if(!drawn){ctx.restore();return true;}
 
- // The equipped weapon is always its own hand-authored PNG sprite. It is not
- // painted from the Canvas weapon routines and never replaces the player body.
- const throwing=player.grenadeThrowAnim>0||player.stoneThrowAnim>0||player.throwAnim>0;
- const showHeldWeapon=!deathSequence&&!meleeActive&&!throwing&&!player.weaponThrown;
- if(showHeldWeapon){
-  const weaponOffsetY=player.crouch?12:0;
-  drawHeldWeapon(x,y,weaponOffsetY,{spriteArms:true,spriteAnchor:'unified'});
- }
+ drawPlayerSpriteComposition({
+  ctx, atlas: playerSpriteAtlas, frame,
+  weaponReadyFrame: BLAZKOWICZ_WEAPON_READY_FRAME,
+  armed: showHeldWeapon,
+  x: dx, top: spriteTop,
+  drawWeapon: () => drawHeldWeapon(x,y,0,{spriteAtlas:true,facing,aimAngle})
+ });
  ctx.restore();
  return true;
 }
@@ -349,11 +360,16 @@ function drawPlayer(){
  if(!pose.visible&&!showDeath)return;
  const x=pose.visible?pose.x:player.x, y=pose.visible?pose.y:player.y;
  if(drawExperimentalSpritePlayer(x,y))return;
+ // Canvas and sprite modes share the same explosion-to-ash transition. The
+ // ash pile is painted by the effects layer once the brief blast recoil ends.
+ if(deathSequence?.explosive && Math.max(0,Number(deathSequence.elapsed)||0)>=.82)return;
+ const aimAngle=getAimAngle();
+ const facing=facingFromAim(aimAngle,player.facing||1);
  const deathPose = showDeath ? resolveCanvasDeathPose(deathSequence?.elapsed ?? 0) : null;
  ctx.save();
  if(deathPose){ctx.translate(x+25,y-26+deathPose.offsetY);ctx.rotate(deathPose.rotation);ctx.translate(-(x+25),-(y-26));}
  if(!showDeath&&player.invuln>0&&Math.floor(performance.now()/90)%2)ctx.globalAlpha=.45;
- ctx.translate(x+34,0);ctx.scale(player.facing||1,1);ctx.translate(-(x+34),0);
+ ctx.translate(x+34,0);ctx.scale(facing,1);ctx.translate(-(x+34),0);
  if(player.peekState?.active){ctx.translate(x+34,y-26);ctx.rotate(-player.peekState.side*.14);ctx.translate(-(x+34),-(y-26));}
  const crouched=!!player.crouch,meleeActive=player.meleeAnim>0;
  drawBackpack(x,y,crouched);
@@ -370,7 +386,7 @@ function drawPlayer(){
   ctx.fillStyle='#a64c43';for(let yy=0;yy<7;yy+=2)ctx.fillRect(x+6,y-34+yy,11,1);
   ctx.fillStyle='#54708a';ctx.fillRect(x+6,y-34,4,3);
   drawBlazkowiczClothDetails(x,y,true);
-  if(!showDeath&&!meleeActive){if(!player.weaponThrown)drawWeaponArms(x,y,true);drawHeldWeapon(x,y,12);}
+  if(!showDeath&&!meleeActive){if(!player.weaponThrown)drawWeaponArms(x,y,true,facing,aimAngle);drawHeldWeapon(x,y,12,{facing,aimAngle});}
  }else{
   const phase=player.walk*1.25,gait=Math.sin(phase),lift=Math.max(0,Math.cos(phase))*4;
   // Natural trouser legs, stitched knee seams and worn leather boots.
@@ -386,7 +402,7 @@ function drawPlayer(){
   ctx.strokeStyle='#303d31';ctx.lineWidth=1.5;ctx.strokeRect(x+10,y-58,10,11);ctx.strokeRect(x+31,y-58,10,11);
   // Both sleeves now terminate at the rotated weapon-hand anchors; the rifle
   // forearm is supported along the fore-end instead of floating beside it.
-  if(!showDeath&&!meleeActive&&!player.weaponThrown)drawWeaponArms(x,y,false);
+  if(!showDeath&&!meleeActive&&!player.weaponThrown)drawWeaponArms(x,y,false,facing,aimAngle);
   const look = player.idleGesture === 'lookAround' && player.idleGestureTimer > 0
     ? Math.sin((1-player.idleGestureTimer/Math.max(.1,player.idleGestureDuration))*Math.PI*2)*.10 : 0;
   ctx.save();ctx.translate(x+31,y-78);ctx.rotate(look);drawBlazkowiczFace(0,0,1);drawBJHair(1,0,1);ctx.restore();
@@ -395,7 +411,7 @@ function drawPlayer(){
   ctx.fillStyle='#536f91';ctx.fillRect(x+7,y-57,5,4);ctx.fillStyle='#c6b58c';ctx.fillRect(x+24,y-54,2,8);ctx.fillRect(x+27,y-49,3,4);
   drawBlazkowiczClothDetails(x,y,false);
   if(!showDeath&&!meleeActive&&player.reloadAnim>0){ctx.save();ctx.translate(x+40,y-48);ctx.rotate(-.9*player.reloadAnim);ctx.fillStyle='#5b684f';ctx.fillRect(-4,-4,12,30);ctx.fillStyle='#c99f7b';ctx.fillRect(1,14,10,8);ctx.restore();}
-  if(!showDeath)drawHeldWeapon(x,y);
+  if(!showDeath)drawHeldWeapon(x,y,0,{facing,aimAngle});
  }
  if(!showDeath)drawIdleGesture(x,y,crouched);
  if(!showDeath&&(player.stoneThrowAnim||0)>0){const t=1-(player.stoneThrowAnim/.42);drawStoneThrowArm(x,y,t);}

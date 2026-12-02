@@ -35,7 +35,7 @@ test('weapon runtime reset supports explicit run-specific ammunition overrides',
   resetWeaponRuntime(runtime, definitions[1], { ammo: 7, reloads: 1 });
   assert.equal(runtime.ammo, 7);
   assert.equal(runtime.reloads, 1);
-  assert.equal(runtime.name, 'TRENCH SMG');
+  assert.equal(runtime.name, 'MP40');
 });
 
 test('simulation coordinator gates inactive states and clamps delta time', () => {

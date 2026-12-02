@@ -15,6 +15,7 @@ import { drawSecretArchivePortalFrame, drawSecretArchiveEntryHint } from '../js/
 import { createEnvironmentCollisionSystem } from '../js/modules/world/environment-collision-system.js';
 import { createEnvironmentDestructionSystem } from '../js/modules/world/environment-destruction.js';
 import { START_MENU_TIPS } from '../js/modules/ui/menu-controller.js';
+import { createViewportController } from '../js/modules/rendering/viewport-controller.js';
 
 const GROUND = 590;
 const quiet = () => {};
@@ -65,22 +66,31 @@ test('sprite actions keep a stable body, avoid idle crouch-jump, climb without a
     assert.equal(selectPlayerWeaponSpriteFrame({ weaponIndex }).weaponIndex, weaponIndex,
       `the live weapon sprite follows equipped slot ${weaponIndex}`);
   }
-  assert.equal(selectPlayerWeaponSpriteFrame({ weaponIndex: 2, player: { fireAnim: .18 } }).animation, 'fire');
-  assert.equal(selectPlayerWeaponSpriteFrame({ weaponIndex: 2, player: { reloadAnim: .8, reloadTarget: 2 } }).animation, 'reload');
+  const firingPose = selectPlayerWeaponSpriteFrame({ weaponIndex: 2, player: { fireAnim: .18 } });
+  const reloadingPose = selectPlayerWeaponSpriteFrame({ weaponIndex: 2, player: { reloadAnim: .8, reloadTarget: 2 } });
+  assert.equal(firingPose.animation, 'fire');
+  assert.equal(reloadingPose.animation, 'reload');
+  assert.equal(firingPose.angle, 0, 'firing recoil shifts the sprite locally but never cants the barrel');
+  assert.equal(reloadingPose.angle, 0, 'reload motion does not tilt the full weapon artwork');
   assert.equal(selectPlayerWeaponSpriteFrame({ weaponIndex: 4, player: { panzerLoadTimer: .3 } }).animation, 'panzerLoad');
   assert.equal(selectPlayerWeaponSpriteFrame({ weaponIndex: 4, player: { weaponAmmo: 0 } }).animation, 'empty',
     'an empty Panzerfaust has a dedicated unloaded-launcher state');
-  assert.equal(PLAYER_WEAPON_SPRITE_LAYOUT.weapons[3], 'STORM RIFLE',
-    'the restored slot is the Storm Rifle, not an unimplemented Venom Gun');
+  assert.equal(PLAYER_WEAPON_SPRITE_LAYOUT.weapons[3], 'MP-43',
+    'the restored slot is the MP-43, not an unimplemented Venom Gun');
 });
 
-test('Sprite mode draws all seven weapons from a real transparent PNG atlas, while Canvas remains vector-based', async () => {
+test('Sprite mode uses the seven-weapon PNG atlas while Canvas keeps its own procedural model', async () => {
   const { readFile, stat } = await import('node:fs/promises');
   const assetUrl = new URL('../assets/sprites/weapons/weapons-atlas.png', import.meta.url);
   const metadataUrl = new URL('../assets/sprites/weapons/weapons-atlas.json', import.meta.url);
   const png = await readFile(assetUrl);
   const metadata = JSON.parse(await readFile(metadataUrl, 'utf8'));
-  assert.ok((await stat(assetUrl)).size > 30000, 'the project contains a real weapon image atlas');
+  const playerRenderer = await readFile(new URL('../js/modules/player/player-renderer.js', import.meta.url), 'utf8');
+  const spriteBlock = playerRenderer.slice(playerRenderer.indexOf('function drawExperimentalSpritePlayer'), playerRenderer.indexOf('function drawPlayer'));
+  assert.match(spriteBlock, /if\(playerRenderMode!==\'sprite\'\)return false/);
+  assert.match(playerRenderer, /function drawPlayer\(\)[\s\S]*?drawExperimentalSpritePlayer\(x,y\)/);
+  assert.match(playerRenderer, /drawWeaponArms\(x,y/);
+  assert.ok((await stat(assetUrl)).size > 10000, 'the project contains a real weapon image atlas');
   assert.deepEqual([metadata.columns, metadata.rows, metadata.cellWidth, metadata.cellHeight], [5, 7, 192, 96]);
   assert.deepEqual(metadata.weaponOrder, PLAYER_WEAPON_SPRITE_LAYOUT.weapons.map(name => name.toLowerCase().replaceAll(' ', '-'))
     .map(name => name === 'luger-p08' ? name : name));
@@ -115,7 +125,7 @@ test('Sprite mode draws all seven weapons from a real transparent PNG atlas, whi
   for (let index = 0; index < PLAYER_WEAPON_SPRITE_COUNT; index += 1) {
     game.weaponIndex = index;
     renderer.beginFrame();
-    renderer.drawHeldWeapon(210, 590, -9, { spriteArms: true });
+    renderer.drawHeldWeapon(210, 590, -9, { spriteAtlas: true });
     renderer.endFrame();
     const call = calls.at(-1);
     assert.equal(call[0], fakeImage, `slot ${index} draws the loaded PNG image itself`);
@@ -124,13 +134,13 @@ test('Sprite mode draws all seven weapons from a real transparent PNG atlas, whi
 
   game.weaponIndex = 2;
   game.player.fireAnim = .18;
-  renderer.drawHeldWeapon(210, 590, -9, { spriteArms: true });
+  renderer.drawHeldWeapon(210, 590, -9, { spriteAtlas: true });
   assert.equal(calls.at(-1)[1], 2 * 192, 'shotgun fire selects the fire column');
   game.player.fireAnim = 0; game.player.reloadAnim = .8; game.player.reloadTarget = 2;
-  renderer.drawHeldWeapon(210, 590, -9, { spriteArms: true });
+  renderer.drawHeldWeapon(210, 590, -9, { spriteAtlas: true });
   assert.equal(calls.at(-1)[1], 3 * 192, 'reload uses the reload column of the equipped row');
   game.weaponIndex = 4; game.player.reloadAnim = 0; game.player.reloadTarget = 4; game.player.panzerLoadTimer = .3;
-  renderer.drawHeldWeapon(210, 590, -9, { spriteArms: true });
+  renderer.drawHeldWeapon(210, 590, -9, { spriteAtlas: true });
   assert.equal(calls.at(-1)[1], 3 * 192, 'Panzerfaust loading uses the Panzerfaust reload sprite');
 
   const beforeCanvas = calls.length;
@@ -139,23 +149,24 @@ test('Sprite mode draws all seven weapons from a real transparent PNG atlas, whi
   assert.equal(calls.length, beforeCanvas, 'Canvas mode continues to draw the original vector weapon model');
 });
 
-test('weapon atlas restores Storm Rifle and keeps distinct Rail Cannon/Tesla silhouettes', async () => {
+test('weapon atlas restores MP-43 and keeps distinct Rail Cannon/Tesla silhouettes', async () => {
   const { readFile, stat } = await import('node:fs/promises');
   const metadata = JSON.parse(await readFile(new URL('../assets/sprites/weapons/weapons-atlas.json', import.meta.url), 'utf8'));
   const png = await readFile(new URL('../assets/sprites/weapons/weapons-atlas.png', import.meta.url));
-  assert.ok((await stat(new URL('../assets/sprites/weapons/weapons-atlas.png', import.meta.url))).size > 30000);
+  assert.ok((await stat(new URL('../assets/sprites/weapons/weapons-atlas.png', import.meta.url))).size > 10000);
   assert.equal(png.readUInt32BE(0), 0x89504e47);
-  assert.deepEqual(metadata.weaponOrder, ['luger-p08','trench-smg','breach-shotgun','storm-rifle','panzerfaust','rail-cannon','tesla-gun']);
+  assert.deepEqual(metadata.weaponOrder, ['luger-p08','mp40','breach-shotgun','mp-43','panzerfaust','rail-cannon','tesla-gun']);
   assert.equal(metadata.weapons[5].weapon, 'rail-cannon');
   assert.equal(metadata.weapons[6].weapon, 'tesla-gun');
   const renderer = await readFile(new URL('../js/modules/weapons/weapon-renderer.js', import.meta.url), 'utf8');
-  assert.match(renderer, /ctx\.translate\(x\+\(options\.spriteArms && options\.spriteAnchor !== 'canvas'\?\(selectedWeaponIndex===0\?30:20\):39\),y-50\+offsetY\)/);
-  assert.match(renderer, /const spriteScale = 0\.8/);
-  assert.match(renderer, /weaponSpriteAtlas\.draw\(ctx, pose, left, top, spriteWidth, spriteHeight\)/);
+  assert.match(renderer, /PLAYER_WEAPON_HAND_RIG\.bodyFrameOrigin/);
+  assert.match(renderer, /rig\.pivot\.x/);
+  assert.match(renderer, /PLAYER_WEAPON_HAND_RIG\.(pistol|longGun)/);
+  assert.match(renderer, /weaponSpriteAtlas\.draw\(ctx, pose, left, top,/);
   const generator = await readFile(new URL('../scripts/generate-weapon-sprite-atlas.py', import.meta.url), 'utf8');
-  assert.match(generator, /draw_arm_sleeves\(d\)/);
-  assert.match(generator, /draw_grip_hands\(d\)/);
-  assert.match(renderer, /spriteWidth = PLAYER_WEAPON_SPRITE_LAYOUT\.cellWidth \* spriteScale/);
+  assert.doesNotMatch(generator, /draw_arms|draw_grip_overlay|def glove|def sleeve/);
+  assert.match(generator, /firearm geometry only/);
+  assert.match(renderer, /PLAYER_WEAPON_SPRITE_LAYOUT\.cellWidth \* scale/);
 });
 
 test('reverse movement advances the same walk cycle without a reverse-only animation', () => {
@@ -476,4 +487,76 @@ test('a crouched player exits through a broken upper-storey window and is releas
   assert.equal(player.windowExitTransit, null, 'the whole body clears the facade before transit ends');
   assert.equal(player.floorIndex, 0, 'outside traversal returns the actor to the outdoor floor');
   assert.equal(player.onGround, false, 'the player is falling rather than being snapped back to the upper slab');
+});
+
+
+test('aiming behind the player updates body and gun facing, while explosive Canvas/Sprite deaths reveal ash', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const playerRenderer = await readFile(new URL('../js/modules/player/player-renderer.js', import.meta.url), 'utf8');
+  const weaponRenderer = await readFile(new URL('../js/modules/weapons/weapon-renderer.js', import.meta.url), 'utf8');
+  assert.match(playerRenderer, /Math\.cos\(Number\(aimAngle\) \|\| 0\)/,
+    'horizontal aim decides which way the player sprite faces');
+  assert.match(playerRenderer, /Math\.abs\(horizontal\) > \.22/,
+    'near-vertical aim preserves the previous facing instead of flickering');
+  assert.match(playerRenderer, /drawHeldWeapon\(x,y,0,\{spriteAtlas:true,facing,aimAngle\}\)/,
+    'the equipped sprite weapon receives the same resolved facing as the body');
+  assert.match(weaponRenderer, /const facing = options\.facing \?\? \(player\.facing \|\| 1\)/,
+    'the weapon renderer uses the body-facing override');
+  assert.match(playerRenderer, /deathSequence\?\.explosive&&elapsedDeath>=\.82/,
+    'Sprite body disappears after the explosion impact beat');
+  assert.match(playerRenderer, /deathSequence\?\.explosive && Math\.max\(0,Number\(deathSequence\.elapsed\)\|\|0\)>=\.82/,
+    'Canvas body disappears at the same ash-effect transition');
+});
+
+test('secret archive portal is redrawn from live floor state outside cached building bitmaps', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const worldRenderer = await readFile(new URL('../js/modules/world/world-renderer.js', import.meta.url), 'utf8');
+  const buildingRenderer = await readFile(new URL('../js/modules/world/building-renderer.js', import.meta.url), 'utf8');
+  const cachedBuildings = worldRenderer.indexOf('buildings.drawBuilding(building)');
+  const dynamicPortal = worldRenderer.indexOf('buildings.drawSecretArchivePortal?.(building)');
+  const shadows = worldRenderer.indexOf('world.drawDynamicShadow');
+  assert.ok(cachedBuildings >= 0 && dynamicPortal > cachedBuildings && dynamicPortal < shadows,
+    'the destroyed-wall aperture is redrawn immediately after the building cache and before actor shadows');
+  assert.ok(buildingRenderer.includes('drawSecretArchivePortal( ...args ) { sync(); return drawSecretArchivePortal(ctx,...args); }'),
+    'the dynamic portal call uses the live building renderer facade');
+});
+
+
+test('mobile viewport resize rounds sub-pixel jitter and skips duplicate layout writes', () => {
+  let writes = 0;
+  const styleValues = {};
+  const style = new Proxy(styleValues, {
+    set(target, property, value) {
+      writes += 1;
+      target[property] = value;
+      return true;
+    }
+  });
+  const listeners = new Map();
+  const makeEvents = () => ({
+    addEventListener(type, callback) { listeners.set(type, callback); },
+    removeEventListener(type) { listeners.delete(type); }
+  });
+  const viewport = { ...makeEvents(), width: 390.4, height: 844.4 };
+  const windowRef = { ...makeEvents(), innerWidth: 390, innerHeight: 844, visualViewport: viewport };
+  const controller = createViewportController({ shell: { style }, windowRef });
+  const dispose = controller.bind();
+  const initialWrites = writes;
+  assert.ok(initialWrites > 0);
+  assert.equal(style.width, '844px');
+  assert.equal(style.height, '390px');
+
+  controller.resize();
+  viewport.width = 390.49;
+  viewport.height = 844.49;
+  controller.resize();
+  assert.equal(writes, initialWrites, 'duplicate and sub-pixel resize notifications do not rewrite CSS');
+
+  viewport.width = 412;
+  viewport.height = 915;
+  controller.resize();
+  assert.ok(writes > initialWrites, 'a real viewport-size change updates the mobile shell');
+  dispose();
+  dispose();
+  assert.equal(listeners.size, 0, 'event listeners are disposed once without leaks');
 });

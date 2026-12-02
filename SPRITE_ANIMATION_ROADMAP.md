@@ -1,4 +1,4 @@
-# Спрайтовая анимация Бласковица — статус 4.10.6 / R21
+# Спрайтовая анимация Бласковица — статус 4.10.7 / R22
 
 ## Текущее состояние
 
@@ -26,7 +26,7 @@ Sprite-режим теперь использует один полнотелы�
 | 38–40 | climb (без встроенной лестницы; выбирается только при активном вертикальном переходе) |
 | 41 | prone death |
 
-Оружие: строки `Luger P08`, `Trench SMG`, `Breach Shotgun`, `Storm Rifle`, `Panzerfaust`, `Rail Cannon`, `Tesla Gun`; столбцы `idle/aim/fire/reload/empty`.
+Оружие: строки `Luger P08`, `MP40`, `Breach Shotgun`, `MP-43`, `Panzerfaust`, `Rail Cannon`, `Tesla Gun`; столбцы `idle/aim/fire/reload/empty`.
 
 ## Что ещё можно улучшить позже
 

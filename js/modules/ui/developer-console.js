@@ -53,10 +53,12 @@ export function createDeveloperConsole({
   performanceProfiler,
   eventJournal,
   documentRef = globalThis.document,
-  getObjectChecks = () => 0
+  getObjectChecks = () => 0,
+  showIntro = () => false
 } = {}) {
   if (!windowRef || !game || typeof spawnEnemy !== 'function' || !buildingPopulation) return null;
   const api = windowRef.WolfGame || (windowRef.WolfGame = {});
+  api.showIntro = () => showIntro();
 
   api.spawnEnemy = function (kind = 'wehrmacht', xOffset = 90, options = {}) {
     options ||= {};
@@ -303,7 +305,8 @@ export function createDeveloperConsole({
     progression: 'WolfGame.getAchievements(); WolfGame.getProgress(); WolfGame.clearProgression()',
     list: 'WolfGame.list()',
     profiling: 'WolfGame.setPerformanceProfiling(true); WolfGame.setDevHud(true); WolfGame.setDevHud(false); WolfGame.getPerformanceStats(); WolfGame.getPerformanceStats().slowFrames; WolfGame.setSlowFrameThreshold(30); WolfGame.setPerformanceProfiling(false)',
-    journal: 'WolfGame.getSeed(); WolfGame.recordEvent("ai-note", {enemyId: 12}); WolfGame.getEventJournal(); WolfGame.clearEventJournal()'
+    journal: 'WolfGame.getSeed(); WolfGame.recordEvent("ai-note", {enemyId: 12}); WolfGame.getEventJournal(); WolfGame.clearEventJournal()',
+    intro: 'WolfGame.showIntro() // повторно открыть вступительный комикс'
   });
   return api;
 }

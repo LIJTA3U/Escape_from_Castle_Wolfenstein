@@ -1,29 +1,58 @@
-# QA Report — Stage 4.10.6 / R21
+# QA Report — Stage 4.11.1 / R26
 
 ## Verification performed in this container
 
+`npm run check` completed successfully after the final weapon-grip and HUD changes.
+
 | Check | Result |
 |---|---|
-| `node scripts/check-imports.mjs` | PASS — 322 JavaScript files, 320 runtime modules loaded, relative imports resolved, no cycles |
-| `node scripts/check-syntax.mjs` | PASS — 322 JavaScript files |
-| `npm test` | PASS — 575 tests, 0 failures |
-| Player atlas | PASS — 768×784 RGBA, 6×7 / 42 frames; climb frames 38–40 retain legs and boots |
-| Weapon atlas | PASS — 960×672 RGBA, 5×7 cells; each row includes its own sleeves and two grip gloves |
-| HUD portrait | PASS — Canvas draws the face crop from the full player atlas and adds progressive injuries at 80/60/40/20 health |
+| `node scripts/check-imports.mjs` | PASS — 162 JavaScript files, 160 canonical runtime modules, relative imports resolved, no cycles or flat duplicates |
+| `node scripts/check-syntax.mjs` | PASS — all 162 JavaScript files |
+| `npm test` | PASS — 578 tests, 0 failures |
+| Player atlas | PASS — 768×784 RGBA, 6×7 / 42 frames; lower-body locomotion frames remain selected by the existing gait state |
+| Weapon atlas | PASS — 960×672 RGBA, 5×7; seven firearm-only silhouettes, no duplicated sleeves or palms |
+| Weapon grip compositor | PASS — one shared action-sheet frame 7; hands are restored from the same original pixels above the firearm and follow the same pivot/aim/recoil/reload transform |
+| HUD portrait | PASS — enlarged frontal Canvas face, 96×96 backing canvas, no portrait PNG load or atlas crop |
+| Runtime asset cache keys | PASS — app scripts/styles and updated player/weapon atlases are versioned 4.11.1 |
 
-Regression coverage added for: ladder ownership against an overlapping lift/bypass route and correct upper-floor landing; closed-door collision during static overlap and approach from both sides across all building archetypes; safe dog escape from embedded cover; hearing/scent awareness while movement is blocked; falling and landing after mid-air death; eased Canvas corpse collapse; single integrated weapon sleeve/grip layer; and progressively stronger Canvas HUD injuries.
+Regression coverage includes the unified hand pose, weapon attachment transforms, zero duplicated arm layers, recoil/reload hand-follow transform, portrait dimensions, player facing, explosive death-to-ash transition, secret archive portal redraw after cached building backgrounds and mobile viewport resize deduplication.
 
 ## Not performed
 
-A complete interactive browser playthrough and desktop/mobile visual review were not completed. The headless Chromium process did not finish in this container, so verification is based on automated module, syntax and regression tests plus direct inspection of the regenerated sprite atlas. Test in a normal browser with `?playerSprites=1`, especially the seven weapon grip poses and ladder ascent/descent.
+A complete interactive browser playthrough and desktop/mobile visual review were not completed in this container. Automated checks and direct atlas composition inspection were used; final in-browser checks should still confirm the grip at native gameplay size and the HUD face scale on desktop and mobile.
 
-Phaser 4 was not added to the runtime; the recommendation remains documented in `PHASER4_ASSESSMENT.md`.
+Phaser 4 is not added to runtime dependencies; the separate assessment remains in `PHASER4_ASSESSMENT.md`.
+
+---
+
+## Verification performed in this container
+
+`npm run check` completed successfully after the final changes.
+
+| Check | Result |
+|---|---|
+| `node scripts/check-imports.mjs` | PASS — 162 JavaScript files, 160 canonical runtime modules, relative imports resolved, no cycles or flat duplicates |
+| `node scripts/check-syntax.mjs` | PASS — all 162 JavaScript files |
+| `npm test` | PASS — 578 tests, 0 failures |
+| Player atlas | PASS — 768×784 RGBA, 6×7 / 42 frames; dark boot pixels remain opaque after background cleanup |
+| Weapon atlas | PASS — 960×672 RGBA, 5×7; seven distinct silhouettes, foreground grip overlays, horizontal weapon geometry |
+| HUD portrait | PASS — procedural frontal Canvas face; no portrait PNG load or atlas crop |
+
+Regression coverage includes facing behind the player, weapon grip overlays and zero action-state tilt, the Canvas portrait path, explosive death-to-ash transition, secret archive portal redraw after cached building backgrounds, and mobile viewport resize deduplication with listener cleanup.
+
+## Not performed
+
+A complete interactive browser playthrough and desktop/mobile visual review were not completed. Automated checks and direct atlas inspection were used; final in-browser checks should still confirm sprite scale/hand placement at native gameplay size and the three-storey archive entrance during floor traversal.
+
+Phaser 4 is not added to runtime dependencies; the separate assessment remains in `PHASER4_ASSESSMENT.md`.
 
 ---
 
 # QA Report — Stage 4.10.5 / R20
 
 ## Verification performed in this container
+
+`npm run check` completed successfully after the final changes.
 
 | Check | Result |
 |---|---|
@@ -47,6 +76,8 @@ Phaser 4 was not added to the runtime; the recommendation remains documented in 
 # QA Report — Stage 4.10.4 / R19
 
 ## Verification performed in this container
+
+`npm run check` completed successfully after the final changes.
 
 | Check | Result |
 |---|---|
@@ -150,7 +181,7 @@ The uploaded browser recording was reviewed at normal speed and with selected fr
 
 ## QA Report — 4.9.7
 
-- Weapon sprites: separate transparent atlas cells for all seven slots; Rail Cannon and Tesla Gun use distinct artwork; slot 3 is the Storm Rifle; no Venom Gun is added.
+- Weapon sprites: separate transparent atlas cells for all seven slots; Rail Cannon and Tesla Gun use distinct artwork; slot 3 is the MP-43; no Venom Gun is added.
 - Weapon placement: per-weapon scale/grip offsets and a shared Sprite-only arm/hand rig; Canvas vector path retained.
 - Panzerfaust: empty launcher is represented by a hollow muzzle state; live ammo, fire and reload states remain connected to game state.
 - Doors/windows: wider player clearance at door frames without changing rendered door width; broken-window crossing uses actual player support height when floorIndex lags.
@@ -170,9 +201,33 @@ The uploaded browser recording was reviewed at normal speed and with selected fr
 
 ## QA Report — 4.10.1 / R17
 
-- `drawRetroWeaponIcon` covers Luger, Trench SMG, Breach Shotgun, Storm Rifle, Panzerfaust, Rail Cannon and Tesla Gun without an undefined palette reference.
+- `drawRetroWeaponIcon` covers Luger, MP40, Breach Shotgun, MP-43, Panzerfaust, Rail Cannon and Tesla Gun without an undefined palette reference.
 - Portrait uses the armed Blazkowicz sprite head; damage tiers and radio/Tesla/grenade reactions are tested. 20% health does not use a closed-eye frame.
 - The exact 4×4 action atlas is used for melee/grenade/hurt/death actions; armed locomotion remains a single sprite-body model.
 - Classic HUD contains both HUD and player-render toggles; the records overlay is above the status bar and exposes a sticky back control.
 - Building interior decor bounds have a 48px roof clearance and placement checks reject invalid floor anchors.
 - The Chapter I briefing explicitly leaves the Heinrich I ritual and RTCW outside-castle operations for later chapters.
+
+
+## R25 additions
+
+- `npm run check`: PASS (162 JavaScript files, 160 runtime modules, 580/580 tests).
+- Six-panel comic asset and one-time/forced-open lifecycle: covered by `tests/comic-intro-and-render-guard.test.mjs`.
+- Player weapon hand-layer regression: fixed by reading the shared hand patch from `PLAYER_WEAPON_HAND_RIG.handLayer`; regression test included.
+- Headless browser screenshot attempt did not complete in this environment; manual browser/device verification remains outstanding.
+
+## R26 verification (2026-12-02)
+
+- `node scripts/check-imports.mjs`: PASS — 163 JavaScript files, 161 runtime modules; relative imports resolve and no cycles found.
+- `node scripts/check-syntax.mjs`: PASS — 163 JavaScript files.
+- `npm test`: PASS — 586 tests, 0 failures.
+- Intro API: PASS — `WolfGame.showIntro()` is registered on the existing `WolfGame` object and listed in `WolfGame.help()`; the separate `window.Wolf` global is no longer created.
+- Comic: PASS — six panels on a single local WebP sheet; the scene recalls Richard Wesley (Agent One), keeps the Kessler meeting in the future, and closes with Blazkowicz outside the castle.
+- Canvas/Sprite separation: PASS — Canvas remains procedural; Sprite uses the PNG atlas and temporary Canvas fallback while the image loads.
+- Sprite anatomy: PASS — armed upper body and animated legs are composed from the same 6×7 atlas via `player-sprite-compositor.js`; no second hand/arm pass is drawn.
+- Ladder art: PASS — climb cells 38–40 are generated without the character-painted ladder; world ladder geometry remains the single visible ladder.
+
+## Not performed in R26
+
+A complete live browser playthrough and desktop/mobile visual review were not completed in this container. In-game verification is still recommended for weapon hand contact at native scale and climb animation against the level ladder.
+

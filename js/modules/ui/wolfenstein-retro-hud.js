@@ -4,7 +4,7 @@ const HUD_MODE_KEY = 'escape-from-castle-wolfenstein.hud-mode.v1';
 
 
 /** Pixel-art BJ portrait with live health expression and periodic blinking. */
-export function drawRetroBlazkowiczFace(canvas, { health = 100, time = 0, hurt = false, newWeapon = false, portraitImage = null, reaction = '' } = {}) {
+export function drawRetroBlazkowiczFace(canvas, { health = 100, time = 0, hurt = false, newWeapon = false, reaction = '' } = {}) {
   const ctx = canvas?.getContext?.('2d');
   if (!ctx) return false;
   const w = canvas.width || 48, h = canvas.height || 48;
@@ -14,84 +14,20 @@ export function drawRetroBlazkowiczFace(canvas, { health = 100, time = 0, hurt =
   ctx.fillStyle = '#3653b3'; ctx.fillRect(3, 3, w - 6, 2);
   ctx.fillStyle = '#07103a'; ctx.fillRect(3, h - 5, w - 6, 2);
 
-  // The head crop comes from the user's supplied Blazkowicz sprite sheet, so
-  // the HUD portrait shares his actual hair, profile, nose and jaw rather than
-  // using a generic hand-built face. Health/reaction pixels are layered below.
-  const portraitReady = portraitImage && portraitImage.complete !== false &&
-    (portraitImage.naturalWidth || portraitImage.width || 0) > 0 && typeof ctx.drawImage === 'function';
-  if (portraitReady) {
-    ctx.imageSmoothingEnabled = false;
-    // Idle frame 0 supplies the same profile without a baked rifle crossing the jaw (33x44 at 48,2).
-    // Draw it directly from the 42-frame player atlas; Canvas remains responsible
-    // for the HUD scaling, blink/reaction overlay and health-dependent injuries.
-    ctx.drawImage(portraitImage, 48, 2, 33, 44, 0, 0, w, h);
-    const px = (x, y, pw, ph, color) => { ctx.fillStyle = color; ctx.fillRect(x * w / 64, y * h / 64, pw * w / 64, ph * h / 64); };
-    // Wolfenstein-style progressive damage is painted on the same player's
-    // profile: first a cheek cut, then temple bruising and finally broad blood
-    // marks along the cheek/jaw. The eye and nose are never repainted.
-    if (health <= 80 && health > 0) {
-      px(43, 33, 2, 2, '#9e4540'); px(45, 35, 2, 3, '#743037');
-      px(35, 42, 2, 2, '#8d4a3e');
-    }
-    if (health <= 60 && health > 0) {
-      px(39, 34, 4, 3, '#a74642'); px(43, 37, 4, 3, '#7c3036');
-      px(47, 40, 2, 3, '#5e2831'); px(32, 45, 4, 2, '#734238');
-    }
-    if (health <= 40 && health > 0) {
-      px(45, 32, 4, 3, '#9b383b'); px(48, 35, 3, 5, '#702a31');
-      px(33, 43, 5, 3, '#9c3d3d'); px(37, 46, 3, 4, '#672630');
-      px(43, 46, 5, 2, '#5d3030');
-    }
-    if (health <= 20 && health > 0) {
-      px(31, 40, 5, 5, '#71313a'); px(34, 45, 4, 6, '#96373d');
-      px(39, 49, 4, 4, '#672630'); px(48, 38, 5, 5, '#71313a');
-      px(51, 43, 4, 6, '#96373d'); px(43, 48, 6, 3, '#4e282b');
-    }
-    if (health <= 0) {
-      px(33, 34, 17, 7, '#4b252a'); px(38, 42, 13, 8, '#672630');
-      px(44, 49, 8, 4, '#3c2226');
-    }
-    // Canvas-painted injuries become progressively larger and more legible as
-    // health falls. They stay on the cheek/temple/jaw, away from the visible eye.
-    const woundLine = (points, color, width) => {
-      ctx.save(); ctx.scale(w / 64, h / 64); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-      ctx.strokeStyle = '#351f25'; ctx.lineWidth = width + 1.5;
-      ctx.beginPath(); ctx.moveTo(points[0][0], points[0][1]);
-      for (let i = 1; i < points.length; i += 1) ctx.lineTo(points[i][0], points[i][1]);
-      ctx.stroke(); ctx.strokeStyle = color; ctx.lineWidth = width;
-      ctx.beginPath(); ctx.moveTo(points[0][0], points[0][1]);
-      for (let i = 1; i < points.length; i += 1) ctx.lineTo(points[i][0], points[i][1]);
-      ctx.stroke(); ctx.restore();
-    };
-    if (health <= 80 && health > 0) {
-      woundLine([[43, 32], [46, 35], [48, 39]], '#b84b48', 1.7);
-    }
-    if (health <= 60 && health > 0) {
-      ctx.save(); ctx.scale(w / 64, h / 64);
-      ctx.fillStyle = 'rgba(83,38,47,.68)'; ctx.beginPath(); ctx.ellipse(46, 37, 4.3, 3.2, -.25, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-      woundLine([[42, 36], [45, 39], [50, 42]], '#c1544d', 2.2);
-    }
-    if (health <= 40 && health > 0) {
-      woundLine([[48, 37], [50, 42], [52, 47]], '#b63840', 2.8);
-      woundLine([[40, 43], [44, 46], [46, 50]], '#87333a', 2.1);
-      px(47, 42, 3, 5, '#a5363d'); px(50, 46, 2, 4, '#6d2933');
-    }
-    if (health <= 20 && health > 0) {
-      ctx.save(); ctx.scale(w / 64, h / 64);
-      ctx.fillStyle = 'rgba(65,29,39,.82)'; ctx.beginPath(); ctx.ellipse(49, 43, 6.3, 4.8, .45, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-      woundLine([[39, 35], [44, 39], [49, 44], [53, 49]], '#c13d43', 3.2);
-      woundLine([[44, 48], [48, 52], [51, 54]], '#752833', 2.6);
-    }
-    if (reaction === 'radio' || reaction === 'tesla' || reaction === 'grenade') {
-      // Small status glints communicate reactions without changing anatomy.
-      if (reaction === 'tesla') { px(52, 27, 2, 2, '#8cecff'); px(55, 25, 1, 2, '#d6ffff'); }
-      if (reaction === 'grenade') { px(45, 39, 3, 1, '#e8d9bf'); }
-    }
-    return true;
-  }
+  // The face artwork is authored on a 48x48 pixel grid. Scale that grid to
+  // the full backing canvas (96x96 in the HUD) so a high-DPI canvas does not
+  // accidentally render a half-size portrait inside its status cell.
+  ctx.save();
+  ctx.scale(w / 48, h / 48);
+  // Match the in-world sprite's head scale: use nearly the full portrait cell
+  // instead of leaving the face as a small icon in the middle of the HUD tile.
+  ctx.translate(24, 24);
+  ctx.scale(1.35, 1.12);
+  ctx.translate(-24, -24);
 
+  // The portrait is drawn entirely with Canvas primitives. Its eye, brow,
+  // cheek and ear placements are symmetric around the nose so the HUD uses a
+  // clear front-facing view rather than a side-profile crop from the world atlas.
   const low = health <= 30;
   const faceState = health <= 0 ? 'dead' : health <= 20 ? 'critical' : health <= 40 ? 'severe' : health <= 60 ? 'hurt' : health <= 80 ? 'tense' : 'normal';
   const phase = ((time % 5.4) + 5.4) % 5.4;
@@ -219,6 +155,7 @@ export function drawRetroBlazkowiczFace(canvas, { health = 100, time = 0, hurt =
     pixel(20, 31, 8, 2, '#f1ddbd'); pixel(21, 33, 7, 1, '#e8d0a9');
     pixel(19, 35, 10, 1, '#6d4038');
   }
+  ctx.restore();
   return true;
 }
 
@@ -260,7 +197,7 @@ export function drawRetroWeaponIcon(canvas, weaponName = '') {
     rect(9, 16, 48, 12, ink); rect(13, 18, 41, 8, dark); rect(5, 19, 13, 6, mid);
     rect(22, 12, 29, 3, steel); rect(55, 17, 18, 10, ink); rect(59, 19, 13, 6, mid);
     rect(15, 28, 8, 9, dark); rect(16, 30, 6, 6, wood); rect(36, 28, 8, 8, dark);
-    for (let i=0;i<5;i++){ ctx.strokeStyle=brass; ctx.lineWidth=2; ctx.beginPath(); ctx.ellipse(37+i*5, 22, 2, 8, 0, 0, Math.PI*2); ctx.stroke(); }
+    for (let i=0;i<5;i++){ rect(35+i*5, 16, 2, 12, brass); rect(36+i*5, 17, 1, 10, '#d7a06c'); }
     rect(68, 19, 6, 6, glow); rect(72, 20, 4, 4, '#f2ffff');
     stroke(61, 15, 65, 10, glow, 1.4); stroke(68, 15, 72, 11, glow, 1.4);
   } else if (/shotgun|breach/.test(name)) {
@@ -272,15 +209,15 @@ export function drawRetroWeaponIcon(canvas, weaponName = '') {
     rect(3, 16, 4, 8, light); rect(69, 13, 4, 13, steel);
     stroke(36, 25, 40, 31, brass, 1.2); stroke(38, 31, 48, 31, steel, 1);
     for(let i=0;i<4;i++) rect(25+i*4, 19, 1, 4, steel);
-  } else if (/storm|rifle/.test(name)) {
-    // Storm Rifle: stock, long barrel, upper receiver and sights.
+  } else if (/mp-?43|assault/.test(name)) {
+    // MP-43: sloped stock, stamped receiver, magazine and straight barrel.
     rect(3, 19, 72, 6, ink); rect(8, 20, 54, 4, mid); rect(3, 17, 19, 9, wood);
     rect(25, 13, 30, 5, steel); rect(30, 14, 21, 2, '#c0c8bf');
     rect(56, 17, 19, 3, metal); rect(63, 14, 10, 4, dark);
     rect(31, 25, 8, 11, dark); rect(33, 27, 4, 7, wood);
     rect(24, 16, 5, 4, brass); rect(26, 11, 2, 5, steel); stroke(12, 30, 28, 30, brass, 1);
-  } else if (/smg|trench|machine/.test(name)) {
-    // Trench SMG: compact receiver, vented barrel jacket, vertical magazine and stock.
+  } else if (/mp40|smg|machine/.test(name)) {
+    // MP40: folding stock, tubular receiver, barrel and straight stick magazine.
     rect(8, 16, 54, 10, ink); rect(13, 18, 43, 6, dark); rect(5, 18, 12, 5, wood);
     rect(55, 18, 17, 4, steel); rect(66, 17, 8, 6, dark); rect(71, 18, 4, 4, light);
     rect(20, 12, 28, 4, mid); rect(23, 10, 21, 2, steel);
@@ -320,14 +257,6 @@ export function createWolfensteinHudController({ game, documentRef = globalThis.
   const toggleButton = byId('hudModeToggle');
   const classicToggleButton = byId('retroHudModeToggle');
   const modernTopbar = byId('topbar');
-  let portraitImage = null;
-  try {
-    if (typeof documentRef.createElement === 'function') {
-      portraitImage = documentRef.createElement('img');
-      portraitImage.decoding = 'async';
-      portraitImage.src = new URL('../../../assets/sprites/blazkowicz/blazkowicz-full-atlas.png', import.meta.url).href;
-    }
-  } catch { portraitImage = null; }
   let persistence = storage;
   if (!persistence) { try { persistence = windowRef?.localStorage || null; } catch { persistence = null; } }
   let mode = 'classic';
@@ -389,7 +318,7 @@ export function createWolfensteinHudController({ game, documentRef = globalThis.
     const reaction = (Number(player.portraitReactionTimer) || 0) > 0 ? (player.portraitReaction || '') : '';
     drawRetroBlazkowiczFace(portrait, { health, time: Number(game.gameClock) || 0,
       hurt: (Number(game.flash) || 0) > .12, newWeapon: (Number(player.weaponPickupGlareTimer) || 0) > 0,
-      portraitImage, reaction });
+      reaction });
     drawRetroWeaponIcon(byId('classicWeaponIcon'), weapon.name || 'Luger P08');
     if (panel) { panel.dataset.health = health <= 25 ? 'critical' : health <= 50 ? 'low' : 'normal';
       panel.dataset.noise = noise >= 70 ? 'high' : noise >= 35 ? 'medium' : 'low';

@@ -12,9 +12,30 @@ export const PLAYER_WEAPON_SPRITE_LAYOUT = Object.freeze({
   cellHeight: 96,
   states: Object.freeze(['idle', 'aim', 'fire', 'reload', 'empty']),
   weapons: Object.freeze([
-    'LUGER P08', 'TRENCH SMG', 'BREACH SHOTGUN', 'STORM RIFLE',
+    'LUGER P08', 'MP40', 'BREACH SHOTGUN', 'MP-43',
     'PANZERFAUST', 'RAIL CANNON', 'TESLA GUN'
   ])
+});
+
+/**
+ * Authored attachment transforms for the full-body armed pose in the canonical
+ * 6x7 Blazkowicz atlas. The weapon-only PNGs overlay its existing grip; no
+ * additional arms or hands are generated.
+ */
+export const PLAYER_WEAPON_HAND_RIG = Object.freeze({
+  bodyFrameOrigin: Object.freeze({ x: -43, y: -108 }),
+  // The full-body armed frame has one authored pair of hands at this grip.
+  // Each weapon is positioned over that exact contact point; no limb overlays.
+  pistol: Object.freeze({
+    scale: 0.36,
+    origin: Object.freeze({ x: 43, y: 17 }),
+    pivot: Object.freeze({ x: 86, y: 43 })
+  }),
+  longGun: Object.freeze({
+    scale: 0.34,
+    origin: Object.freeze({ x: 43, y: 17 }),
+    pivot: Object.freeze({ x: 86, y: 43 })
+  })
 });
 
 const clamp01 = value => Math.max(0, Math.min(1, Number(value) || 0));
@@ -61,7 +82,7 @@ export function selectPlayerWeaponSpriteFrame({
     sh: PLAYER_WEAPON_SPRITE_LAYOUT.cellHeight,
     x: animation === 'fire' ? -5.5 * fireWave : animation === 'reload' ? -1.5 * reloadWave : 0,
     y: animation === 'fire' ? -1.5 * fireWave : animation === 'reload' ? 7 * reloadWave : animation === 'aim' ? -1 : 0,
-    angle: animation === 'fire' ? -0.055 * fireWave : animation === 'reload' ? 0.18 * reloadWave : 0,
+    angle: 0,
     progress
   });
 }
@@ -69,7 +90,7 @@ export function selectPlayerWeaponSpriteFrame({
 /** Load one local PNG once; drawing then uses source rectangles from that image. */
 export function createWeaponSpriteAtlas({
   documentRef = globalThis.document,
-  src = new URL('../../../assets/sprites/weapons/weapons-atlas.png', import.meta.url).href
+  src = new URL('../../../assets/sprites/weapons/weapons-atlas.png?v=4.11.1', import.meta.url).href
 } = {}) {
   let image = null;
   let ready = false;

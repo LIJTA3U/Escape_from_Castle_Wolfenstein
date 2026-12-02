@@ -82,7 +82,7 @@
       ]
     },
     {
-      "weapon": "trench-smg",
+      "weapon": "mp40",
       "frames": [
         {
           "state": "idle",
@@ -232,7 +232,7 @@
       ]
     },
     {
-      "weapon": "storm-rifle",
+      "weapon": "mp-43",
       "frames": [
         {
           "state": "idle",
@@ -534,9 +534,9 @@
   ],
   "weaponOrder": [
     "luger-p08",
-    "trench-smg",
+    "mp40",
     "breach-shotgun",
-    "storm-rifle",
+    "mp-43",
     "panzerfaust",
     "rail-cannon",
     "tesla-gun"
@@ -551,12 +551,18 @@
   "notes": "All seven rows are independently illustrated sprite models with unique silhouettes and details. Five states per weapon: idle, aim, fire, reload and empty. No frame is captured from the Canvas weapon renderer.",
   "visualDesigns": {
     "luger-p08": "toggle-lock service pistol with a raked wood grip, stepped upper receiver and long barrel",
-    "trench-smg": "compact trench submachine gun with wooden stock, ventilated receiver and stick magazine",
+    "mp40": "compact MP40 submachine gun with wooden stock, ventilated receiver and stick magazine",
     "breach-shotgun": "long pump-action shotgun with walnut stock, tubular magazine and ribbed fore-end",
-    "storm-rifle": "assault rifle with folding stock, slanted magazine, angular receiver and handguard",
+    "mp-43": "MP-43 assault rifle with wooden stock, curved magazine, angular receiver and straight barrel",
     "panzerfaust": "tube launcher with a flared venturi, conical warhead and folding fins",
-    "rail-cannon": "electromagnetic rifle with twin conductive rails, copper induction rings and capacitor pack",
-    "tesla-gun": "bulky electrical projector with insulated housing, copper coils and cyan emitter chamber"
+    "rail-cannon": "electromagnetic rifle with twin conductive rails, flat copper cooling ribs and capacitor pack",
+    "tesla-gun": "bulky electrical projector with insulated housing, rectangular copper induction ribs and cyan emitter chamber"
   },
-  "generation": "scripts/generate-weapon-sprite-atlas.py (Pillow); not derived from drawHeldWeaponVector."
+  "generation": "scripts/generate-weapon-sprite-atlas.py (Pillow); not derived from drawHeldWeaponVector.",
+  "layers": {
+    "weapon": "weapon geometry only",
+    "arms": "player pose atlas",
+    "hands": "player pose atlas"
+  },
+  "renderingNote": "Weapon frames contain no arms or hands; PLAYER_WEAPON_HAND_RIG attaches the selected firearm to the single pair of hands in the player pose."
 }

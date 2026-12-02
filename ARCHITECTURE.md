@@ -1,4 +1,4 @@
-# Архитектура проекта — актуальное состояние 4.10.6 / R21
+# Архитектура проекта — актуальное состояние 4.10.7 / R22
 
 ## Карта модулей
 
@@ -62,7 +62,7 @@ Phaser 4 не входит в runtime-зависимости. Техническ
 ## Stage 4.5.7 — семейства врагов, тактическое окружение и наружные окна
 
 - `enemy-archetypes.js` — каноническая таблица типов и семейств. Солдаты: Wehrmacht rifle/assault/scout, SS elite (уникальный подтип), shield bearer. Мутанты: Grenadier, Hunter, Looper, Sniffer. Босс: Ubermutant. Турели: light/heavy. Сверхъестественный: Geist. Собаки выделены в звериное семейство. Старые числовые type ID сохранены для save/console API.
-- `enemy-family-controllers/` группирует боевые контроллеры soldier, mutant, boss, turret, supernatural и beast. `enemy-attack-runtime.js` остаётся фасадом совместимости; `enemy-update-system.js` вызывает семейный контроллер там, где он определён.
+- `enemies/family-controllers/` группирует боевые контроллеры soldier, mutant, boss, turret, supernatural и beast. `enemy-attack-runtime.js` остаётся фасадом совместимости; `enemy-update-system.js` вызывает семейный контроллер там, где он определён.
 - `enemy-tactical-surround-system.js` различает роль `pressure` и `flanker`. Обычная пехота может занять фланг только после подтверждённого зрительного контакта; собака может идти одна, если у неё есть звуковой/запаховый/зрительный след. Для одного активного укрытия назначается до трёх уникальных фланкеров; слоты сохраняются до ухода игрока с укрытия, даже если назначенный противник погибает. Геометрия скрытия учитывает этаж, дальность и наличие укрытия между угрозой и игроком.
 - Уличный враг, отделённый от игрока зданием на том же уровне, следует за мировым scroll вместе со стеной и удерживает позицию; после bespoke attack/navigation фазы x/y восстанавливаются к безопасной scroll-adjusted точке. `enemy-spawn.js` ограничивает число живых outdoor actor до 8; локальная близость ограничивает плотные группы. `world-spawn-system.js` применяет backoff после неудачного размещения и не принимает `null` за успех.
 - `building-generation.js` и `exterior-window-system.js` размещают внешние окна высотой 46 px с минимальным зазором 4 px от кровельной/межэтажной плиты. Разрушение создаёт апертуру 50 px (`window.h + 4`) на всю толщину стены; `building-update-system.js` проверяет полный hitbox и пропускает только присевшего игрока. Закрытое стекло/камень блокируют scroll. `glass-break` распространяет звуковой stimulus на собак и общую систему слуха врагов.
@@ -88,7 +88,7 @@ Phaser 4 не входит в runtime-зависимости. Техническ
 - Обычные ranged-контроллеры удлиняют aim/wind-up/recovery/fire cadence по укрытию в 1.25 раза относительно игрока. `enemy-cover-melee-controller.js` реализует удары Hunter/Sniffer с таким же множителем. Ubermutant наносит силовой удар по укрытию с отдельным tell. СС не ломают укрытия винтовкой: выделенный противотанковый бросок уничтожает свою цель; собака и Geist исключены из урона укрытиям.
 - `enemy-building-exit-queue.js` сериализует выпуск из конкретного дверного проёма и задаёт глобальный локальный pressure cap: одновременно не более четырёх outdoor enemies в радиусе игрока на том же уровне. Остальной гарнизон ждёт у внутреннего порога.
 - `enemy-flank-planner.js` больше не меняет `enemy.x` на рассчитанную позицию около игрока при выходе игрока из-за укрытия. Если тела пересекаются, враг физически отходит с ограниченной скоростью в `yield`; иначе обход отменяется на текущей координате.
-- `enemy-attack-runtime.js` — фасад, собирающий независимые контроллеры `dog`, `grenadier`, `hunter`, `sniffer`, `looper`, `uber-mutant`, `ranged` и `ss-knife` из `enemy-attack-controllers/`.
+- `enemy-attack-runtime.js` — фасад, собирающий независимые контроллеры `dog`, `grenadier`, `hunter`, `sniffer`, `looper`, `uber-mutant`, `ranged` и `ss-knife` из `enemies/attack-controllers/`.
 - `enemy-renderer.js` — оркестратор отрисовки; модели разнесены в `enemy-renderer-humanoids.js`, `enemy-renderer-mutants.js`, `enemy-renderer-machines.js` и `enemy-renderer-beasts.js`.
 - Geist сохраняет способность к целевому телепортированию за спину игрока. Только обычный планировщик обхода препятствий лишён перемещения координат скачком.
 - Саундтрек получил название `Black Sun Citadel: Siege Overture` и длительность 96 секунд; генератор — `scripts/generate-original-soundtrack.py`.
@@ -513,3 +513,13 @@ AI не вычисляет урон и не выдаёт награды. Runtime
 - `game-system-graph.js` — композиционный корень. Он создаёт World, затем передаёт его сервисы Combat, затем передаёт World/Combat callbacks в AI. Графы не импортируют друг друга напрямую; зависимости передаются через параметры фабрик.
 - `game.js` остаётся browser coordinator: Canvas/DOM, ввод, звук, HUD и lifecycle. Новые доменные системы следует подключать через graph factories, а не импортировать/создавать внутри browser coordinator.
 - Наружный вход использует точную ссылку `blockedOuterDoor` в запечатанном `gameState`; взаимодействие открывает именно дверь, остановившую фасадный scroll.
+
+
+## R25 presentation module
+
+`js/modules/ui/comic-intro.js` owns the six-panel one-time intro overlay. It is isolated from simulation state; replay is registered through the existing developer-console namespace as `WolfGame.showIntro()` and appears in `WolfGame.help()`. Its image is a compressed local WebP in `assets/story/`; it does not allocate a canvas or enter the per-frame render loop.
+
+
+## R26 player rendering boundaries
+
+`js/modules/player/player-renderer.js` remains the coordinator for selecting the live player pose. Sprite-only composition is delegated to `js/modules/player/rendering/player-sprite-compositor.js`; it draws the belt-aligned upper armed pose and the live lower locomotion frame from the same full atlas, then invokes the weapon layer once. Canvas mode never enters that compositor and retains the procedural model. The climb-frame generator removes the ladder baked into the character art, leaving the level geometry as the only ladder.

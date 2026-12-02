@@ -408,7 +408,7 @@ function drawWeaponPickupIcon(p, y) {
     ctx.fillStyle = '#d3d0bb'; ctx.fillRect(4,-6,3,2); ctx.fillRect(-11,-2,3,2);
     ctx.strokeStyle = '#1c2629'; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.arc(1,5,4.2,.12,Math.PI-.12); ctx.stroke();
     ctx.fillStyle = '#c9d0c8'; ctx.fillRect(7,-4,5,1.4); // front sight and short muzzle
-  } else if (weapon === 1) { // Trench SMG: long receiver, perforated shroud and stick magazine.
+  } else if (weapon === 1) { // MP40: long receiver, perforated shroud and stick magazine.
     polygon([[-13,-4],[11,-4],[13,-1],[12,4],[-13,4]], '#536468');
     ctx.fillStyle = '#b2bcb5'; ctx.fillRect(-12,-6,24,2); ctx.fillRect(8,-8,5,3);
     ctx.fillStyle = '#1b272a'; ctx.fillRect(-3,4,4,9); ctx.fillStyle = '#6b7770'; ctx.fillRect(-2,5,2,7);
@@ -423,7 +423,7 @@ function drawWeaponPickupIcon(p, y) {
     ctx.fillStyle = '#4d3928'; polygon([[-14,-4],[-10,-4],[-9,3],[-15,3]], '#392b22');
     ctx.fillStyle = '#7e8980'; ctx.fillRect(-4,4,11,3); ctx.fillStyle = '#202a2b'; ctx.fillRect(-1,7,4,5);
     ctx.strokeStyle = '#c3c8bd'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(-11,5); ctx.lineTo(-7,9); ctx.lineTo(5,9); ctx.stroke(); // pump grip and trigger guard
-  } else if (weapon === 3) { // Storm Rifle: long receiver, stock, optic and foregrip.
+  } else if (weapon === 3) { // MP-43: long receiver, stock, optic and foregrip.
     polygon([[-15,-4],[10,-4],[13,-1],[12,3],[-15,3]], '#4d5a55');
     polygon([[-15,-3],[-10,-3],[-9,5],[-14,8],[-17,5]], '#40362b');
     ctx.fillStyle = '#b6c1b5'; ctx.fillRect(-9,-6,22,2); ctx.fillRect(10,-7,6,3);

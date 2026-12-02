@@ -55,7 +55,7 @@ test('enemy separation broad phase does not issue collision probes for distant c
 test('the player sprite loader defaults to the full-body armed atlas rather than an alternate arm overlay', () => {
   const image = { src: '', onload: null, onerror: null };
   const atlas = createPlayerSpriteAtlas({ documentRef: { createElement: tag => tag === 'img' ? image : null } });
-  assert.match(image.src, /blazkowicz-full-atlas\.png$/);
+  assert.match(image.src, /blazkowicz-full-atlas\.png(?:\?v=\d+\.\d+\.\d+)?$/);
   assert.equal(atlas.failed, false);
 });
 

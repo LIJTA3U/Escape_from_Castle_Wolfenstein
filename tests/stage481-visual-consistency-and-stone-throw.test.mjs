@@ -105,7 +105,7 @@ test('retro weapon slot draws a silhouette based on weapon identity', () => {
 
 test('player restores the main-build arm anchors and crouch while retaining backpack/throw animations', async () => {
   const source = await readFile(new URL('../js/modules/player/player-renderer.js', import.meta.url), 'utf8');
-  assert.match(source, /function drawWeaponArms\(x,y,crouched=false\)/);
+  assert.match(source, /function drawWeaponArms\(x,y,crouched=false,facing=player\.facing\|\|1,aimAngle=getAimAngle\(\)\)/);
   assert.match(source, /Support forearm reaches the fore-end instead of ending in mid-air/);
   assert.match(source, /rotatePoint\(pistol\?13:30,pistol\?6:2\)/);
   const weaponSource = await readFile(new URL('../js/modules/weapons/weapon-renderer.js', import.meta.url), 'utf8');

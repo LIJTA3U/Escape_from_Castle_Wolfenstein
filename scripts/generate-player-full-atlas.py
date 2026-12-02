@@ -4,7 +4,7 @@ The preview is the project's canonical single-model contact sheet; this script
 removes its neutral preview background and frame labels, then exports RGBA cells.
 """
 from pathlib import Path
-from PIL import Image, ImageDraw
+from PIL import Image
 from collections import deque
 import json
 
@@ -26,11 +26,36 @@ def clean_sprite_tile(tile: Image.Image) -> Image.Image:
         r, g, b, _ = pixels[x, y]
         spread = max(r, g, b) - min(r, g, b)
         delta = max(abs(r - PREVIEW_BG[0]), abs(g - PREVIEW_BG[1]), abs(b - PREVIEW_BG[2]))
-        return spread <= 10 and delta <= 20
+        return spread <= 10 and delta <= 9
+
+    # The source JPG uses a near-black grey matte. Boot leather and boot shadows
+    # contain almost the same neutral values, so a plain flood-fill can leak
+    # through their interior and punch transparent holes in the shoes. Preserve
+    # dark/neutral foreground pixels in the lower-body shoe band before the
+    # background flood-fill; JPEG matte noise stays close to (38,38,38), while
+    # the authored footwear is measurably darker or has stronger channel spread.
+    shoe_keep = bytearray(width * height)
+    for y in range(max(0, height - 31), height):
+        for x in range(50, min(width, 112)):
+            r, g, b, _ = pixels[x, y]
+            spread = max(r, g, b) - min(r, g, b)
+            delta = max(abs(r - PREVIEW_BG[0]), abs(g - PREVIEW_BG[1]), abs(b - PREVIEW_BG[2]))
+            if delta >= 12 or spread >= 10:
+                shoe_keep[y * width + x] = 1
+    # A two-pixel dilation closes compression gaps in the boot silhouette but
+    # is intentionally confined to the shoe band and the boot's local bounds.
+    for _ in range(2):
+        expanded = shoe_keep.copy()
+        for y in range(max(0, height - 31), height):
+            for x in range(50, min(width, 112)):
+                if shoe_keep[y * width + x]:
+                    for ny in range(max(height - 31, y - 1), min(height, y + 2)):
+                        for nx in range(max(50, x - 1), min(112, x + 2)):
+                            expanded[ny * width + nx] = 1
+        shoe_keep = expanded
 
     # Flood-fill only background-coloured pixels connected to the tile edge.
-    # This preserves neutral details enclosed by the silhouette while removing
-    # detached halo specks which the former global colour key left behind.
+    # Neutral shoe pixels are protected from the flood-fill above.
     visited = bytearray(width * height)
     queue = deque()
     for x in range(width):
@@ -43,7 +68,7 @@ def clean_sprite_tile(tile: Image.Image) -> Image.Image:
         if visited[index]:
             continue
         visited[index] = 1
-        if not background_like(x, y):
+        if shoe_keep[index] or not background_like(x, y):
             continue
         pixels[x, y] = (0, 0, 0, 0)
         for nx, ny in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1),
@@ -101,26 +126,27 @@ def main() -> None:
         cell = cell.resize((CELL_W, CELL_H), Image.Resampling.LANCZOS)
         atlas.alpha_composite(cell, (col * CELL_W, row * CELL_H))
 
-    # The climb cells are painted beside a ladder. Remove that painted ladder;
-    # the level's actual ladder remains the sole world-space climbing surface.
+    # Climb frames contain a second, hand-painted ladder. Remove its right
+    # rail and the low-chroma rung pixels extending left of it; retain the
+    # player's olive sleeve/skin at the hand contact so only the world ladder
+    # remains visible during an actual climb.
     for index in (38, 39, 40):
         x, y = (index % COLS) * CELL_W, (index // COLS) * CELL_H
         tile = atlas.crop((x, y, x + CELL_W, y + CELL_H))
         for yy in range(CELL_H):
-            for xx in range(81, CELL_W):
+            for xx in range(68, CELL_W):
                 tile.putpixel((xx, yy), (0, 0, 0, 0))
-        atlas.paste(tile, (x, y))  # replace the old ladder pixels instead of blending transparency over them
+            for xx in range(64, 68):
+                r, g, b, a = tile.getpixel((xx, yy))
+                spread = max(r, g, b) - min(r, g, b)
+                brightness = (r + g + b) // 3
+                if a and spread <= 24 and 28 <= brightness <= 155:
+                    tile.putpixel((xx, yy), (0, 0, 0, 0))
+        atlas.paste(tile, (x, y))
+
 
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     atlas.save(OUTPUT, optimize=True)
-
-    # HUD portrait uses the idle face crop, avoiding the rifle baked into aim frame 24.
-    portrait_source = atlas.crop((0, 0, CELL_W, CELL_H))
-    portrait_head = portrait_source.crop((48, 2, 81, 46)).resize((128, 128), Image.Resampling.NEAREST)
-    portrait = Image.new('RGBA', (128, 128), (0, 0, 0, 0))
-    portrait.alpha_composite(portrait_head)
-    ImageDraw.Draw(portrait).rectangle((0, 120, 127, 127), fill=(43, 55, 43, 255))
-    portrait.save(SPRITE_DIR / 'blazkowicz-portrait.png', optimize=True)
 
     manifest_path = SPRITE_DIR / 'sprite-atlas.json'
     manifest = json.loads(manifest_path.read_text(encoding='utf-8'))

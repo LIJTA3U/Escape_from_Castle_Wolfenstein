@@ -1,19 +1,19 @@
 # JavaScript system modules
 
-The module tree is grouped by ownership of state and behavior. `js/game.js` is the composition root; it creates the state facade and wires the system graphs. Add a new module to the owning domain rather than introducing another flat file at this directory level.
+The module tree is grouped by ownership of state and behavior. `js/game.js` is the composition root; it creates the state facade and wires the system graphs. All 160 runtime modules live inside the 12 domain folders below; there are no domain `.js` files at the `js/modules/` root. Add new code to the owning domain/subfolder, never as a flat duplicate. `npm run check` validates relative imports, cycles, and module loading.
 
 | Folder | Responsibility |
 |---|---|
 | `core/` | game state, runtime, update loop, simulation, lifecycle and top-level graph |
 | `player/` | player movement, damage, death, sprite atlas, rendering and palette |
-| `enemies/` | enemy AI/update; subfolders for attack controllers, family controllers and rendering |
+| `enemies/` | enemy AI/update; `attack-controllers/`, `family-controllers/` and `rendering/` subfolders |
 | `world/` | buildings, environment, cover, stairs, world generation and update |
 | `combat/` | damage, projectiles, explosions, melee and combat graph |
 | `weapons/` | inventory, weapon behavior, renderer and sprite atlas |
 | `rendering/` | world/effect rendering, viewport and render runtime |
 | `input/` | keyboard, mouse, touch and input runtime |
 | `audio/` | audio runtime, music and sound directors |
-| `ui/` | HUD, Wolfenstein portrait, menus and developer HUD |
+| `ui/` | HUD Canvas portrait, menus and developer HUD |
 | `progression/` | records, unlocks, secrets and streak systems |
 | `utils/` | shared pure helpers and geometry |
 

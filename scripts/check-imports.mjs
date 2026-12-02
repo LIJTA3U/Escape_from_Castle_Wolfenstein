@@ -13,9 +13,17 @@ function walk(dir) {
   }
 }
 walk(jsRoot);
+const modulesRoot = path.join(jsRoot, 'modules');
+const flatModules = fs.readdirSync(modulesRoot, { withFileTypes: true })
+  .filter(entry => entry.isFile() && entry.name.endsWith('.js'))
+  .map(entry => entry.name);
+let failures = 0;
+if (flatModules.length) {
+  console.error(`ARCHITECTURE VIOLATION: flat module duplicates at js/modules/: ${flatModules.join(', ')}`);
+  failures++;
+}
 const graph = new Map(files.map(file => [file, []]));
 const importPattern = /(?:\bimport\s+(?:[^'";]*?\s+from\s+)?|\bexport\s+[^'";]*?\s+from\s*)['"]([^'"]+)['"]/g;
-let failures = 0;
 for (const file of files) {
   const source = fs.readFileSync(file, 'utf8');
   for (const match of source.matchAll(importPattern)) {

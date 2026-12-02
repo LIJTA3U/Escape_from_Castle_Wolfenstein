@@ -749,6 +749,7 @@ function drawBuilding(b) {
     drawTreasureChests( ...args ) { sync(); return drawTreasureChests(...args); },
     drawBuildingDecor( ...args ) { sync(); return drawBuildingDecor(...args); },
     drawBuilding( ...args ) { sync(); return drawBuilding(...args); },
+    drawSecretArchivePortal( ...args ) { sync(); return drawSecretArchivePortal(ctx,...args); },
     drawSecretArchivePortalFrame( ...args ) { sync(); return drawSecretArchivePortalFrame(ctx,...args); },
     drawSecretArchiveEntryHint( ...args ) { sync(); return drawSecretArchiveEntryHint(ctx,...args,W,H); } });
 }

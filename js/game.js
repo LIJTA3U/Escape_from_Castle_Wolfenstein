@@ -31,6 +31,7 @@ import { createRenderRuntime } from './modules/rendering/render-runtime.js';
 import { createInputRuntime } from './modules/input/input-runtime.js';
 import { createGameRuntime } from './modules/core/game-runtime.js';
 import { createDeveloperConsole } from './modules/ui/developer-console.js';
+import { createComicIntro } from './modules/ui/comic-intro.js';
 import { getInitialBlazkowiczRenderMode, persistBlazkowiczRenderMode } from './modules/player/player-sprite-atlas.js';
 
 let activeRuntime = null;
@@ -252,6 +253,7 @@ function updateHudPhase({dt}){
 }
 
 const performanceProfiler = createPerformanceProfiler({ capacity: 120 });
+const comicIntro = createComicIntro({ windowRef: window, documentRef: document });
 createDeveloperConsole({
   windowRef: window,
   game: gameState,
@@ -274,7 +276,8 @@ createDeveloperConsole({
   performanceProfiler,
   eventJournal,
   documentRef: document,
-  getObjectChecks: () => worldCollisionSystem.getObjectChecks()
+  getObjectChecks: () => worldCollisionSystem.getObjectChecks(),
+  showIntro: () => comicIntro?.show() ?? false
 });
 const worldUpdateSystem = createWorldUpdateSystem({profiler:performanceProfiler,systems:{
  playerMotion:updatePlayerMotion,

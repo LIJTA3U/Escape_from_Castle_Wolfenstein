@@ -48,10 +48,10 @@ export const BLAZKOWICZ_ACTION_SPRITE_LAYOUT = Object.freeze({
 });
 
 /**
- * The user's supplied 4x4 action sheet. It is intentionally kept separate
- * from locomotion so the same full-body base model is used for idle/walk/run,
- * while punch/knife/grenade/hurt/death use these authored action poses. The equipped
- * weapon layer handles aim/fire/reload/jump so a generic baked gun is never substituted.
+ * The user's supplied 4x4 action sheet. Frame 7 supplies the weapon-neutral
+ * upper-body grip pose; punch/knife/grenade/hurt/death still use the authored
+ * action poses. The equipped weapon layer handles aim/fire/reload, while the
+ * same source wrist pixels are restored above the firearm to preserve contact.
  */
 export const BLAZKOWICZ_REFERENCE_ACTION_LAYOUT = Object.freeze({
   columns: 4, rows: 4, frameWidth: 128, frameHeight: 112, frameCount: 16,
@@ -92,7 +92,7 @@ export function selectBlazkowiczReferenceActionFrame({ player = {}, aiming = fal
   }
   // Aim, fire, reload and jumping keep the same armed body sprite. The live
   // selected weapon atlas owns those states, so a generic gun baked into the
-  // reference action sheet can never replace the Storm Rifle/Tesla/Rail gun.
+  // reference action sheet can never replace the MP-43/Tesla/Rail gun.
   // Its recoil, reload pose and rotation stay attached to the player's hands.
   if (aiming || Number(player.fireAnim) > 0 || Number(player.reloadAnim) > 0 ||
       Number(player.panzerLoadTimer) > 0 || (!player.crouch && player.onGround === false)) return null;
@@ -134,6 +134,18 @@ function makeAtlasFrame(index, animation, frame, groundAnchorY = 108) {
     sy: Math.floor(safeIndex / BLAZKOWICZ_SPRITE_LAYOUT.columns) * BLAZKOWICZ_SPRITE_LAYOUT.frameHeight,
     sw: BLAZKOWICZ_SPRITE_LAYOUT.frameWidth, sh: BLAZKOWICZ_SPRITE_LAYOUT.frameHeight });
 }
+
+/** Full-body weapon-ready pose from the canonical 6x7 atlas (frame 24).
+ * It shares the same proportions, palette and foot anchor as locomotion frames.
+ */
+export const BLAZKOWICZ_WEAPON_READY_FRAME = Object.freeze({
+  animation: 'weaponReady', frame: 0, atlasFrame: 24, groundAnchorY: 108,
+  sx: 0, sy: 4 * 112, sw: 128, sh: 112
+});
+/** Backwards-compatible semantic alias for the original Luger-ready pose. */
+export const BLAZKOWICZ_PISTOL_READY_FRAME = Object.freeze({
+  ...BLAZKOWICZ_WEAPON_READY_FRAME, animation: 'pistolReady'
+});
 
 /** Select an atlas cell using the current game's existing movement state. */
 export function selectBlazkowiczSpriteFrame({ player = {}, worldSpeed = 0, gameClock = 0 } = {}) {
@@ -220,9 +232,9 @@ export function selectBlazkowiczActionSpriteFrame({ player = {}, gameClock = 0, 
     const elapsed = Math.max(0, 1 - Math.max(throwTime, stoneTime, weaponThrowTime) / .48);
     return getFrame(elapsed < .42 ? 'grenadeReady' : 'grenadeRelease');
   }
-  // Aim, fire and reload poses must not come from the full-body sheet: those
-  // cells contain a baked generic rifle. The selected weapon atlas supplies
-  // the complete weapon/arms silhouette for every slot and action state.
+  // Aim, fire and reload stay on the shared weapon-neutral upper-body pose.
+  // The weapon atlas supplies firearm geometry, while the renderer restores
+  // the original wrist/hand patch above it at the exact same attachment transform.
   if (reloadTime > 0 || panzerLoadTime > 0 || fireTime > 0) return null;
   if (Number(player.landAnim) > 0) return getFrame('landing');
   if (!player.onGround) {
@@ -244,7 +256,7 @@ export function selectBlazkowiczActionSpriteFrame({ player = {}, gameClock = 0, 
  */
 
 /** Loads the local atlas once and draws a selected frame when it is ready. */
-export function createPlayerSpriteAtlas({ documentRef = globalThis.document, consoleRef = globalThis.console, src = new URL('../../../assets/sprites/blazkowicz/blazkowicz-full-atlas.png', import.meta.url).href } = {}) {
+export function createPlayerSpriteAtlas({ documentRef = globalThis.document, consoleRef = globalThis.console, src = new URL('../../../assets/sprites/blazkowicz/blazkowicz-full-atlas.png?v=4.11.1', import.meta.url).href } = {}) {
   let image = null;
   let ready = false;
   let failed = false;

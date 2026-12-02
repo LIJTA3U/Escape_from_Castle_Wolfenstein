@@ -130,8 +130,7 @@ test('a blocked dog still registers hearing and remembers the source while its m
   assert.equal(result.canAttack, false);
 });
 
-test('Canvas HUD portrait uses the source player atlas and paints progressively stronger facial wounds', () => {
-  const image = { complete: true, naturalWidth: 768, width: 768 };
+test('Canvas HUD portrait is frontal and paints progressively stronger facial wounds without an atlas image', () => {
   const render = health => {
     const calls = [];
     const ctx = new Proxy({}, {
@@ -142,18 +141,19 @@ test('Canvas HUD portrait uses the source player atlas and paints progressively 
       set() { return true; }
     });
     const canvas = { width: 64, height: 64, getContext: () => ctx };
-    assert.equal(drawRetroBlazkowiczFace(canvas, { health, portraitImage: image, time: 0 }), true);
+    assert.equal(drawRetroBlazkowiczFace(canvas, { health, time: 0 }), true);
     return calls;
   };
   const healthy = render(100), injured = render(80), hurt = render(60), severe = render(40), critical = render(20);
-  const portrait = healthy.find(call => call[0] === 'drawImage');
-  assert.deepEqual(portrait.slice(1), [image, 48, 2, 33, 44, 0, 0, 64, 64],
-    'the Canvas portrait crops the head from the actual full-body player atlas');
-  const woundStrokes = calls => calls.filter(call => call[0] === 'stroke').length;
-  assert.ok(woundStrokes(injured) > woundStrokes(healthy));
-  assert.ok(woundStrokes(hurt) > woundStrokes(injured));
-  assert.ok(woundStrokes(severe) > woundStrokes(hurt));
-  assert.ok(woundStrokes(critical) > woundStrokes(severe));
+  assert.equal(healthy.some(call => call[0] === 'drawImage'), false,
+    'the HUD face never uses the full-body sprite atlas');
+  assert.ok(healthy.some(call => call[0] === 'fillRect' && call[1] === 15 && call[2] === 17));
+  assert.ok(healthy.some(call => call[0] === 'fillRect' && call[1] === 26 && call[2] === 17));
+  const woundPixels = calls => calls.filter(call => call[0] === 'fillRect').length;
+  assert.ok(woundPixels(injured) > woundPixels(healthy));
+  assert.ok(woundPixels(hurt) > woundPixels(injured));
+  assert.ok(woundPixels(severe) > woundPixels(hurt));
+  assert.ok(woundPixels(critical) > woundPixels(severe));
 });
 
 test('Canvas corpse posture transitions smoothly from upright impact to a settled prone position', () => {

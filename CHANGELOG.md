@@ -1,4 +1,49 @@
+## Stage 4.11.1 / R26
+
+- Исправлен вызов вступительного комикса: он зарегистрирован в имеющемся `WolfGame` API как `WolfGame.showIntro()` и документирован в `WolfGame.help()`; лишний глобальный `Wolf` удалён.
+- Переписан сюжет шести панелей: Ричард Уэсли («Агент Один») в воспоминании поручает Бласковицу встретиться с Кесслером у лесопилки за рекой; Бласковиц скорбит о погибшем напарнике. Комикс заканчивается выходом из замка и не показывает встречу.
+- Canvas-режим снова рисует самостоятельную процедурную модель; Sprite остаётся самостоятельным режимом и использует Canvas только на время загрузки атласа.
+- Вооружённая композиция Sprite использует единый канонический атлас для верхней части модели и ног, чтобы не смешивать разные исходники и не отрывать ноги. Координаты оружия привязаны к существующей двухручной позе, дополнительные ладони больше не рисуются.
+- Удалены остатки встроенной лестницы из кадров climb; визуальная лестница остаётся только в уровне.
+- Обновлены генераторы и документация, версия приложения и cache-buster до 4.11.1.
+
+## Stage 4.11.0 / R25
+
+- Добавлен одностраничный вступительный комикс из шести панелей, показываемый один раз на профиль браузера; пропуск доступен кнопкой и клавишами Escape/Enter/Space. в R25 использовался временный отдельный глобал; в R26 повторный показ переведён на `WolfGame.showIntro()`.
+- Исправлен `drawExperimentalSpritePlayer`: foreground hand clipping теперь берёт `handLayer` из общего `PLAYER_WEAPON_HAND_RIG`, а не из pistol/longGun attachment, что устраняет чтение `x` у undefined и обрыв рендера.
+- Обновлены версия/cache-busting, регрессионные тесты и сюжетная документация. Удалён неиспользуемый `js/modules/world/spawn-area-clear.js`.
+
+## 4.10.9 / R24 — articulated hand attachment, matching player modes and HUD scale
+
+- Replaced weapon-specific upper-body swaps with one weapon-neutral two-hand pose from the supplied action atlas (frame 7) for all seven weapons.
+- Added a true layered grip order: player forearms, weapon geometry, then the original wrist/hand pixels from the same pose. The hand patch follows the weapon pivot, aim angle, recoil and reload offsets, so no extra arms or duplicated palms are created.
+- Recalibrated per-class attachment transforms around the shared hand pivot; weapon-only PNGs now meet the player's actual wrist positions rather than floating ahead of the body.
+- Canvas and Sprite modes share the exact same 128×112 atlas compositor, body anchor and locomotion frame timing; idle/walk/run/crouch lower-body animation is preserved.
+- Increased the front-facing Canvas HUD portrait scale while keeping its original 96×96 backing canvas and live damage/reaction behavior.
+- Bumped the app/cache version to 4.10.9 and added cache-busting to the updated player and weapon atlases.
+- Updated regression tests for the unified pose and animated grip transform. `npm run check` passes: 578 tests, 0 failures.
+
+## 4.10.8 / R23 — single-source weapon grip and sprite-matched Canvas player
+
+- Removed sleeves, palms and fingers from the weapon atlas generator; weapon PNGs now contain firearms only.
+- Added a distinct compact pistol-ready upper-body pose for Luger P08; long guns use the authored two-handed pose.
+- Added semantic per-class weapon attachment transforms and a single arm/hand source, eliminating the duplicate four-hand composite.
+- Canvas and Sprite modes now share the same atlas-based Canvas compositor and retain the same 128×112 body anchor and locomotion gait.
+- Enlarged the front-facing Canvas HUD portrait to fill the existing status cell while keeping its live health/reaction expressions.
+
 # Changelog
+
+## 4.10.7 / R22 — player sprite corrections, Canvas HUD face, archive persistence and module cleanup
+
+- Tightened the atlas background-removal threshold and added a lower-footwear foreground mask so dark boot pixels survive JPEG background cleanup.
+- Rebuilt the 5×7 weapon atlas with straight, individually identifiable weapon silhouettes; foreground hands now sit over the grip/fore-end, and action states no longer roll the whole weapon sprite. Display names are MP40 and MP-43.
+- Resolved player facing from horizontal aim direction so aiming behind the character turns the player model and its weapon rig together; near-vertical aiming retains the last facing.
+- Replaced the side-profile sprite portrait with a separate front-facing Canvas portrait; removed portrait-image loading and generation.
+- Redrew the discovered secret-archive portal from live world/floor coordinates after cached building bitmaps are painted.
+- Canvas explosive deaths now leave the live model and reveal the ash-effect layer at the same transition time as Sprite mode.
+- Deleted 146 flat duplicate modules and two duplicate controller directories. Canonical runtime modules now exist only under the 12 domain folders.
+- Rounded mobile viewport dimensions and skipped duplicate resize style writes; retained existing safe-area/touch-control layouts.
+- Added regression coverage; `npm run check` and `npm test` pass.
 
 ## 4.10.6 / R21 — ladder and door ownership, sprite grips, dog recovery and HUD portrait
 

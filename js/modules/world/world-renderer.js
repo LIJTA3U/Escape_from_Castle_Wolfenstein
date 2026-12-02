@@ -20,6 +20,12 @@ export function createWorldRenderer({ ctx, game, world, buildings, player, weapo
       effects.drawAtmosphereFx();
       effects.drawSignalEffects();
       for (const building of currentBuildings) buildings.drawBuilding(building);
+      // Keep the discovered archive aperture out of the cached building bitmap:
+      // repaint it from live floor coordinates every frame so floor transitions,
+      // cache refresh cadence and decor changes cannot erase the entrance.
+      for (const building of currentBuildings) {
+        if (building.secretRoom?.wallDestroyed) buildings.drawSecretArchivePortal?.(building);
+      }
       // Height-aware contact shadows preserve the existing depth cues for actors and scenery.
       for (const obstacle of obstacles) if (obstacle.type !== 'exterior_window' && obstacle.x > -100 && obstacle.x < W + 100) world.drawDynamicShadow(obstacle.x, GROUND, obstacle.w, obstacle.h * .12, .2);
       for (const cover of covers) if (cover.x > -100 && cover.x < W + 100) world.drawDynamicShadow(cover.x, GROUND, cover.w, cover.h * .15, .22);

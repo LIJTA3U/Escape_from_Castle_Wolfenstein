@@ -1,4 +1,5 @@
-import { createWeaponSpriteAtlas, selectPlayerWeaponSpriteFrame, PLAYER_WEAPON_SPRITE_LAYOUT } from './weapon-sprite-atlas.js';
+import { createWeaponSpriteAtlas, selectPlayerWeaponSpriteFrame, PLAYER_WEAPON_SPRITE_LAYOUT,
+  PLAYER_WEAPON_HAND_RIG } from './weapon-sprite-atlas.js';
 
 /** Canvas renderer for the player's weapons. It reads live state and owns no gameplay state. */
 export function createWeaponRenderer({ ctx: canvasContext, game, width = 1280, height = 720, ground = 590, playerX = 210, documentRef = globalThis.document, rand = (a,b)=>a+Math.random()*(b-a), getAimAngle = ()=>0, getSearchlightPose = null, isHidden = ()=>false, drawUberMutantSprite = null }) {
@@ -79,8 +80,8 @@ export function createWeaponRenderer({ ctx: canvasContext, game, width = 1280, h
 function drawHeldWeaponVector(x,y,offsetY=0,options={}){
  const selectedWeaponIndex=Number.isInteger(options.weaponIndex)?Math.max(0,Math.min(6,options.weaponIndex)):weaponIndex;
  const pickup=options.pickup===true;
- const aim=pickup?0:(Number.isFinite(options.aimAngle)?options.aimAngle:getAimAngle()),localAngle=pickup?0:Math.atan2(Math.sin(aim),player.facing*Math.cos(aim));
- ctx.save();ctx.translate(x+(options.spriteArms && options.spriteAnchor !== 'canvas'?(selectedWeaponIndex===0?30:20):39),y-50+offsetY);
+ const aim=pickup?0:(Number.isFinite(options.aimAngle)?options.aimAngle:getAimAngle()),facing=options.facing??(player.facing||1),localAngle=pickup?0:Math.atan2(Math.sin(aim),facing*Math.cos(aim));
+ ctx.save();ctx.translate(x+(options.spriteAtlas && options.spriteAnchor !== 'canvas'?(selectedWeaponIndex===0?30:20):39),y-50+offsetY);
  if(options.spritePose){ctx.translate(options.spritePose.x||0,options.spritePose.y||0);ctx.rotate(options.spritePose.angle||0);}
  ctx.rotate(localAngle);
  const dark='#20282b',edge='#566367',metal='#a6b0ac',wood='#79563b';
@@ -108,7 +109,7 @@ function drawHeldWeaponVector(x,y,offsetY=0,options={}){
    ctx.fillStyle='#b89a65';ctx.fillRect(63,-6,2,6);ctx.fillStyle='#080d10';ctx.beginPath();ctx.ellipse(65,-3,1.8,3,0,0,Math.PI*2);ctx.fill();
   }
   // Legacy Canvas mode paints procedural fingers; full-arm sprite mode already contains both hands.
-  if(!options.spriteArms){
+  if(!options.spriteAtlas){
    ctx.fillStyle='#c39b79';ctx.beginPath();ctx.ellipse(4,5,5,4,-.2,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#8e6b52';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(1,5);ctx.lineTo(5,7);ctx.moveTo(3,3);ctx.lineTo(7,5);ctx.stroke();
    // Supporting palm wraps the front of the pistol grip in legacy Canvas mode.
    if(!pickup){ctx.fillStyle='#3a3028';ctx.beginPath();ctx.ellipse(18,9,5.8,4.2,-.34,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#8c9275';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(14,7);ctx.lineTo(18,8);ctx.lineTo(21,11);ctx.moveTo(15,10);ctx.lineTo(18,12);ctx.stroke();ctx.fillStyle='#6c7658';ctx.fillRect(12,5,4,3);}
@@ -175,7 +176,7 @@ function drawHeldWeaponVector(x,y,offsetY=0,options={}){
   ctx.fillStyle='#20292d';ctx.fillRect(-15,-6,8,8);ctx.fillRect(3,8,8,7);
  }
  // Held weapon hands are omitted for pickups so the scaled full weapon silhouette stays clear.
- if(!pickup&&!options.spriteArms){
+ if(!pickup&&!options.spriteAtlas){
   if(options.spriteRig){
    const drawGlovedHand=(hx,hy,angle=0)=>{
     ctx.save();ctx.translate(hx,hy);ctx.rotate(angle);
@@ -201,7 +202,7 @@ function drawHeldWeaponVector(x,y,offsetY=0,options={}){
  * atlas. This path does not rasterize the Canvas model or create per-frame canvases.
  */
 function drawHeldWeapon(x, y, offsetY = 0, options = {}) {
-  if (!options.spriteArms || options.pickup) {
+  if (!options.spriteAtlas || options.pickup) {
     return drawHeldWeaponVector(x, y, offsetY, options);
   }
   if (player.weaponThrown) return;
@@ -210,40 +211,57 @@ function drawHeldWeapon(x, y, offsetY = 0, options = {}) {
     ? Math.max(0, Math.min(6, options.weaponIndex)) : weaponIndex;
   const aim = Number.isFinite(options.aimAngle) ? options.aimAngle : getAimAngle();
   const pose = selectPlayerWeaponSpriteFrame({ weaponIndex: selectedWeaponIndex,
-    player: { ...player, weaponAmmo: weapons?.[selectedWeaponIndex]?.ammo ?? player.weaponAmmo }, aimAngle: aim });
+    player: {
+      weaponAmmo: weapons?.[selectedWeaponIndex]?.ammo ?? player.weaponAmmo,
+      panzerLoadTimer: player.panzerLoadTimer,
+      reloadAnim: player.reloadAnim,
+      reloadTarget: player.reloadTarget,
+      fireAnim: player.fireAnim,
+      peekState: player.peekState
+    }, aimAngle: aim });
   if (!weaponSpriteAtlas.ready) {
     // Sprite mode never substitutes the Canvas model while the PNG is loading.
     return;
   }
 
-  // Hand-authored cells are aligned to the grip of the unified player model.
-  // The small left/up correction replaces the old Canvas-derived pivot without
-  // rasterizing or calling the vector weapon renderer.
-  const pivotX = x + 39;
-  const pivotY = y - 50 + offsetY;
-  const localAngle = Math.atan2(Math.sin(aim), (player.facing || 1) * Math.cos(aim));
+  // Attach one weapon-only sprite to the hand anchor of the selected authored
+  // player pose. The firearm atlas deliberately contains no sleeves or hands.
+  const rig = selectedWeaponIndex === 0
+    ? PLAYER_WEAPON_HAND_RIG.pistol : PLAYER_WEAPON_HAND_RIG.longGun;
+  const scale = rig.scale;
+  const facing = options.facing ?? (player.facing || 1);
+  const localAngle = Math.atan2(Math.sin(aim), facing * Math.cos(aim));
+  const bodyX = x + PLAYER_WEAPON_HAND_RIG.bodyFrameOrigin.x;
+  const bodyY = y + PLAYER_WEAPON_HAND_RIG.bodyFrameOrigin.y;
+  const pivotX = bodyX + rig.pivot.x;
+  const pivotY = bodyY + rig.pivot.y + offsetY;
 
   ctx.save();
   ctx.translate(pivotX, pivotY);
   ctx.rotate(localAngle + pose.angle);
-  // Held sprites are intentionally smaller than pickup icons. This places
-  // the two painted glove centres at x+33/x+60 and keeps the receiver inside
-  // the player's shoulder/forearm silhouette instead of floating ahead of it.
-  const spriteScale = 0.8;
-  const spriteWidth = PLAYER_WEAPON_SPRITE_LAYOUT.cellWidth * spriteScale;
-  const spriteHeight = PLAYER_WEAPON_SPRITE_LAYOUT.cellHeight * spriteScale;
-  const left = -89 + pose.x;
-  const top = -45 + pose.y;
-  const drawn = weaponSpriteAtlas.draw(ctx, pose, left, top, spriteWidth, spriteHeight);
+  const left = rig.origin.x - rig.pivot.x + pose.x * scale;
+  const top = rig.origin.y - rig.pivot.y + pose.y * scale;
+  const drawn = weaponSpriteAtlas.draw(ctx, pose, left, top,
+    PLAYER_WEAPON_SPRITE_LAYOUT.cellWidth * scale,
+    PLAYER_WEAPON_SPRITE_LAYOUT.cellHeight * scale);
   if (drawn && selectedWeaponIndex === 0 && weapons?.[0]?.suppressed) {
     ctx.fillStyle = '#182124';
-    ctx.fillRect(left + 119, top + 32, 28, 5.6);
+    ctx.fillRect(left + 119 * scale, top + 32 * scale, 28 * scale, 5.6 * scale);
     ctx.fillStyle = '#76837c';
-    ctx.fillRect(left + 121, top + 32.8, 22.4, 1.6);
+    ctx.fillRect(left + 121 * scale, top + 32.8 * scale, 22.4 * scale, 1.6 * scale);
   }
   ctx.restore();
   // A missing/failed PNG never falls back to a visually different Canvas gun.
-  if (!drawn) return;
+  if (!drawn) return null;
+  return Object.freeze({
+    rig,
+    pivotX,
+    pivotY,
+    rotation: localAngle + pose.angle,
+    offsetX: pose.x * scale,
+    offsetY: pose.y * scale,
+    pose
+  });
 }
 
 function drawWeaponPickupModel(index,x,y,scale=.32){

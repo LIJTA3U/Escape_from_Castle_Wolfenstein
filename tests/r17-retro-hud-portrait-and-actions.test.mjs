@@ -11,6 +11,7 @@ function makeCanvas(width = 64, height = 64) {
     clearRect: (...args) => calls.push(['clearRect', ...args]),
     fillRect: (...args) => calls.push(['fillRect', ...args, ctx.fillStyle]),
     scale: (...args) => calls.push(['scale', ...args]),
+    translate: (...args) => calls.push(['translate', ...args]),
     drawImage: (...args) => calls.push(['drawImage', ...args]),
     save: () => calls.push(['save']), restore: () => calls.push(['restore']),
     beginPath: () => calls.push(['beginPath']), moveTo: () => {}, lineTo: () => {},
@@ -21,7 +22,7 @@ function makeCanvas(width = 64, height = 64) {
 }
 
 test('retro HUD weapon icons render all seven live weapon names without undefined palette colours', () => {
-  const names = ['LUGER P08', 'TRENCH SMG', 'BREACH SHOTGUN', 'STORM RIFLE',
+  const names = ['LUGER P08', 'MP40', 'BREACH SHOTGUN', 'MP-43',
     'PANZERFAUST', 'RAIL CANNON', 'TESLA GUN'];
   for (const name of names) {
     const canvas = makeCanvas(80, 42);
@@ -32,14 +33,10 @@ test('retro HUD weapon icons render all seven live weapon names without undefine
   }
 });
 
-test('the HUD portrait is cropped from the unified player model and matches the live sprite palette', async () => {
-  const actionBytes = await readFile(new URL('../assets/sprites/blazkowicz/blazkowicz-action-atlas.png', import.meta.url));
-  const portraitBytes = await readFile(new URL('../assets/sprites/blazkowicz/blazkowicz-portrait.png', import.meta.url));
-  assert.equal(actionBytes.readUInt32BE(16), 512);
-  assert.equal(actionBytes.readUInt32BE(20), 448);
-  assert.equal(portraitBytes.toString('hex', 0, 8), '89504e470d0a1a0a');
-  assert.equal(portraitBytes.readUInt32BE(16), 128);
-  assert.equal(portraitBytes.readUInt32BE(20), 128);
+test('HUD portrait is an independent frontal Canvas drawing, not a crop from the player atlas', async () => {
+  const hudSource = await readFile(new URL('../js/modules/ui/wolfenstein-retro-hud.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(hudSource, /portraitImage|drawImage\(/,
+    'the HUD never loads or blits a side-profile player sprite');
   assert.equal(BLAZKOWICZ_REFERENCE_ACTION_LAYOUT.columns, 4);
   assert.equal(BLAZKOWICZ_REFERENCE_ACTION_LAYOUT.rows, 4);
   assert.equal(selectBlazkowiczReferenceActionFrame({ player: { grenadeThrowAnim: .4 } }).atlasFrame, 12);
@@ -55,11 +52,12 @@ test('the HUD portrait is cropped from the unified player model and matches the 
     'aiming rotates the equipped weapon layer instead of swapping the whole body');
 });
 
-test('critical 20 percent portrait adds Wolf3D cheek/jaw damage without repainting the source eye', () => {
+test('critical 20 percent frontal Canvas portrait adds cheek/jaw damage without a sprite image', () => {
   const canvas = makeCanvas(64, 64);
-  const portraitImage = { complete: true, width: 128, height: 128, naturalWidth: 128 };
-  assert.equal(drawRetroBlazkowiczFace(canvas, { health: 20, time: 1, portraitImage }), true);
-  assert.ok(canvas.calls.some(call => call[0] === 'drawImage' && call[1] === portraitImage));
+  assert.equal(drawRetroBlazkowiczFace(canvas, { health: 20, time: 1 }), true);
+  assert.equal(canvas.calls.some(call => call[0] === 'drawImage'), false, 'portrait is painted from Canvas primitives');
+  assert.ok(canvas.calls.some(call => call[0] === 'fillRect' && call[1] === 15 && call[2] === 17), 'left eye is drawn');
+  assert.ok(canvas.calls.some(call => call[0] === 'fillRect' && call[1] === 26 && call[2] === 17), 'right eye is drawn symmetrically');
   const damage = canvas.calls.filter(call => call[0] === 'fillRect' &&
     ['#71313a', '#96373d', '#672630', '#4e282b'].includes(call[5]));
   assert.ok(damage.length >= 5, 'critical health adds several cumulative cheek and jaw cuts');
@@ -68,10 +66,9 @@ test('critical 20 percent portrait adds Wolf3D cheek/jaw damage without repainti
 });
 
 test('radio, Tesla generator and grenade kills produce distinct Wolfenstein face reactions', () => {
-  const portraitImage = { complete: true, width: 128, height: 128, naturalWidth: 128 };
   const render = reaction => {
     const canvas = makeCanvas(64, 64);
-    drawRetroBlazkowiczFace(canvas, { health: 80, time: 1, portraitImage, reaction });
+    drawRetroBlazkowiczFace(canvas, { health: 80, time: 1, reaction });
     return canvas.calls.filter(call => call[0] === 'fillRect').map(call => call.slice(1));
   };
   const radio = render('radio');

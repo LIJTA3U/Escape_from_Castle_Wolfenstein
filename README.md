@@ -1,6 +1,21 @@
-# Escape from Castle Wolfenstein — Stage 4.10.6 / R21
+# Escape from Castle Wolfenstein — Stage 4.11.1 / R26
 
 Браузерная 2D action-игра на HTML Canvas и JavaScript ES modules. Игровой мир прокручивается по мере продвижения игрока: встречаются дорожные препятствия, укрытия, патрули, многоэтажные здания, лифты, ловушки и секретные награды. Проект запускается через локальный HTTP-сервер — открытие `index.html` напрямую через `file://` не гарантирует работу ES modules.
+
+## Stage 4.11.1 — R26: revised six-panel intro, renderer separation and sprite rig repair
+
+
+The weapon atlas contains firearm-only pixel sprites. Sprite mode aligns each weapon to the existing two-hand pose in the canonical Blazkowicz atlas; the body/leg seam is composed from that same atlas. Canvas remains a separate procedural player model. The six-panel intro recalls Richard Wesley (Agent One) and ends before Blazkowicz meets Kessler.
+
+- Fixed the player atlas background key so dark boot pixels are no longer treated as gray preview background; the lower-footwear mask preserves both boots as opaque pixels.
+- Rebuilt all seven weapon rows as straight, distinct pixel-art silhouettes. MP40/MP-43 names are consistent across runtime, HUD, pickup metadata and docs; weapon geometry no longer tilts during fire/reload, and foreground glove pixels visibly wrap the Luger grip / long-gun fore-end.
+- Player body facing now follows the horizontal aim direction (including aim behind the back) while near-vertical aim preserves the previous facing. Canvas and Sprite weapon rigs receive the same resolved facing.
+- Wolfenstein 3D portrait is now drawn in frontal view with Canvas primitives and live injury/reaction state; the old profile portrait PNG is no longer generated or loaded.
+- Discovered secret-archive openings are redrawn from live floor coordinates outside the building bitmap cache, so changing floors/cache refreshes cannot erase the portal.
+- Canvas explosive deaths enter the shared ash-effect phase after the impact beat, matching Sprite-mode timing.
+- Removed 146 flat duplicate module files and two duplicate controller directories. The 160 runtime modules now live only in their 12 owning domain folders; updated tests/import paths and architecture docs.
+- Rounded/deduplicated mobile viewport resize updates and retained the existing safe-area/touch HUD layouts.
+- Added regression checks for the updated weapon poses, frontal Canvas portrait, player facing, archive redraw and explosive death transition.
 
 ## Stage 4.10.6 — R21: traversal, weapon grip, death, canine AI and HUD portrait fixes
 
@@ -22,7 +37,7 @@
 ## Stage 4.10.4 — R19: single player atlas, unique weapon sprites, death sequence and module layout
 
 - Sprite mode now loads one 6×7, 42-frame Blazkowicz body atlas. The old 4×5 armed model is no longer used as a second body; the supplied 4×4 action sheet remains in the project as an art reference.
-- Replaced Canvas-captured weapon PNGs with seven separately illustrated sprite models (Luger P08, Trench SMG, Breach Shotgun, Storm Rifle, Panzerfaust, Rail Cannon and Tesla Gun), each with idle/aim/fire/reload/empty states and grip hands.
+- Replaced Canvas-captured weapon PNGs with seven separately illustrated sprite models (Luger P08, MP40, Breach Shotgun, MP-43, Panzerfaust, Rail Cannon and Tesla Gun), each with idle/aim/fire/reload/empty states and grip hands.
 - Rebuilt the HUD portrait from the same player art. Damage is cumulative on the cheek/jaw and does not repaint the face's source eye.
 - Added animated impact/collapse frames. Explosions and mines dissolve the player into an ash mound; the death tableau lasts 5 seconds before Game Over.
 - Added `deathSequence` to the sealed game-state contract and initialized building-update frame coordinates before player-motion early returns. This fixes the reported `deathSequence` TypeError and the subsequent finite `dt/scroll/previousPlayerY` RangeError.
@@ -33,7 +48,7 @@
 
 - Fixed the Wolf3D weapon icon runtime crash by defining the complete local HUD palette, including `metal`; all seven weapon icons now render independently.
 - The supplied 512×448 4×4 Blazkowicz sheet is included byte-for-byte and used for its authored punch, knife, grenade, hurt and death poses. Aim/fire/reload/jump stay on the armed body atlas so the selected weapon PNG cannot be replaced by a generic gun baked into an action frame.
-- Kept the Canvas-derived 5×7 weapon PNG atlas, Storm Rifle slot and Canvas-aligned weapon pivot. Weapon-specific `aim/fire/reload/empty` states remain driven by the live equipped weapon.
+- Kept the Canvas-derived 5×7 weapon PNG atlas, MP-43 slot and Canvas-aligned weapon pivot. Weapon-specific `aim/fire/reload/empty` states remain driven by the live equipped weapon.
 - Upper-floor interior props receive a height-aware fit transform around the floor anchor, with the 48px roof clearance clip retained; tall relics and mirrors no longer protrude onto roof planes.
 - Portrait uses the supplied Blazkowicz art palette, cumulative cheek/temple damage, an open eye at critical health and short Wolf3D-style reactions for radio/Tesla destruction and confirmed grenade kills.
 - Start briefing now explicitly places the game after Wolfenstein 3D and only the in-castle RTCW events; Heinrich I's ritual and the outside-castle RTCW operations are still ahead.
@@ -42,7 +57,7 @@
 
 ## Stage 4.10.1 — R17: portrait reactions, classic HUD controls and story continuity
 
-- Fixed the retro HUD weapon icon crash by restoring the `metal` palette color used by the Storm Rifle silhouette.
+- Fixed the retro HUD weapon icon crash by restoring the `metal` palette color used by the MP-43 silhouette.
 - Replaced the low-resolution HUD face with a larger portrait cropped from Blazkowicz’s actual armed sprite atlas; health damage accumulates as bruises/cuts, critical health keeps the eye open, and reactions cover radio control destruction, Tesla generator destruction and grenade kills.
 - The user-provided 4×4 action atlas is loaded for punch/knife/grenade/hurt/death actions, while locomotion remains on the single armed-body atlas.
 - Moved both HUD and player-render toggles into a paired control dock above the Wolfenstein 3D status bar; the records overlay now stays above the HUD and has a sticky back-to-menu button.
@@ -60,7 +75,7 @@
 - QA: see `QA_REPORT.md`; full automated tests and syntax/import checks are recorded for this build. A manual browser playthrough is not claimed.
 
 - The 5×7 weapon PNG atlas is exported offline from the same `drawHeldWeaponVector` models used by Canvas; Sprite mode uses the exact Canvas pivot (`x+39`, `y-50`) and native 192×96 cells. The fifth column contains an empty Panzerfaust.
-- Storm Rifle is restored to weapon slot 4; no Venom Gun has been added. The armed Blazkowicz body atlas is the single source for the player silhouette and already contains one pair of arms/hands.
+- MP-43 is restored to weapon slot 4; no Venom Gun has been added. The armed Blazkowicz body atlas is the single source for the player silhouette and already contains one pair of arms/hands.
 - A broken upper-storey window stays traversable at zero-scroll jamb contact when the player faces outward. Open exterior door clearance accounts for the complete body at the jamb while preserving the visible door width.
 - Enemy combat queries use a per-tick spatial index for local projectile/near-miss candidates; enemy separation uses a sorted sweep instead of a full all-pairs pass.
 - The start dossier states that Wolfenstein 3D and the castle portion of RTCW are already over; Chapter I begins at the outer perimeter. The records view includes a clear return-to-main-menu control.
@@ -338,9 +353,9 @@ npm run check
 | Слот | Оружие | Магазин | Урон | Интервал | Особенность |
 |---:|---|---:|---:|---:|---|
 | 1 | LUGER P08 | 12 | 1 | 0,28 с | Пистолет, обычная пуля |
-| 2 | TRENCH SMG | 30 | 1 | 0,095 с | Автоматическая стрельба |
+| 2 | MP40 | 30 | 1 | 0,095 с | Автоматическая стрельба |
 | 3 | BREACH SHOTGUN | 6 | 1,5 | 0,62 с | 5 дробин за выстрел |
-| 4 | STORM RIFLE | 24 | 2 | 0,16 с | Автоматическая винтовка |
+| 4 | MP-43 | 24 | 2 | 0,16 с | Автоматическая винтовка |
 | 5 | PANZERFAUST | 2 (запас до 4) | до 99 по области | 1,1 с | Ракета и взрыв по радиусу |
 | 6 | RAIL CANNON | 1 (запас до 4) | 7 | 0,78 с | Мощный рельсовый снаряд |
 | 7 | TESLA GUN | 45 | 1,7 | 0,16 с | Электрический разряд, не обычная пуля |
@@ -576,3 +591,12 @@ Regression coverage: `tests/enemy-suppression-balance.test.mjs`.
 
 
 Режимы рендеринга и death-sequence: `PLAYER_RENDER_MODES.md`; карта кадров и дальнейшая полировка: `SPRITE_ANIMATION_ROADMAP.md`; оценка Phaser 4: `PHASER4_ASSESSMENT.md`.
+
+
+## Вступительный комикс 4.11.1
+
+При первом запуске показывается один лист из шести кадров: потайной выход AUSGANG, выход из внутренних помещений замка, воспоминания о погибшем Ричарде Уэсли («Агент Один»), его указание встретиться с Кесслером у лесопилки за рекой и фактический выход Бласковица наружу. Комикс не показывает встречу с Кесслером — она остаётся будущим событием игры. Пропуск запоминается в localStorage. Повторный показ через существующее API: `WolfGame.showIntro()`. Лист находится в `assets/story/comic-intro.webp`; модуль интерфейса — `js/modules/ui/comic-intro.js`.
+
+## Режимы рендеринга игрока
+
+Canvas остаётся отдельной процедурной моделью. Sprite — экспериментальный PNG-рендерер, включаемый `?playerSprites=1` или существующим переключателем. При загрузке PNG Sprite временно использует Canvas, а после загрузки переключается на атлас. Вооружённая верхняя часть и анимируемые ноги теперь берутся из одного канонического атласа и имеют общую точку опоры; оружие крепится к существующей двухручной позе, дополнительные ладони не рисуются. Кадры подъёма/спуска очищены от встроенной нарисованной лестницы, чтобы оставалась только лестница уровня.

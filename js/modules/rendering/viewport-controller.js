@@ -5,11 +5,16 @@ export function createViewportController({
 } = {}) {
   if (!shell || !windowRef) throw new TypeError('ViewportController requires a shell element and window');
 
+  let lastLayout = '';
+
   function resize() {
     const viewport = windowRef.visualViewport;
-    const vw = viewport?.width || windowRef.innerWidth;
-    const vh = viewport?.height || windowRef.innerHeight;
+    const vw = Math.max(1, Math.round(Number(viewport?.width || windowRef.innerWidth) || 1));
+    const vh = Math.max(1, Math.round(Number(viewport?.height || windowRef.innerHeight) || 1));
     const portrait = vw < 700 && vh > vw;
+    const layout = `${vw}x${vh}:${portrait ? 'portrait' : 'landscape'}`;
+    if (layout === lastLayout) return;
+    lastLayout = layout;
     if (portrait) {
       shell.style.width = `${vh}px`;
       shell.style.height = `${vw}px`;
