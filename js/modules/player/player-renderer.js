@@ -332,7 +332,8 @@ function drawExperimentalSpritePlayer(x,y){
  const throwing=player.grenadeThrowAnim>0||player.stoneThrowAnim>0||player.throwAnim>0;
  const climbing=player.climbTargetY!=null;
  const weaponAtlasReady=weaponRenderer.getWeaponSpriteStatus?.()==='ready';
- const showHeldWeapon=weaponAtlasReady&&!deathSequence&&!meleeActive&&!throwing&&!climbing&&!player.weaponThrown&&!actionFrame;
+ const crouchedSprite=!!player.crouch;
+ const showHeldWeapon=weaponAtlasReady&&!deathSequence&&!meleeActive&&!throwing&&!climbing&&!player.weaponThrown&&!actionFrame&&!crouchedSprite;
  const facing=facingFromAim(aimAngle,player.facing||1);
  const dx=x-43;
  const spriteTop=y-(frame.groundAnchorY??frame.sh);
@@ -350,6 +351,12 @@ function drawExperimentalSpritePlayer(x,y){
   x: dx, top: spriteTop,
   drawWeapon: () => drawHeldWeapon(x,y,0,{spriteAtlas:true,facing,aimAngle})
  });
+ // A crouched atlas frame is already a complete low silhouette. Never paste
+ // the standing armed torso over it: that old seam made the waist/legs appear
+ // detached and put the firearm at standing height. Attach the weapon lower.
+ if(crouchedSprite&&weaponAtlasReady&&!deathSequence&&!meleeActive&&!throwing&&!climbing&&!player.weaponThrown){
+  drawHeldWeapon(x,y,7,{spriteAtlas:true,facing,aimAngle});
+ }
  ctx.restore();
  return true;
 }

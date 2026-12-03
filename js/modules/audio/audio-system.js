@@ -56,6 +56,34 @@ export function createAudioSystem(isEnabled = () => true) {
     oscillator.stop(now + duration + .01);
   }
 
+  function noise(duration = .22, volume = .014, cutoff = 1450) {
+    if (!enabled()) return;
+    const ctx = ensure();
+    if (!ctx || !Number.isFinite(duration) || duration <= 0 || typeof ctx.createBuffer !== 'function') return;
+    const safeDuration = Math.max(.035, Math.min(.8, duration));
+    const frameCount = Math.max(1, Math.floor(ctx.sampleRate * safeDuration));
+    const buffer = ctx.createBuffer(1, frameCount, ctx.sampleRate);
+    const channel = buffer.getChannelData(0);
+    for (let index = 0; index < frameCount; index += 1) {
+      const fade = Math.pow(1 - index / frameCount, 1.6);
+      channel[index] = (Math.random() * 2 - 1) * fade;
+    }
+    const source = ctx.createBufferSource();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+    filter.type = 'bandpass';
+    filter.frequency.value = Math.max(180, Math.min(6000, Number(cutoff) || 1450));
+    filter.Q.value = .72;
+    const peak = Math.max(.0001, Math.min(.2, Number(volume) || .0001));
+    gain.gain.setValueAtTime(.0001, ctx.currentTime);
+    gain.gain.linearRampToValueAtTime(peak, ctx.currentTime + .025);
+    gain.gain.exponentialRampToValueAtTime(.0001, ctx.currentTime + safeDuration);
+    source.buffer = buffer;
+    source.connect(filter).connect(gain).connect(effectsBus);
+    source.start(ctx.currentTime);
+    source.stop(ctx.currentTime + safeDuration + .01);
+  }
+
   function sweep(from, to, duration, type = 'sawtooth', volume = .025, delay = 0) {
     if (!enabled()) return;
     const ctx = ensure();
@@ -101,5 +129,5 @@ export function createAudioSystem(isEnabled = () => true) {
     }
   }
 
-  return Object.freeze({ ensure, tone, sweep, setEnabled, setEffectsVolume, setMasterVolume, dispose });
+  return Object.freeze({ ensure, tone, sweep, noise, setEnabled, setEffectsVolume, setMasterVolume, dispose });
 }

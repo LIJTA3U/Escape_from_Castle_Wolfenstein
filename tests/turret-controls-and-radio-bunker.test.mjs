@@ -82,7 +82,7 @@ test('radio bunker is a single-storey variant with the same three-enemy mutant-l
   assert.equal(building.archetype, 'radio_bunker');
   assert.equal(building.remaining, 3);
   assert.equal(game.enemies.length, 3);
-  assert.ok(game.enemies.some(enemy => [3, 4].includes(enemy.type)), 'at least one mutant guards the bunker');
+  assert.ok(game.enemies.some(enemy => [3, 4, 9, 13].includes(enemy.type)), 'at least one mutant guards the bunker');
   assert.ok(game.enemies.every(enemy => enemy.buildingId === building.id));
   assert.ok(game.pickups.some(item => item.kind === 'ammo'));
   assert.ok(game.pickups.some(item => ['gold', 'gold_idol', 'gold_watch', 'gold_reliquary', 'gold_crown', 'gold_black_sun'].includes(item.kind)));

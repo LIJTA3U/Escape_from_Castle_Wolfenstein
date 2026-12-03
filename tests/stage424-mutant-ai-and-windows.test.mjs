@@ -37,7 +37,7 @@ function rendererFixture() {
 }
 
 test('exterior windows keep a visible clearance from every same-floor exterior door', () => {
-  for (let type = 0; type <= 8; type += 1) {
+  for (let type = 0; type <= 9; type += 1) {
     const building = createBuildingBlueprint(500 + type, 200, type, GROUND, () => 0.5);
     const windows = createExteriorWindowObjects(building);
     if (building.floorYs.length < 2) {

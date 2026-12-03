@@ -100,9 +100,12 @@ test('WolfGame console supports grouped enemy waves and explicit cover variants'
   const game = { player: { x: 210, w: 42 }, enemies: [], obstacles: [], covers: [], pickups: [], buildings: [] };
   const enemySpawnOffsets = [];
   const coverCalls = [];
+  const building = { id: 41, x: 500, w: 800, buildingType: 8, floorYs: [590, 445, 300],
+    rooms: [{ floor: 2, x0: 100, x1: 400 }] };
+  const buildingCalls = [];
   const windowRef = {};
   const api = createDeveloperConsole({
-    windowRef, game, enemyTypes, weapons, documentRef: null,
+    windowRef, game, enemyTypes, weapons: weapons.map(weapon => ({ ...weapon })), documentRef: null,
     spawnEnemy: (offset, type, options) => {
       enemySpawnOffsets.push({ offset, type, options });
       return { x: 1280 + offset, type };
@@ -112,7 +115,7 @@ test('WolfGame console supports grouped enemy waves and explicit cover variants'
       game.covers.push({ x: 1280 + offset, w: 142, kind });
       return true;
     },
-    buildingPopulation: { spawnBuilding: () => null }
+    buildingPopulation: { spawnBuilding: (kind, offset) => { buildingCalls.push({ kind, offset }); game.buildings.push(building); return building; } }
   });
   assert.ok(api);
   const group = api.spawnEnemyGroup('ss', 3, 70);
@@ -128,5 +131,19 @@ test('WolfGame console supports grouped enemy waves and explicit cover variants'
     { offset: 60, kind: 'bunker' }
   ]);
   assert.ok(api.list().interiorDecor.includes('black_sun_reliquary'));
+  assert.ok(api.list().interiorDecor.includes('field_radio'));
   assert.match(api.help().spawnEnemy, /spawnEnemyGroup/);
+  assert.equal(api.spawnRadioBunker(230), building);
+  assert.deepEqual(buildingCalls, [{ kind: 5, offset: 230 }]);
+  const upperFloorEnemy = api.spawnEnemyOnFloor('sniffer', building.id, 2, 250);
+  assert.equal(upperFloorEnemy.type, 13);
+  assert.deepEqual(enemySpawnOffsets.at(-1), { offset: 90, type: 13, options: { buildingId: 41, floorY: 300, floorIndex: 2, x: 750, xOffset: 90, alerted: true } });
+  assert.throws(() => api.spawnEnemyOnFloor('sniffer', building.id, 9), /floor must be between/);
+
+  const player = { hp: 2, maxHp: 5, armor: 0, maxArmor: 100 };
+  game.player = player;
+  assert.deepEqual(api.setPlayerVitals({ hp: 5, armor: 70 }), { hp: 5, armor: 70 });
+  assert.deepEqual(api.setWeaponAmmo('mp40', { ammo: 20, reloads: 2 }),
+    { name: 'MP40', ammo: 20, reloads: 2 });
+  assert.throws(() => api.setPlayerVitals({ hp: 6 }), /hp must be between/);
 });

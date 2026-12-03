@@ -62,7 +62,7 @@ export function createEnvironmentUpdateSystem({
     // Compaction preserves collection identity for systems holding the live arrays.
     compactInPlace(game.covers, cover => cover.x + cover.w > -20);
     compactInPlace(game.obstacles, obstacle => (!obstacle.dead || obstacle.type === 'tesla_generator' || obstacle.type === 'radio_control_center' || obstacle.type === 'secret_weak_wall' || ((obstacle.type === 'exterior_window' || obstacle.type === 'radio_control_center' || obstacle.type === 'secret_weak_wall') && obstacle.deadTimer > 0)) && obstacle.x + obstacle.w > -40 &&
-      (obstacle.type === 'tesla_generator' || obstacle.type === 'exterior_window' || obstacle.type === 'radio_control_center' || obstacle.type === 'secret_weak_wall' || !game.buildings.some(building => obstacle.x < building.x + building.w && obstacle.x + obstacle.w > building.x)));
+      (obstacle.keepInsideBuilding || obstacle.type === 'tesla_generator' || obstacle.type === 'exterior_window' || obstacle.type === 'radio_control_center' || obstacle.type === 'secret_weak_wall' || !game.buildings.some(building => obstacle.x < building.x + building.w && obstacle.x + obstacle.w > building.x)));
     compactInPlace(game.pickups, pickup => pickup.x + pickup.w > -30);
     compactInPlace(game.buildings, building => building.x + building.w > -width - 200);
   }

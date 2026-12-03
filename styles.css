@@ -310,8 +310,114 @@ body.classic-hud-active #topbar #hudModeToggle,body.classic-hud-active #topbar #
 
 /* One-page six-panel opening comic; independent of the gameplay canvas. */
 .comicIntro{position:fixed;inset:0;z-index:100000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:clamp(8px,2vw,24px);background:radial-gradient(ellipse at 50% 35%,#26323a 0,#080c11 75%);overflow:auto;overscroll-behavior:contain}
-.comicIntroSheet{display:block;width:min( min(96vw, 150vh), 1536px);max-height:calc(100dvh - 82px);height:auto;object-fit:contain;box-shadow:0 18px 70px #000d;border:1px solid #9a8b69;background:#15191d}
-.comicIntroFooter{width:min( min(96vw, 150vh), 1536px);display:flex;align-items:center;justify-content:space-between;gap:12px;color:#c5b68f;font:700 10px/1.3 Consolas,monospace;letter-spacing:1.5px}
+.comicIntroPage{position:relative;width:min(96vw,calc((100dvh - 82px)*1.5),1536px);line-height:0;flex:0 0 auto;box-shadow:0 18px 70px #000d;border:1px solid #9a8b69;background:#15191d}
+.comicIntroSheet{display:block;width:100%;height:auto;object-fit:contain}
+.comicIntroDialogue{position:absolute;z-index:1;display:flex;align-items:center;justify-content:center;box-sizing:border-box;overflow:hidden;margin:0;padding:2px 2.2%;color:#201b16;text-align:center;font:800 clamp(8px,.80vw,12px)/1.1 Arial,Helvetica,sans-serif;letter-spacing:0;text-wrap:pretty;overflow-wrap:anywhere;hyphens:auto;line-height:1.1;}
+/* Text is positioned against the oval reading area, not the lower speech tails. */
+.comicIntroDialogue--1{left:15.2%;top:2.7%;width:17.3%;height:7.3%}
+.comicIntroDialogue--2{left:43%;top:2.1%;width:21.5%;height:9.1%}
+.comicIntroDialogue--3{left:76.4%;top:2.2%;width:21.5%;height:9.2%}
+.comicIntroDialogue--4{left:6.5%;top:51.7%;width:22.2%;height:8.6%}
+.comicIntroDialogue--5{left:45.9%;top:50.7%;width:20%;height:9.2%}
+.comicIntroDialogue--6{left:81.4%;top:52.1%;width:16%;height:8.8%}
+.comicIntroFooter{width:min(min(96vw,150vh),1536px);display:flex;align-items:center;justify-content:space-between;gap:12px;color:#c5b68f;font:700 10px/1.3 Consolas,monospace;letter-spacing:1.5px}
 .comicIntroSkip{min-height:42px;padding:9px 18px;border:1px solid #d4b36e;background:linear-gradient(#e4c57f,#9d7134);color:#171a1a;font:900 11px Consolas,monospace;letter-spacing:1px;cursor:pointer}
 .comicIntroSkip:focus-visible{outline:3px solid #fff;outline-offset:3px}
-@media(max-width:700px){.comicIntro{justify-content:center;padding:8px}.comicIntroSheet{width:100%;max-height:calc(100dvh - 66px);object-fit:contain}.comicIntroFooter{width:100%;font-size:7px;letter-spacing:.7px}.comicIntroSkip{min-height:40px;padding:8px 12px;font-size:10px}}
+@media(max-width:700px){.comicIntro{align-items:flex-start;justify-content:flex-start;padding:8px;overflow:auto}.comicIntroPage{width:min(720px,max(540px,calc((100dvh - 66px)*1.5)));min-width:540px;max-width:none;margin:0 auto}.comicIntroSheet{width:100%;object-fit:contain}.comicIntroDialogue{font-size:clamp(6px,1.8vw,8.5px);line-height:1.08;padding:1px 1.6%}.comicIntroFooter{width:min(720px,max(540px,calc((100dvh - 66px)*1.5)));min-width:540px;font-size:7px;letter-spacing:.7px}.comicIntroSkip{min-height:40px;padding:8px 12px;font-size:10px}}
+
+/* Steam-inspired, non-blocking achievement notifications. */
+.achievementToasts {
+  position: fixed;
+  z-index: 120;
+  top: max(78px, env(safe-area-inset-top, 0px) + 70px);
+  right: max(18px, env(safe-area-inset-right, 0px) + 14px);
+  width: min(390px, calc(100vw - 28px));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  pointer-events: none;
+}
+.achievementToast {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  align-items: center;
+  gap: 13px;
+  min-height: 88px;
+  padding: 11px 14px;
+  color: #e8eef5;
+  background: linear-gradient(112deg, rgba(20, 29, 39, .98), rgba(31, 47, 62, .97));
+  border: 1px solid rgba(123, 158, 190, .68);
+  border-top-color: rgba(195, 216, 233, .52);
+  border-radius: 4px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .48), inset 0 1px rgba(255, 255, 255, .055);
+  opacity: 0;
+  transform: translateX(24px) scale(.985);
+  transition: opacity .24s ease, transform .24s ease;
+  will-change: opacity, transform;
+}
+.achievementToast.is-visible { opacity: 1; transform: translateX(0) scale(1); }
+.achievementToast.is-leaving { opacity: 0; transform: translateX(18px) scale(.985); }
+.achievementToastIcon {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  color: #d7e8f7;
+  font: 700 29px/1 Georgia, serif;
+  text-shadow: 0 0 12px rgba(127, 188, 226, .42);
+  background: radial-gradient(circle at 50% 35%, #435c70, #192735 73%);
+  border: 1px solid #6d8da8;
+  box-shadow: inset 0 0 0 3px rgba(8, 15, 23, .42), 0 0 16px rgba(80, 145, 190, .12);
+}
+.achievementToastCopy { display: flex; flex-direction: column; min-width: 0; gap: 4px; }
+.achievementToastEyebrow {
+  color: #9fb6c9;
+  font: 700 9px/1.2 Consolas, monospace;
+  letter-spacing: .12em;
+}
+.achievementToastTitle {
+  overflow: hidden;
+  color: #f2f6fa;
+  font: 700 15px/1.18 Consolas, monospace;
+  letter-spacing: .035em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.achievementToastDescription {
+  color: #b7c5d0;
+  font: 12px/1.35 Arial, sans-serif;
+}
+@media (max-width: 600px) {
+  .achievementToasts { top: max(12px, env(safe-area-inset-top, 0px) + 8px); right: 10px; width: min(340px, calc(100vw - 20px)); }
+  .achievementToast { grid-template-columns: 48px minmax(0, 1fr); min-height: 76px; gap: 10px; padding: 9px 10px; }
+  .achievementToastIcon { width: 48px; height: 48px; font-size: 24px; }
+  .achievementToastTitle { font-size: 13px; }
+  .achievementToastDescription { font-size: 11px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .achievementToast { transition: none; transform: none; }
+}
+
+
+/* Chapter 1 objective plate: lightweight overlay, independent of the legacy HUD. */
+.storyMissionPanel {
+  position: fixed; z-index: 7; top: max(86px, env(safe-area-inset-top, 0px) + 72px); left: 16px;
+  width: min(390px, calc(100vw - 32px)); padding: 11px 14px 12px;
+  color: #e7e5d7; background: linear-gradient(110deg, rgba(10,18,23,.94), rgba(22,34,40,.88));
+  border: 1px solid rgba(164,181,173,.48); border-left: 3px solid #c09b5f;
+  box-shadow: 0 8px 26px rgba(0,0,0,.42), inset 0 1px rgba(255,255,255,.07);
+  pointer-events: none; backdrop-filter: blur(5px);
+}
+.storyMissionPanel[hidden], .storySabotageMeter[hidden] { display: none; }
+.storyMissionEyebrow { color: #c9a76b; font: 800 9px/1.3 Consolas, monospace; letter-spacing: .16em; }
+.storyMissionText { margin-top: 5px; font: 800 13px/1.35 Consolas, monospace; letter-spacing: .035em; text-shadow: 0 1px 3px #000; }
+.storySabotageMeter { height: 7px; margin-top: 9px; overflow: hidden; border: 1px solid #81908d; background: #10191d; }
+.storySabotageMeter i { display: block; width: 0; height: 100%; background: linear-gradient(90deg, #c18a44, #e5d08e); box-shadow: 0 0 9px rgba(223,177,96,.55); transition: width .08s linear; }
+.modeActions { gap: 10px; }
+.storyModeButton { min-width: 250px; border-color: #9eb4bb; background: linear-gradient(180deg,#526c76,#293e49); color: #f0f3e8; text-shadow: 0 1px #172127; }
+.storyModeButton:hover { background: linear-gradient(180deg,#66838c,#344e59); }
+@media (max-width: 600px) {
+ .storyMissionPanel { top: max(70px, env(safe-area-inset-top, 0px) + 58px); left: 8px; width: min(340px, calc(100vw - 16px)); padding: 8px 10px; }
+ .storyMissionText { font-size: 11px; }
+ .modeActions button { width: 100%; min-width: 0!important; }
+}

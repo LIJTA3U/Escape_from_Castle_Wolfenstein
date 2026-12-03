@@ -160,6 +160,8 @@ function drawVisualFx(){
     ctx.beginPath();ctx.arc(fx.x,fx.y,5+t*8,-Math.PI*.72,Math.PI*.72);ctx.stroke();
     ctx.fillStyle='#ffcf83';ctx.beginPath();ctx.arc(fx.x,fx.y,2+t*1.5,0,Math.PI*2);ctx.fill();ctx.restore();
   }
+  else if(fx.kind==='uberCoverKnifeTell'){const t=1-k,dir=fx.facing||1;ctx.save();ctx.translate(fx.x,fx.y);ctx.scale(dir,1);ctx.globalAlpha=k*.9;ctx.strokeStyle='#e6ece2';ctx.lineCap='round';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(-26,-22);ctx.lineTo(-8,-55-t*8);ctx.moveTo(26,-22);ctx.lineTo(8,-55-t*8);ctx.stroke();ctx.strokeStyle='#d3b06b';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,-29,13+t*12,Math.PI*1.08,Math.PI*1.92);ctx.stroke();ctx.restore();}
+  else if(fx.kind==='uberCoverKnifeStrike'){const t=1-k,dir=fx.facing||1;ctx.save();ctx.translate(fx.x,fx.y);ctx.scale(dir,1);ctx.globalAlpha=k;ctx.strokeStyle='#eef4e8';ctx.lineCap='round';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(-30,-31);ctx.lineTo(24,18);ctx.moveTo(30,-31);ctx.lineTo(-24,18);ctx.stroke();ctx.strokeStyle='#d8b36d';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-21,-37);ctx.lineTo(30,8);ctx.moveTo(21,-37);ctx.lineTo(-30,8);ctx.stroke();ctx.restore();}
   else if(fx.kind==='uberObstacleBreakTell'){
     const t=1-k;ctx.save();ctx.translate(fx.x,fx.y);ctx.globalAlpha=k*.88;
     ctx.strokeStyle='#e5d1a6';ctx.lineWidth=2.4;ctx.setLineDash([5,4]);ctx.beginPath();ctx.arc(0,0,18+t*24,-Math.PI*.82,Math.PI*.82);ctx.stroke();ctx.setLineDash([]);

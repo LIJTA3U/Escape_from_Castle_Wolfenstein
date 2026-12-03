@@ -26,6 +26,20 @@ export function createSecretArchiveSystem({ game, addParticles = () => {}, tone 
       building.secretRoom.wallDestroyed = true;
       building.secretRoom.openedAt = game.gameClock || 0;
       building.secretRoom.openingWidth = wall.w;
+      // Saves/older world states may contain the archive wall but have lost
+      // its pickup. Recreate the guaranteed folder at the authored lectern.
+      game.pickups ||= [];
+      const archiveId = building.secretRoom.id;
+      const documentExists = game.pickups.some(item => item.kind === 'secret_documents' &&
+        item.secretArchiveId === archiveId && !item.gone && !item.dead);
+      if (!documentExists && !building.secretRoom.documentsCollected) {
+        const floor = Math.max(0, Math.min((building.floorYs?.length || 1) - 1, Number(building.secretRoom.floor) || 0));
+        const floorY = building.floorYs?.[floor] ?? wall.floorY ?? 590;
+        game.pickups.push({ id: `secret-documents-${building.id}`, x: building.x + 115,
+          y: floorY - 84, w: 28, h: 26, kind: 'secret_documents', value: 6000, bob: 0,
+          stayOnSurface: true, buildingId: building.id, floorIndex: floor,
+          secretArchiveId: archiveId, guaranteed: true, onTable: true, dead: false, gone: false });
+      }
     }
     game.score = (game.score || 0) + 250;
     game.notice = 'ТАЙНЫЙ ПРОХОД ОТКРЫТ · +250';

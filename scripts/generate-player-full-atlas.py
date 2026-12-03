@@ -109,22 +109,61 @@ def clean_sprite_tile(tile: Image.Image) -> Image.Image:
 
 
 def main() -> None:
-    if not SOURCE.is_file():
-        raise SystemExit(f'Missing canonical sprite preview: {SOURCE}')
-    preview = Image.open(SOURCE).convert('RGB')
-    expected = (COLS * 180, ROWS * 155)
-    if preview.size != expected:
-        raise SystemExit(f'Expected preview {expected}, found {preview.size}')
+    expected_atlas = (COLS * CELL_W, ROWS * CELL_H)
+    if SOURCE.is_file():
+        # Preferred authoring path when the large numbered contact sheet is available.
+        preview = Image.open(SOURCE).convert('RGB')
+        expected_preview = (COLS * 180, ROWS * 155)
+        if preview.size != expected_preview:
+            raise SystemExit(f'Expected preview {expected_preview}, found {preview.size}')
+        atlas = Image.new('RGBA', expected_atlas, (0, 0, 0, 0))
+        for index in range(COLS * ROWS):
+            col, row = index % COLS, index // COLS
+            tile = preview.crop((col * 180, row * 155, (col + 1) * 180, (row + 1) * 155))
+            # The source preview prints each frame number at the tile's top-left.
+            # Crop that margin and keep the original common shoe/floor anchor.
+            cell = clean_sprite_tile(tile.crop((14, 18, 166, 150)))
+            cell = cell.resize((CELL_W, CELL_H), Image.Resampling.LANCZOS)
+            atlas.alpha_composite(cell, (col * CELL_W, row * CELL_H))
+    elif OUTPUT.is_file():
+        # The distributed project intentionally ships the final atlas, not the
+        # bulky authoring contact sheet. Use that canonical RGBA atlas as the
+        # source for repeatable cleanup instead of failing on a missing JPG.
+        atlas = Image.open(OUTPUT).convert('RGBA')
+        if atlas.size != expected_atlas:
+            raise SystemExit(f'Expected existing atlas {expected_atlas}, found {atlas.size}')
+    else:
+        raise SystemExit(f'Missing both source preview and existing atlas: {SOURCE} / {OUTPUT}')
 
-    atlas = Image.new('RGBA', (COLS * CELL_W, ROWS * CELL_H), (0, 0, 0, 0))
-    for index in range(COLS * ROWS):
-        col, row = index % COLS, index // COLS
-        tile = preview.crop((col * 180, row * 155, (col + 1) * 180, (row + 1) * 155))
-        # The source preview prints each frame number at the tile's top-left.
-        # Crop that margin and keep the original common shoe/floor anchor.
-        cell = clean_sprite_tile(tile.crop((14, 18, 166, 150)))
-        cell = cell.resize((CELL_W, CELL_H), Image.Resampling.LANCZOS)
-        atlas.alpha_composite(cell, (col * CELL_W, row * CELL_H))
+    # Frame 24 is the shared armed torso/hand pose. Its source art includes a
+    # generic baked firearm; clear the receiver/barrel to the right of the
+    # support hand so the equipped seven-weapon atlas is the only gun layer.
+    # Keep the forearm and glove pixels at x<=66 to preserve the authored grip.
+    armed_x, armed_y = 0, 4 * CELL_H
+    for yy in range(27, 43):
+        for xx in range(67, CELL_W):
+            if xx >= 74:
+                atlas.putpixel((armed_x + xx, armed_y + yy), (0, 0, 0, 0))
+            else:
+                r, g, b, a = atlas.getpixel((armed_x + xx, armed_y + yy))
+                if a and max(r, g, b) < 145 and max(r, g, b) - min(r, g, b) < 48:
+                    atlas.putpixel((armed_x + xx, armed_y + yy), (0, 0, 0, 0))
+
+    # Frame 24 previously kept only the upper-body pixels to x=66 while
+    # removing the baked gun. That also removed the outstretched glove/wrist,
+    # leaving a visible gap between Blazkowicz and the weapon-only atlas. Restore
+    # the documented weapon-neutral grip pose from action frame 7 (4x4 sheet),
+    # using only its upper 72px so the canonical lower-body seam remains intact.
+    action_source = SPRITE_DIR / 'blazkowicz-action-atlas.png'
+    if action_source.is_file():
+        action_sheet = Image.open(action_source).convert('RGBA')
+        expected_action = (4 * CELL_W, 4 * CELL_H)
+        if action_sheet.size != expected_action:
+            raise SystemExit(f'Expected action atlas {expected_action}, found {action_sheet.size}')
+        grip_pose = action_sheet.crop((3 * CELL_W, CELL_H, 4 * CELL_W, 2 * CELL_H))
+        grip_upper = grip_pose.crop((0, 0, CELL_W, 72))
+        atlas.paste((0, 0, 0, 0), (armed_x, armed_y, armed_x + CELL_W, armed_y + 72))
+        atlas.alpha_composite(grip_upper, (armed_x, armed_y))
 
     # Climb frames contain a second, hand-painted ladder. Remove its right
     # rail and the low-chroma rung pixels extending left of it; retain the
@@ -160,7 +199,7 @@ def main() -> None:
         'frameCount': COLS * ROWS,
         'groundAnchorY': 108,
         'origin': 'bottom-center; frame origin follows the shared ground anchor',
-        'modelSource': 'blazkowicz-full-atlas-preview.jpg; one consistent Blazkowicz model',
+        'modelSource': 'single full-body atlas with the documented action-frame-7 grip pose restored in weapon-ready frame 24',
     })
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     print(f'Generated {OUTPUT.relative_to(ROOT)} ({atlas.width}x{atlas.height} RGBA)')

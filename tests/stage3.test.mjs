@@ -17,6 +17,7 @@ import { pointBlockedByCover } from '../js/modules/world/cover-system.js';
 import { createBuildingBlueprint } from '../js/modules/world/building-generation.js';
 import { createPlayerState } from '../js/modules/player/player-state.js';
 import { getEnemyHitboxes } from '../js/modules/combat/combat-hitboxes.js';
+import { GEIST_WIDTH_SCALE } from '../js/modules/enemies/geist-geometry.js';
 import { weapons, enemyTypes } from '../js/modules/core/game-config.js';
 import { createWorldRendererSystems } from '../js/modules/world/world-renderer-systems.js';
 import { createEnemyRenderer, GEIST_BASE_RENDER_SCALE, GEIST_RENDER_SCALE } from '../js/modules/enemies/rendering/enemy-renderer.js';
@@ -29,7 +30,7 @@ import { createWorldRenderer } from '../js/modules/world/world-renderer.js';
 
 function makeStateBindings() {
   const initial = {
-    state: 'playing', keys: {}, mouseAim: null, mouseAimActive: false, exitWallBlocked: false, secretWallBlocked: false, blockedOuterDoor: null, deathSequence: null,
+    state: 'playing', mode: 'endless', chapterId: null, keys: {}, mouseAim: null, mouseAimActive: false, exitWallBlocked: false, secretWallBlocked: false, blockedOuterDoor: null, deathSequence: null,
     gameClock: 0, hudTimer: 0,
     nextBuildingDistance: 520, buildingSerial: 1, distance: 0, score: 0,
     worldSpeed: 0, worldOffset: 0, runCharge: 0, spawnTimer: 1, coverTimer: 2,
@@ -165,8 +166,10 @@ test('Geist model scale and collision zones match the 1.5x visual model', () => 
   const geist = { type: 10, x: 200, y: 500, w: 48, h: 54, size: 1.5 };
   const { head, body } = getEnemyHitboxes(geist);
   assert.ok(head.x >= geist.x && head.x + head.w <= geist.x + geist.w);
-  assert.equal(body.x, geist.x + 3);
-  assert.equal(body.w, 37);
+  assert.equal(body.w, 37 * GEIST_WIDTH_SCALE);
+  assert.equal(body.x, geist.x + 21.5 - body.w / 2);
+  assert.equal(head.w, 22 * GEIST_WIDTH_SCALE);
+  assert.equal(head.x, geist.x + 21 - head.w / 2);
   assert.ok(body.x >= geist.x && body.x + body.w <= geist.x + geist.w);
   assert.ok(head.y < body.y && head.y + head.h <= body.y);
   assert.ok(body.y + body.h <= geist.y);
@@ -183,7 +186,7 @@ test('building population preserves garrison limits and guaranteed mutant placem
   });
   const singleBuilding = single.spawnBuilding();
   assert.equal(singleSpawned.length, 3);
-  assert.ok(singleSpawned.some(enemy => [3, 4].includes(enemy.type)));
+  assert.ok(singleSpawned.some(enemy => [3, 4, 9, 13].includes(enemy.type)));
   assert.equal(singleBuilding.remaining, 3);
   assert.equal(singleGame.pickups.filter(item => item.kind === 'ammo').length, 1);
 
@@ -196,7 +199,7 @@ test('building population preserves garrison limits and guaranteed mutant placem
   });
   const multiBuilding = multi.spawnBuilding();
   assert.equal(multiSpawned.length, 5);
-  assert.ok(multiSpawned.some(enemy => enemy.type === 3 && enemy.floorY === multiBuilding.floorYs[1]));
+  assert.ok(multiSpawned.some(enemy => [3, 4, 9, 13].includes(enemy.type) && multiBuilding.floorYs.includes(enemy.floorY))); 
   assert.equal(multiBuilding.remaining, 5);
   assert.ok(multiGame.pickups.some(item => ['gold', 'gold_idol', 'gold_watch'].includes(item.kind)));
 });
@@ -386,4 +389,16 @@ test('keyboard and mouse adapters route discrete and held controls through the c
   assert.equal(aimActive, false);
   unbindMouse();
   assert.equal(mouseEvents.size, 0);
+});
+
+test('validated game state defaults to Endless and exposes a checked Story mode/chapter contract', () => {
+  const { view } = makeStateBindings();
+  assert.equal(view.mode, 'endless');
+  assert.equal(view.chapterId, null);
+  view.mode = 'story';
+  view.chapterId = 'chapter-1';
+  assert.equal(view.mode, 'story');
+  assert.equal(view.chapterId, 'chapter-1');
+  assert.throws(() => { view.mode = 'arcade'; }, /Unknown game mode/);
+  assert.throws(() => { view.chapterId = 12; }, /string or null/);
 });

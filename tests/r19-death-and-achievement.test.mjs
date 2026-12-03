@@ -18,3 +18,18 @@ test('SS knife achievement is a distinct persistent progression action', () => {
   assert.match(unlocked.title,/ИРОНИЯ/);
   assert.equal(progression.recordAction('ss_knife_kill'),null);
 });
+
+test('Geist, Totenkopf rocket and Chapter 1 achievements are global persistent unlocks', () => {
+  const storage = { value: null, getItem() { return this.value; }, setItem(_key, value) { this.value = value; }, removeItem() { this.value = null; } };
+  const now = () => new Date('2026-12-03T12:00:00.000Z');
+  const progression = createProgressionSystem(storage, now);
+  assert.equal(progression.recordAction('geist_kill')?.id, 'geist_hunter');
+  assert.equal(progression.recordAction('geist_kill'), null);
+  assert.equal(progression.recordAction('rocket_system_destroyed')?.id, 'rocket_cutter');
+  assert.equal(progression.recordAction('chapter1_complete')?.id, 'chapter1_complete');
+  const restored = createProgressionSystem(storage, now);
+  assert.equal(restored.getAchievements().find(item => item.id === 'geist_hunter').unlocked, true);
+  assert.equal(restored.getAchievements().find(item => item.id === 'rocket_cutter').unlocked, true);
+  assert.equal(restored.getAchievements().find(item => item.id === 'chapter1_complete').unlocked, true);
+  assert.equal(restored.getProgress().unlockedCount, 3);
+});

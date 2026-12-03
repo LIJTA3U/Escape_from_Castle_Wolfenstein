@@ -4,7 +4,8 @@ export function createProgressionUpdateSystem({
   progressionSystem,
   applyAmmoPickup,
   tone = () => {},
-  setNotice = message => { game.notice = message; }
+  setNotice = message => { game.notice = message; },
+  onAchievementUnlocked = null
 } = {}) {
   if (!game || !progressionSystem || typeof progressionSystem.updateDistance !== 'function' ||
       typeof applyAmmoPickup !== 'function') {
@@ -39,6 +40,10 @@ export function createProgressionUpdateSystem({
           break;
         default:
           break;
+      }
+      if (milestone.achievementUnlocked && typeof onAchievementUnlocked === 'function') {
+        const achievement = progressionSystem.getAchievements().find(item => item.id === milestone.id);
+        if (achievement?.unlocked) onAchievementUnlocked(achievement);
       }
       setNotice(`РУБЕЖ ${milestone.distance} М · +${milestone.points} · ${milestone.rewardLabel.toUpperCase()}`, 4.5);
       tone(660, 0.12, 'triangle', 0.04);

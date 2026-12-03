@@ -12,6 +12,7 @@ const DECOR_HALF_WIDTH = Object.freeze({
   gothic_arch: 38,
   signal_lamp: 18,
   radar_console: 48,
+  field_radio: 14,
   steel_cabinet: 34,
   cable_tray: 44,
   gothic_organ: 36,
@@ -100,7 +101,40 @@ export function createInteriorLayout(building) {
     reserve(building.w - 126, 29, 'window');
     for (const chest of building.chestSlots || []) reserve(chest.x, 31, 'chest');
     const decor = [];
+    const forcedRadioRoom = building.buildingType === 5
+      ? (building.rooms || []).find(room => room.floor === 0 && room.name === 'CONTROL ROOM')
+      : null;
+    if (forcedRadioRoom && (building.decor || []).includes('field_radio')) {
+      const half = DECOR_HALF_WIDTH.field_radio;
+      const preferred = (forcedRadioRoom.x0 + forcedRadioRoom.x1) * 0.5;
+      let center = findSafeAnchor(forcedRadioRoom, half + 2, reserved, preferred);
+      if (center == null) {
+        // The fixed bunk/door anchors leave a narrow but valid service gap in
+        // this room. Use the exact midpoint of the widest free interval rather
+        // than the ordinary 8px decoration grid, which can miss that gap.
+        const left = forcedRadioRoom.x0 + half + 8;
+        const right = forcedRadioRoom.x1 - half - 8;
+        const blocked = reserved.filter(item => item.right > left && item.left < right)
+          .sort((a, b) => a.left - b.left);
+        let cursor = left, bestGap = null;
+        for (const item of blocked) {
+          if (item.left - cursor > (bestGap?.width ?? 0)) bestGap = { left: cursor, right: item.left, width: item.left - cursor };
+          cursor = Math.max(cursor, item.right);
+        }
+        if (right - cursor > (bestGap?.width ?? 0)) bestGap = { left: cursor, right, width: right - cursor };
+        if (bestGap && bestGap.width >= 2 * (half + 4)) {
+          const candidate = Math.round((bestGap.left + bestGap.right) * .5);
+          if (isClear(interval(candidate, half + 2, 'field_radio'), reserved, 2)) center = candidate;
+        }
+      }
+      if (center != null) {
+        decor.push({ kind: 'field_radio', index: (building.decor || []).indexOf('field_radio'),
+          floor: 0, center, width: half * 2, room: forcedRadioRoom.name });
+        reserve(center, half + 5, 'decor:field_radio');
+      }
+    }
     (building.decor || []).forEach((kind, index) => {
+      if (kind === 'field_radio' && forcedRadioRoom) return;
       const half = DECOR_HALF_WIDTH[kind] ?? 30;
       let placement = null;
       for (const room of (building.rooms || []).filter(item => item.floor === 0)) {

@@ -226,8 +226,7 @@ function drawHeldWeapon(x, y, offsetY = 0, options = {}) {
 
   // Attach one weapon-only sprite to the hand anchor of the selected authored
   // player pose. The firearm atlas deliberately contains no sleeves or hands.
-  const rig = selectedWeaponIndex === 0
-    ? PLAYER_WEAPON_HAND_RIG.pistol : PLAYER_WEAPON_HAND_RIG.longGun;
+  const rig = PLAYER_WEAPON_HAND_RIG.weapons[selectedWeaponIndex] || PLAYER_WEAPON_HAND_RIG.pistol;
   const scale = rig.scale;
   const facing = options.facing ?? (player.facing || 1);
   const localAngle = Math.atan2(Math.sin(aim), facing * Math.cos(aim));
@@ -239,8 +238,12 @@ function drawHeldWeapon(x, y, offsetY = 0, options = {}) {
   ctx.save();
   ctx.translate(pivotX, pivotY);
   ctx.rotate(localAngle + pose.angle);
-  const left = rig.origin.x - rig.pivot.x + pose.x * scale;
-  const top = rig.origin.y - rig.pivot.y + pose.y * scale;
+  // `grip` is expressed in source-cell pixels. Scale it before translating
+  // the weapon so the authored trigger/support hand point lands on the body
+  // pivot. The previous mixed-space origin-pivot subtraction left the whole
+  // weapon drifting away from the hands, especially at the R28 scale of 0.55.
+  const left = -rig.grip.x * scale + pose.x * scale;
+  const top = -rig.grip.y * scale + pose.y * scale;
   const drawn = weaponSpriteAtlas.draw(ctx, pose, left, top,
     PLAYER_WEAPON_SPRITE_LAYOUT.cellWidth * scale,
     PLAYER_WEAPON_SPRITE_LAYOUT.cellHeight * scale);

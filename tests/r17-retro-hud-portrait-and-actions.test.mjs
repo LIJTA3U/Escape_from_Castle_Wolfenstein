@@ -79,3 +79,29 @@ test('radio, Tesla generator and grenade kills produce distinct Wolfenstein face
   assert.notDeepEqual(tesla, grenade);
   assert.ok(tesla.some(call => call.at(-1) === '#8cecff'), 'Tesla reaction adds a brief cyan reflection');
 });
+
+
+test('HUD eye iris remains blue across reactions and weapon pickup, while undamaged death state is terminal', () => {
+  const render = options => {
+    const canvas = makeCanvas(64, 64);
+    drawRetroBlazkowiczFace(canvas, options);
+    return canvas.calls.filter(call => call[0] === 'fillRect').map(call => call.at(-1));
+  };
+  for (const options of [
+    { health: 100, time: 1 },
+    { health: 80, time: 1, newWeapon: true },
+    { health: 80, time: 1, reaction: 'radio' },
+    { health: 80, time: 1, reaction: 'tesla' },
+    { health: 20, time: 1 }
+  ]) {
+    const colors = render(options);
+    assert.ok(colors.includes('#4f86ae'), 'all open-eye expressions keep the same blue iris');
+    assert.ok(!colors.includes('#c77a32'), 'weapon pickup must not recolour the eyes amber');
+  }
+  for (const health of [100, 20]) {
+    const dead = render({ health, dead: true, newWeapon: true, reaction: 'tesla', time: 1 });
+    assert.ok(dead.includes('#211c23'), 'death expression wins over transient reactions');
+    assert.ok(!dead.includes('#a84e48') && !dead.includes('#9d4541') && !dead.includes('#71313a'),
+      'terminal death pose never invents or carries the health-tier damage overlay');
+  }
+});

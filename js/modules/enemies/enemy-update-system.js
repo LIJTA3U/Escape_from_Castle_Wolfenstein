@@ -1,4 +1,5 @@
 import { BUILDING_EDGE_MARGIN } from '../world/building-geometry.js';
+import { getCoversInMeleeReach } from '../world/cover-destruction.js';
 import { advanceEnemyStatus } from './enemy-status-system.js';
 import { createDogAISystem } from './dog-ai.js';
 import { createDogPackSystem } from './dog-pack-system.js';
@@ -227,12 +228,25 @@ canShootDirect: hasDirectShot
           isCurrentlyHidden: () => hiddenByEnemy(enemy),
           onObstacleDestroyed: (target, source) => {
             if (covers.includes(target)) {
-              const result = damageCover(target, 1, { source: 'uber-mutant-melee',
-                impact: { x: target.x + target.w * .5, y: ground - target.h * .5 } });
-              visualFx.push({ kind: 'uberObstacleBreak', x: target.x + target.w * .5, y: ground - target.h * .5, life: .55, max: .55, radius: 54 });
-              addParticles(target.x + target.w * .5, ground - target.h * .5, '#b9a58a', result.destroyed ? 22 : 8);
-              tone(78, .18, 'sawtooth', .05);
-              return true;
+              const strikeX = source.x + source.w * .5;
+              const strikeFloor = source.floorY ?? ground;
+              const reach = 166;
+              let struck = 0;
+              // One registered knife contact damages every cover object within
+              // the boss's horizontal melee arc on the same floor. Snapshot the
+              // list because a 10-point hit can remove an item from the live array.
+              for (const cover of getCoversInMeleeReach(covers, strikeX, strikeFloor, { radius: reach, floorTolerance: 54 })) {
+                const result = damageCover(cover, 10, { source: 'uber-mutant-melee',
+                  impact: { x: Math.max(cover.x, Math.min(cover.x + cover.w, strikeX)), y: strikeFloor - cover.h * .5 } });
+                if (!result.damaged) continue;
+                struck += 1;
+                const cx = cover.x + cover.w * .5, cy = strikeFloor - cover.h * .5;
+                visualFx.push({ kind: 'uberCoverKnifeStrike', x: cx, y: cy, facing: source.lookDir || 1, life: .32, max: .32, radius: 44 });
+                visualFx.push({ kind: 'uberObstacleBreak', x: cx, y: cy, life: .55, max: .55, radius: 54 });
+                addParticles(cx, cy, '#b9a58a', result.destroyed ? 22 : 8);
+              }
+              if (struck) tone(78, .18, 'sawtooth', .05);
+              return struck > 0;
             }
             return destroyObstacle(target, source);
           }

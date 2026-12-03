@@ -103,6 +103,8 @@ export function createUberMutantAttackController(options = {}) {
         obstacleTarget.x+obstacleTarget.w*.5, (enemy.floorY??ground)-Math.min(42,obstacleTarget.h*.45), enemy.floorY??ground)
         ? null : obstacleTarget;
       const breakTarget = blockingCover || nearObstacle;
+      const coverEdgeGap = blockingCover ? Math.max(0, blockingCover.x - bossCenter, bossCenter - (blockingCover.x + blockingCover.w)) : Infinity;
+      const coverInKnifeReach = !!blockingCover && coverEdgeGap <= 150;
   
       if (enemy.uberBreakTimer > 0) {
         enemy.uberBreakTimer = Math.max(0, enemy.uberBreakTimer - dt);
@@ -110,30 +112,63 @@ export function createUberMutantAttackController(options = {}) {
         if (enemy.uberBreakTimer <= .001 && !enemy.uberBreakHit) {
           enemy.uberBreakHit = true;
           const target = enemy.uberBreakTarget;
+          const coverStrike = !!target && !!covers?.includes(target);
           if (target && !target.dead) {
             const destroyed = onObstacleDestroyed(target, enemy);
             if (!destroyed) {
               visualFx.push({ kind: 'uberObstacleBreak', x: target.x + target.w*.5, y: (enemy.floorY??ground)-Math.min(42,target.h*.4), life: .5, max: .5, radius: 46 });
             }
-            enemy.uberBreakCooldown = target && covers?.includes(target) ? 5.25 : 4.2;
-            sweepTone(210, 65, .23, 'sawtooth', .055);
+            enemy.uberBreakCooldown = coverStrike ? 5.25 : 4.2;
+            sweepTone(coverStrike ? 510 : 210, coverStrike ? 95 : 65, .23, 'sawtooth', .055);
             tone(55, .22, 'square', .055);
-            state.notice = target.type === 'mine' ? 'УБЕРМУТАНТ РАЗДАВИЛ МИНУ · ВЗРЫВ!' : 'УБЕРМУТАНТ РАЗРУШИЛ ПРЕПЯТСТВИЕ';
+            state.notice = coverStrike
+              ? 'УБЕРМУТАНТ РАЗРУБИЛ УКРЫТИЯ НОЖАМИ'
+              : target.type === 'mine' ? 'УБЕРМУТАНТ РАЗДАВИЛ МИНУ · ВЗРЫВ!' : 'УБЕРМУТАНТ РАЗРУШИЛ ПРЕПЯТСТВИЕ';
           }
           enemy.uberBreakTarget = null;
+          enemy.uberBreakIsCover = false;
         }
         if (enemy.uberBreakTimer <= 0) enemy.uberBreakCooldown = Math.max(enemy.uberBreakCooldown || 0, 1.0);
-      } else if (alerted && sameLevel && gap > 115 && gap < 610 && breakTarget &&
-          (!covers?.includes(breakTarget) || hasVisualKnowledge) && enemy.uberBreakCooldown <= 0 && enemy.uberMeleeTimer <= 0 && enemy.uberLowerSlashTimer <= 0) {
-        enemy.uberBreakTarget = breakTarget;
-        const coverBreak = !!covers?.includes(breakTarget);
-        enemy.uberBreakTimer = 1.02 * (coverBreak ? 1.25 : 1);
+      } else if (alerted && hasVisualKnowledge && sameLevel && coverInKnifeReach && enemy.uberBreakCooldown <= 0 &&
+          enemy.uberMeleeTimer <= 0 && enemy.uberLowerSlashTimer <= 0 && enemy.uberOverheadTimer <= 0) {
+        // At close range the boss switches from suppressive fire to a dedicated
+        // dual-knife strike against the cover instead of punching it.
+        enemy.uberBreakTarget = blockingCover;
+        enemy.uberBreakIsCover = true;
+        enemy.lookDir = towardPlayer;
+        enemy.uberBreakTimer = .82;
         enemy.uberBreakDuration = enemy.uberBreakTimer;
         enemy.uberBreakHit = false;
         enemy.aim = 0; enemy.attackPending = false;
-        visualFx.push({ kind: 'uberObstacleBreakTell', x: bossCenter, y: enemy.y - 126, life: enemy.uberBreakTimer, max: enemy.uberBreakTimer,
-          targetX: breakTarget.x + breakTarget.w*.5 });
+        visualFx.push({ kind: 'uberCoverKnifeTell', x: bossCenter, y: enemy.y - 126,
+          facing: enemy.lookDir, life: enemy.uberBreakTimer, max: enemy.uberBreakTimer,
+          targetX: blockingCover.x + blockingCover.w * .5 });
+        state.notice = 'УБЕРМУТАНТ ПОДНИМАЕТ НОЖИ ДЛЯ УДАРА ПО УКРЫТИЮ';
+      } else if (alerted && sameLevel && !blockingCover && gap > 115 && gap < 610 && nearObstacle &&
+          enemy.uberBreakCooldown <= 0 && enemy.uberMeleeTimer <= 0 && enemy.uberLowerSlashTimer <= 0) {
+        enemy.uberBreakTarget = nearObstacle;
+        enemy.uberBreakIsCover = false;
+        enemy.uberBreakTimer = 1.02;
+        enemy.uberBreakDuration = enemy.uberBreakTimer;
+        enemy.uberBreakHit = false;
+        enemy.aim = 0; enemy.attackPending = false;
+        visualFx.push({ kind: 'uberObstacleBreakTell', x: bossCenter, y: enemy.y - 126,
+          life: enemy.uberBreakTimer, max: enemy.uberBreakTimer,
+          targetX: nearObstacle.x + nearObstacle.w * .5 });
         state.notice = 'УБЕРМУТАНТ ЗАНОСИТ РУКИ ДЛЯ УДАРА ПО ПРЕПЯТСТВИЮ';
+      } else if (alerted && sameLevel && blockingCover && !coverInKnifeReach && hasVisualKnowledge &&
+          gap > 115 && gap < 610 && enemy.uberBreakCooldown <= 0) {
+        // While the cover is still outside knife reach, suppress it with the
+        // chest-mounted machine gun. Normal projectile collision damages the
+        // cover; once the boss closes the final distance it uses the knives.
+        enemy.aim = (enemy.aim || 0) + dt;
+        if (enemy.aim >= .72 && enemy.fireCooldown <= 0) {
+          launchEnemyAttack(enemy);
+          enemy.fireCooldown = 1.45;
+          enemy.aim = 0;
+          visualFx.push({ kind: 'muzzleFlash', x: bossCenter + towardPlayer * 22, y: enemy.y - 94, life: .12, max: .12 });
+          state.notice = 'УБЕРМУТАНТ ПОДАВЛЯЕТ УКРЫТИЕ ПУЛЕМЁТНЫМ ОГНЁМ';
+        }
       }
   
       if (enemy.uberRage) {
@@ -144,7 +179,7 @@ export function createUberMutantAttackController(options = {}) {
           enemy.runPhase += dt * 12;
           enemy.walkBlend = 1;
         }
-      } else if (visible && !enemy.uberBreakTimer && !enemy.uberKnifeThrowTimer) {
+      } else if (visible && !enemy.uberBreakTimer && !enemy.uberKnifeThrowTimer && !(blockingCover && !coverInKnifeReach && hasVisualKnowledge)) {
         if (enemy.uberApproach && gap > 122 && !breakTarget) {
           const blocked = segmentBlockedByWorld(enemy.x + enemy.w * .5, enemy.y - 95,
             player.x + player.w * .5, player.y - 45, enemy.floorY ?? ground);

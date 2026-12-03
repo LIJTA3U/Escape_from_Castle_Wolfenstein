@@ -4,6 +4,7 @@ import { drawMutantModel, drawSnifferModel, drawLooperModel } from './enemy-rend
 import { drawMachineModel, drawUberMutantModel } from './enemy-renderer-machines.js';
 import { drawShieldSoldierModel, drawWehrmachtWeaponModel, drawSoldierModel, drawSoldierCoreModel } from './enemy-renderer-humanoids.js';
 import { drawWarDogModel, drawGeistModel } from './enemy-renderer-beasts.js';
+import { createGeistSpriteAtlas } from '../geist-sprite-atlas.js';
 
 export const GEIST_BASE_RENDER_SCALE = 0.25;
 export const GEIST_RENDER_SCALE = GEIST_BASE_RENDER_SCALE * 1.5;
@@ -19,6 +20,7 @@ export const HUNTER_VISUAL_PALETTE = Object.freeze({
 export function createEnemyRenderer({ ctx: canvasContext, game, enemyTypes, width = 1280, height = 720, ground = 590, playerX = 210, documentRef = globalThis.document, rand = (a,b)=>a+Math.random()*(b-a), getAimAngle = ()=>0, getSearchlightPose = null, isHidden = ()=>false, drawUberMutantSprite = null }) {
   if (!game || !Array.isArray(enemyTypes)) throw new TypeError('enemy renderer requires game state and enemy types');
   let ctx = canvasContext;
+  const geistSpriteAtlas = createGeistSpriteAtlas({ documentRef, consoleRef: globalThis.console });
   const W = width, H = height, GROUND = ground, PLAYER_X = playerX;
   const document = documentRef;
   let player;
@@ -198,7 +200,7 @@ function drawGeist(...args) { return drawGeistModel(...args, getEnemyModelScope(
     return {
       ctx, W, H, GROUND, PLAYER_X, document, rand, getAimAngle, getSearchlightPose, isHidden, drawUberMutantSprite, enemyTypes,
       player, enemies, covers, obstacles, pickups, bullets, enemyBullets, hazards, particles, muzzleFlashes, visualFx, drops, buildings,
-      unlocked, weapons, weaponIndex, gameClock, distance, score, worldSpeed, worldOffset, runCharge, spawnTimer, coverTimer, healthNext, flash, LOPER_PALETTE,
+      unlocked, weapons, weaponIndex, gameClock, distance, score, worldSpeed, worldOffset, runCharge, spawnTimer, coverTimer, healthNext, flash, LOPER_PALETTE, geistSpriteAtlas,
       shake, notice, state, mouseAim, mouseAimActive, HUNTER_VISUAL_PALETTE, GEIST_RENDER_SCALE, SNIFFER_ATTACK_WINDUP,
       drawDynamicGroundShadow, drawAttackIndicator, drawStunBadge, drawAwarenessIndicator,
       drawMutant, drawMachine, drawUberMutant, drawShieldSoldier, drawWehrmachtWeapon, drawSniffer, drawSoldier, drawSoldierCore,

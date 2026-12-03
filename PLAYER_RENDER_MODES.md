@@ -1,4 +1,8 @@
-# Режимы рендеринга игрока — 4.11.1 / R26
+# Режимы рендеринга игрока — 4.15.0 / R29
+
+## R28 regression note
+
+R28 fixes a real double-firearm composition: the generic rifle baked into armed torso frame 24 is cleared by the reproducible atlas generator, leaving the equipped weapon atlas as the only firearm layer. The crouch path now draws a complete crouched frame and attaches the equipped weapon lower; it no longer pastes the standing armed torso over the crouched lower body. The standing body seam is at y=72 (belt line), and weapon sprite scale is 0.55. The 42-frame body atlas is retained rather than falsely claiming a newly authored full animation set. Ladder frames remain ladder-free: the ladder is rendered by the world layer, while the player sheet contains a complete body pose.
 
 В игре остаются два способа отображения одного игрового состояния:
 
@@ -6,6 +10,13 @@
 - **Sprite** — экспериментальный режим через `F3`, кнопку `PLAYER: CANVAS / SPRITE` или `?playerSprites=1`; отключается через `?playerSprites=0`. Если атлас ещё загружается либо недоступен, временно отображается Canvas-модель.
 
 Переключается только визуальный слой. Позиция, hitbox, коллизии, физика, AI, урон, оружие, патроны и игровые таймеры общие.
+
+## R28 composition rules
+
+- Standing armed pose: frame 24 supplies the authored arms/grip, the torso/leg seam is at 72 px, and the selected firearm is drawn once from the weapon-only atlas.
+- Grounded crouch: draw the complete crouch frame (18) without the standing armed torso; draw the selected firearm at `offsetY = 7`.
+- Weapon-only atlas scale: 0.55 for pistol and long guns. Cell size and pivot remain unchanged.
+- The generator applies the same firearm-clearing mask as the checked-in atlas; regenerating the player atlas will not restore the baked generic rifle.
 
 ## Единая модель игрока
 
@@ -72,4 +83,16 @@ Runtime загружает `assets/sprites/weapons/weapons-atlas.png` — отд
 
 ## Weapon grip and separate player modes (R26)
 
-Weapon atlas cells contain firearm geometry only. Sprite mode uses the canonical full-body armed pose from frame 24 of the same 6×7 Blazkowicz atlas as locomotion; its live lower-body frame is combined below the belt at y=80. Weapon-only PNGs overlay the firearm at the authored two-hand grip transform, so the pose's one existing pair of arms/hands remains the only hand layer. The `player-sprite-compositor.js` module owns this two-part composition. Canvas is a separate procedural renderer and never switches to the sprite atlas; Sprite mode uses Canvas only while the local PNG atlas is loading.
+Weapon atlas cells contain firearm geometry only. Sprite mode uses the canonical full-body armed pose from frame 24 of the same 6×7 Blazkowicz atlas as locomotion; its live lower-body frame is combined below the belt at y=72. Weapon-only PNGs overlay the firearm at the authored two-hand grip transform, so the pose's one existing pair of arms/hands remains the only hand layer. The `player-sprite-compositor.js` module owns this two-part composition. Canvas is a separate procedural renderer and never switches to the sprite atlas; Sprite mode uses Canvas only while the local PNG atlas is loading.
+
+
+## R29: calibrated equipped-weapon grips
+
+The Sprite renderer uses `PLAYER_WEAPON_HAND_RIG.weapons[weaponIndex]`, not one common pistol/long-gun attachment. Each rig has its own source-cell grip and scale: Luger 0.48, MP40 0.37, Breach Shotgun 0.38, MP-43 0.37, Panzerfaust 0.40, Rail Cannon 0.38 and Tesla Gun 0.38. The grip is measured in the 192×96 weapon source cell and scaled before subtraction from the 128×112 body pivot (86,43).
+
+This corrects the former 0.55 universal offset/scale mathematically, but this release has **not** been certified by a live browser screenshot of every action state. Standing frame 24 and the weapon cells were composed in a static atlas preview only. Crouch and climbing actions still require live in-game pose validation.
+
+
+## R30: repaired armed pose
+
+The full-atlas generator restores the documented weapon-neutral grip pose from action frame 7 into the upper 72px of armed full-atlas frame 24. This replaces the forearm/glove pixels that were previously removed with the baked-in generic firearm. The runtime still uses one canonical body atlas plus the weapon-only atlas; no second arm rig is drawn.

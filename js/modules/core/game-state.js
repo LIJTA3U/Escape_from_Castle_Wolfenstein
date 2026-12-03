@@ -9,6 +9,8 @@ const ARRAY_FIELDS = new Set([
 ]);
 const OBJECT_FIELDS = new Set(['player', 'mouseAim', 'keys', 'blockedOuterDoor', 'deathSequence']);
 const BOOLEAN_FIELDS = new Set(['mouseAimActive', 'exitWallBlocked', 'secretWallBlocked']);
+const STRING_FIELDS = new Set(['mode']);
+const NULLABLE_STRING_FIELDS = new Set(['chapterId']);
 const NUMBER_FIELDS = new Set([
   'gameClock', 'hudTimer', 'nextBuildingDistance', 'buildingSerial',
   'distance', 'score', 'worldSpeed', 'worldOffset', 'runCharge', 'spawnTimer', 'coverTimer',
@@ -20,7 +22,7 @@ const STATE_FIELDS = new Set([
   'worldOffset', 'runCharge', 'spawnTimer', 'coverTimer', 'healthNext', 'flash', 'shake',
   'enemies', 'covers', 'obstacles', 'pickups', 'bullets', 'enemyBullets', 'hazards', 'particles',
   'muzzleFlashes', 'visualFx', 'drops', 'buildings', 'unlocked', 'player', 'weapons', 'weaponIndex', 'deathSequence',
-  'attackCooldown', 'meleeCooldown', 'damageCooldown', 'notice'
+  'attackCooldown', 'meleeCooldown', 'damageCooldown', 'notice', 'mode', 'chapterId'
 ]);
 const VALID_STATES = new Set(['start', 'playing', 'paused', 'gameover']);
 
@@ -31,6 +33,9 @@ function validateStateValue(key, value) {
   }
   if (NUMBER_FIELDS.has(key) && !Number.isFinite(value)) throw new TypeError(`gameState.${key} must be finite`);
   if (BOOLEAN_FIELDS.has(key) && typeof value !== 'boolean') throw new TypeError(`gameState.${key} must be boolean`);
+  if (STRING_FIELDS.has(key) && typeof value !== 'string') throw new TypeError(`gameState.${key} must be a string`);
+  if (NULLABLE_STRING_FIELDS.has(key) && value !== null && typeof value !== 'string') throw new TypeError(`gameState.${key} must be a string or null`);
+  if (key === 'mode' && !['endless', 'story'].includes(value)) throw new RangeError(`Unknown game mode: ${value}`);
   if (key === 'state' && !VALID_STATES.has(value)) throw new RangeError(`Unknown game state: ${value}`);
 }
 
@@ -41,8 +46,14 @@ function validateStateValue(key, value) {
 export function createGameState(bindings) {
   if (!bindings || typeof bindings !== 'object') throw new TypeError('createGameState requires bindings');
   const view = Object.create(null);
+  let defaultMode = 'endless';
+  let defaultChapterId = null;
+  const optionalBindings = {
+    mode: { get: () => defaultMode, set: value => { defaultMode = value; } },
+    chapterId: { get: () => defaultChapterId, set: value => { defaultChapterId = value; } }
+  };
   for (const key of STATE_FIELDS) {
-    const binding = bindings[key];
+    const binding = bindings[key] || optionalBindings[key];
     if (!binding || typeof binding.get !== 'function' || typeof binding.set !== 'function') {
       throw new TypeError(`Missing mutable game state binding: ${key}`);
     }

@@ -342,11 +342,13 @@ test('Geist spawn threshold remains independently controlled', () => {
 });
 
 
-test('Sniffer spawn threshold is increased by five percentage points', () => {
+test('Sniffer spawn threshold receives one more percentage point over R26', () => {
   const game = { distance: 1000, enemies: [], buildings: [] };
-  const spawn = createEnemySpawnSystem({ game, enemyTypes, random: () => .11 });
-  assert.equal(spawn.chooseEnemyType(), 13,
-    'an 11% roll now selects Sniffer; the previous chance at this distance was about 6.7%');
+  const increased = createEnemySpawnSystem({ game, enemyTypes, random: () => .125 });
+  assert.equal(increased.chooseEnemyType(), 13,
+    'a 12.5% roll enters the updated 12.67% threshold, but not the previous 11.67% threshold');
+  const outside = createEnemySpawnSystem({ game, enemyTypes, random: () => .13 });
+  assert.notEqual(outside.chooseEnemyType(), 13, 'a roll above the new threshold does not select Sniffer');
 });
 
 test('outdoor enemy spawns, including explicit world x coordinates, stay beyond the visible camera edge', () => {

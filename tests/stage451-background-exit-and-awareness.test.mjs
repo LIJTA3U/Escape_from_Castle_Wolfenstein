@@ -68,7 +68,7 @@ test('the initial exit is registered as a non-decorative solid player blocker', 
 
 test('starting a new run resets exitWallBlocked through the sealed game-state facade', () => {
   const values = {
-    state: 'start', keys: {}, mouseAim: null, mouseAimActive: false, exitWallBlocked: true, secretWallBlocked: false, blockedOuterDoor: null, deathSequence: null,
+    state: 'start', mode: 'endless', chapterId: null, keys: {}, mouseAim: null, mouseAimActive: false, exitWallBlocked: true, secretWallBlocked: false, blockedOuterDoor: null, deathSequence: null,
     gameClock: 12, hudTimer: 0, nextBuildingDistance: 520, buildingSerial: 1,
     distance: 0, score: 0, worldSpeed: 0, worldOffset: 0, runCharge: 0,
     spawnTimer: 0, coverTimer: 0, healthNext: 520, flash: 0, shake: 0,
@@ -115,7 +115,7 @@ test('starting a new run resets exitWallBlocked through the sealed game-state fa
 
 test('sealed game-state facade accepts secret wall collision state without mutation errors', () => {
   const values = {
-    state: 'playing', keys: {}, mouseAim: null, mouseAimActive: false,
+    state: 'playing', mode: 'endless', chapterId: null, keys: {}, mouseAim: null, mouseAimActive: false,
     exitWallBlocked: false, secretWallBlocked: false, blockedOuterDoor: null, deathSequence: null, gameClock: 0, hudTimer: 0,
     nextBuildingDistance: 500, buildingSerial: 1, distance: 0, score: 0,
     worldSpeed: 12, worldOffset: 0, runCharge: 0, spawnTimer: 1, coverTimer: 1,

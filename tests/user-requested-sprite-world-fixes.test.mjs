@@ -182,7 +182,7 @@ test('reverse movement advances the same walk cycle without a reverse-only anima
 });
 
 test('all broken exterior-window openings remain discoverable after their pane objects are removed', () => {
-  for (let type = 0; type <= 8; type += 1) {
+  for (let type = 0; type <= 9; type += 1) {
     const building = createBuildingBlueprint(`all-window-passages-${type}`, 180, type, GROUND, () => .5);
     const panes = createExteriorWindowObjects(building);
     for (const pane of panes) {
@@ -205,7 +205,7 @@ test('all broken exterior-window openings remain discoverable after their pane o
 });
 
 test('every generated upper-floor broken window enters its matching exterior transit', () => {
-  for (let type = 0; type <= 8; type += 1) {
+  for (let type = 0; type <= 9; type += 1) {
     const blueprint = createBuildingBlueprint(`all-window-transit-${type}`, 180, type, GROUND, () => .5);
     for (const originalPane of createExteriorWindowObjects(blueprint)) {
       const building = createBuildingBlueprint(`all-window-transit-${type}-${originalPane.wallSide}-${originalPane.floorIndex}-${originalPane.id}`, 180, type, GROUND, () => .5);
@@ -312,7 +312,7 @@ test('crouch jump is a low hop, preserves the crouch hitbox in air, and normal j
 });
 
 test('exterior windows stay inside their owning facade even when a blueprint anchor is malformed', () => {
-  for (let type = 0; type <= 8; type += 1) {
+  for (let type = 0; type <= 9; type += 1) {
     const building = createBuildingBlueprint(`window-owner-${type}`, 180, type, GROUND, () => .5);
     for (const window of createExteriorWindowObjects(building)) {
       assert.ok(window.x >= building.x + 1, `${building.archetype} pane starts inside building bounds`);
@@ -323,7 +323,7 @@ test('exterior windows stay inside their owning facade even when a blueprint anc
       else assert.ok(window.localX >= building.w - (building.geometry?.outerWall ?? 28) + 1);
     }
   }
-  for (let type = 0; type <= 8; type += 1) {
+  for (let type = 0; type <= 9; type += 1) {
     const building = createBuildingBlueprint(`window-floor-${type}`, 180, type, GROUND, () => .5);
     const windows = createExteriorWindowObjects(building);
     if (building.floorYs.length < 2) assert.equal(windows.length, 0, `${building.archetype} has no ground-floor exterior windows`);

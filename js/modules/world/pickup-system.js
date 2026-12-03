@@ -13,10 +13,29 @@ export function createPickupSystem({
     throw new TypeError('pickup system requires collision and inventory operations');
   }
 
+  function ensureSecretArchiveDocuments() {
+    for (const building of game.buildings || []) {
+      const room = building.secretRoom;
+      if (!room?.wallDestroyed || room.documentsCollected) continue;
+      const archiveId = room.id;
+      const exists = game.pickups.some(item => item.kind === 'secret_documents' &&
+        item.secretArchiveId === archiveId && !item.dead && !item.gone);
+      if (exists) continue;
+      const floor = Math.max(0, Math.min((building.floorYs?.length || 1) - 1, Number(room.floor) || 0));
+      const floorY = building.floorYs?.[floor] ?? 590;
+      game.pickups.push({ id: `secret-documents-${building.id}`, x: building.x + 115,
+        y: floorY - 84, w: 28, h: 26, kind: 'secret_documents', value: 6000, bob: 0,
+        stayOnSurface: true, buildingId: building.id, floorIndex: floor,
+        secretArchiveId: archiveId, guaranteed: true, onTable: true, dead: false, gone: false });
+    }
+  }
+
   function update({ dt, playerBox } = {}) {
     if (!Number.isFinite(dt) || dt < 0) throw new RangeError('dt must be a non-negative number');
     if (!playerBox) throw new TypeError('pickup update requires the current player collision box');
 
+    // Repair old/malformed world states after the hidden wall has been opened.
+    ensureSecretArchiveDocuments();
     const player = game.player;
     const weapons = game.weapons;
     const unlocked = game.unlocked;
@@ -91,6 +110,10 @@ export function createPickupSystem({
           collected = true;
         }
       } else if (pickup.kind === 'gold' || pickup.kind === 'gold_idol' || pickup.kind === 'gold_watch' || pickup.kind === 'gold_reliquary' || pickup.kind === 'gold_crown' || pickup.kind === 'gold_black_sun' || pickup.kind === 'secret_documents') {
+        if (pickup.kind === 'secret_documents') {
+          const archive = (game.buildings || []).find(item => item.secretRoom?.id === pickup.secretArchiveId);
+          if (archive?.secretRoom) archive.secretRoom.documentsCollected = true;
+        }
         game.score += pickup.value || 200;
         game.notice = (pickup.kind === 'gold_idol' ? 'ЗОЛОТОЙ ИДОЛ'
           : pickup.kind === 'gold_watch' ? 'ЗОЛОТЫЕ ЧАСЫ'

@@ -20,7 +20,7 @@ const DEBUG_BUILDING_NAMES = Object.freeze({
   checkpoint: 2, fieldpost: 2, field_post: 2, chapel: 3, gothic: 3,
   gothic_chapel: 3, crypt: 4, command: 4, command_crypt: 4,
   radio_bunker: 5, radiobunker: 5, iron_foundry: 7, foundry: 7,
-  tesla_lab: 8, teslalab: 8, black_sun_keep: 6,
+  tesla_lab: 8, teslalab: 8, iron_bastion: 9, ironbastion: 9, bastion: 9, black_sun_keep: 6,
   gothic_keep: 6, castlevania_keep: 6, castlevania: 6
 });
 
@@ -54,11 +54,13 @@ export function createDeveloperConsole({
   eventJournal,
   documentRef = globalThis.document,
   getObjectChecks = () => 0,
-  showIntro = () => false
+  showIntro = () => false,
+  storyDebug = null
 } = {}) {
   if (!windowRef || !game || typeof spawnEnemy !== 'function' || !buildingPopulation) return null;
   const api = windowRef.WolfGame || (windowRef.WolfGame = {});
   api.showIntro = () => showIntro();
+  if (storyDebug) api.storyDebug = storyDebug;
 
   api.spawnEnemy = function (kind = 'wehrmacht', xOffset = 90, options = {}) {
     options ||= {};
@@ -203,8 +205,62 @@ export function createDeveloperConsole({
   api.spawnBuilding = function (kind = null, xOffset = 220) {
     const key = String(kind ?? '').toLowerCase().replace(/[ -]/g, '_');
     const type = kind == null ? null : (typeof kind === 'number' ? kind : (DEBUG_BUILDING_NAMES[key] ?? -1));
-    if (type !== null && (!Number.isInteger(type) || type < 0 || type > 8)) throw new Error('Unknown building type: ' + kind);
+    if (type !== null && (!Number.isInteger(type) || type < 0 || type > 9)) throw new Error('Unknown building type: ' + kind);
     return buildingPopulation.spawnBuilding(type, xOffset);
+  };
+  api.spawnRadioBunker = function (xOffset = 220) {
+    return api.spawnBuilding('radio_bunker', xOffset);
+  };
+
+  api.spawnEnemyOnFloor = function (kind = 'wehrmacht', buildingId, floor = 0, localX = null) {
+    if (!Number.isInteger(buildingId)) throw new TypeError('buildingId must be an integer from WolfGame.spawnBuilding');
+    const building = game.buildings.find(item => item.id === buildingId);
+    if (!building) throw new Error('Building not found: ' + buildingId);
+    if (!Number.isInteger(floor) || floor < 0 || floor >= building.floorYs.length) {
+      throw new RangeError(`floor must be between 0 and ${Math.max(0, building.floorYs.length - 1)}`);
+    }
+    const room = (building.rooms || []).find(item => item.floor === floor);
+    if (!room) throw new Error('The requested floor has no valid room');
+    const x = Number.isFinite(localX) ? localX : (room.x0 + room.x1) * .5;
+    if (x < room.x0 + 48 || x > room.x1 - 48) throw new RangeError('localX must stay inside the selected room');
+    const enemy = api.spawnEnemy(kind, { buildingId, floorY: building.floorYs[floor], floorIndex: floor,
+      x: building.x + x, xOffset: 90, alerted: true });
+    if (!enemy) throw new Error('Enemy placement is blocked on the requested floor');
+    return enemy;
+  };
+
+  api.setPlayerVitals = function ({ hp, armor } = {}) {
+    if (!game.player || !Number.isFinite(game.player.hp) || !Number.isFinite(game.player.armor)) {
+      throw new Error('Player vitals are unavailable');
+    }
+    if (hp !== undefined) {
+      if (!Number.isFinite(hp) || hp < 0 || hp > game.player.maxHp) throw new RangeError(`hp must be between 0 and ${game.player.maxHp}`);
+      game.player.hp = hp;
+    }
+    if (armor !== undefined) {
+      if (!Number.isFinite(armor) || armor < 0 || armor > game.player.maxArmor) throw new RangeError(`armor must be between 0 and ${game.player.maxArmor}`);
+      game.player.armor = armor;
+    }
+    return { hp: game.player.hp, armor: game.player.armor };
+  };
+
+  api.setWeaponAmmo = function (kind, { ammo, reloads } = {}) {
+    const key = String(kind ?? '').toLowerCase().replace(/[ _-]/g, '');
+    const index = typeof kind === 'number' ? kind
+      : (DEBUG_WEAPON_NAMES[key] ?? weapons.findIndex(weapon => weapon.name.toLowerCase().replace(/[ _-]/g, '').includes(key)));
+    if (!Number.isInteger(index) || index < 0 || index >= weapons.length) throw new Error('Unknown weapon: ' + kind);
+    const weapon = weapons[index];
+    const maxAmmo = Number.isFinite(weapon.mag) ? weapon.mag : Number.MAX_SAFE_INTEGER;
+    const maxReloads = Number.isFinite(weapon.maxReserve) ? weapon.maxReserve : Number.MAX_SAFE_INTEGER;
+    if (ammo !== undefined) {
+      if (!Number.isInteger(ammo) || ammo < 0 || ammo > maxAmmo) throw new RangeError(`ammo must be an integer from 0 to ${maxAmmo}`);
+      weapon.ammo = ammo;
+    }
+    if (reloads !== undefined) {
+      if (!Number.isInteger(reloads) || reloads < 0 || reloads > maxReloads) throw new RangeError(`reloads must be an integer from 0 to ${maxReloads}`);
+      weapon.reloads = reloads;
+    }
+    return { name: weapon.name, ammo: weapon.ammo, reloads: weapon.reloads };
   };
 
   api.spawnWindow = function (buildingId, floor = 0, index = 0) {
@@ -288,7 +344,7 @@ export function createDeveloperConsole({
     })),
     pickups: [...PICKUP_KINDS],
     interiorDecor: ['gothic_organ', 'strasser_portrait', 'ornate_mirror', 'stained_glass',
-      'stone_column', 'gothic_arch', 'wall_torch', 'chandelier', 'tapestry', 'black_sun_reliquary']
+      'stone_column', 'gothic_arch', 'wall_torch', 'chandelier', 'tapestry', 'black_sun_reliquary', 'field_radio']
   });
   api.help = () => ({
     spawnCover: "WolfGame.spawnCover(90) | WolfGame.spawnCover('armoured_emplacement', 90) | WolfGame.spawnCover(90, 'bunker') | WolfGame.spawnObstacle('gothic_column', 120) | WolfGame.spawnObstacle('reliquary_arch', 180)",
@@ -297,7 +353,10 @@ export function createDeveloperConsole({
     spawnWeapon: "WolfGame.spawnWeapon('tesla', 95)",
     spawnPickup: "WolfGame.spawnPickup('ammo_belt', 90) | WolfGame.spawnPickup('gold_black_sun', 90, {floor:2, value:1320}) | WolfGame.spawnPickup('gold_crown', 90, {floor:2, value:980})",
     spawnSecretDocuments: "const b = WolfGame.spawnBuilding('black_sun_keep', 220); WolfGame.spawnSecretDocuments(b.id) // top-floor room only",
-    spawnBuilding: "WolfGame.spawnBuilding('black_sun_keep'|'castlevania_keep', 220) | WolfGame.spawnBuilding('radio_bunker'|'iron_foundry'|'tesla_lab'|'gothic_chapel'|'command_crypt', 220)",
+    spawnBuilding: "WolfGame.spawnBuilding('black_sun_keep'|'castlevania_keep', 220) | WolfGame.spawnBuilding('radio_bunker'|'iron_foundry'|'tesla_lab'|'gothic_chapel'|'command_crypt'|'iron_bastion', 220) | WolfGame.spawnRadioBunker(220)",
+    spawnEnemyOnFloor: "const b = WolfGame.spawnBuilding('black_sun_keep', 220); WolfGame.spawnEnemyOnFloor('sniffer', b.id, 2)",
+    playerVitals: "WolfGame.setPlayerVitals({hp:5, armor:100})",
+    weaponAmmo: "WolfGame.setWeaponAmmo('mp40', {ammo:30, reloads:3})",
     spawnObstacle: "WolfGame.spawnObstacle('gothic_step', 90) | WolfGame.spawnObstacle('clockwork_lift'|'fortress_lift'|'vertical_platform'|'bonus_platform'|'sandbag'|'shell_crater'|'gothic_column'|'reliquary_arch', 90)",
     floors: "WolfGame.spawnPickup('health', 90, {floor:0|1|2})",
     seed: "WolfGame.setSeed(12345); WolfGame.getSeed()",

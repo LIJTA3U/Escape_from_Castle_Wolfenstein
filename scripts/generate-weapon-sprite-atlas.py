@@ -278,6 +278,55 @@ DRAWERS = [draw_luger, draw_mp40, draw_shotgun, draw_mp43,
            draw_panzerfaust, draw_rail_cannon, draw_tesla]
 
 
+def add_historical_mechanical_detail(d, weapon_index, state):
+    """Small, readable mechanical details; silhouettes stay within each fixed atlas cell."""
+    if weapon_index == 0:  # Luger P08: toggle links, rear sight and checkered grip.
+        line(d, [(102,34),(105,30),(115,30),(119,34)], C['shine'], .8)
+        rect(d, (107,29,116,31), C['steel2'])
+        rect(d, (153,39,158,41), C['shine'])
+        for yy in (56,60,64): line(d, [(102,yy),(107,yy+3)], C['woodhi'], .65)
+        rect(d, (121,51,123,54), C['steel2'])
+    elif weapon_index == 1:  # MP40: open folding stock struts and magazine grooves.
+        line(d, [(61,43),(66,43),(87,47),(94,45)], C['steel2'], 1.0)
+        line(d, [(62,51),(68,51),(88,52),(94,50)], C['hi'], .8)
+        line(d, [(63,44),(63,50)], C['shine'], .8)
+        line(d, [(118,56),(118,69)], C['hi'], .65)
+        line(d, [(122,55),(122,67)], C['steel2'], .65)
+        rect(d, (137,43,139,45), C['shine'])
+    elif weapon_index == 2:  # Breach shotgun: twin barrel glint and pump ribbing.
+        line(d, [(144,42),(173,42)], C['shine'], .7)
+        line(d, [(144,49),(173,49)], C['steel2'], .7)
+        for xx in (122,126,130,134): line(d, [(xx,47),(xx+1,55)], C['woodhi'], .6)
+        rect(d, (174,42,178,44), C['shine'])
+    elif weapon_index == 3:  # MP-43: receiver ribs, gas block, curved magazine seam.
+        for xx in (109,114,119,124): rect(d, (xx,42,xx+2,46), C['steel2'])
+        line(d, [(117,57),(124,64),(123,72)], C['hi'], .7)
+        rect(d, (150,35,155,37), C['shine'])
+        rect(d, (177,42,180,44), C['shine'])
+    elif weapon_index == 4:  # Panzerfaust: folded tail fins and warhead safety bands.
+        poly(d, [(64,36),(74,30),(81,36),(76,39)], C['steel2'], C['ink'], .55)
+        poly(d, [(64,55),(75,56),(81,54),(76,59)], C['steel'], C['ink'], .55)
+        rect(d, (84,39,88,52), C['copper'])
+        rect(d, (90,39,92,52), C['hi'])
+        line(d, [(160,41),(172,45),(160,49)], C['shine'], .7)
+    elif weapon_index == 5:  # Rail Cannon: capacitor rail, contact teeth and insulated grip.
+        line(d, [(104,31),(148,31),(154,35)], C['hi'], .9)
+        for xx in (126,133,140):
+            rect(d, (xx,38,xx+2,52), C['copper'])
+            rect(d, (xx+2,39,xx+3,51), C['woodhi'])
+        line(d, [(153,44),(171,44)], C['cyan'], .7)
+        rect(d, (172,42,178,48), C['cyanhi'])
+    elif weapon_index == 6:  # Tesla: visible copper windings, gear housing and live indicator.
+        for yy in (38,42,46,50):
+            line(d, [(126,yy),(131,yy+3),(135,yy),(139,yy+3),(143,yy),(147,yy+3)], C['copper'], .9)
+        rect(d, (154,39,169,41), C['steel2'])
+        rect(d, (155,51,168,53), C['dark'])
+        for xx in (156,160,164,168): rect(d, (xx,42,xx+1,49), C['hi'])
+        ctx = C['cyanhi'] if state == 'fire' else C['cyan']
+        rect(d, (177,44,181,48), ctx)
+        line(d, [(88,37),(96,33),(104,36)], C['steel2'], .8)
+
+
 def add_surface_wear(d, weapon_index, state):
     # Square-ended wear marks and layered highlights echo the weathered
     # hand-painted pixel finish of the Blazkowicz atlas without circular bolts.
@@ -303,6 +352,7 @@ def render_cell(weapon_index, state):
     image = Image.new('RGBA', (W*S, H*S), (0, 0, 0, 0))
     d = ImageDraw.Draw(image)
     DRAWERS[weapon_index](d, state)
+    add_historical_mechanical_detail(d, weapon_index, state)
     add_surface_wear(d, weapon_index, state)
     if state == 'aim':
         # A small local sight highlight; the weapon axis itself does not rotate.

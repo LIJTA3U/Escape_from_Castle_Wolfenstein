@@ -233,6 +233,14 @@ export function createAudioManager({
     sweepTone(420, 58, .32, 'triangle', .035, .018);
     tone(48, .38, 'square', .05);
   }
+  function sfxRadioChatter() {
+    // Short, quiet HF static, a tuning sweep and a pair of narrow carrier beeps.
+    // It is intentionally sparse: the room should feel occupied, not noisy.
+    audioSystem.noise(.24, .012, 1850);
+    sweepTone(1320, 360, .19, 'sawtooth', .012, .04);
+    tone(740, .028, 'square', .006, .16);
+    tone(510, .022, 'triangle', .005, .205);
+  }
 
   function sfxKnifeDraw() {
     sweepTone(360, 1120, .13, 'triangle', .025);
@@ -270,7 +278,7 @@ export function createAudioManager({
     get battleMusicElement() { return battleMusic; },
     get battleMusicActive() { return battleMusicActive; },
     dispose,
-    sfxRailCannon, sfxShot, sfxSuppressedShot, sfxTesla, sfxGeist, sfxGold, sfxDoor,
+    sfxRailCannon, sfxShot, sfxSuppressedShot, sfxTesla, sfxGeist, sfxGold, sfxDoor, sfxRadioChatter,
     sfxHeadshot, sfxLauncher, sfxPanzerLoad, sfxRocketFlight,
     sfxRocketImpact, sfxExplosion, sfxDogBark, sfxDogGrowl, sfxDogBite,
     sfxKnifeDraw, sfxKnifeSwing, sfxKnifeHit,

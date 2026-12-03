@@ -47,7 +47,7 @@ test('world spawn system requires explicit dependencies', () => {
 test('world spawning works with the same live validated state view used by the game coordinator', async () => {
   const { createGameState } = await import('../js/modules/core/game-state.js');
   const values = {
-    state: 'playing', keys: {}, mouseAim: null, mouseAimActive: false, exitWallBlocked: false, secretWallBlocked: false, blockedOuterDoor: null, deathSequence: null, gameClock: 0, hudTimer: 0,
+    state: 'playing', mode: 'endless', chapterId: null, keys: {}, mouseAim: null, mouseAimActive: false, exitWallBlocked: false, secretWallBlocked: false, blockedOuterDoor: null, deathSequence: null, gameClock: 0, hudTimer: 0,
     nextBuildingDistance: 700, buildingSerial: 1, distance: 800, score: 0, worldSpeed: 0,
     worldOffset: 0, runCharge: 0, spawnTimer: 0, coverTimer: 0, healthNext: 500,
     flash: 0, shake: 0, enemies: [], covers: [], obstacles: [], pickups: [], bullets: [],

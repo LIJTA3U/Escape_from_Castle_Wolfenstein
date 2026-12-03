@@ -1,6 +1,59 @@
-# Escape from Castle Wolfenstein — Stage 4.11.1 / R26
+# Escape from Castle Wolfenstein — Stage 4.17.0 / R32 (partial)
+
+## Stage 4.14.0 — R28: Sprite rig repair, Iron Bastion and archive reliability
+
+- Fixed the duplicate-gun composition: the generic firearm baked into Blazkowicz's armed torso frame is cleared by the reproducible atlas generator; the equipped weapon atlas is now the sole visible firearm layer.
+- Fixed crouch composition so a complete crouched body is drawn instead of pasting the standing armed torso over crouched legs. The selected weapon is attached at a lower crouch grip position.
+- Increased the seven weapon-only sprite scales to 0.55 while retaining the authored grip pivot and original 192×96 atlas cells.
+- Moved the standing torso/leg compositor seam to the belt line (72 px) to reduce mismatched upper-thigh overlap; the lower body still comes from the same full-body atlas.
+- Added the two-storey Iron Bastion archetype (type 9), with a distinct twin-tower steel/stone silhouette and a seven-enemy garrison containing at least two randomly selected mutants.
+- Randomized mutant archetypes and their interior placement in building garrisons while retaining existing garrison totals; the Black Sun Keep still has exactly two top-floor defenders.
+- Secret Archive document rewards are restored if an older/missing world state reaches the destroyed-wall event without the guaranteed pickup.
+- Rewrote the six intro monologues to make the perimeter, Agent One's loss, the mission to reach Kessler, and the river/sawmill destination clearer without depicting the meeting.
+- Fixed the player atlas generator: if the bulky authoring contact sheet is absent from the distribution, it now reprocesses the shipped canonical RGBA atlas instead of failing.
+- Added regression coverage for Sprite composition, weapon scale, Iron Bastion geometry/garrison randomization, missing archive documents and comic continuity.
+
+
+## Stage 4.15.0 — R29: targeted sprite, HUD, comic and Geist corrections
+
+### R29 scope and release status
+
+- Added seven per-weapon Sprite grip anchors and individual in-hand scales. The weapon-only atlas is positioned by its authored trigger/support grip instead of the former shared offset.
+- Made the classic HUD portrait keep its blue iris palette across weapon pickup and radio/Tesla/grenade reactions. A death-state flag now wins over transient reactions and produces a no-fresh-wounds death portrait even if the last health value was positive during the death animation.
+- Added measured bubble fitting to the six-panel intro: font size contracts until the text fits the balloon's rendered client box; overflow wrapping and clipping prevent glyphs leaving the panel.
+- Widened Geist's rendered silhouette by exactly 10% horizontally around its authored centre; the Y scale and hover height are unchanged. Head/body hitboxes use the same horizontal multiplier.
+- **Release limitation:** R29 is a targeted correction build, not the complete campaign requested in the production brief. This tree still launches the existing Endless flow; it does not contain a playable Story Mode, the Totenkopf base sequence, the river/bridge event, the Kessler cutscene, or the three requested new achievements. See `QA_REPORT.md` and `STORY_MODE_DESIGN.md`.
+
+
+## Stage 4.13.0 — R27: intro comic redesign, radio bunker ambience, cover-breaking tactics and spawn balance
+
+- Replaced the six-panel intro artwork with an original, symbol-safe vintage graphic-novel sheet. Dialogue now appears in six aligned speech balloons over the art, with Russian text kept outside the image asset for clean typography and easy editing.
+- Preserved the story order: the outer door is still inside the guarded perimeter; Richard Wesley / Agent One appears only in memory; Kessler remains a future contact at the sawmill beyond the river.
+- Added a dedicated field radio to the radio bunker's CONTROL ROOM and sparse procedural static/tuning chatter, spatially activated only while the player occupies the bunker interior.
+- Added a distinct close-range dual-knife cover strike for the Ubermutant. Each registered strike applies 10 durability damage to every cover within the knife arc on the same floor; the boss uses suppressive machine-gun fire while the cover is still outside knife reach.
+- Adjusted the R26 spawn bands by the exact requested increments: Sniffer +1 percentage point; vertical platforms +0.5 percentage point; ordinary ammo pickup band −1.5 percentage points.
+- Restored the documented module layout by deleting 146 unreferenced flat legacy modules and three obsolete legacy directories from the delivered archive; domain-folder modules remain canonical.
+- Extended WolfGame with floor-specific enemy spawning, a radio-bunker shortcut, player-vitals controls and per-weapon ammo controls for repeatable QA.
+- Added regression coverage for new radio placement/audio, Ubermutant knife reach, console commands and the exact probability boundaries.
+
+## Existing player Sprite work retained from R26
+
+The R26 full-body player atlas and render-mode separation were retained. The seven-row weapon atlas received a mechanical-detail pass (toggle links, folding-stock hardware, magazine/receiver details, Panzerfaust fins and Tesla/rail-cannon coil components) without changing its 960×672 dimensions, 192×96 cells, weapon slots, action columns or grip pivot. Existing Canvas/Sprite separation, shared grip rig and ladder-artifact fixes remain in place and are covered by the current regression suite.
+
 
 Браузерная 2D action-игра на HTML Canvas и JavaScript ES modules. Игровой мир прокручивается по мере продвижения игрока: встречаются дорожные препятствия, укрытия, патрули, многоэтажные здания, лифты, ловушки и секретные награды. Проект запускается через локальный HTTP-сервер — открытие `index.html` напрямую через `file://` не гарантирует работу ES modules.
+
+## R32 — актуальный частичный срез Story Mode
+
+- В меню доступны «Бесконечный режим» и «Сюжетная кампания · Глава I»; Endless остаётся режимом по умолчанию.
+- На 6000 м в Story Mode появляется авторский комплекс Totenkopf из четырёх связанных зданий, построенных на существующих архитектурных шаблонах и системах гарнизона/коллизий.
+- Главный пункт управления находится на верхнем этаже командного здания. Пульт обнаруживается физическим приближением; удержание E в течение 4,5 секунд запускает прерываемое самоуничтожение V2.
+- Уничтожение V2 переводит миссию в эвакуацию и поднимает тревогу существующих врагов. Дополнительные цели Tesla и радиоцентра влияют только на связанные с ними системы.
+- Выход на внешний периметр фиксируется отдельным триггером и обязателен перед переходом к будущему речному этапу.
+
+R32 не завершает первую главу: река/мост, лесопилка, NPC Людвиг Кесслер из *The Old Blood*, его катсцена, полноценная система подкреплений и финал главы ещё не реализованы. Проверка Chromium визуально не завершена; автоматические тесты и проверки синтаксиса указаны в `IMPLEMENTATION_STATUS_R32.md`.
+
+Архитектуру и текущий статус сюжетной кампании см. в [GAME_MODES_DESIGN.md](GAME_MODES_DESIGN.md) и [CHAPTER_1_MISSION_FLOW.md](CHAPTER_1_MISSION_FLOW.md). В R32 добавлен выбор Story Mode и частично проходимая база Totenkopf; река, мост, лесопилка и финальная сцена с Людвигом Кесслером пока не реализованы.
 
 ## Stage 4.11.1 — R26: revised six-panel intro, renderer separation and sprite rig repair
 
@@ -41,7 +94,7 @@ The weapon atlas contains firearm-only pixel sprites. Sprite mode aligns each we
 - Rebuilt the HUD portrait from the same player art. Damage is cumulative on the cheek/jaw and does not repaint the face's source eye.
 - Added animated impact/collapse frames. Explosions and mines dissolve the player into an ash mound; the death tableau lasts 5 seconds before Game Over.
 - Added `deathSequence` to the sealed game-state contract and initialized building-update frame coordinates before player-motion early returns. This fixes the reported `deathSequence` TypeError and the subsequent finite `dt/scroll/previousPlayerY` RangeError.
-- Reorganized 160 modules into system folders under `js/modules/` and rewrote relative imports.
+- Reorganized 163 canonical runtime modules into system folders under `js/modules/` and rewrote relative imports.
 - Version/cache key for R19: 4.10.4. Phaser 4 is evaluated separately in `PHASER4_ASSESSMENT.md`; it is not added as a runtime dependency.
 
 ## Stage 4.10.2 — R18: action sheet integration, portrait polish and HUD crash fix
@@ -393,7 +446,7 @@ npm run check
 
 Радиобункер (архетип 5) получил более выраженный силуэт радиотехнического объекта: направленные антенные решётки, тарелку, мачты, изоляторы, кабельные трассы и крышные релейные блоки. На крыше размещён отдельный разрушаемый **центр управления радиостанцией** (`radio_control_center`) с 6 единицами прочности. При уничтожении он приносит 500 очков, эффект взрыва и достижение «РАДИОМОЛЧАНИЕ» (`radio_silencer`, действие `radio_control_center`). Центр учитывается как отдельная цель для пуль и другого оружия; после уничтожения повторно очки не выдаются.
 
-Генератор содержит девять архитектурных архетипов. Ширина указана в игровых единицах. Число этажей: четыре варианта — одноэтажные, обычные крупные здания имеют два этажа, Чёрная цитадель — три.
+Генератор содержит десять архитектурных архетипов. Ширина указана в игровых единицах. Число этажей: четыре варианта — одноэтажные, обычные крупные здания имеют два этажа, Чёрная цитадель — три.
 
 | Архетип | Ширина | Этажи | Что внутри |
 |---|---:|---:|---|
@@ -406,8 +459,9 @@ npm run check
 | Чёрная цитадель (`black_sun_keep`) | 1160 | 3 | Подземелье, реликварий, Кровавая галерея, архив Чёрного солнца, тронный зал и колокольня; 7 защитников |
 | Железолитейный цех (`iron_foundry`) | 900 | 1 | Печь, оружейная и грузовой склад; 3 защитника |
 | Лаборатория Тесла (`tesla_lab`) | 940 | 1 | Зал катушек, галерея управления, хранилище конденсаторов, 3 генератора Tesla и 3 защитника |
+| Железный бастион (`iron_bastion`) | 1080 | 2 | Две сторожевые башни, командная галерея, машинный зал; 7 защитников, минимум 2 случайных мутанта |
 
-Двух- и трёхэтажные здания соединяются лестницами; служебная лестница используется как отдельная вертикальная связь. Внутренние комнаты разделены перегородками и дверями. Гарнизон большинства многоэтажных зданий включает Гренадёра на верхнем этаже; одноэтажные здания гарантируют одного мутанта (Гренадёра или Охотника). Чёрная цитадель имеет фиксированную схему из семи защитников: два обычных солдата, разведчик, мутант-охотник, элитный боец СС и лёгкая турель.
+Двух- и трёхэтажные здания соединяются лестницами; служебная лестница используется как отдельная вертикальная связь. Внутренние комнаты разделены перегородками и дверями. Состав и позиции мутантов в гарнизонах выбираются случайно из Гренадёра, Охотника, Лупера и Нюхача при сохранении лимитов каждого здания. Одноэтажные здания сохраняют гарнизон из 3 защитников; обычные двухэтажные — 5 или 6; Чёрная цитадель — 7 с двумя защитниками на верхнем этаже; Железный бастион — ровно 7 и не менее 2 мутантов.
 
 В каждой постройке размещается одно сокровище. В Чёрной цитадели сундук расположен в Тронном зале; у других зданий сундук выбирается в специальной комнате или на верхнем этаже. У Лаборатории Тесла три генератора, каждый с 8 HP.
 
@@ -532,7 +586,7 @@ npm run check
 
 `music-state-director.js` выбирает `explore`, `alert`, `combat` или `boss` по состоянию ближайших врагов на этаже игрока. Состояние `boss` включается при присутствии Ubermutant; активная тревога/атака переключает соответствующие музыкальные уровни громкости. Основная композиция — оригинальный 96-секундный `Black_Sun_Citadel_Siege_Overture.mp3`. Голосовые реплики и отдельные музыкальные stems пока не добавлены.
 
-У каждого из семи слотов оружия собственный тембр и частотный профиль трёх механических событий: начала перезарядки, установки/фиксации магазина и пустого щелчка. Для Panzerfaust используется отдельный звук досылания и фиксации ракеты; у Rail Cannon после разряда звучит уникальный цикл перезарядки конденсатора. Эти специальные механизмы не имитируют обычный съёмный магазин. Выстрелы, двери, золото, попадание в голову, Geist, Tesla, ракеты, собачий лай/рычание/укус и взрывы синтезируются через Web Audio API.
+У каждого из семи слотов оружия собственный тембр и частотный профиль трёх механических событий: начала перезарядки, установки/фиксации магазина и пустого щелчка. Для Panzerfaust используется отдельный звук досылания и фиксации ракеты; у Rail Cannon после разряда звучит уникальный цикл перезарядки конденсатора. Эти специальные механизмы не имитируют обычный съёмный магазин. Выстрелы, двери, золото, попадание в голову, Geist, Tesla, ракеты, собачий лай/рычание/укус, взрывы и короткие радиопомехи радиобункера синтезируются через Web Audio API. Радио слышно только внутри соответствующего здания и не повторяется слишком часто.
 
 Дальний замок увеличен на 20% относительно предыдущего масштаба (`0.9` → `1.08`) и остаётся привязанным основанием к уровню игрового грунта.
 
@@ -549,6 +603,10 @@ npm run check
 | `WolfGame.spawnWave('wehrmacht', 6, 72)` | Псевдоним группового спавна |
 | `WolfGame.spawnCover('armoured_emplacement', 90)` | Создать бронированную огневую позицию |
 | `WolfGame.spawnCover(90, 'bunker')` | Создать выбранный вариант укрытия |
+| `WolfGame.spawnRadioBunker(220)` | Создать радиобункер с контрольной комнатой и радиоаппаратом |
+| `WolfGame.spawnEnemyOnFloor('sniffer', buildingId, 2)` | Создать врага на указанном этаже существующего здания |
+| `WolfGame.setPlayerVitals({hp:5, armor:100})` | Задать проверяемые значения здоровья и брони игрока |
+| `WolfGame.setWeaponAmmo('mp40', {ammo:30, reloads:3})` | Задать магазин и запас патронов выбранного оружия |
 | `WolfGame.setSeed(12345)` | Запустить воспроизводимый забег с seed |
 | `WolfGame.getSeed()` | Получить seed текущего забега |
 | `WolfGame.setPerformanceProfiling(true)` | Включить сбор метрик |
@@ -560,7 +618,7 @@ npm run check
 | `WolfGame.clearEventJournal()` | Очистить журнал |
 | `WolfGame.setSlowFrameThreshold(30)` | Изменить порог медленного кадра в мс |
 
-`spawnEnemyGroup` принимает тип, количество (1–20), расстояние между бойцами и необязательные параметры; `spawnCover` позволяет явно выбрать `armoured_emplacement`, `bunker`, `field_niche`, `bush`, `wreck`, `concrete`, `high` или `low`. Трёхэтажная Чёрная Солнечная Цитадель получила уникальный верхнеэтажный объект `black_sun_reliquary` — узкий обсидиановый постамент с бронзовой клеткой и парящим осколком руны.
+`spawnEnemyGroup` принимает тип, количество (1–20), расстояние между бойцами и необязательные параметры; `spawnEnemyOnFloor` проверяет ID здания, индекс этажа и границы комнаты; `setPlayerVitals` и `setWeaponAmmo` проверяют значения по максимальным пределам сущности; `spawnCover` позволяет явно выбрать `armoured_emplacement`, `bunker`, `field_niche`, `bush`, `wreck`, `concrete`, `high` или `low`. Трёхэтажная Чёрная Солнечная Цитадель получила уникальный верхнеэтажный объект `black_sun_reliquary` — узкий обсидиановый постамент с бронзовой клеткой и парящим осколком руны.
 
 Dev HUD показывает время обновления и рендера, количество врагов, снарядов, эффектов/частиц и накопленное число проверок объектов. Профилировщик хранит до 24 кадров, превысивших порог (по умолчанию 24 мс). Журнал хранит ограниченную историю событий с порядковым номером, игровым временем и seed. Это не полная запись ввода и не проигрыватель забега.
 
@@ -571,6 +629,7 @@ Dev HUD показывает время обновления и рендера, 
 - `ARCHITECTURE_RECOMMENDATIONS.md` — технические рекомендации по развитию.
 - `STEALTH_AND_WOLF3D_DESIGN.md` — концепт развития стелса и классического HUD; предложения в нём не следует считать уже реализованными функциями.
 - `QA_REPORT.md` — автоматизированный отчёт по качеству.
+- `CLEANUP_REPORT.md` — точный список удалённых legacy-файлов и инструкция по очистке старой папки.
 - `PHASER4_ASSESSMENT.md` — отдельная оценка целесообразности Phaser 4.
 
 ## Экспериментальные спрайты Бласковица
@@ -593,10 +652,24 @@ Regression coverage: `tests/enemy-suppression-balance.test.mjs`.
 Режимы рендеринга и death-sequence: `PLAYER_RENDER_MODES.md`; карта кадров и дальнейшая полировка: `SPRITE_ANIMATION_ROADMAP.md`; оценка Phaser 4: `PHASER4_ASSESSMENT.md`.
 
 
-## Вступительный комикс 4.11.1
+## Вступительный комикс 4.14.0 / R27
 
-При первом запуске показывается один лист из шести кадров: потайной выход AUSGANG, выход из внутренних помещений замка, воспоминания о погибшем Ричарде Уэсли («Агент Один»), его указание встретиться с Кесслером у лесопилки за рекой и фактический выход Бласковица наружу. Комикс не показывает встречу с Кесслером — она остаётся будущим событием игры. Пропуск запоминается в localStorage. Повторный показ через существующее API: `WolfGame.showIntro()`. Лист находится в `assets/story/comic-intro.webp`; модуль интерфейса — `js/modules/ui/comic-intro.js`.
+При первом запуске показывается новый лист из шести кадров в стилистике состаренного военного графического романа. Пустые речевые облака заполняются русскими репликами интерфейса: выход AUSGANG всё ещё внутри периметра; затем идут воспоминание о Ричарде Уэсли («Агент Один»), его последнее поручение о встрече с Кесслером у лесопилки за рекой, продолжение побега и вид на долину уже за стенами. Комикс не показывает встречу с Кесслером — она остаётся будущим событием игры. Пропуск запоминается в localStorage. Повторный показ через существующее API: `WolfGame.showIntro()`. Лист находится в `assets/story/comic-intro.webp`; реплики и вёрстка — `js/modules/ui/comic-intro.js` и `styles.css`.
 
 ## Режимы рендеринга игрока
 
 Canvas остаётся отдельной процедурной моделью. Sprite — экспериментальный PNG-рендерер, включаемый `?playerSprites=1` или существующим переключателем. При загрузке PNG Sprite временно использует Canvas, а после загрузки переключается на атлас. Вооружённая верхняя часть и анимируемые ноги теперь берутся из одного канонического атласа и имеют общую точку опоры; оружие крепится к существующей двухручной позе, дополнительные ладони не рисуются. Кадры подъёма/спуска очищены от встроенной нарисованной лестницы, чтобы оставалась только лестница уровня.
+
+
+## R29.1 comic update
+
+The six Russian intro monologues were rewritten and repositioned higher in their illustrated speech bubbles. The RTCW dossier now correctly names Operation Resurrection and its three parts — The Dig, Return to Castle Wolfenstein, and Heinrich — while keeping Helga von Schabbs and Nachtsonne in separate source threads. See `STORY_CONTINUITY.md`, `QA_REPORT.md`, and `qa/comic-intro-r29.1-static-preview.png` for details and verification limits.
+
+
+## R30 — Geist atlas, achievement toasts and campaign foundations
+
+R30 adds a 20-frame original pixel-art Geist atlas, uses the existing combat/death event for the first-Geist-kill achievement, and displays newly unlocked achievements through a queued Steam-inspired toast. The three global additions are `ОХОТНИК НА ПРИВИДЕНИЙ`, `РАКЕТА НЕ ВЗЛЕТИТ` and `ПЕРВАЯ ГЛАВА`. The last two are wired to the Chapter 1 confirmed-event director; they are not earned by reaching a distance marker alone.
+
+The Blazkowicz weapon-ready pose now restores its forearm and glove from action-atlas frame 7 into full-atlas frame 24. The runtime still uses one full-body player atlas and the separate weapon-only atlas; no second arm rig is introduced.
+
+A versioned campaign-save/objective/encounter director is included, but **Story Mode is not yet a playable menu option**. The authored Totenkopf complex, river/bridge, Tesla/radio consequences, Kessler NPC and final cutscene remain outstanding. See `IMPLEMENTATION_STATUS_R30.md` for the exact boundary between delivered foundations and unfinished gameplay.

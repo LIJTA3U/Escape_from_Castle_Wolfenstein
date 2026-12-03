@@ -1,13 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { PLAYER_WEAPON_HAND_RIG } from '../js/modules/weapons/weapon-sprite-atlas.js';
+import { PLAYER_WEAPON_HAND_RIG, getPlayerWeaponHandRig } from '../js/modules/weapons/weapon-sprite-atlas.js';
 
-test('weapon-only sprites use the canonical Blazkowicz hand pivot and compact in-hand scale', () => {
-  assert.deepEqual(PLAYER_WEAPON_HAND_RIG.longGun.origin, { x: 43, y: 17 });
-  assert.deepEqual(PLAYER_WEAPON_HAND_RIG.longGun.pivot, { x: 86, y: 43 });
-  assert.equal(PLAYER_WEAPON_HAND_RIG.longGun.scale, 0.34);
-  assert.equal(PLAYER_WEAPON_HAND_RIG.pistol.scale, 0.36);
+test('seven weapon sprites use their own calibrated grip point and scale at the same anatomical hand pivot', () => {
+  assert.equal(PLAYER_WEAPON_HAND_RIG.weapons.length, 7);
+  assert.deepEqual(PLAYER_WEAPON_HAND_RIG.bodyHand, { x: 86, y: 43 });
+  const scales = PLAYER_WEAPON_HAND_RIG.weapons.map(rig => rig.scale);
+  assert.deepEqual(scales, [0.48, 0.37, 0.38, 0.37, 0.4, 0.38, 0.38]);
+  assert.ok(new Set(scales).size >= 4, 'weapon proportions are not forced through one universal scale');
+  assert.ok(PLAYER_WEAPON_HAND_RIG.weapons.every(rig =>
+    rig.grip.x > 90 && rig.grip.x < 140 && rig.grip.y > 50 && rig.grip.y < 70 &&
+    rig.pivot === PLAYER_WEAPON_HAND_RIG.bodyHand), 'all authored grip coordinates meet the same body hand');
+  assert.equal(getPlayerWeaponHandRig(0), PLAYER_WEAPON_HAND_RIG.pistol);
+  assert.equal(getPlayerWeaponHandRig(1), PLAYER_WEAPON_HAND_RIG.longGun);
+  assert.equal(getPlayerWeaponHandRig(6), PLAYER_WEAPON_HAND_RIG.weapons[6]);
+  assert.equal(getPlayerWeaponHandRig(99), PLAYER_WEAPON_HAND_RIG.weapons[6]);
   assert.equal('handLayer' in PLAYER_WEAPON_HAND_RIG, false);
 });
 

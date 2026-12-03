@@ -1,3 +1,4 @@
+import { getGeistHitboxes } from '../enemies/geist-geometry.js';
 /** Anatomical critical zones and body silhouettes for enemy sprites. */
 export function specialHeadHitbox(e) {
   if (e.type === 7) {
@@ -105,10 +106,8 @@ export function getEnemyHitboxes(e) {
     // directional head zone above is the only region eligible for a headshot.
     dog: { body: { x: x - 7, y: y - 48, w: w + 14, h: 44 }, head: { x: x, y: y, w: 1, h: 1 } },
     looper: { body: { x: x + 5, y: y - 88, w: Math.max(1, w - 10), h: 86 }, head: { x: x + 10, y: y - 139, w: Math.max(1, w - 18), h: 57 } },
-    // At the 0.375 renderer scale the visible Geist silhouette spans about
-    // x+3..x+40 and y-54..y-2. These non-overlapping zones follow that model.
-    geist: { body: { x: x + 3, y: y - 35, w: Math.min(37, Math.max(1, w - 3)), h: 33 },
-      head: { x: x + 10, y: y - 54, w: Math.max(1, w - 26), h: 19 } },
+    // The widened Geist hit zones share the renderer's 1.10 horizontal scale.
+    geist: getGeistHitboxes(e),
     uber: { body: { x: x - 2, y: y - 139, w: w + 4, h: 137 }, head: { x: x + 22, y: y - 202, w: Math.max(1, w - 44), h: 66 } },
     sniffer: { body: { x: x + 5, y: y - 111, w: Math.max(1, w - 10), h: 108 }, head: { x: x + 36, y: y - 169, w: 50, h: 58 } }
   };

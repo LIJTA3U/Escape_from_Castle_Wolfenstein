@@ -70,9 +70,8 @@ export function createEnvironmentSpawnSystem({
       if (d > 1180 && roll < 0.028) type = 'clockwork_lift';
       else if (d > 820 && roll < 0.035) type = 'fortress_lift';
       else if (d > 650 && roll < 0.045) type = 'gothic_step';
-      // +1.5 percentage points for vertical lifts (the higher-tier branches
-      // above still reserve their own probability bands at later distances).
-      else if (d > 520 && roll < 0.07) type = 'vertical_platform';
+      // +0.5 percentage points over R26; higher-tier lift bands remain reserved above.
+      else if (d > 520 && roll < 0.075) type = 'vertical_platform';
       else if (d > 430 && roll < 0.15) type = 'bonus_platform';
       else {
         const pool = d < 250
@@ -194,7 +193,7 @@ export function createEnvironmentSpawnSystem({
     const roll = random(), unlockedCount = game.unlocked.filter(Boolean).length;
     // Keep the former document probability in the health-supply share so the
     // road encounter table retains its total pickup frequency.
-    const ammoEnd = 0.14 + (0.48 - 0.14) * 0.95;
+    const ammoEnd = 0.14 + (0.48 - 0.14) * 0.95 - 0.015; // -1.5 percentage points versus R26
     const ammoBeltEnd = ammoEnd + (0.505 - 0.48) * 0.95;
     const armorEnd = ammoBeltEnd + (0.635 - 0.505);
     const weaponBaseEnd = 0.885 + Math.max(0, 4 - unlockedCount) * 0.035;

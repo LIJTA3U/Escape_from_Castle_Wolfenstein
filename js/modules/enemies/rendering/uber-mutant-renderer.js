@@ -99,17 +99,34 @@ if(!upperAttackActive&&!e.uberKnifeRightThrown){
  if((e.uberBreakTimer||0)>0){
   const duration=Math.max(.6,e.uberBreakDuration||1.02);
   const progress=Math.max(0,Math.min(1,1-e.uberBreakTimer/duration));
-  const raise=Math.max(0,Math.min(1,progress/.48));
-  const slam=Math.max(0,Math.min(1,(progress-.48)/.2));
-  const settle=Math.max(0,Math.min(1,(progress-.7)/.3));
-  const lift=raise*(1-slam)*76,drop=slam*48;
-  ctx.save();ctx.lineCap='round';ctx.strokeStyle='#9a714f';ctx.lineWidth=17;
-  ctx.beginPath();ctx.moveTo(x+24,y-92);ctx.lineTo(x+20,y-130-lift+drop);ctx.lineTo(x+9,y-65+drop*(1-settle));
-  ctx.moveTo(x+87,y-92);ctx.lineTo(x+92,y-130-lift+drop);ctx.lineTo(x+103,y-65+drop*(1-settle));ctx.stroke();
-  ctx.fillStyle='#c3a17e';ctx.beginPath();ctx.arc(x+9,y-65+drop*(1-settle),10,0,Math.PI*2);ctx.arc(x+103,y-65+drop*(1-settle),10,0,Math.PI*2);ctx.fill();
-  ctx.strokeStyle='#e3ddd0';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(x+7,y-65+drop*(1-settle));ctx.lineTo(x-1,y-42+drop*(1-settle));ctx.moveTo(x+105,y-65+drop*(1-settle));ctx.lineTo(x+113,y-42+drop*(1-settle));ctx.stroke();
-  if(progress>.48&&progress<.78){ctx.globalAlpha=.48;ctx.strokeStyle='#e3d1ac';ctx.lineWidth=3;ctx.beginPath();ctx.arc(x+56,y-45,24+(progress-.48)*70,Math.PI*1.08,Math.PI*1.92);ctx.stroke();}
-  ctx.restore();
+  const face=(e.lookDir||1)<0?-1:1;
+  if(e.uberBreakIsCover){
+   const lift=Math.max(0,Math.min(1,progress/.38));
+   const cut=Math.max(0,Math.min(1,(progress-.30)/.34));
+   const recover=Math.max(0,Math.min(1,(progress-.69)/.31));
+   const blend=(a,b,t)=>a+(b-a)*t;
+   const left={x:blend(9,3+face*36,cut),y:blend(-65,-42,recover)};
+   const right={x:blend(103,109+face*32,cut),y:blend(-65,-58,recover)};
+   ctx.save();ctx.lineCap='round';ctx.strokeStyle='#9a714f';ctx.lineWidth=16;
+   ctx.beginPath();ctx.moveTo(x+24,y-92);ctx.lineTo(x+18,y-124-lift*27);ctx.lineTo(x+left.x,y+left.y);
+   ctx.moveTo(x+87,y-92);ctx.lineTo(x+94,y-124-lift*27);ctx.lineTo(x+right.x,y+right.y);ctx.stroke();
+   const blade=(hand,side)=>{ctx.save();ctx.translate(x+hand.x,y+hand.y);ctx.rotate(face*.18+side*.22);ctx.fillStyle='#30383a';ctx.fillRect(-3,-5,7,12);ctx.fillStyle='#e0e8e1';ctx.beginPath();ctx.moveTo(0,5);ctx.lineTo(face*13+side*2,31);ctx.lineTo(face*3,9);ctx.closePath();ctx.fill();ctx.strokeStyle='#fff0c8';ctx.lineWidth=1.2;ctx.stroke();ctx.restore();};
+   blade(left,-1);blade(right,1);
+   if(progress>.34&&progress<.76){ctx.globalAlpha=.58;ctx.strokeStyle='#eef4e8';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(x+left.x,y+left.y+7);ctx.lineTo(x+56+face*34,y-91);ctx.lineTo(x+right.x,y+right.y+7);ctx.stroke();}
+   ctx.restore();
+  }else{
+   const raise=Math.max(0,Math.min(1,progress/.48));
+   const slam=Math.max(0,Math.min(1,(progress-.48)/.2));
+   const settle=Math.max(0,Math.min(1,(progress-.7)/.3));
+   const lift=raise*(1-slam)*76,drop=slam*48;
+   ctx.save();ctx.lineCap='round';ctx.strokeStyle='#9a714f';ctx.lineWidth=17;
+   ctx.beginPath();ctx.moveTo(x+24,y-92);ctx.lineTo(x+20,y-130-lift+drop);ctx.lineTo(x+9,y-65+drop*(1-settle));
+   ctx.moveTo(x+87,y-92);ctx.lineTo(x+92,y-130-lift+drop);ctx.lineTo(x+103,y-65+drop*(1-settle));ctx.stroke();
+   ctx.fillStyle='#c3a17e';ctx.beginPath();ctx.arc(x+9,y-65+drop*(1-settle),10,0,Math.PI*2);ctx.arc(x+103,y-65+drop*(1-settle),10,0,Math.PI*2);ctx.fill();
+   ctx.strokeStyle='#e3ddd0';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(x+7,y-65+drop*(1-settle));ctx.lineTo(x-1,y-42+drop*(1-settle));ctx.moveTo(x+105,y-65+drop*(1-settle));ctx.lineTo(x+113,y-42+drop*(1-settle));ctx.stroke();
+   if(progress>.48&&progress<.78){ctx.globalAlpha=.48;ctx.strokeStyle='#e3d1ac';ctx.lineWidth=3;ctx.beginPath();ctx.arc(x+56,y-45,24+(progress-.48)*70,Math.PI*1.08,Math.PI*1.92);ctx.stroke();}
+   ctx.restore();
+  }
  }
  // Chest-integrated rotary gun with six barrels.
  ctx.fillStyle='#182326';ctx.beginPath();ctx.arc(x+56,y-97,23,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#a7b5ad';ctx.lineWidth=3;ctx.stroke();ctx.fillStyle='#176b68';ctx.beginPath();ctx.arc(x+56,y-97,17,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#79d2c1';ctx.lineWidth=2;ctx.stroke();

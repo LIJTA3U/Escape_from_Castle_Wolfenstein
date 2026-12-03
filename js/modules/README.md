@@ -1,6 +1,6 @@
 # JavaScript system modules
 
-The module tree is grouped by ownership of state and behavior. `js/game.js` is the composition root; it creates the state facade and wires the system graphs. All 160 runtime modules live inside the 12 domain folders below; there are no domain `.js` files at the `js/modules/` root. Add new code to the owning domain/subfolder, never as a flat duplicate. `npm run check` validates relative imports, cycles, and module loading.
+The module tree is grouped by ownership of state and behavior. `js/game.js` is the composition root; it creates the state facade and wires the system graphs. All 163 runtime modules live inside the 12 domain folders below; there are no domain `.js` files at the `js/modules/` root. Add new code to the owning domain/subfolder, never as a flat duplicate. `npm run check` validates relative imports, cycles, and module loading.
 
 | Folder | Responsibility |
 |---|---|

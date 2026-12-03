@@ -21,6 +21,17 @@ export function inferCoverMaterial(cover) {
   return 'wood';
 }
 
+export function getCoversInMeleeReach(covers, centerX, floorY = 590, { radius = 166, floorTolerance = 54 } = {}) {
+  if (!Array.isArray(covers) || !Number.isFinite(centerX) || !Number.isFinite(floorY) ||
+      !Number.isFinite(radius) || radius < 0 || !Number.isFinite(floorTolerance) || floorTolerance < 0) return [];
+  return covers.filter(cover => {
+    if (!cover || cover.dead || !Number.isFinite(cover.x) || !Number.isFinite(cover.w)) return false;
+    if (Math.abs((cover.floorY ?? floorY) - floorY) > floorTolerance) return false;
+    const edgeDistance = Math.max(0, cover.x - centerX, centerX - (cover.x + cover.w));
+    return edgeDistance <= radius;
+  });
+}
+
 export function ensureCoverDurability(cover) {
   if (!cover || typeof cover !== 'object') return null;
   const material = inferCoverMaterial(cover);

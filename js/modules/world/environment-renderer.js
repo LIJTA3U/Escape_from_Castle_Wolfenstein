@@ -142,7 +142,7 @@ function drawObstacle(o){
  // A destroyed secret wall is retained in game.obstacles for the archive's state/cache,
  // but must stop rendering immediately or it continues to cover the opened room.
  if(o?.type==='secret_weak_wall'&&o.dead)return;
- const x=o.x,y=(o.type==='exterior_window'||o.type==='radio_control_center'||o.type==='secret_weak_wall')?o.y:GROUND-o.h;ctx.save();
+ const x=o.x,y=(o.type==='exterior_window'||o.type==='radio_control_center'||o.type==='secret_weak_wall'||o.worldY)?o.y:(Number.isFinite(o.floorY)?o.floorY:GROUND)-o.h;ctx.save();
  if(o.type==='exterior_window'){
   const hp=Math.max(0,Math.min(1,(o.hp??0)/(o.maxHp||2)));
   const frame=o.dead?'#465052':'#33454a';
@@ -175,7 +175,63 @@ function drawObstacle(o){
   ctx.fillStyle=o.hitFlash>0?'#d7f0dd':'rgba(115,190,190,.48)';
   ctx.fillRect(x+Math.floor(o.w*.5)-1,y+20,2,o.h-40);
   ctx.fillStyle='#c0a36e';for(const by of [y+12,y+o.h-14])ctx.fillRect(x+7,by,3,2);
- }else if(o.type==='radio_control_center'){
+ }else if(o.type==='rocket_control_console'){
+  const progress=Math.max(0,Math.min(1,Number(o.sabotageProgress)||0));
+  const pulse=.5+.5*Math.sin((gameClock||0)*4.2);
+  // Heavy field console bolted to the upper command-room floor.
+  ctx.fillStyle='#10191d';ctx.fillRect(x+5,y+5,o.w-10,o.h-5);
+  ctx.fillStyle='#344247';ctx.fillRect(x+2,y+2,o.w-4,o.h-9);
+  ctx.fillStyle='#687775';ctx.fillRect(x+5,y+5,o.w-10,5);
+  ctx.fillStyle='#182529';ctx.fillRect(x+10,y+15,o.w-20,34);
+  ctx.fillStyle='#071317';ctx.fillRect(x+13,y+18,o.w-26,25);
+  ctx.fillStyle=o.dead?'#7d9a83':`rgba(119,221,202,${.72+.2*pulse})`;
+  ctx.fillRect(x+17,y+22,o.w-34,4);
+  ctx.fillStyle='#d5d9c7';ctx.font='bold 6px Consolas, monospace';ctx.textAlign='center';
+  ctx.fillText(o.dead?'V2: OFFLINE':'V2 SELF-DESTRUCT',x+o.w/2,y+35);
+  ctx.fillStyle='#9d3e32';ctx.fillRect(x+13,y+56,o.w-26,12);
+  ctx.fillStyle='#cf6e4a';ctx.fillRect(x+16,y+58,7,8);
+  ctx.fillStyle='#d4bd7d';ctx.fillRect(x+28,y+58,7,8);
+  ctx.fillStyle='#313c40';ctx.fillRect(x+9,y+73,o.w-18,5);
+  ctx.fillStyle='#b9a16d';ctx.fillRect(x+12,y+82,o.w-24,3);
+  ctx.fillStyle='#151d21';ctx.fillRect(x+8,y+o.h-7,o.w-16,7);
+  if(progress>0&&!o.dead){ctx.fillStyle='#0a1115';ctx.fillRect(x+8,y-10,o.w-16,5);ctx.fillStyle='#e3b65e';ctx.fillRect(x+9,y-9,(o.w-18)*progress,3);}
+  if(o.dead){ctx.strokeStyle='#d58c59';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+8,y+12);ctx.lineTo(x+o.w-8,y+o.h-14);ctx.moveTo(x+o.w-8,y+12);ctx.lineTo(x+8,y+o.h-14);ctx.stroke();}
+ }else if(o.type==='totenkopf_v2'){
+  if(o.destroyed){
+   ctx.fillStyle='rgba(12,17,19,.4)';ctx.beginPath();ctx.ellipse(x+o.w*.55,GROUND-7,54,10,0,0,Math.PI*2);ctx.fill();
+   ctx.fillStyle='#2e383a';ctx.fillRect(x-14,GROUND-27,o.w+34,16);
+   ctx.fillStyle='#69736d';ctx.fillRect(x+2,GROUND-31,o.w-2,7);
+   ctx.fillStyle='#9d593c';ctx.fillRect(x+18,GROUND-35,12,8);ctx.fillRect(x+57,GROUND-28,18,6);
+   ctx.strokeStyle='#d17b45';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+20,GROUND-25);ctx.lineTo(x+27,GROUND-42);ctx.lineTo(x+39,GROUND-28);ctx.stroke();
+   ctx.globalAlpha=.35+.2*Math.sin((gameClock||0)*2);ctx.fillStyle='#7a8984';ctx.beginPath();ctx.ellipse(x+o.w*.45,GROUND-48,23,36,-.2,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;
+  }else{
+   const cx=x+o.w*.5;
+   ctx.fillStyle='rgba(0,0,0,.32)';ctx.beginPath();ctx.ellipse(cx,GROUND-5,43,9,0,0,Math.PI*2);ctx.fill();
+   ctx.fillStyle='#252f33';ctx.fillRect(cx-13,GROUND-21,26,17);
+   ctx.fillStyle='#56615f';ctx.fillRect(cx-10,GROUND-o.h+30,20,o.h-51);
+   ctx.fillStyle='#a5aca0';ctx.fillRect(cx-8,GROUND-o.h+34,4,o.h-58);
+   ctx.fillStyle='#394448';ctx.beginPath();ctx.moveTo(cx-10,GROUND-o.h+32);ctx.lineTo(cx,GROUND-o.h);ctx.lineTo(cx+10,GROUND-o.h+32);ctx.closePath();ctx.fill();
+   ctx.fillStyle='#9da69b';ctx.beginPath();ctx.moveTo(cx-8,GROUND-o.h+32);ctx.lineTo(cx,GROUND-o.h+5);ctx.lineTo(cx+8,GROUND-o.h+32);ctx.closePath();ctx.fill();
+   ctx.fillStyle='#39444a';ctx.beginPath();ctx.moveTo(cx-13,GROUND-80);ctx.lineTo(x-1,GROUND-55);ctx.lineTo(cx-13,GROUND-42);ctx.closePath();ctx.fill();
+   ctx.beginPath();ctx.moveTo(cx+13,GROUND-80);ctx.lineTo(x+o.w+1,GROUND-55);ctx.lineTo(cx+13,GROUND-42);ctx.closePath();ctx.fill();
+   ctx.fillStyle='#aeb8ad';ctx.fillRect(cx-4,GROUND-o.h+58,8,4);
+   ctx.fillStyle='#b9a36d';ctx.fillRect(cx-4,GROUND-21,8,5);
+   ctx.strokeStyle='#89948c';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(cx-12,GROUND-22);ctx.lineTo(cx-20,GROUND-6);ctx.moveTo(cx+12,GROUND-22);ctx.lineTo(cx+20,GROUND-6);ctx.stroke();
+   ctx.fillStyle='#d8a85f';ctx.fillRect(cx-3,GROUND-145,6,6);
+  }
+ }else if(o.type==='totenkopf_outer_exit'){
+  const pulse=.5+.5*Math.sin((gameClock||0)*3.3);
+  ctx.fillStyle='#1b2428';ctx.fillRect(x+5,y+12,o.w-10,o.h-12);
+  ctx.fillStyle='#53605d';ctx.fillRect(x+12,y+24,10,o.h-24);ctx.fillRect(x+o.w-22,y+24,10,o.h-24);
+  ctx.fillStyle='#7c867c';ctx.fillRect(x+7,y+11,o.w-14,8);
+  ctx.fillStyle='#293538';ctx.fillRect(x+25,y+42,o.w-50,o.h-42);
+  ctx.strokeStyle='#9b9e8d';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(x+o.w/2,y+48);ctx.lineTo(x+o.w/2,y+o.h-8);ctx.stroke();
+  ctx.fillStyle='#c4a66e';ctx.fillRect(x+16,y+30,o.w-32,3);
+  ctx.fillStyle='#151e22';ctx.fillRect(x+15,y+17,o.w-30,18);
+  ctx.fillStyle='#d8d1b8';ctx.font='bold 7px Consolas, monospace';ctx.textAlign='center';ctx.fillText(o.triggered?'AUSSENBEREICH':'AUSGANG',x+o.w/2,y+29);
+  ctx.fillStyle=`rgba(234,177,91,${.6+.35*pulse})`;ctx.fillRect(x+4,y+12,7,8);ctx.fillRect(x+o.w-11,y+12,7,8);
+  if(o.triggered){ctx.fillStyle='#9bbd83';ctx.fillRect(x+o.w/2-13,y+51,26,5);}
+  }else if(o.type==='radio_control_center'){
   const health=Math.max(0,Math.min(1,(o.hp??0)/(o.maxHp||6)));
   const pulse=.5+.5*Math.sin((o.phase||0)*3.1+(gameClock||0)*2.5);
   // Armoured rooftop cabinet with a glass command console and a compact radio mast.

@@ -22,21 +22,46 @@ export const PLAYER_WEAPON_SPRITE_LAYOUT = Object.freeze({
  * 6x7 Blazkowicz atlas. The weapon-only PNGs overlay its existing grip; no
  * additional arms or hands are generated.
  */
+const BODY_HAND_PIVOT = Object.freeze({ x: 86, y: 43 });
+const makeWeaponRig = (scale, gripX, gripY) => Object.freeze({
+  scale,
+  // Authored contact point in the 192x96 weapon source cell. The renderer
+  // scales this point before subtracting it from the body's hand pivot.
+  grip: Object.freeze({ x: gripX, y: gripY }),
+  pivot: BODY_HAND_PIVOT
+});
+
+/**
+ * Per-weapon attachment calibration for the authored 192x96 atlas cells.
+ * Grip points are measured from the real silhouettes in
+ * scripts/generate-weapon-sprite-atlas.py (trigger grip or the midpoint of the
+ * two support grips for heavy launchers). They are deliberately not shared:
+ * a common source pivot moved every barrel away from the character's hands.
+ */
+const WEAPON_HAND_RIGS = Object.freeze([
+  makeWeaponRig(0.48, 108, 61), // Luger P08: compact one-hand grip.
+  makeWeaponRig(0.37, 109, 62), // MP40: trigger grip, support hand under the fore-end.
+  makeWeaponRig(0.38, 109, 62), // Breach Shotgun: trigger grip with forward pump support.
+  makeWeaponRig(0.37, 110, 62), // MP-43: trigger grip and forward handguard.
+  makeWeaponRig(0.40, 121, 59), // Panzerfaust: midpoint between the two tube grips.
+  makeWeaponRig(0.38, 106, 60), // Rail Cannon: midpoint between rear and forward grips.
+  makeWeaponRig(0.38, 109, 62)  // Tesla Gun: insulated rear grip and forward stabilizer.
+]);
+
 export const PLAYER_WEAPON_HAND_RIG = Object.freeze({
   bodyFrameOrigin: Object.freeze({ x: -43, y: -108 }),
-  // The full-body armed frame has one authored pair of hands at this grip.
-  // Each weapon is positioned over that exact contact point; no limb overlays.
-  pistol: Object.freeze({
-    scale: 0.36,
-    origin: Object.freeze({ x: 43, y: 17 }),
-    pivot: Object.freeze({ x: 86, y: 43 })
-  }),
-  longGun: Object.freeze({
-    scale: 0.34,
-    origin: Object.freeze({ x: 43, y: 17 }),
-    pivot: Object.freeze({ x: 86, y: 43 })
-  })
+  bodyHand: BODY_HAND_PIVOT,
+  weapons: WEAPON_HAND_RIGS,
+  // Backwards-compatible aliases for older integrations. New rendering code
+  // must resolve the exact weapon slot through `weapons[index]`.
+  pistol: WEAPON_HAND_RIGS[0],
+  longGun: WEAPON_HAND_RIGS[1]
 });
+
+export function getPlayerWeaponHandRig(weaponIndex = 0) {
+  const index = Number.isInteger(weaponIndex) ? Math.max(0, Math.min(6, weaponIndex)) : 0;
+  return PLAYER_WEAPON_HAND_RIG.weapons[index];
+}
 
 const clamp01 = value => Math.max(0, Math.min(1, Number(value) || 0));
 const clampWeapon = value => Number.isInteger(value) ? Math.max(0, Math.min(6, value)) : 0;
@@ -90,7 +115,7 @@ export function selectPlayerWeaponSpriteFrame({
 /** Load one local PNG once; drawing then uses source rectangles from that image. */
 export function createWeaponSpriteAtlas({
   documentRef = globalThis.document,
-  src = new URL('../../../assets/sprites/weapons/weapons-atlas.png?v=4.11.1', import.meta.url).href
+  src = new URL('../../../assets/sprites/weapons/weapons-atlas.png?v=4.17.0', import.meta.url).href
 } = {}) {
   let image = null;
   let ready = false;

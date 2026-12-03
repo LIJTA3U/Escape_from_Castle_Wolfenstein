@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, stat } from 'node:fs/promises';
-import { createComicIntro } from '../js/modules/ui/comic-intro.js';
+import { COMIC_DIALOGUE_LINES, createComicIntro, fitComicDialogueBubbles } from '../js/modules/ui/comic-intro.js';
 
 function fakeDom() {
   const listeners = new Map();
@@ -24,7 +24,15 @@ test('comic intro appears once per profile and exposes a presenter for the exist
   assert.equal(api.visible, true);
   const root = dom.body.children[0];
   assert.equal(root.attrs['aria-modal'], 'true');
-  assert.equal(root.children[0].src, '/comic.webp');
+  assert.equal(root.children[0].children[0].src, '/comic.webp');
+  assert.equal(root.children[0].children.filter(item => item.className.startsWith('comicIntroDialogue')).length, 6);
+  assert.match(root.children[0].children[3].textContent, /Агент Один/);
+  assert.match(root.children[0].children[2].textContent, /Nachtsonne/);
+  assert.match(root.children[0].children[2].textContent, /Хельги фон Шаббс/);
+  assert.match(root.children[0].children[2].textContent, /операция «Воскрешение»/);
+  assert.match(root.children[0].children[2].textContent, /RTCW/);
+  assert.equal(root.children[0].children[2].lang, 'ru');
+  assert.equal(root.children[0].children[2].attrs['aria-label'], root.children[0].children[2].textContent);
   root.children[1].children[1].listeners.click();
   assert.equal(api.visible, false);
   assert.equal(dom.storage.getItem('ecw.comic-intro.seen.v1'), '1');
@@ -37,6 +45,31 @@ test('comic intro appears once per profile and exposes a presenter for the exist
   assert.match(consoleSource, /WolfGame\.showIntro\(\)/);
 });
 
+test('comic dialogue auto-fits inside small authored speech balloons', () => {
+  const makeBubble = (text, width, height) => {
+    const bubble = { textContent: text, style: {}, clientWidth: width, clientHeight: height };
+    Object.defineProperties(bubble, {
+      scrollWidth: { get() { return this.clientWidth; } },
+      scrollHeight: { get() {
+        const font = Number.parseFloat(this.style.fontSize) || 10;
+        const charsPerLine = Math.max(1, Math.floor(this.clientWidth / (font * .55)));
+        const lines = Math.ceil(this.textContent.length / charsPerLine);
+        return lines * font * 1.04;
+      } }
+    });
+    return bubble;
+  };
+  const bubbles = [
+    makeBubble('Nachtsonne и исследования Хельги фон Шаббс. Этим бумагам нельзя пропасть.', 118, 34),
+    makeBubble('Найти диспетчерскую. Запустить самоуничтожение. Потом выбраться с базы.', 105, 31)
+  ];
+  const sizes = fitComicDialogueBubbles(bubbles);
+  assert.equal(sizes.length, 2);
+  assert.ok(sizes.every(size => size < 10 && size >= 5.2));
+  assert.ok(bubbles.every(bubble => bubble.scrollHeight <= bubble.clientHeight + 1));
+  assert.ok(bubbles.every(bubble => bubble.style.overflow === 'hidden'));
+});
+
 test('comic image is local, tells only the pre-meeting story, and Sprite uses the shared grip rig', async () => {
   assert.ok((await stat(new URL('../assets/story/comic-intro.webp', import.meta.url))).size > 100000);
   const { readFile: read } = await import('node:fs/promises');
@@ -46,9 +79,63 @@ test('comic image is local, tells only the pre-meeting story, and Sprite uses th
   assert.match(renderer, /if\(playerRenderMode!==\'sprite\'\)return false/);
   assert.doesNotMatch(renderer, /playerWeaponPoseAtlas/);
   const rig = await read(new URL('../js/modules/weapons/weapon-sprite-atlas.js', import.meta.url), 'utf8');
-  assert.match(rig, /origin: Object\.freeze\(\{ x: 43, y: 17 \}\)/);
+  assert.match(rig, /const WEAPON_HAND_RIGS = Object\.freeze\(\[/);
+  assert.match(rig, /grip: Object\.freeze\(\{ x: gripX, y: gripY \}\)/);
   const story = await read(new URL('../STORY_CONTINUITY.md', import.meta.url), 'utf8');
   assert.match(story, /Ричарда Уэсли/);
   assert.match(story, /WolfGame\.showIntro\(\)/);
   assert.doesNotMatch(story, /Встреча установлена/);
+});
+
+
+test('comic fitting respects mobile CSS font size and can regrow after viewport changes', () => {
+  const bubble = { style: {}, clientWidth: 240, clientHeight: 90, textContent: 'Короткая реплика для проверки размера.' };
+  Object.defineProperties(bubble, {
+    scrollWidth: { get() { return this.clientWidth; } },
+    scrollHeight: { get() { return (Number.parseFloat(this.style.fontSize) || 10) * 1.1; } }
+  });
+  fitComicDialogueBubbles([bubble], { getComputedStyleRef: () => ({ fontSize: '7px' }) });
+  assert.equal(bubble.style.fontSize, '7.00px', 'mobile sizing is not overwritten by a desktop inline default');
+  fitComicDialogueBubbles([bubble], { getComputedStyleRef: () => ({ fontSize: '12px' }) });
+  assert.equal(bubble.style.fontSize, '12.00px', 'a desktop resize restores the larger CSS font size');
+});
+
+test('long dossier text fits a narrow-device balloon without reducing the page to illegible microtext', async () => {
+  const textContent = COMIC_DIALOGUE_LINES[1];
+  const bubble = { style: {}, clientWidth: 116, clientHeight: 33, textContent };
+  Object.defineProperties(bubble, {
+    scrollWidth: { get() { return this.clientWidth; } },
+    scrollHeight: { get() {
+      const font = Number.parseFloat(this.style.fontSize) || 7;
+      const charsPerLine = Math.max(1, Math.floor(this.clientWidth / (font * .55)));
+      return Math.ceil(this.textContent.length / charsPerLine) * font * 1.1;
+    } }
+  });
+  const [size] = fitComicDialogueBubbles([bubble], { getComputedStyleRef: () => ({ fontSize: '7px' }) });
+  assert.ok(size >= 5.2 && size < 7);
+  assert.ok(bubble.scrollHeight <= bubble.clientHeight + 1);
+  const css = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
+  assert.match(css, /min-width:540px/);
+  assert.match(css, /overflow:auto/);
+});
+
+test('comic names the three RTCW Operation Resurrection parts and keeps other research threads distinct', () => {
+  const dossierLine = COMIC_DIALOGUE_LINES[1];
+  assert.match(dossierLine, /операция «Воскрешение»/);
+  assert.match(dossierLine, /RTCW/);
+  assert.match(dossierLine, /«Раскопки»/);
+  assert.match(dossierLine, /«Возвращение в замок»/);
+  assert.match(dossierLine, /«Генрих»/);
+  assert.match(dossierLine, /Хельги фон Шаббс/);
+  assert.match(dossierLine, /Nachtsonne/);
+  assert.ok(COMIC_DIALOGUE_LINES.every(line => line.length <= 145), 'dialogue remains concise enough for the six fixed balloons');
+});
+
+test('comic text anchors sit higher inside the drawn balloon ovals', async () => {
+  const css = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
+  const anchors = [...css.matchAll(/\.comicIntroDialogue--([1-6])\{[^}]*top:([0-9.]+)%/g)];
+  assert.equal(anchors.length, 6);
+  const top = Object.fromEntries(anchors.map(match => [Number(match[1]), Number(match[2])]));
+  assert.deepEqual(top, { 1: 2.7, 2: 2.1, 3: 2.2, 4: 51.7, 5: 50.7, 6: 52.1 });
+  assert.ok(top[4] < 54.1 && top[5] < 54.1 && top[6] < 54.5, 'lower-row captions are moved upward into the oval reading area');
 });

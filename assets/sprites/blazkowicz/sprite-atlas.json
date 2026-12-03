@@ -125,5 +125,5 @@
     }
   },
   "origin": "bottom-center; frame origin follows the shared ground anchor",
-  "modelSource": "blazkowicz-full-atlas-preview.jpg; one consistent Blazkowicz model"
+  "modelSource": "single full-body atlas with the documented action-frame-7 grip pose restored in weapon-ready frame 24"
 }

@@ -53,7 +53,7 @@ test('ladder climb owns vertical motion and is not overridden by a lift or bypas
 });
 
 test('closed doors block both approach directions and stationary overlap is not treated as an open passage', () => {
-  for (let type = 0; type <= 8; type += 1) {
+  for (let type = 0; type <= 9; type += 1) {
     const blueprint = createBuildingBlueprint(`r21-doors-${type}`, 100, type, GROUND, () => .5);
     for (const door of blueprint.doors || []) {
       if (door.open) continue;

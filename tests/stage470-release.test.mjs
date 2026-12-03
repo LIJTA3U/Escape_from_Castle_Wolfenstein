@@ -44,7 +44,7 @@ test('outer-window frame overdraw now retains a visible masonry gap from entranc
   assert.match(source, /side === 'left' \? 8 : blueprint\.w - 8/);
   const { createBuildingBlueprint } = await import('../js/modules/world/building-generation.js');
   const { createExteriorWindowObjects } = await import('../js/modules/world/exterior-window-system.js');
-  for (let type = 0; type <= 8; type++) {
+  for (let type = 0; type <= 9; type++) {
     const building = createBuildingBlueprint(1000 + type, 200, type, 590, () => .5);
     const panes = createExteriorWindowObjects(building);
     if (building.floorYs.length < 2) assert.equal(panes.length, 0, `${building.archetype} has no single-storey exterior windows`);

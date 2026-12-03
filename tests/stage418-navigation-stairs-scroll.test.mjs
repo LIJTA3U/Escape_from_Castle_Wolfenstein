@@ -14,7 +14,7 @@ const GROUND = 590;
 const noOp = () => {};
 
 test('soldiers open both outer portals and can leave every building archetype', () => {
-  for (const buildingType of [0, 1, 2, 3, 4, 5, 6, 7, 8]) {
+  for (const buildingType of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]) {
     for (const side of ['left', 'right']) {
       const building = createBuildingBlueprint(`outer-exit-${buildingType}-${side}`, 500, buildingType, GROUND, () => 0.99);
       const door = building.doors.find(item => item.outer &&

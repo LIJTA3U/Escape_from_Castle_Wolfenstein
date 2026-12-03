@@ -1,4 +1,8 @@
-# Спрайтовая анимация Бласковица — статус 4.10.7 / R22
+# Спрайтовая анимация Бласковица — статус 4.15.0 / R29
+
+## R28 verification boundary
+
+R28 corrects the actual compositor rather than claiming a new character atlas: frame 24 has its baked generic rifle cleared in both the checked-in atlas and generator; crouch draws its full-body low pose without a standing upper-body overlay; the armed seam moves to the belt line at y=72; and weapon-only sprite scale rises to 0.55. The 42-frame body atlas remains the same authored set. A genuinely new, expanded all-actions atlas is still future art work and is not claimed complete.
 
 ## Текущее состояние
 
@@ -48,3 +52,8 @@ node scripts/check-imports.mjs
 node scripts/check-syntax.mjs
 npm test
 ```
+
+
+## R29 validation status
+
+Per-weapon grip offsets/scales are now separate. The atlas still does not provide a complete set of authored whole-body transition frames for all 21 actions in the request. The runtime still uses existing cells and state selection for idle/walk/run/crouch/jump/ladder/melee/grenade/death; aim, fire and reload mostly combine the armed torso pose with the separate weapon atlas. Standing/crouch/ladder drop transitions and every weapon/action combination have not been proven by browser screenshots. This roadmap is therefore **in progress**, not complete.

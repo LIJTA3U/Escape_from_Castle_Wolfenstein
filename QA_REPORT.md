@@ -1,3 +1,103 @@
+# QA Report — Stage 4.17.0 / R32 (partial)
+
+## Automated verification
+
+`npm run check` — PASS.
+
+| Check | Result |
+|---|---|
+| Import validation | PASS — 176 JavaScript files, 174 runtime modules loaded, relative imports resolved, no cycles |
+| Syntax validation | PASS — 176 JavaScript files |
+| Automated tests | PASS — 638/638, 0 failures |
+| Story Mode / menu | Choice wired through the shared menu/runtime; Endless remains default; saved campaign is not erased on mode selection |
+| Totenkopf facility | Unit-tested four-building spawn and suppression of random spawns in the authored distance band |
+| Main Control Room | Unit-tested proximity discovery and 4.5-second interruptible self-destruct interaction |
+| V2 / alert | Unit-tested one-shot destruction, persistent launch prevention, alarm emission and restore without replaying the blast |
+| Tesla / radio | Unit-tested optional objective completion before the main console, linked barriers and radio-event handling |
+| Outer Compound | Unit-tested that exit can only complete after V2 destruction and that river progression cannot skip it |
+
+## Browser verification limitation
+
+The local HTTP server returns HTTP 200 for `index.html`. Chromium was launched in headless mode with no-sandbox/single-process flags, but it hung before producing DOM output or a screenshot; its log contains DBus connection errors and the process timed out. Therefore this release does **not** claim a completed browser walkthrough, visual QA of the base, or confirmed tactile traversal of every door/stair/guard route. Automated tests validate state transitions and module contracts, not actual in-browser playability.
+
+## Scope limitations
+
+R32 delivers the playable-code vertical slice around the Totenkopf facility. The Outer Compound is a ground-floor trigger beyond the radio bunker, not yet a full alternate exfiltration level. Alarm propagation alerts existing nearby enemies through the shared perception system; staged reinforcement waves, dynamic door/searchlight lockdown and a full base escape route remain open. The river/bridge, sawmill, Ludwig Kessler *The Old Blood* NPC, ending cutscene and chapter-completion screen are not implemented.
+
+---
+
+# QA Report — Stage 4.15.1 / R29.1
+
+## R29.1 comic update verification
+
+- Rewrote all six intro-comic lines in `js/modules/ui/comic-intro.js` and exposed the content as a frozen six-line set for direct regression tests.
+- Confirmed the dialogue names RTCW's Operation Resurrection and its three mission parts. Helga von Schabbs and Nachtsonne remain separate dossier threads.
+- Moved all six dialogue anchors upward into the oval portions of the illustrated balloons; the lower-row adjustments are larger because the old positions were visibly low in the balloon tails.
+- Added Russian `lang` and per-line accessible labels; updated the app/cache version to 4.15.1.
+- New tests check the RTCW mission grouping, the exact dialogue content/length, all six raised text positions, mobile overflow handling and font-size recovery after resizing.
+
+## Verification status
+
+- `npm test`: PASS — 607/607 tests.
+- `npm run check`: PASS — import validation, syntax validation and all 607 tests.
+- `node scripts/check-imports.mjs`: PASS — 166 JavaScript files, 164 runtime modules loaded, no broken relative imports or cycles.
+- `node scripts/check-syntax.mjs`: PASS — 166 JavaScript files.
+- Final ZIP integrity: PASS — archive test reports no errors.
+- Clean-copy round-trip: PASS — extracted R29.1 copy runs `npm run check`: 607/607 tests, 166-file import check and 166-file syntax check. `.git` and `node_modules` are absent from the archive.
+- The 540–720 px mobile comic-sheet width and horizontal scrolling are covered by a focused CSS regression; no browser-specific rendering success is claimed.
+- A static text-over-art preview was rendered from the shipped 1536×1024 comic and the final CSS anchor percentages: `qa/comic-intro-r29.1-static-preview.png`. It helps inspect alignment, but is not a browser screenshot.
+- Chromium was attempted in headless and Xvfb modes but timed out before requesting the local page (the local server saw no GET request). Therefore in-browser visual QA remains unverified.
+- The CSS-aware fit regression simulates desktop/mobile computed font sizes, resizing and a narrow-device dossier bubble. The narrow layout uses a horizontally scrollable 540–720 px comic sheet so the lettering does not collapse. These checks do not replace live layout inspection in a working browser.
+
+---
+
+# QA Report — Stage 4.15.0 / R29
+
+## R28 baseline (historical; not a new R29 verification)
+
+## Automated verification
+
+| Check | Result |
+|---|---|
+| `npm run check` | Historical R29 baseline — 601 tests, 0 failures; current R29.1 result is recorded above |
+| `npm test` | Historical R29 baseline — 601/601; current R29.1 result is recorded above |
+| `node scripts/check-imports.mjs` | Historical R29 baseline — 165 JavaScript files, 163 runtime modules |
+| `node scripts/check-syntax.mjs` | Historical R29 baseline — all 165 JavaScript files |
+| ZIP round-trip | Historical R29 baseline — current R29.1 round-trip is to be rerun after final packaging |
+| `npm run sprites:player` | PASS — generator rebuilt the 768×784 RGBA atlas using the shipped atlas fallback because the authoring preview JPG is not distributed |
+| Iron Bastion geometry/render/garrison | PASS — two storeys, unique renderer, 7 defenders, at least 2 mutants |
+| Sprite composition regressions | PASS — standing armed torso seam, crouch body, one weapon layer and 0.55 weapon scale covered |
+| Secret archive reward recovery | PASS — missing documents recreated when the secret wall is destroyed |
+| Comic continuity | PASS — six clearer monologues; Kessler meeting is not shown |
+
+## R28 manual browser verification
+
+Not performed. The browser/desktop visual playthrough could not be completed in this environment. In particular, the revised Sprite appearance at native game scale, weapon grip alignment for all seven weapons, crouch silhouette, ladder transitions, and Iron Bastion gameplay still need interactive browser QA. Automated tests validate code paths and geometry contracts, not subjective visual quality.
+
+---
+
+# QA Report — Stage 4.13.0 / R27
+
+## Automated verification
+
+| Check | Result |
+|---|---|
+| `npm test` | PASS — 592 tests, 0 failures |
+| `npm run check` | PASS — import check, syntax check and all 592 tests |
+| `node scripts/check-imports.mjs` | PASS — 165 JavaScript files, 163 runtime modules loaded, no broken relative imports or cycles |
+| `node scripts/check-syntax.mjs` | PASS — all 165 JavaScript files |
+| ZIP round-trip | PASS — the extracted archive runs `npm run check`: 592/592 tests, import check and syntax check pass |
+| Intro comic image | Replaced with 1536×1024 local WebP; six dialogue overlays are covered by DOM regression tests |
+| Radio bunker prop | Deterministic CONTROL ROOM placement covered by building-layout test |
+| Radio ambience | Occupancy gating and sparse cadence covered by unit test; browser listening test not performed |
+| Ubermutant cover arc | Cover selection and 10-point damage selector covered by regression tests; full browser fight not manually played |
+| Spawn balance | Threshold boundary tests updated for the R27 deltas |
+| WolfGame console | Bounded debug vitals/ammo and floor-spawn APIs covered by unit tests |
+
+## Manual browser verification
+
+Not performed in this environment. No claim is made that the game was manually played through every requested browser scenario. Canvas/Sprite rendering, third-floor window traversal, Panzerfaust impact on each vertical surface, grenade direction during live movement, and dog pathing still require interactive browser QA.
+
 # QA Report — Stage 4.11.1 / R26
 
 ## Verification performed in this container
@@ -231,3 +331,80 @@ The uploaded browser recording was reviewed at normal speed and with selected fr
 
 A complete live browser playthrough and desktop/mobile visual review were not completed in this container. In-game verification is still recommended for weapon hand contact at native scale and climb animation against the level ladder.
 
+
+
+## R29 retest / 2026-12-03
+
+### Code changes included
+
+- Seven independent weapon grip points/scales replace the universal R28 0.55 rig. A static compositor preview is included at `qa/weapon-grip-static-atlas-preview.jpg`. It was rendered from the shipped player frame-24 cell and each of the seven real weapon atlas rows. This validates the authored PNG/source-cell overlay only; it is **not** an in-game/browser screenshot.
+- HUD portrait tests cover stable blue irises through normal, weapon pickup, radio, Tesla and critical reactions; terminal death takes priority over a transient reaction and, with health still positive, does not paint damage marks.
+- Comic fitting tests exercise a synthetic measurable balloon and ensure the fitter reduces font size until the bounding box fits. Actual browser DOM rendering could not be visually verified in this environment.
+- Geist's original 0.375 base scale is retained; X-only scale 1.10 is applied around its source centre. Hitbox width and horizontal centre are synchronized; vertical hitbox dimensions remain unchanged.
+
+### Automated checks
+
+- Targeted suites after the edits: 22/22 passed for `stage3.test.mjs` + `stage312.test.mjs`, and 20/20 for the comic/HUD/weapon/R28 regression subset.
+- `npm run check`: PASS — 603/603 tests.
+- `node scripts/check-imports.mjs`: PASS — 166 JavaScript files, 164 runtime modules loaded.
+- `node scripts/check-syntax.mjs`: PASS — all 166 JavaScript files.
+
+### Not verified / not implemented
+
+- Chromium is installed, but local headless launch attempts stalled before making an HTTP request to the local server. No browser gameplay screenshots were captured; therefore no live Sprite, window-hole, dog-navigation, bridge, comic layout or Kessler-cutscene visual QA is claimed.
+- No repeatable performance profile or MP40/MP-43/Tesla/Panzerfaust stress-test measurements were obtained. No frametime, object count or peak-load improvement is claimed.
+- `Sync-R29.ps1` and its explicit cleanup allow-list were reviewed statically. Neither `pwsh` nor Windows PowerShell is installed in this container, so the script itself was not executed here.
+- The current runtime does not include Story Mode, chapter objectives, Totenkopf base, river/bridge transition, Kessler NPC/cutscene, requested achievement unlocks, or a full Geist target-acquisition/combat redesign.
+- Existing automated tests cover selected established systems (including dog pathing, exterior apertures and archive reward restoration), but do not validate all requested cross-system acceptance criteria.
+
+**Result:** R29 is a targeted source correction build. It is not a complete fulfilment of the Chapter 1 production brief and must not be presented as a finished campaign release.
+
+
+### R27/R28 provenance audit
+
+The uploaded archive does not contain R27/R28 release tags or a commit boundary that cleanly separates those releases. Git reports `HEAD = 0137163` (`chore: remove obsolete legacy modules`) and a large working-tree diff; the changelog is the only explicit R27/R28 version ledger. Consequently, attribution by release is limited to the changelog plus current code/test inspection, not a diff between two complete immutable release snapshots.
+
+| Area | Present in current source | Runtime/test evidence | Finding |
+|---|---|---|---|
+| R27 radio bunker | `audio/radio-ambience-system.js`, bunker radio layout/rendering and audio wiring | Module is imported from `game.js`; layout/audio tests exist | Code is integrated; browser/audio listening was not verified. |
+| R27 Ubermutant cover strike | Dedicated attack controller and cover-destruction path | Controller and cover tests exist | Code is integrated; live tactical readability was not checked. |
+| R27 spawn tuning and radio placement | probability constants and layout placement | deterministic boundary/layout tests | Code and tests exist. |
+| R27 comic artwork/dialogue | local six-panel WebP plus DOM dialogue | source and comic tests | Art/text is wired; bubble overflow was not measured before R29. |
+| R28 player composition | frame-24 generic weapon mask, full-body lower frames, 72px compositor seam; crouch branch draws full crouch frame | atlas generator, compositor and crouch tests | These are in code; does not by itself prove correct anatomy/hand contact in the running browser. |
+| R28 weapon rig | shared pistol/long-gun rig, common 0.55 scale | old tests asserted 0.55 | In source but visibly suspect in the supplied screenshot. R29 replaces it with seven individually calibrated grips/scales. |
+| R28 Iron Bastion | type-9 building, renderer and mutant garrison placement | building/render/garrison tests | In code and unit-tested; live overlap/visual QA remains outstanding. |
+| R28 secret archive recovery | document re-creation in progression/pickup path | tests verify restoration and no respawn after collection | In code and unit-tested. Persistence across all historical saves still needs browser/save-file testing. |
+| R28 mode design | `GAME_MODES_DESIGN.md` | no story-mode entry, controller, objective graph or fixed level runtime in `game.js` | Documentation only, not a playable Story Mode. |
+
+The current project also contains real source paths for exterior-window apertures, multi-floor transit and dog-specific AI. Regression tests exercise a number of those contracts. That is narrower than the requested end-to-end browser tests: a test of aperture geometry is not proof of every floor, enemy portal and player traversal working together visually.
+
+### Browser and performance attempt
+
+An HTTP server was started on port 5500. Chromium 144 was available, but both headless and Xvfb screenshot launches hung before the server logged a request; no `?playerSprites=1` page screenshot could be produced. The static weapon/atlas composite is retained only as a developer inspection, not as evidence of in-game alignment. No MP40/MP-43/Tesla/Panzerfaust stress run or frame/object-count instrumentation was completed, so no performance improvement is claimed.
+
+### ZIP clean-copy verification
+
+PASS — `/mnt/data/Escape_from_Castle_Wolfenstein_R29.zip` passes `unzip -t`; the archive was extracted into a new clean directory (without `.git`), and `npm run check` passed from that extracted copy: 166 JavaScript files, 164 runtime modules, 603/603 tests. This is separate from browser visual QA, which remains unverified.
+
+
+## Stage 4.16.0 — R30: partial Story foundation, Geist sprite and achievement presentation
+
+- Added the global achievements `geist_hunter`, `rocket_cutter` and `chapter1_complete`. Geist unlock is connected to its confirmed enemy-death reward. Rocket and chapter unlocks are connected to the Story Chapter 1 event director and require the respective confirmed destruction / completed Kessler conversation events.
+- Added Steam-inspired, non-blocking achievement toasts with a single-card queue, duplicate suppression, responsive layout, live-region announcement and reduced-motion support. Existing archive rendering reads the expanded progression definition list.
+- Added an original 20-frame Geist atlas and runtime state selection. The former procedural renderer is retained as a fallback; actor dimensions, AI and combat targeting are not claimed to be redesigned.
+- Restored the action-frame-7 forearm/glove pixels in Blazkowicz's frame-24 weapon-ready pose via the atlas generator. The weapon-only atlas and `y=72` body seam are unchanged.
+- Added the versioned campaign save/objective/encounter state machine and legacy-safe `mode`/`chapterId` game-state fields. The debug bridge exercises event sequencing; it is not a world implementation.
+
+### R30 automated checks
+
+`npm run check` — passed: 174 JavaScript files, 172 runtime modules, relative imports resolved, no cycles; syntax check passed; **623 tests passed, 0 failed**. Browser-only visual QA has not been certified by this report. Local HTTP checks returned 200 for the app shell, runtime modules and both updated sprite atlases, but headless Chromium timed out before producing DOM or screenshot output (DBus/zygote errors). A static source-cell preview is stored at `qa/weapon-grip-static-atlas-preview.jpg`; it is not an in-game screenshot.
+
+### R30 outstanding work
+
+- Story Mode menu selection and playable chapter world.
+- Authored Totenkopf facility, rocket control/sabotage/collapse/lockdown, Tesla/radio world objects and their real linked effects.
+- River/bridge render, audio, motor interaction and synchronized collision.
+- Ludwig Kessler *The Old Blood* Sprite actor, sawmill placement, dialogue/camera state machine and final cutscene.
+- Full browser walkthrough and visual QA for all sprite animations, all seven player weapons and the complete chapter.
+
+**R30 result:** verified partial implementation only. The first-Kill Geist achievement and achievement presentation are wired into the live progression system. The Rocket and Chapter 1 unlock contracts exist but cannot be earned through ordinary play yet because their owning authored world events and cutscene have not been shipped.

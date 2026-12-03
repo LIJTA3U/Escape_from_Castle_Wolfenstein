@@ -48,7 +48,7 @@ test('progression persists special-action achievements and distance rewards betw
   nextSession.clear();
   assert.equal(nextSession.getProgress().unlockedCount,0);
   assert.equal(nextSession.getProgress().furthestDistance,0);
-  assert.equal(ACHIEVEMENT_DEFINITIONS.length, DISTANCE_MILESTONES.length+15);
+  assert.equal(ACHIEVEMENT_DEFINITIONS.length, DISTANCE_MILESTONES.length+18);
 });
 
 test('Sniffer charges toward the player on all fours and lowers its torso through the full attack warning',()=>{

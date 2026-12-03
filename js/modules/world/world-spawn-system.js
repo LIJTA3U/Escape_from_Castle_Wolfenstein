@@ -14,6 +14,17 @@ export function createWorldSpawnSystem({ getState, random, rand, spawnEncounter,
     resetSpawning() { pickupTimer = rand(3.8, 5.2); },
     updateSpawning(dt) {
       const s = getState();
+      const inStoryFacilityBand = s.mode === 'story' && s.distance >= 5850 && s.distance <= 6550;
+      if (inStoryFacilityBand) {
+        // Authored Totenkopf facilities own this interval; don't layer random
+        // encounters, cover, pickups or buildings through their corridors.
+        s.spawnTimer = Math.max(s.spawnTimer || 0, .8);
+        s.coverTimer = Math.max(s.coverTimer || 0, .8);
+        pickupTimer = Math.max(pickupTimer, 1.2);
+        s.healthNext = Math.max(s.healthNext || 0, s.distance + 420);
+        s.nextBuildingDistance = Math.max(s.nextBuildingDistance || 0, s.distance + 520);
+        return;
+      }
       s.spawnTimer -= dt;
       if (s.spawnTimer <= 0) {
         const placed = succeeded(spawnEncounter());
@@ -63,7 +74,7 @@ export function createWorldSpawnSystem({ getState, random, rand, spawnEncounter,
         } else {
           obstacle.phase += dt * 2.6;
           if (obstacle.hitFlash > 0) obstacle.hitFlash = Math.max(0, obstacle.hitFlash - dt * 3.2);
-          if (obstacle.type === 'electric') obstacle.active = Math.sin(obstacle.phase) > -.18;
+          if (obstacle.type === 'electric') obstacle.active = obstacle.disabledPermanently ? false : Math.sin(obstacle.phase) > -.18;
           else if (obstacle.type === 'flame') obstacle.active = Math.sin(obstacle.phase * 1.25) > .12;
         }
       }

@@ -7,7 +7,7 @@
  * this composition out of player-renderer.js makes the rig independently
  * testable and prevents Canvas model code from sharing Sprite-specific state.
  */
-export const PLAYER_SPRITE_CELL = Object.freeze({ width: 128, height: 112, armedSeamY: 80 });
+export const PLAYER_SPRITE_CELL = Object.freeze({ width: 128, height: 112, armedSeamY: 72 });
 
 export function drawPlayerSpriteComposition({
   ctx,

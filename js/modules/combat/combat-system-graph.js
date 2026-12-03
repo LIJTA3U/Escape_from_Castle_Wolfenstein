@@ -46,6 +46,7 @@ export function createCombatSystemGraph({
   eventJournal, getActiveSeed = () => null,
   getGameLifecycle = () => null, showOverlay = () => {}, updateHud = () => {},
   setNotice = (message) => { game.notice = message; },
+  onAchievementUnlocked = null,
   worldGraph
 } = {}) {
   if (!game || !worldGraph || typeof worldGraph.segmentBlockedByWorld !== 'function') {
@@ -59,7 +60,7 @@ export function createCombatSystemGraph({
   const { damageCover, damageCoversInBlast, destroyCover, findCoverOnSegment, ensureCoverDurability } = coverDestructionSystem;
   const noDamageKillStreak = createNoDamageKillStreakSystem();
   const progressionUpdateSystem = createProgressionUpdateSystem({ game, progressionSystem,
-    applyAmmoPickup, tone: (...args) => tone(...args), setNotice });
+    applyAmmoPickup, tone: (...args) => tone(...args), setNotice, onAchievementUnlocked });
   const recordSystem = createRecordSystem();
   let explosionSystem = null;
   const playerDamageController = createPlayerDamageController({ game, noDamageKillStreak, recordSystem,
@@ -68,7 +69,8 @@ export function createCombatSystemGraph({
   function trackAchievement(action) {
     const unlockedAchievement = progressionSystem.recordAction(action);
     if (unlockedAchievement) {
-      setNotice(`ДОСТИЖЕНИЕ: ${unlockedAchievement.title}`, 4.5);
+      if (typeof onAchievementUnlocked === 'function') onAchievementUnlocked(unlockedAchievement);
+      else setNotice(`ДОСТИЖЕНИЕ: ${unlockedAchievement.title}`, 4.5);
       tone(880, .11, 'triangle', .04);
     }
     return unlockedAchievement;
@@ -94,6 +96,7 @@ export function createCombatSystemGraph({
       if (enemy.type === 13) trackAchievement('sniffer_kill');
       else if (enemy.type === 11) trackAchievement('uber_kill');
       if (enemy.type === 7) trackAchievement('dog_kill');
+      if (enemy.type === 10) trackAchievement('geist_kill');
       if (enemy.type === 5 || enemy.type === 6) trackAchievement('turret_kill');
       if (noDamageKillStreak.getState().kills >= 10) trackAchievement('clean_streak');
     }

@@ -42,12 +42,12 @@ test('deathSequence is a declared mutable slot on the sealed game-state facade',
     'state','keys','mouseAim','mouseAimActive','exitWallBlocked','secretWallBlocked','blockedOuterDoor','deathSequence',
     'gameClock','hudTimer','nextBuildingDistance','buildingSerial','distance','score','worldSpeed','worldOffset',
     'runCharge','spawnTimer','coverTimer','healthNext','flash','shake','enemies','covers','obstacles','pickups','bullets',
-    'enemyBullets','hazards','particles','muzzleFlashes','visualFx','drops','buildings','unlocked','player','weapons',
+    'enemyBullets','hazards','particles','muzzleFlashes','visualFx','drops','buildings','unlocked','player','weapons','mode','chapterId',
     'weaponIndex','attackCooldown','meleeCooldown','damageCooldown','notice'
   ];
   const values = Object.fromEntries(names.map(name => [name, null]));
   Object.assign(values, {
-    state: 'playing', keys: {}, mouseAim: null, mouseAimActive: false, exitWallBlocked: false,
+    state: 'playing', mode: 'endless', chapterId: null, keys: {}, mouseAim: null, mouseAimActive: false, exitWallBlocked: false,
     secretWallBlocked: false, blockedOuterDoor: null, deathSequence: null,
     gameClock: 0, hudTimer: 0, nextBuildingDistance: 1, buildingSerial: 1, distance: 0,
     score: 0, worldSpeed: 0, worldOffset: 0, runCharge: 0, spawnTimer: 0, coverTimer: 0,

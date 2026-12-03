@@ -268,5 +268,7 @@ test('Geist Canvas renderer applies the declared proportional 1.5x scale', () =>
   });
   renderer.drawGeist(geist);
   assert.ok(calls.some(call => call[0] === 'scale' && call[1] === .375 && call[2] === .375),
-    'actual Geist draw path uses a uniform 0.375 scale');
+    'actual Geist draw path retains its original 0.375 base scale');
+  assert.ok(calls.some(call => call[0] === 'scale' && call[1] === 1.1 && call[2] === 1),
+    'only the horizontal silhouette is widened by exactly 10%');
 });

@@ -171,7 +171,7 @@ test('dogs and mobile infantry can flank cover; only the SS squad-designated fla
 });
 
 test('interior stair treads and architectural objects keep clear of every doorway', () => {
-  for (let type = 0; type <= 8; type += 1) {
+  for (let type = 0; type <= 9; type += 1) {
     const building = createBuildingBlueprint(300 + type, 0, type, GROUND, () => 0.5);
     for (const link of building.stairLinks || []) {
       const treads = getStairFlightTreads({ link, floorYs: building.floorYs, steps: 12, minimumWidth: 14 });
@@ -195,8 +195,8 @@ test('interior stair treads and architectural objects keep clear of every doorwa
   }
 });
 
-test('all nine building archetypes create distinct exterior glass-window anchors', () => {
-  for (let type = 0; type <= 8; type += 1) {
+test('all ten building archetypes create distinct exterior glass-window anchors', () => {
+  for (let type = 0; type <= 9; type += 1) {
     const building = createBuildingBlueprint(100 + type, 100, type, GROUND, () => 0.4);
     const windows = createExteriorWindowObjects(building);
     if (building.floorYs.length < 2) {

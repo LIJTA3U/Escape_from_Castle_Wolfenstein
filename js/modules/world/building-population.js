@@ -2,6 +2,17 @@ import { createExteriorWindowObjects } from './exterior-window-system.js';
 import { findPickupPlacement } from './pickup-placement.js';
 import { resolveBuildingSpawnX } from './building-placement.js';
 
+const MUTANT_TYPES = Object.freeze([3, 4, 9, 13]);
+const pick = (items, random) => items[Math.min(items.length - 1, Math.max(0, Math.floor(random() * items.length)))];
+function shuffled(items, random) {
+  const result = [...items];
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.min(i, Math.max(0, Math.floor(random() * (i + 1))));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
+
 /** Building garrison and guaranteed item placement, preserving the v12 tables. */
 export function createBuildingPopulationSystem({
   game, width = 1280, ground = 590, random = Math.random,
@@ -22,7 +33,7 @@ export function createBuildingPopulationSystem({
     game.obstacles ||= [];
     if (!Number.isFinite(xOffset)) throw new TypeError('building spawn offset must be finite');
     const buildingType = forcedType == null ? chooseBuildingType(random) : Number(forcedType);
-    if (!Number.isInteger(buildingType) || buildingType < 0 || buildingType > 8) throw new RangeError('unknown building archetype: ' + forcedType);
+    if (!Number.isInteger(buildingType) || buildingType < 0 || buildingType > 9) throw new RangeError('unknown building archetype: ' + forcedType);
     const id = game.buildingSerial++;
     const single = buildingType === 2 || buildingType === 5 || buildingType === 7 || buildingType === 8;
     const proposedX = width + xOffset;
@@ -47,9 +58,12 @@ export function createBuildingPopulationSystem({
       // sits at floorY - 57; the document icon is 28px tall including its
       // lower edge, so this exact anchor makes the folder rest on the table.
       // Keep it static rather than bobbing through the tabletop.
-      game.pickups.push({ x: x + 115, y: floorY - 84, w: 28, h: 26, kind: 'secret_documents',
-        value: 6000, bob: 0, stayOnSurface: true, buildingId: id, floorIndex,
-        secretArchiveId: building.secretRoom.id, guaranteed: true, onTable: true });
+      const documentId = `secret-documents-${id}`;
+      if (!game.pickups.some(item => item.secretArchiveId === building.secretRoom.id && item.kind === 'secret_documents' && !item.dead && !item.gone)) {
+        game.pickups.push({ id: documentId, x: x + 115, y: floorY - 84, w: 28, h: 26, kind: 'secret_documents',
+          value: 6000, bob: 0, stayOnSurface: true, buildingId: id, floorIndex,
+          secretArchiveId: building.secretRoom.id, guaranteed: true, onTable: true, dead: false, gone: false });
+      }
     }
     // A single Luger suppressor is hidden in the factory or on the upper floor
     // of the three-storey keep. Once picked up, later eligible buildings won't duplicate it.
@@ -72,12 +86,42 @@ export function createBuildingPopulationSystem({
     }
     let spawned = 0;
 
-    if (buildingType === 6) {
+    if (buildingType === 9) {
+      // Iron Bastion: seven total defenders, with at least two randomly chosen
+      // mutant archetypes. Both their floor and room position vary per spawn.
+      const slots = shuffled([
+        { dx: 132, floor: 0 }, { dx: 286, floor: 0 }, { dx: 760, floor: 0 }, { dx: 930, floor: 0 },
+        { dx: 160, floor: 1 }, { dx: 720, floor: 1 }, { dx: 930, floor: 1 }
+      ], random);
+      const mutantSlotIndices = new Set(shuffled([0, 1, 2, 3, 4, 5, 6], random).slice(0, 2 + Math.floor(random() * 2)));
+      const guards = slots.map((slot, index) => ({
+        ...slot,
+        type: mutantSlotIndices.has(index) ? pick(MUTANT_TYPES, random) : pick([0, 1, 2, 7, 8, 12], random)
+      }));
+      for (const guard of guards) {
+        const enemy = spawnEnemy(0, guard.type, { x: x + guard.dx, floorY: floorYs[guard.floor],
+          floorIndex: guard.floor, buildingId: id, ignoreCap: true });
+        if (enemy) { enemy.garrison = true; spawned++; }
+      }
+      pushPickupSafely({ x: x + 220, y: floorYs[0] - 34, w: 28, h: 28, kind: 'ammo', bob: rand(0, 6), buildingId: id }, floorYs[0]);
+      pushPickupSafely({ x: x + 820, y: floorYs[1] - 34, w: 28, h: 28, kind: 'health', bob: rand(0, 6), buildingId: id }, floorYs[1]);
+      game.notice = 'ЖЕЛЕЗНЫЙ БАСТИОН · ДО 7 ЗАЩИТНИКОВ · МИНИМУМ 2 МУТАНТА';
+    } else if (buildingType === 6) {
       const garrison = [
         { type: 0, dx: 145, floor: 0 }, { type: 1, dx: 900, floor: 0 },
         { type: 5, dx: 165, floor: 1 }, { type: 4, dx: 500, floor: 1 }, { type: 8, dx: 970, floor: 1 },
         { type: 2, dx: 252, floor: 2 }, { type: 1, dx: 930, floor: 2 }
       ];
+      const mutantGuard = garrison.find(guard => guard.type === 4);
+      if (mutantGuard) {
+        mutantGuard.type = pick(MUTANT_TYPES, random);
+        // Keep the citadel's two top-floor defenders as a fixed navigation
+        // landmark; the roaming mutant can vary between the lower galleries.
+        mutantGuard.floor = Math.min(1, Math.floor(random() * Math.min(2, floorYs.length)));
+        const safeSlots = [120, 330, 430, 700, 810, 1080].filter(dx =>
+          garrison.every(other => other === mutantGuard || other.floor !== mutantGuard.floor || Math.abs(other.dx - dx) >= 112));
+        mutantGuard.dx = pick(safeSlots.length ? safeSlots : [700], random);
+      }
       for (const guard of garrison) {
         const enemy = spawnEnemy(0, guard.type, { x: x + guard.dx, floorY: floorYs[guard.floor], floorIndex: guard.floor, buildingId: id, ignoreCap: true });
         if (enemy) { enemy.garrison = true; spawned++; }
@@ -87,13 +131,13 @@ export function createBuildingPopulationSystem({
       pushPickupSafely({ x: x + 600, y: floorYs[2] - 30, w: 28, h: 28, kind: 'armor', bob: rand(0, 6), buildingId: id }, floorYs[2]);
       game.notice = 'ЧЁРНАЯ ЦИТАДЕЛЬ · 7 ЗАЩИТНИКОВ · ТУРЕЛЬ И МУТАНТ';
     } else if (single) {
-      const mutantTypes = [3, 4];
+      const mutantTypes = MUTANT_TYPES;
       const otherTypes = [0, 1, 2, 3, 4, 8];
       const guaranteedMutant = mutantTypes[Math.floor(random() * mutantTypes.length)];
       const types = [guaranteedMutant,
         otherTypes[Math.floor(random() * otherTypes.length)],
         otherTypes[Math.floor(random() * otherTypes.length)]];
-      const slots = [130, 445, 535];
+      const slots = shuffled([130, 445, 535], random);
       for (let i = 0; i < 3; i++) {
         const enemy = spawnEnemy(0, types[i], { x: x + slots[i], floorY: ground, buildingId: id, ignoreCap: true });
         if (enemy) { enemy.garrison = true; spawned++; }
@@ -128,7 +172,12 @@ export function createBuildingPopulationSystem({
       const garrison = slots.slice(0, humanCount).map(slot => ({
         type: humanTypes[Math.floor(random() * humanTypes.length)], ...slot
       }));
-      garrison.push({ type: 3, dx: w - 145, floor: 1 });
+      garrison.push({ type: pick(MUTANT_TYPES, random), dx: w - 145, floor: 1, isMutant: true });
+      const mutant = garrison[garrison.length - 1];
+      mutant.floor = floorYs.length - 1;
+      const safeMutantSlots = [w - 145, w - 230, w - 320].filter(dx =>
+        dx > building.stairEnd + 72 && garrison.every(other => other === mutant || other.floor !== mutant.floor || Math.abs(other.dx - dx) >= 112));
+      mutant.dx = pick(safeMutantSlots.length ? safeMutantSlots : [w - 145], random);
       let stairNudge = 0;
       for (const guard of garrison) {
         let spawnX = x + guard.dx;
@@ -140,9 +189,17 @@ export function createBuildingPopulationSystem({
             spawnX = x + building.stairStart - 40 - stairNudge;
           }
         }
-        const enemy = spawnEnemy(0, guard.type, {
+        let enemy = spawnEnemy(0, guard.type, {
           x: spawnX, floorY: floorYs[guard.floor], floorIndex: guard.floor, buildingId: id, ignoreCap: true
         });
+        if (!enemy && guard.isMutant) {
+          for (const dx of shuffled([w - 145, w - 230, w - 320], random)) {
+            if (dx <= building.stairEnd + 72) continue;
+            enemy = spawnEnemy(0, guard.type, { x: x + dx, floorY: floorYs[guard.floor],
+              floorIndex: guard.floor, buildingId: id, ignoreCap: true });
+            if (enemy) break;
+          }
+        }
         if (enemy) { enemy.garrison = true; spawned++; }
       }
       pushPickupSafely({ x: x + 170, y: ground - 30, w: 28, h: 28, kind: 'health', bob: rand(0, 6), buildingId: id }, ground);

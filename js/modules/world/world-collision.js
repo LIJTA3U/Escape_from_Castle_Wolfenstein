@@ -4,7 +4,7 @@ const EMPTY_SET = new Set();
 const EMPTY_LIST = Object.freeze([]);
 const NON_BLOCKING_OBSTACLES = new Set([
   'bypass_route', 'bonus_platform', 'gothic_step', 'vertical_platform',
-  'fortress_lift', 'clockwork_lift', 'secret_exit'
+  'fortress_lift', 'clockwork_lift', 'secret_exit', 'rocket_control_console', 'totenkopf_v2', 'totenkopf_outer_exit'
 ]);
 
 function overlapsBounds(a, b) {
@@ -13,7 +13,8 @@ function overlapsBounds(a, b) {
 
 function getObstacleBounds(obstacle, ground) {
   if (obstacle.type === 'overhang') return { left: obstacle.x, right: obstacle.x + obstacle.w, top: ground - 148, bottom: ground - 94 };
-  if (obstacle.type === 'exterior_window' || obstacle.type === 'radio_control_center' || obstacle.type === 'secret_weak_wall') return { left: obstacle.x, right: obstacle.x + obstacle.w, top: obstacle.y, bottom: obstacle.y + obstacle.h };
+  if (obstacle.type === 'exterior_window' || obstacle.type === 'radio_control_center' || obstacle.type === 'secret_weak_wall' || obstacle.worldY) return { left: obstacle.x, right: obstacle.x + obstacle.w, top: obstacle.y, bottom: obstacle.y + obstacle.h };
+  if (Number.isFinite(obstacle.floorY)) return { left: obstacle.x, right: obstacle.x + obstacle.w, top: obstacle.floorY - obstacle.h, bottom: obstacle.floorY };
   return { left: obstacle.x, right: obstacle.x + obstacle.w, top: ground - obstacle.h, bottom: ground };
 }
 

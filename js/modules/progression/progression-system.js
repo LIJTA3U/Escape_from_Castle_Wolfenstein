@@ -25,6 +25,9 @@ export const ACHIEVEMENT_DEFINITIONS = Object.freeze([
   Object.freeze({ id: 'untouchable', title: 'БЕЗ ЕДИНОЙ ЦАРАПИНЫ', description: 'Уничтожить 10 противников подряд, не получив урона', action: 'clean_streak' }),
   Object.freeze({ id: 'keep_treasure', title: 'ТАЙНА ЧЁРНОЙ ЦИТАДЕЛИ', description: 'Найти реликвию в сундуке на третьем этаже', action: 'third_floor_relic' }),
   Object.freeze({ id: 'secret_archive', title: 'АРХИВ ЗА КАМЕННОЙ СТЕНОЙ', description: 'Найти секретные документы в скрытом помещении Чёрной цитадели', action: 'secret_documents' }),
+  Object.freeze({ id: 'geist_hunter', title: 'ОХОТНИК НА ПРИВИДЕНИЙ', description: 'Впервые уничтожить Geist', action: 'geist_kill' }),
+  Object.freeze({ id: 'rocket_cutter', title: 'РАКЕТА НЕ ВЗЛЕТИТ', description: 'Уничтожить ракетную установку Totenkopf', action: 'rocket_system_destroyed' }),
+  Object.freeze({ id: 'chapter1_complete', title: 'ПЕРВАЯ ГЛАВА', description: 'Завершить первую главу после встречи с Людвигом Кесслером', action: 'chapter1_complete' }),
   ...DISTANCE_MILESTONES.map(milestone => Object.freeze({
     id: milestone.id, title: milestone.title, description: `Достичь дистанции ${milestone.distance} м`, distance: milestone.distance
   }))

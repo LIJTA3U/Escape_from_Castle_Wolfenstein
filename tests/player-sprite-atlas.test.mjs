@@ -131,7 +131,7 @@ test('Sprite mode keeps one 42-frame model and a separate hand-authored weapon l
   assert.doesNotMatch(block, /playerActionSpriteAtlas/);
   assert.match(block, /drawPlayerSpriteComposition/);
   const compositor = await readFile(new URL('../js/modules/player/rendering/player-sprite-compositor.js', import.meta.url), 'utf8');
-  assert.match(compositor, /armedSeamY: 80/);
+  assert.match(compositor, /armedSeamY: 72/);
   assert.match(compositor, /atlas\.draw\(ctx, lowerFrame, x, top \+ armedSeamY, width, height - armedSeamY\)/);
   assert.match(compositor, /atlas\.draw\(ctx, upperFrame, x, top, width, armedSeamY\)/);
   assert.match(block, /BLAZKOWICZ_WEAPON_READY_FRAME/);
@@ -199,4 +199,15 @@ test('all sprite actions stay within the same full atlas and crouch stance canno
     assert.ok(action.sx >= 0 && action.sx + action.sw <= 768);
     assert.ok(action.sy >= 0 && action.sy + action.sh <= 784);
   }
+});
+
+test('R30 armed frame restores the documented grip pose without adding a second runtime arm layer', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const generator = await readFile(new URL('../scripts/generate-player-full-atlas.py', import.meta.url), 'utf8');
+  const previewGenerator = await readFile(new URL('../scripts/generate-player-grip-preview.py', import.meta.url), 'utf8');
+  const guide = await readFile(new URL('../assets/sprites/blazkowicz/README.md', import.meta.url), 'utf8');
+  assert.match(generator, /grip_pose = action_sheet\.crop\(\(3 \* CELL_W, CELL_H, 4 \* CELL_W, 2 \* CELL_H\)\)/);
+  assert.match(generator, /atlas\.alpha_composite\(grip_upper, \(armed_x, armed_y\)\)/);
+  assert.match(guide, /frame 7[\s\S]*?y=72/);
+  assert.match(previewGenerator, /weapon_pose/);
 });

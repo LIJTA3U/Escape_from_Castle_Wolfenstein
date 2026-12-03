@@ -1,8 +1,34 @@
-# Архитектура проекта — актуальное состояние 4.10.7 / R22
+# Архитектура проекта — актуальное состояние 4.15.0 / R29
+
+# R29 corrections
+
+- `weapons/weapon-sprite-atlas.js` is the canonical table of seven authored grips and seven individual scales. `weapons/weapon-renderer.js` scales the source grip and aligns it to the body hand pivot. The seven atlas rows remain independent; there is one selected gun draw per frame.
+- `enemies/geist-geometry.js` owns the 1.10 horizontal-width multiplier and derives the expanded Geist head/body rectangles. `enemies/rendering/enemy-renderer-beasts.js` applies that multiplier around the same source-space centre while retaining the former Y scale.
+- `ui/wolfenstein-retro-hud.js` prioritizes the terminal portrait state and shares one blue iris/pupil palette across the normal and transient reaction expressions. The HUD controller forwards death-sequence state explicitly.
+- `ui/comic-intro.js` fits each dialogue element after layout, image load and resize. The authored comic image remains a fixed six-panel sheet; the Russian text remains a separate DOM overlay.
+- The current `game.js` composition root still boots the existing Endless game loop. `GAME_MODES_DESIGN.md` is architectural documentation only; there is no Story Mode runtime controller or campaign state machine in this release.
+
+## R27 runtime additions
+
+- `audio/radio-ambience-system.js` owns the spatial occupancy/timing policy for radio-bunker chatter; Web Audio synthesis remains in `audio-system.js` / `audio-manager.js`.
+- `world/building-interior-layout.js` reserves a non-overlapping `field_radio` prop in the radio bunker CONTROL ROOM; `world/building-renderer.js` draws the transceiver.
+- Ubermutant cover suppression remains in the dedicated attack controller; once the boss reaches knife distance, its cover strike has a separate dual-knife pose and applies 10 damage to each cover selected by `world/cover-destruction.js#getCoversInMeleeReach`.
+- Spawn probabilities are centralized in `enemies/enemy-spawn.js` and `world/environment-spawn.js`; R27 applies +1pp Sniffer, +0.5pp vertical-platform, and −1.5pp ordinary-ammo changes to the archived R26 values.
+- `ui/developer-console.js` adds bounded debug setters and floor-specific enemy spawning; `WolfGame.spawnRadioBunker`, `spawnEnemyOnFloor`, `setPlayerVitals` and `setWeaponAmmo` remain optional developer APIs and do not enter gameplay simulation.
+- The six-panel comic is a single 3:2 artwork sheet with six CSS-positioned, selectable dialogue overlays; `WolfGame.showIntro()` remains the presentation API.
+
+## R28 runtime changes
+
+- `player/player-renderer.js` keeps the full crouch frame intact and draws the equipped weapon at the crouch grip offset; the standing armed torso is no longer composited over crouched legs.
+- `player/rendering/player-sprite-compositor.js` places the armed torso seam at the belt line (72 px). `scripts/generate-player-full-atlas.py` clears the generic firearm from frame 24 so only the equipped weapon atlas is drawn.
+- `weapons/weapon-sprite-atlas.js` increases weapon-only sprite scale to 0.55 while retaining the shared authored hand pivot and the original atlas cells.
+- `world/building-generation.js` adds type 9, the two-storey Iron Bastion. `world/building-renderer.js` owns its twin-tower architecture; `world/building-population.js` caps its garrison at seven with at least two random mutant archetypes.
+- Building garrisons now vary mutant type and safe room position without changing the existing total count. The Black Sun Keep preserves its two top-floor guards.
+- `progression/secret-archive-system.js` recreates the guaranteed documents pickup when the archive wall is destroyed and the saved/world state has lost that reward.
 
 ## Карта модулей
 
-`js/game.js` — composition root: создаёт состояние игры и связывает system graphs. Все 160 ES-модулей сгруппированы по ответственности внутри `js/modules/`:
+`js/game.js` — composition root: создаёт состояние игры и связывает system graphs. Все 163 ES-модуля сгруппированы по ответственности внутри `js/modules/`:
 
 ```text
 js/
@@ -473,7 +499,7 @@ AI не вычисляет урон и не выдаёт награды. Runtime
 ## Stage 4.15 — Combat score streaks and world corrections
 
 - `building-generation.js` expands the validated archetype registry to IDs `0..8`. `tesla_lab` is a separate single-storey blueprint with its own rooms, ground-floor exterior doors, chest anchor and electrical decor. `building-population.js` includes IDs 2/5/7/8 in the shared three-guard single-storey rules and guarantees one mutant. `building-renderer.js` owns the laboratory's roof coils, insulated windows and capacitor banks.
-- `validateBuildingBlueprint()` continues to reject every `outer` door whose `floor !== 0`; regression coverage iterates over all nine archetypes and explicitly checks the third-floor Citadel doors.
+- `validateBuildingBlueprint()` continues to reject every `outer` door whose `floor !== 0`; regression coverage iterates over all ten archetypes and explicitly checks the third-floor Citadel doors.
 - `environment-spawn.js` creates grouped `vertical_platform` staircases with stable shared IDs and linked loot. `world-spawn-system.js` skips lift animation for staircase treads so their step heights remain fixed.
 - `no-damage-kill-streak.js` counts enemy kills since the last actually applied player damage and exposes the current multiplier. `enemy-rewards.js` applies the multiplier to the enemy score reward; the damage callback in `game.js` resets the streak only when damage is actually applied. Threshold sequence: 3/5/10/15/20/25 kills => ×1.05/×1.10/×1.15/×1.20/×1.25/×1.30, then +0.05 every five kills.
 - `melee-targeting.js` rejects a melee target if the body/floor checks fail or any of three horizontal strike segments is blocked by the world collision system. This includes closed building doors; an open door removes that obstruction.

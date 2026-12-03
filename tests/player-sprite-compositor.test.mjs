@@ -8,14 +8,14 @@ test('armed player composition uses one atlas, a belt-height seam, and draws one
   const frame = { animation: 'run', sx: 384, sy: 0, sw: 128, sh: 112, groundAnchorY: 108 };
   const weaponReadyFrame = { animation: 'weaponReady', sx: 0, sy: 448, sw: 128, sh: 112, groundAnchorY: 108 };
   let weaponDraws = 0;
-  assert.equal(PLAYER_SPRITE_CELL.armedSeamY, 80);
+  assert.equal(PLAYER_SPRITE_CELL.armedSeamY, 72);
   assert.equal(drawPlayerSpriteComposition({
     ctx: {}, atlas, frame, weaponReadyFrame, armed: true, x: 167, top: 482,
     drawWeapon: () => { weaponDraws += 1; }
   }), true);
   assert.equal(calls.length, 2);
   assert.deepEqual(calls.map(call => [call.frame.sy, call.frame.sh, call.y, call.h]), [
-    [80, 32, 562, 32], [448, 80, 482, 80]
+    [72, 40, 554, 40], [448, 72, 482, 72]
   ]);
   assert.equal(weaponDraws, 1);
 });

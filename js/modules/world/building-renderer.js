@@ -298,6 +298,24 @@ function drawBuildingDecor(b){
    const lx=cx,ly=wallY+22;ctx.fillStyle='#1b292d';ctx.fillRect(lx-10,ly-14,20,28);ctx.fillStyle='#677b79';ctx.fillRect(lx-7,ly-10,14,20);ctx.fillStyle='#f0b95f';ctx.shadowColor='#f0b95f';ctx.shadowBlur=10;ctx.beginPath();ctx.arc(lx,ly,5+Math.sin(gameClock*5+index)*1.2,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.strokeStyle='#9ba99c';ctx.lineWidth=2;ctx.strokeRect(lx-10,ly-14,20,28);
   }else if(kind==='radar_console'){
    const bx=cx-40,by=Math.max(fy-70,safeTop+8);ctx.fillStyle='#26383e';ctx.fillRect(bx,by,80,62);ctx.fillStyle='#71817a';ctx.fillRect(bx+4,by+4,72,8);ctx.fillStyle='#0c1c22';ctx.fillRect(bx+8,by+16,64,34);ctx.strokeStyle='#79d5c9';ctx.lineWidth=2;ctx.beginPath();ctx.arc(cx,by+33,14,0,Math.PI*2);ctx.moveTo(cx-12,by+33);ctx.lineTo(cx+12,by+33);ctx.moveTo(cx,by+21);ctx.lineTo(cx,by+45);ctx.stroke();ctx.strokeStyle='#d9b56d';ctx.beginPath();ctx.moveTo(cx,by+33);ctx.lineTo(cx+10*Math.cos(gameClock*.8+index),by+33+10*Math.sin(gameClock*.8+index));ctx.stroke();ctx.fillStyle='#bd995b';ctx.fillRect(bx+7,by+54,66,5);
+  }else if(kind==='field_radio'){
+   ctx.save();ctx.translate(cx,0);ctx.scale(.45,.45);ctx.translate(-cx,0);
+   const bx=cx-31,by=Math.max(fy-76,safeTop+8);
+   // Portable field transceiver: ribbed alloy case, tuning window, speaker grille,
+   // bakelite knobs, numbered scale and a rigid telescopic aerial.
+   ctx.fillStyle='#141d20';ctx.fillRect(bx-3,by+7,68,56);
+   ctx.fillStyle='#4b5550';ctx.fillRect(bx,by+4,62,54);
+   ctx.fillStyle='#899084';ctx.fillRect(bx+3,by+7,56,4);
+   ctx.fillStyle='#182328';ctx.fillRect(bx+7,by+15,27,19);
+   ctx.strokeStyle='#c5aa70';ctx.lineWidth=1.2;ctx.strokeRect(bx+7,by+15,27,19);
+   ctx.fillStyle='#91b8a7';ctx.fillRect(bx+10,by+18,21,3);ctx.fillStyle='#e2c47a';ctx.fillRect(bx+10,by+25,14,2);
+   ctx.fillStyle='#202a2d';ctx.fillRect(bx+38,by+15,17,28);
+   ctx.strokeStyle='#99a49a';ctx.lineWidth=1;for(let q=0;q<5;q++){ctx.beginPath();ctx.moveTo(bx+41+q*3,by+18);ctx.lineTo(bx+41+q*3,by+39);ctx.stroke();}
+   for(const [knobX,knobY] of [[bx+13,by+43],[bx+31,by+43],[bx+50,by+48]]){ctx.fillStyle='#171d1c';ctx.beginPath();ctx.arc(knobX,knobY,4.2,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#d2b579';ctx.lineWidth=1;ctx.stroke();ctx.fillStyle='#d9c18a';ctx.fillRect(knobX-1,knobY-3,2,3);}
+   ctx.strokeStyle='#b9b6a0';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(bx+53,by+6);ctx.lineTo(bx+60,by-36);ctx.stroke();
+   ctx.fillStyle='#e4b85e';ctx.shadowColor='#e4b85e';ctx.shadowBlur=6;ctx.beginPath();ctx.arc(bx+9,by+11,2,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
+   ctx.fillStyle='#b7a16d';ctx.font='bold 5px Consolas';ctx.textAlign='center';ctx.fillText('FIELD RADIO',cx,by+66);
+   ctx.strokeStyle='#a69b79';ctx.lineWidth=1.5;ctx.strokeRect(bx,by+4,62,54);ctx.restore();
   }else if(kind==='steel_cabinet'){
    const bx=cx-22,by=Math.max(fy-103,safeTop+8);ctx.fillStyle='#1f2d32';ctx.fillRect(bx,by,44,96);ctx.fillStyle='#58686b';ctx.fillRect(bx+4,by+4,36,86);ctx.fillStyle='#35464b';ctx.fillRect(bx+9,by+12,26,24);ctx.fillRect(bx+9,by+45,26,34);ctx.fillStyle='#c1a46b';ctx.fillRect(bx+34,by+43,3,10);ctx.strokeStyle='#9ca79c';ctx.lineWidth=1.5;ctx.strokeRect(bx,by,44,96);
   }else if(kind==='gothic_organ'){
@@ -505,6 +523,56 @@ function drawBuildingUncached(b){
   drawBuildingDecor(b);drawTreasureChests(b);
   ctx.restore();return;
  }
+ // Iron Bastion: a tall two-storey fortress with paired corner towers,
+ // a suspended command gallery and a distinctive steel/stone roofline.
+ if(b.buildingType===9){
+  const floors=b.floorYs, f0=floors[0], f1=floors[1];
+  ctx.fillStyle='#18232b';ctx.fillRect(x+12,top+18,w-24,f0-top-18);
+  ctx.fillStyle='#35434a';ctx.fillRect(x+5,top+34,24,f0-top-34);ctx.fillRect(x+w-29,top+28,24,f0-top-28);
+  // Tall crenellated parapet and twin square watchtowers.
+  ctx.fillStyle='#46535a';ctx.fillRect(x-8,top+18,w+16,18);
+  ctx.fillStyle='#222d34';for(let q=0;q<18;q++)ctx.fillRect(x+q*63,top+5,31,18);
+  for(const tx of [x+58,x+w-150]){
+   ctx.fillStyle='#27343c';ctx.fillRect(tx,top-66,92,91);
+   ctx.fillStyle='#52616a';ctx.fillRect(tx-8,top-72,108,10);
+   ctx.fillStyle='#202b33';ctx.beginPath();ctx.moveTo(tx-12,top-72);ctx.lineTo(tx+46,top-124);ctx.lineTo(tx+104,top-72);ctx.closePath();ctx.fill();
+   ctx.strokeStyle='#9ba49a';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(tx-12,top-72);ctx.lineTo(tx+46,top-124);ctx.lineTo(tx+104,top-72);ctx.stroke();
+   ctx.fillStyle='#09151b';ctx.fillRect(tx+32,top-48,28,44);ctx.fillStyle='#9d744b';ctx.fillRect(tx+44,top-42,4,34);ctx.fillStyle='#d2a55f';ctx.fillRect(tx+34,top-51,24,3);
+  }
+  // Exposed two-level interior, iron support columns and a suspended gallery.
+  ctx.fillStyle='#202e35';ctx.fillRect(x+30,top+48,w-60,f0-top-55);
+  ctx.fillStyle='#4b5c62';ctx.fillRect(x+22,f1,w-44,14);ctx.fillStyle='#b49b70';ctx.fillRect(x+28,f1+2,w-56,3);
+  ctx.fillStyle='#121d23';ctx.fillRect(x+32,f1+14,w-64,7);
+  for(let q=0;q<10;q++){
+   const px=x+48+q*108;ctx.fillStyle='#394950';ctx.fillRect(px,top+44,10,f0-top-48);
+   ctx.fillStyle='#a18a62';ctx.fillRect(px-3,top+42,16,5);
+   ctx.fillStyle='#27383f';ctx.fillRect(px+8,f1+20,5,Math.max(20,f0-f1-24));
+  }
+  // Broad slit windows with pale amber glazing on both storeys.
+  for(const fy of floors){
+   for(const px of [x+190,x+420,x+690,x+920]){
+    ctx.fillStyle='#0a151c';ctx.fillRect(px,fy-92,54,55);
+    ctx.fillStyle='rgba(166,198,190,.28)';ctx.fillRect(px+6,fy-85,42,42);
+    ctx.strokeStyle='#a8a18a';ctx.lineWidth=3;ctx.strokeRect(px,fy-92,54,55);
+    ctx.strokeStyle='#5e7376';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(px+27,fy-90);ctx.lineTo(px+27,fy-39);ctx.moveTo(px+2,fy-65);ctx.lineTo(px+52,fy-65);ctx.stroke();
+   }
+  }
+  // A central raised command bridge and signal beacon make the silhouette unique.
+  ctx.fillStyle='#27383f';ctx.fillRect(x+432,top+55,216,24);ctx.fillStyle='#b58c58';ctx.fillRect(x+442,top+58,196,4);
+  ctx.fillStyle='#101a20';ctx.fillRect(x+476,top+83,128,56);ctx.strokeStyle='#8c9a90';ctx.lineWidth=3;ctx.strokeRect(x+476,top+83,128,56);
+  ctx.fillStyle='#7ed3d2';ctx.fillRect(x+489,top+95,102,4);ctx.fillRect(x+489,top+108,68,4);
+  const beaconX=x+w*.5;ctx.fillStyle='#25343a';ctx.fillRect(beaconX-12,top-18,24,36);ctx.strokeStyle='#b69a67';ctx.lineWidth=2;ctx.strokeRect(beaconX-12,top-18,24,36);
+  ctx.fillStyle='#d8a85e';ctx.shadowColor='#efbd6b';ctx.shadowBlur=12;ctx.beginPath();ctx.arc(beaconX,top-24,7,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
+  // Stair flight is drawn from the same geometry used by traversal.
+  for(const link of (b.stairLinks||[])){
+   const treads=getStairFlightTreads({worldX:x,link,floorYs:floors,steps:12,treadHeight:8,minimumWidth:14});
+   for(let q=0;q<treads.length;q++){const tread=treads[q];ctx.fillStyle=q%2?'#69777b':'#9a8b72';ctx.fillRect(tread.x,tread.y,tread.width,tread.height);ctx.fillStyle='#273239';ctx.fillRect(tread.x,tread.y+8,tread.width,3);}
+  }
+  ctx.fillStyle='#d4b77a';ctx.font='bold 11px Consolas';ctx.textAlign='center';ctx.fillText('EISENBASTION / IRON COMMAND POST',x+w*.5,top+17);
+  for(const room of b.rooms||[]){const fy=floors[room.floor];ctx.fillStyle='#c9b991';ctx.globalAlpha=.55;ctx.font='bold 8px Consolas';ctx.fillText(room.name,x+(room.x0+room.x1)*.5,fy-105);ctx.globalAlpha=1;}
+  for(const door of b.doors||[]){const fy=floors[door.floor]??f0;drawBarracksDoor(x+door.x-(door.width??BUILDING_DOOR_WIDTH)*.5,fy,door.outer?'BASTION ENTRY':'GALLERY',door.open,door);}
+  drawBuildingDecor(b);drawTreasureChests(b);ctx.restore();return;
+ }
  // Three-storey Black Sun Keep: an open-front Castlevania/Wolfenstein fortress.
  if(b.buildingType===6){
   const floors=b.floorYs, f0=floors[0], f1=floors[1], f2=floors[2];
@@ -688,6 +756,18 @@ function getBuildingBitmapSignature(building) {
  });
 }
 
+function drawTotenkopfFacilityMarker(building) {
+ if (building?.storyFacilityId !== 'totenkopf' || !Number.isFinite(building.x)) return;
+ const top = Number.isFinite(building.top) ? building.top : GROUND - 250;
+ ctx.save();
+ ctx.fillStyle = 'rgba(9,15,18,.84)';
+ ctx.fillRect(building.x + 18, top + 8, Math.min(building.w - 36, 206), 18);
+ ctx.strokeStyle = '#9b8a63'; ctx.lineWidth = 1; ctx.strokeRect(building.x + 18, top + 8, Math.min(building.w - 36, 206), 18);
+ ctx.fillStyle = '#ded2ae'; ctx.font = 'bold 8px Consolas, monospace'; ctx.textAlign = 'left';
+ ctx.fillText(`TOTENKOPF // ${String(building.storyLabel || building.storyRole || 'FACILITY').toUpperCase()}`, building.x + 25, top + 20);
+ ctx.restore();
+}
+
 function drawBuilding(b) {
  // Black Sun Keep has the densest architecture in the game (three floors,
  // arched glass, stair treads, room trim and gothic props). Rasterize that
@@ -695,6 +775,7 @@ function drawBuilding(b) {
  if (b?.buildingType !== 6 || !document?.createElement || typeof ctx?.drawImage !== 'function') {
   drawBuildingUncached(b);
   drawBrokenExteriorOpenings(b);
+  drawTotenkopfFacilityMarker(b);
   drawSecretArchiveEntryHint(ctx, b, player, W, H);
   return;
  }

@@ -1,3 +1,5 @@
+import { selectGeistSpriteFrame } from '../geist-sprite-atlas.js';
+import { GEIST_SOURCE_CENTER_X, GEIST_WIDTH_SCALE } from '../geist-geometry.js';
 /** Dedicated canvas models for beasts. */
 
 export function drawWarDogModel(e, scope = {}){
@@ -59,20 +61,51 @@ export function drawWarDogModel(e, scope = {}){
 }
 
 export function drawGeistModel(e, scope = {}){
-  const { ctx, GEIST_RENDER_SCALE, gameClock } = scope;
+  const { ctx, GEIST_RENDER_SCALE, gameClock, geistSpriteAtlas, player } = scope;
+  const x = e.x;
+  const y = e.y;
+  const p = e.flightPhase || 0;
+  const pulse = .5 + .5 * Math.sin(p * 5);
 
- if(e.geistBlinkState==='vanish') return;
- const x=e.x;
- const y=e.y;
- const p=e.flightPhase||0;
- const pulse=.5+.5*Math.sin(p*5);
+  // Prefer the authored pixel-art atlas. The procedural model remains a safe
+  // fallback when an image fails to load or a headless test has no DOM.
+  if (geistSpriteAtlas?.ready) {
+    const frame = selectGeistSpriteFrame(e, gameClock);
+    const blink = e.geistBlinkState;
+    const spriteWidth = Math.max(e.w * 1.32, 54);
+    const spriteHeight = Math.max(e.h * 1.16, 58);
+    const centerX = x + e.w * .5;
+    const drawX = centerX - spriteWidth * .5;
+    const drawY = y - spriteHeight + 1;
+    const playerCenter = (player?.x || 0) + (player?.w || 0) * .5;
+    const facing = Number.isFinite(playerCenter) && playerCenter < centerX ? -1 : 1;
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.translate(centerX, 0);
+    ctx.scale(facing, 1);
+    ctx.translate(-centerX, 0);
+    ctx.globalAlpha = blink === 'telegraph' ? .42 + Math.sin(gameClock * 38) * .08
+      : blink === 'appear' ? .88 + Math.sin(gameClock * 44) * .08
+        : .92 + pulse * .08;
+    ctx.shadowColor = '#35dfff';
+    ctx.shadowBlur = 9;
+    const drawn = geistSpriteAtlas.draw(ctx, frame, drawX, drawY, spriteWidth, spriteHeight);
+    ctx.restore();
+    if (drawn) return;
+  }
 
- ctx.save();
+  if (e.geistBlinkState === 'vanish') return;
+  ctx.save();
 
  // Уменьшенная модель
  ctx.translate(x,y);
  ctx.scale(GEIST_RENDER_SCALE, GEIST_RENDER_SCALE);
  ctx.translate(-x,-y);
+ // Widen the original silhouette by exactly 10% around its authored centre;
+ // vertical scale and hover height remain untouched.
+ ctx.translate(x + GEIST_SOURCE_CENTER_X, 0);
+ ctx.scale(GEIST_WIDTH_SCALE, 1);
+ ctx.translate(-(x + GEIST_SOURCE_CENTER_X), 0);
 
  ctx.globalAlpha=e.geistBlinkState==='telegraph'?.12+Math.sin(gameClock*38)*.06:e.geistBlinkState==='appear'?.26+.18*Math.sin(gameClock*44):.72+pulse*.10;
  ctx.shadowColor='#35f7ff';

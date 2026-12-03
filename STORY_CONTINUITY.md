@@ -85,10 +85,58 @@
 Комикс открывает игру до главного меню и показывается один раз для данного браузерного профиля. Это монтаж побега и воспоминания о погибшем напарнике; будущая встреча со связным в комиксе не происходит.
 
 1. **Последний коридор.** Бласковиц проходит по потайному коридору к выходу AUSGANG. За ним остаются тюремные казематы и внутренние помещения замка, где завершились события Wolfenstein 3D, а также замковые эпизоды Return to Castle Wolfenstein и Wolfenstein: The Old Blood.
-2. **Ночная дверь.** Он поднимается по последней лестнице и открывает тяжёлую наружную дверь. На дворе слышны тревога и патрули; он ещё находится внутри периметра.
-3. **Слова Агента Один.** Во время бегства Бласковиц вспоминает погибшего напарника Ричарда Уэсли, известного под кодовым именем «Агент Один». В воспоминании Ричард говорит: «Найди Кесслера. Он будет ждать у лесопилки за рекой. Ты должен встретиться с ним. Это важно».
-4. **Невыполненное обещание.** Крупный план Бласковица; он вспоминает последнюю операцию и с горечью думает, что не смог спасти Ричарда. Он обещает себе довести поручение напарника до конца.
-5. **Путь наружу.** Бласковиц продолжает движение по скрытому выходу к наружной двери. Его цель — сначала покинуть стены и охраняемую территорию; связной остаётся впереди.
-6. **За стенами.** Он выходит из замка в ночную долину. Вдали видны река и лесопилка, но Кесслера рядом нет: встреча ещё не состоялась и должна произойти в ходе дальнейшей игры.
+2. **Ночная дверь.** Он открывает тяжёлую наружную дверь и видит караульный двор, прожекторы и патруль. Это всё ещё внутренняя сторона охраняемого периметра; герой не покинул территорию.
+3. **Память об Агенте Один.** Во время бегства Бласковиц вспоминает погибшего напарника Ричарда Уэсли, известного под кодовым именем «Агент Один». Он не может забыть, что не сумел спасти друга.
+4. **Последнее поручение.** В воспоминании Ричард поручает Бласковицу найти Кесслера у лесопилки за рекой. Реплика передана как внутренний монолог героя: он помнит поручение и решает довести его до конца.
+5. **Путь через периметр.** Бласковиц возвращается к настоящему и продолжает побег через двор, оставаясь незамеченным среди патрулей. Его первая цель — покинуть охраняемую территорию; связной остаётся впереди.
+6. **За стенами.** Герой наконец выходит из замка в ночную долину. Вдали видны река и лесопилка, но Кесслера рядом нет: встреча ещё не состоялась и должна произойти в ходе дальнейшей игры.
 
-Визуальная подача — шесть кадров на одном листе, газетно-комиксная печать и полутоновая штриховка. Запрещённая символика не используется. Пропуск закрывает лист и запоминается; повторный показ вызывается через существующее консольное API: `WolfGame.showIntro()`.
+Визуальная подача R28 — шесть кадров на одном листе в стилистике состаренного военного графического романа: выразительные рамки, тёплые бумажные полутона, холодная ночная палитра и отдельные комиксные бабблы. Русские реплики накладываются поверх пустых облаков средствами интерфейса, поэтому остаются читаемыми и редактируемыми. Запрещённая символика не используется. Пропуск закрывает лист и запоминается; повторный показ вызывается через существующее консольное API: `WolfGame.showIntro()`.
+
+
+## R29.1 — редакция реплик и досье комикса
+
+Реплики шести панелей переписаны как более естественные короткие мысли Бласковица: он замечает караульный двор, вспоминает поручение Ричарда, формулирует угрозу Totenkopf и план действий, затем обозначает следующий ориентир — лесопилку за рекой. Встреча с Кесслером в комиксе не происходит.
+
+В папке отдельно названо дело RTCW **Operation Resurrection / операция «Воскрешение»**. В оригинальной кампании это седьмая и заключительная миссия, состоящая из трёх частей: **The Dig** («Раскопки»), **Return to Castle Wolfenstein** («Возвращение в замок Вольфенштайн») и **Heinrich** («Генрих»). Это именно название миссии-группы, а не отдельный уровень или название всей кампании. [Wolfenstein Wiki: Operation Resurrection](https://wolfenstein.fandom.com/wiki/Operation_Resurrection_%28mission%29)
+
+Записи Хельги фон Шаббс и материалы **Nachtsonne** названы рядом, но не выданы за части Operation Resurrection: папка в этой игре представляет собой сводное досье из нескольких источников. Nachtsonne относится к отдельной сюжетной ветви *Wolfenstein* (2009), тогда как Хельга и Вульфбург — к *The Old Blood*. Такое оформление сохраняет пользовательскую альтернативную склейку сюжета и не смешивает названия миссий RTCW.
+
+Тексты не копируют дословные реплики *The New Order* и не раскрывают будущую встречу с Кесслером.
+
+## R29.1 — утверждённые реплики
+
+1. «За дверью — караульный двор. Прожекторы, часовые… Сначала надо выбраться за периметр».
+2. «Досье RTCW: операция „Воскрешение“ — „Раскопки“, „Возвращение в замок“ и „Генрих“. Отдельно — записи Хельги фон Шаббс и материалы Nachtsonne».
+3. «Ричард Уэсли. Агент Один. Ты прикрыл мне отход. Я помню — и не забуду».
+4. «Ты успел сказать: „Найди Кесслера у лесопилки“. Я не подведу тебя».
+5. «Ракета Totenkopf несёт неизвестную химическую боеголовку. Цель — Лондон. Я не дам ей взлететь».
+6. «Найду диспетчерскую, уничтожу ракету и уйду с базы. За рекой — лесопилка. Кесслер получит папку».
+
+
+## R29 continuity review — source facts versus this game's AU
+
+The current project chronology is an explicit alternate-history compression into March 1943. The new Totenkopf base/chemical-warhead mission requested for Escape from Castle Wolfenstein is therefore **a user-directed original event**, not an event verified in the source-game plots. Keep the requested game continuity as the priority, but label source-game material accurately inside the dossier.
+
+### Return to Castle Wolfenstein (2001) — mission names versus level names
+
+The PC campaign groups its named missions as follows: **Ominous Rumors** (Escape!, Castle Keep, Tram Ride); **Dark Secret** (Village, Catacombs, Crypt, The Defiled Church); **Weapons of Vengeance** (Forest Compound, Rocket Base, Radar Installation, Air Base Assault); **Deadly Designs** (Kugelstadt, The Bombed Factory, The Trainyards, Secret Weapons Facility); **Deathshead's Playground** (Ice Station Norway, X-Labs, Super Soldier); **Return Engagement** (Bramburg Dam, Paderborn Village, Chateau Schufstaffel, Unhallowed Ground); and **Operation Resurrection** (The Dig, Return to Castle Wolfenstein, Heinrich). `Rocket Base` is a mission part/level within `Weapons of Vengeance`, not a separate operation. In a dossier, use the mission-group title as the operation label and list the playable sections underneath it. [StrategyWiki mission table](https://strategywiki.org/wiki/Return_to_Castle_Wolfenstein/Table_of_Contents) · [RtCW mission list](https://wolfenstein.fandom.com/wiki/RtCW_Missions)
+
+### Wolfenstein: The Old Blood — Helga, the folder and Kessler
+
+Bethesda's 2015 announcement describes *The Old Blood* as a 1946 prequel with two connected story arcs: B.J. and Wesley infiltrate Castle Wolfenstein to obtain a folder containing Deathshead's compound location; the second arc follows B.J. to Wulfburg, where archaeologist Helga von Schabbs is excavating artefacts tied to an ancient power. The game's Helga/Wulfburg thread is therefore source material for the dossier's Helga notes, but the folder's specific purpose is Deathshead's compound location. [PlayStation Blog / Bethesda announcement](https://blog.playstation.com/2015/03/04/before-wolfenstein-the-new-order-there-was-the-old-blood/)
+
+Kessler appears in both `Return to Castle Wolfenstein` and `The Old Blood`, but those portrayals should not be collapsed into a claim of one uninterrupted meeting history. Reference material for *The Old Blood* describes B.J. and Ludwig Kessler as communicating over radio before meeting in person; this is a continuity distinction, not a reason to block the user's requested sawmill ending. [Kessler reference](https://wolfenstein.fandom.com/wiki/Kessler)
+
+### Nachtsonne — attribution
+
+`Nachtsonne` crystals, the Thule Medallion and the Veil/Black Sun research belong to the 2009 `Wolfenstein` game's Isenstadt plot. They are **not a named RTCW mission**, and Bethesda's Old Blood synopsis does not identify them as Helga's Wulfburg project. The dossier should identify these papers as a separate research thread recovered/compiled by this game's B.J. (with the game's intentional continuity merge clearly stated), rather than silently presenting them as documents from the same RTCW operation. [Wolfenstein (2009) plot overview](https://wolfenstein.fandom.com/wiki/Wolfenstein) · [Project Nachtsonne reference](https://wolfenstein.fandom.com/wiki/Project_Nachtsonne)
+
+### Dossier guidance
+
+1. Use the actual RTCW mission-group labels above; do not invent additional historic operation names from level titles.
+2. List the Rocket Base as a `Weapons of Vengeance` section/attachment.
+3. Label the Totenkopf rocket, chemical payload, London threat and its local self-destruct console as original Escape from Castle Wolfenstein plot elements.
+4. Label Nachtsonne/Veil/Thule material as a `Wolfenstein (2009)` research thread.
+5. Label Helga von Schabbs and Wulfburg research as `The Old Blood` material (1946 source chronology), with the game's intended cross-game timeline explicitly marked as an alternate continuity choice.
+6. The R29.1 intro comic names Operation Resurrection and its three RTCW mission parts; Helga von Schabbs and Nachtsonne remain separate dossier threads. The game still does not include a readable multi-page dossier UI.

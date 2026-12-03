@@ -15,7 +15,8 @@ const ARCHETYPES = Object.freeze({
   5: Object.freeze({ key: 'radio_bunker', name: 'Radio relay bunker', width: 780, singleStorey: true }),
   6: Object.freeze({ key: 'black_sun_keep', name: 'Black Sun Keep', width: 1160, singleStorey: false, storeys: 3 }),
   7: Object.freeze({ key: 'iron_foundry', name: 'Iron Foundry', width: 900, singleStorey: true }),
-  8: Object.freeze({ key: 'tesla_lab', name: 'Tesla Laboratory', width: 940, singleStorey: true })
+  8: Object.freeze({ key: 'tesla_lab', name: 'Tesla Laboratory', width: 940, singleStorey: true }),
+  9: Object.freeze({ key: 'iron_bastion', name: 'Iron Bastion', width: 1080, singleStorey: false, storeys: 2 })
 });
 
 const BASE_ROOMS = Object.freeze([
@@ -31,6 +32,13 @@ function copyRooms(rooms) {
 }
 
 function buildRooms(type, width) {
+  if (type === 9) return [
+    { name: 'LOWER GUN HALL', floor: 0, x0: 34, x1: 340 },
+    { name: 'ENGINE ROOM', floor: 0, x0: 354, x1: 720 },
+    { name: 'ENTRY GALLERY', floor: 0, x0: 734, x1: width - 34 },
+    { name: 'WATCH GALLERY', floor: 1, x0: 34, x1: 510 },
+    { name: 'COMMAND WALK', floor: 1, x0: 524, x1: width - 34 }
+  ];
   if (type === 7) return [
     { name: 'FURNACE BAY', floor: 0, x0: 30, x1: 286 },
     { name: 'ARMOURY', floor: 0, x0: 300, x1: 596 },
@@ -82,6 +90,11 @@ function buildRooms(type, width) {
 }
 
 function buildDoors(type, width) {
+  if (type === 9) return [
+    { x: 52, floor: 0, outer: true, open: false }, { x: 344, floor: 0, open: false },
+    { x: 726, floor: 0, open: false }, { x: 520, floor: 1, open: false },
+    { x: width - 52, floor: 0, outer: true, open: false }
+  ];
   if (type === 7) return [
     { x: 92, floor: 0, outer: true, open: false }, { x: 294, floor: 0, open: false },
     { x: 604, floor: 0, open: false }, { x: width - 88, floor: 0, outer: true, open: false }
@@ -122,8 +135,9 @@ function buildDoors(type, width) {
 }
 
 function decorFor(type) {
+  if (type === 9) return ['iron_grille', 'stone_column', 'signal_lamp', 'steel_cabinet', 'wall_torch', 'tapestry', 'painting'];
   if (type === 2) return ['wall_torch', 'painting', 'iron_grille'];
-  if (type === 5) return ['signal_lamp', 'radar_console', 'steel_cabinet', 'cable_tray', 'wall_torch'];
+  if (type === 5) return ['signal_lamp', 'radar_console', 'field_radio', 'steel_cabinet', 'cable_tray', 'wall_torch'];
   if (type === 7) return ['signal_lamp', 'steel_cabinet', 'cable_tray', 'iron_grille', 'wall_torch', 'painting'];
   if (type === 8) return ['signal_lamp', 'radar_console', 'cable_tray', 'steel_cabinet', 'iron_grille', 'wall_torch'];
   if (type === 3) return ['gothic_organ', 'strasser_portrait', 'ornate_mirror', 'stained_glass', 'stone_column', 'chandelier', 'tapestry', 'candelabra', 'gothic_arch', 'wall_torch'];
@@ -133,7 +147,7 @@ function decorFor(type) {
   return ['wall_torch', 'painting', 'tapestry', 'stone_column'];
 }
 
-/** Returns a blueprint for the supported building archetypes 0..8; unknown values safely map to barracks. */
+/** Returns a blueprint for the supported building archetypes 0..9; unknown values safely map to barracks. */
 export function createBuildingBlueprint(id, x, buildingType, ground, random = Math.random) {
   const type = Number.isInteger(buildingType) && ARCHETYPES[buildingType] ? buildingType : 0;
   const archetype = ARCHETYPES[type];
@@ -142,24 +156,26 @@ export function createBuildingBlueprint(id, x, buildingType, ground, random = Ma
   const storeys = archetype.storeys || (singleStorey ? 1 : 2);
   const floorYs = Array.from({ length: storeys }, (_, index) => ground - BUILDING_FLOOR_SPACING * index);
   const upperFloor = floorYs[1] ?? ground - BUILDING_FLOOR_SPACING;
-  const stair = type === 6 ? { offset: 530, start: 440, end: 584 } : type === 3
+  const stair = type === 9 ? { offset: 530, start: 450, end: 600 } : type === 6 ? { offset: 530, start: 440, end: 584 } : type === 3
     ? { offset: 152, start: 80, end: 224 }
     : type === 4
       ? { offset: 212, start: 140, end: 284 }
       : { offset: 164, start: 92, end: 236 };
   // Keep the service ladder in its own wall bay, clear of the outer exit door.
-  const ladderOffset = type === 6 ? width - 118 : type === 3 ? width - 158 : type === 4 ? width - 172 : type === 2 || type === 5 ? width - 164 : width - 158;
-  const stairLinks = singleStorey ? [] : type === 6
+  const ladderOffset = type === 9 ? width - 120 : type === 6 ? width - 118 : type === 3 ? width - 158 : type === 4 ? width - 172 : type === 2 || type === 5 ? width - 164 : width - 158;
+  const stairLinks = singleStorey ? [] : type === 9
+    ? [{ fromFloor: 0, toFloor: 1, fromX: stair.start, toX: stair.end }]
+    : type === 6
     ? [
       { fromFloor: 0, toFloor: 1, fromX: stair.start, toX: stair.end },
       { fromFloor: 1, toFloor: 2, fromX: 580, toX: 724 }
     ]
     : [{ fromFloor: 0, toFloor: 1, fromX: stair.start, toX: stair.end }];
-  const lowerDividers = type === 3 ? [260, 525] : type === 4 ? [320, 685] : type === 7 ? [294, 604] : type === 8 ? [301, 627] : [286, 566];
-  const upperDividers = type === 3 ? [390] : type === 4 ? [472] : [type === 1 ? 470 : 410];
+  const lowerDividers = type === 9 ? [344, 726] : type === 3 ? [260, 525] : type === 4 ? [320, 685] : type === 7 ? [294, 604] : type === 8 ? [301, 627] : [286, 566];
+  const upperDividers = type === 9 ? [520] : type === 3 ? [390] : type === 4 ? [472] : [type === 1 ? 470 : 410];
 
   // Chest and pickup anchors stay inside navigable room spans, away from doorways.
-  const chestSlots = type === 6 ? [{ x: 575, floor: 2, room: 'THRONE CHAMBER' }] : singleStorey
+  const chestSlots = type === 9 ? [{ x: 820, floor: 1, room: 'COMMAND WALK' }] : type === 6 ? [{ x: 575, floor: 2, room: 'THRONE CHAMBER' }] : singleStorey
     ? [{ x: type === 8 ? 655 : type === 7 ? 755 : type === 5 ? 625 : 470, floor: 0, room: type === 8 ? 'CAPACITOR VAULT' : type === 7 ? 'FREIGHT LOCKER' : type === 5 ? 'POWER CELL' : 'H3' }]
     : type === 3
       ? [{ x: 430, floor: 1, room: 'ORGAN GALLERY' }]
@@ -266,7 +282,7 @@ export function createBuildingBlueprint(id, x, buildingType, ground, random = Ma
 
 export function chooseBuildingType(random = Math.random) {
   const value = Number(random());
-  return Math.min(8, Math.max(0, Math.floor((Number.isFinite(value) ? value : 0) * 9)));
+  return Math.min(9, Math.max(0, Math.floor((Number.isFinite(value) ? value : 0) * 10)));
 }
 
 /** Useful for offline validation and safe placement assertions. */

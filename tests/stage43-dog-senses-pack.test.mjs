@@ -84,7 +84,7 @@ test('developer building population can force any existing archetype without cha
   assert.equal(building.buildingType, 3);
   assert.equal(building.x, 1590);
   assert.equal(game.buildings.length, 1);
-  assert.throws(() => population.spawnBuilding(9, 200), /unknown building archetype/);
+  assert.throws(() => population.spawnBuilding(10, 200), /unknown building archetype/);
   assert.equal(game.buildingSerial, 2, 'invalid debug requests do not consume building IDs');
 });
 

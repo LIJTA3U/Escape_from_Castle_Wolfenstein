@@ -36,7 +36,7 @@ function getOpening(seed) {
 }
 
 test('all building archetypes validate floor, room, door, stair and roof geometry before use', () => {
-  for (let type = 0; type <= 6; type += 1) {
+  for (let type = 0; type <= 9; type += 1) {
     for (const roll of [0, 0.33, 0.5, 0.99]) {
       const building = createBuildingBlueprint(`qa-${type}-${roll}`, 1500, type, 590, () => roll);
       const validation = validateBuildingBlueprint(building);
@@ -56,17 +56,21 @@ test('building geometry validator rejects an upper floor whose clearance no long
 });
 
 test('generated buildings populate every archetype with valid floor-aware garrisons and guaranteed treasure', () => {
-  for (let type = 0; type <= 6; type += 1) {
+  for (let type = 0; type <= 9; type += 1) {
     const rng = createRandomSystem({ seed: 0x7000 + type });
     const game = { distance: 800, buildingSerial: 1, buildings: [], enemies: [], pickups: [], notice: '' };
     const enemySpawn = createEnemySpawnSystem({ game, enemyTypes, random: rng.next, rand: rng.range });
     const population = createBuildingPopulationSystem({ game, random: rng.next, rand: rng.range,
       createBuildingBlueprint, chooseBuildingType: () => type, spawnEnemy: enemySpawn.spawnEnemy });
     const building = population.spawnBuilding();
-    const expected = type === 2 || type === 5 ? 3 : type === 6 ? 7 : type === 1 ? 6 : 5;
+    const expected = [2, 5, 7, 8].includes(type) ? 3 : [6, 9].includes(type) ? 7 : type === 1 ? 6 : 5;
     assert.equal(building.remaining, expected, `building ${type} should populate its complete garrison`);
     assert.ok(game.enemies.every(enemy => enemy.buildingId === building.id));
     assert.ok(game.enemies.every(enemy => building.floorYs.includes(enemy.floorY)));
+    if (type === 9) {
+      assert.ok(game.enemies.length <= 7);
+      assert.ok(game.enemies.filter(enemy => [3, 4, 9, 13].includes(enemy.type)).length >= 2, 'Iron Bastion always has at least two mutants');
+    }
     assert.ok(game.pickups.some(item => ['gold', 'gold_idol', 'gold_watch', 'gold_reliquary', 'gold_crown', 'gold_black_sun'].includes(item.kind)),
       'each generated building keeps its guaranteed treasure');
   }

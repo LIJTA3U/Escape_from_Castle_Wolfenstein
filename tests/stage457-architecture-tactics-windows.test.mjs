@@ -165,7 +165,7 @@ test('an intact exterior window blocks the player; a broken pane allows traversa
 });
 
 test('window placement keeps a visible roof/ceiling clearance on every storey', () => {
-  for (let type = 0; type <= 8; type += 1) {
+  for (let type = 0; type <= 9; type += 1) {
     const building = createBuildingBlueprint(800 + type, 100, type, GROUND, () => .5);
     const windows = createExteriorWindowObjects(building);
     if (building.floorYs.length < 2) assert.equal(windows.length, 0, `${building.archetype} has no exterior ground-floor windows`);

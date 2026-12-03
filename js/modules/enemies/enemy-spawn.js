@@ -18,7 +18,7 @@ export function createEnemySpawnSystem({
     if (d > 900 && random() < 0.018) return 11;
     if (d > 1500 && random() < Math.min(0.16, 0.035 + d / 26000)) return 9;
     if (d > 1000 && random() < Math.min(0.22, 0.08 + d / 18000)) return 8;
-    if (d > 700 && random() < Math.min(.135, .075 + d / 24000)) return 13; // +5 percentage points at every distance
+    if (d > 700 && random() < Math.min(.145, .085 + d / 24000)) return 13; // +1 percentage point over the R26 Sniffer chance
     const pool = d < 350 ? [0, 0, 0, 1, 2, 3, 7]
       : d < 1100 ? [0, 0, 1, 2, 3, 4, 5, 7]
         : [0, 1, 2, 3, 3, 4, 4, 5, 6, 7, 8, 9];
@@ -212,7 +212,7 @@ export function createEnemySpawnSystem({
       uberDamageKnifePending: false,
       uberKnifeLeftThrown: false, uberKnifeRightThrown: false, uberKnifeRestoreTimer: 0,
       uberLowerSlashTimer: 0, uberLowerSlashCooldown: uber ? rand(.8, 1.8) : 0, uberLowerSlashHit: false,
-      uberBreakTimer: 0, uberBreakCooldown: uber ? rand(1.2, 2.2) : 0, uberBreakHit: false, uberBreakTarget: null,
+      uberBreakTimer: 0, uberBreakCooldown: uber ? rand(1.2, 2.2) : 0, uberBreakHit: false, uberBreakTarget: null, uberBreakIsCover: false,
       ...(type === 3 ? { grenadierGrenadeTimer: 0, grenadierGrenadeCooldown: rand(2.5, 4.5), grenadierGrenadeCover: null } : {}),
       ...(sniffer ? { snifferState: 'sniff', sniffPhase: rand(0, 6), sniffFacing: -1, sniffWindup: 0, sniffCooldown: rand(.45, .95), sniffRecover: 0, sniffVariant: null, dynamiteVariant: random() < .14, dynamiteFusing: false, dynamiteFuse: 0 } : {}),
       ...(type === 4 ? { meleeVariant: null, meleeWindup: 0, meleeCooldown: rand(.3, .9), meleeAnim: 0, meleeRecover: 0, meleeImpact: 0 } : {}),

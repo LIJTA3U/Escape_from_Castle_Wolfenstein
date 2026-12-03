@@ -26,6 +26,7 @@ export function createGameSystemGraph({
   emitPerceptionNoise = () => {}, eventJournal, getActiveSeed = () => null,
   getGameLifecycle = () => null, showOverlay = () => {}, updateHud = () => {},
   setNotice: setNoticeFn = (message) => { gameState.notice = message; },
+  onAchievementUnlocked = null,
   segmentBlockedByWorldOverride = null
 } = {}) {
   if (!gameState || typeof playerBox !== 'function' || typeof rectHit !== 'function') {
@@ -59,7 +60,7 @@ export function createGameSystemGraph({
     sfxRocketImpact, sfxExplosion, sfxTesla, sfxGeist,
     dogPerceptionSystem, perceptionEventBus, emitPerceptionNoise,
     eventJournal, getActiveSeed, getGameLifecycle, showOverlay, updateHud, setNotice,
-    worldGraph
+    onAchievementUnlocked, worldGraph
   });
   achievementBridge.current = combatGraph.trackAchievement;
 

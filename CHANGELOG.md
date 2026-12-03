@@ -1,3 +1,81 @@
+# R32 — playable Totenkopf base vertical slice (partial)
+
+- Added distinct Endless Mode and Story Mode start-menu choices; Endless remains the default and both modes retain the shared simulation stack.
+- Spawned a fixed four-building Totenkopf facility at 6000 m using existing architecture blueprints, garrison population, stair/door traversal, collision and renderer. Procedural spawning is suppressed within the authored base band.
+- Added the upper-floor Main Rocket Control Room, proximity discovery, 4.5-second interruptible E interaction, V2 destruction prop/effect, persistent launch-prevention transaction and shared full-alert event.
+- Added Tesla and radio optional objective wiring. The Tesla generator disables only its linked electric barriers; optional tasks can be completed before the main control-room objective.
+- Added an Outer Compound gate trigger gated on V2 destruction; river progression cannot bypass the exit objective.
+- Added regression coverage for authored layout, room discovery, sabotage, optional objective order, exit gating and spawn suppression.
+- **Still incomplete:** full lockdown/reinforcements, multiple exfiltration routes, river/bridge, sawmill, Ludwig Kessler (The Old Blood) sprite/NPC and ending cutscene. No completed browser visual QA is claimed.
+
+# R31 — Totenkopf rocket objective sequence
+
+- Clarified Chapter 1's rocket-base mission around the three user-approved objectives: locate the Main Control Room, stop the V2 launch before launch, and reach the Outer Compound.
+- Added a Russian mission briefing describing Deathshead's London threat, unknown chemical warhead, self-destruct switch and emergency evacuation.
+- Added an interruptible, configurable rocket-console hold sequence. It commits the self-destruct and rocket-destruction events only after uninterrupted interaction; leaving range, taking an interrupting hit or changing mission state cancels the attempt.
+- Persisted `rocketLaunchPrevented` and `escape.outerCompoundReached`, and added checkpoints for the control room, emergency evacuation and Outer Compound.
+- Migrated R30 objective identifiers (`rocket-destroyed`, `base-evacuated`) to the clarified objective IDs.
+- Added regression coverage for objective gating, sabotage interruption/retry, persistence and save migration.
+- **Not implemented in R31:** authored Totenkopf geometry, room/console collider and E-key binding, rocket visual destruction, alert-state enemy/world changes, and the evacuation route. The new interaction service is the logic boundary to connect to those future world objects.
+
+## Stage 4.16.0 — R30: Geist atlas, achievement toast and Chapter 1 foundations (partial)
+
+- Added three persistent global achievements for the first Geist kill, Totenkopf rocket destruction and Chapter 1 completion; only confirmed events are eligible to unlock the latter two.
+- Connected confirmed Geist deaths to the progression action and added a queued, responsive, Steam-inspired achievement notification with a live region and reduced-motion support.
+- Added an original 20-frame Geist atlas, state-to-frame resolver and runtime image loader. The existing procedural renderer remains a safe fallback; AI, physics and hitboxes are not duplicated.
+- Restored the weapon-ready Blazkowicz forearm/glove from action-atlas frame 7 into the full-body frame-24 upper section. The 72px belt seam and single weapon-only rendering layer are preserved.
+- Added versioned campaign persistence, an idempotent objective ledger, distance-band encounter contracts, Story Chapter 1 transition/event gating, and global-achievement dispatch for confirmed rocket and Kessler completion events.
+- Added `mode` and `chapterId` to the state contract with legacy-safe defaults and exposed `WolfGame.storyDebug` for development-only event tests.
+- Bumped cache keys and app version to 4.16.0; added regression coverage and `IMPLEMENTATION_STATUS_R30.md`.
+- **Still not playable / not delivered:** Story Mode menu selection, authored Totenkopf base and interior, rocket world event/lockdown, Tesla/radio objects and consequences, river/bridge/collision, Kessler NPC sprite and final cutscene. No browser end-to-end QA is claimed.
+
+## Stage 4.15.1 — R29.1: comic dialogue and balloon alignment
+
+- Rewrote all six Russian comic captions as shorter, more natural first-person lines; the brief now reads as Blazkowicz's private thoughts rather than a sequence of mission-report fragments.
+- Added the *Return to Castle Wolfenstein* operation **«Воскрешение»** by its correct mission-group name and identified its three parts: «Раскопки» (*The Dig*), «Возвращение в замок Вольфенштайн» (*Return to Castle Wolfenstein*) and «Генрих» (*Heinrich*). The dialogue keeps Helga von Schabbs' notes and Nachtsonne research as separate dossier threads rather than mislabelling them as RTCW objectives.
+- Repositioned each text block higher within the oval reading area of its illustrated balloon; the lower row received the larger correction because its previous text anchors sat down in the balloon tails. The text boxes were re-centred against the actual balloon widths. On narrow screens the comic sheet remains at a readable minimum width and becomes horizontally scrollable instead of shrinking the dialogue to tiny text.
+- Added Russian language metadata and accessible labels to the dialogue overlays.
+- Bumped the app and asset cache version to 4.15.1 and added regression tests for mission attribution, dialogue length, accessible text and all six raised anchors.
+- No new claim is made for the incomplete Story Mode or the remaining visual/gameplay work listed in `QA_REPORT.md`.
+
+## Stage 4.15.0 — R29: targeted visual corrections (partial release)
+
+- Replaced the shared weapon-only sprite offset with seven weapon-specific grip coordinates and scales. The renderer scales the source grip before translating it to the common body-hand pivot, and continues to draw a single weapon-only atlas instance.
+- Normalized the HUD portrait iris to its blue palette across reaction states. The terminal death overlay takes priority over pickup/reaction expressions and does not add combat wounds to an otherwise undamaged portrait.
+- Added `fitComicDialogueBubbles()` and scheduled fitting after DOM insertion, image load and viewport resize; balloon text wraps and contracts within each authored bubble.
+- Added `geist-geometry.js`; Geist's rendered body is widened 10% on X only about its existing centre. The head/body hit zones share that factor. Existing height, base render scale and hover offsets are preserved.
+- Added regression tests for per-weapon grip calibration, portrait state priority, comic balloon fitting and Geist width/hitbox consistency.
+- Updated release version and cache-busting to 4.15.0.
+- **Not delivered in R29:** playable Story Mode/Chapter 1, Totenkopf base, Tesla/radio optional objectives, bridge/river, Kessler sprite/cutscene, cross-mode achievement persistence, full Geist redesign/hostile creature targeting, and in-browser visual/performance certification. These remain explicit open work, not completed features.
+
+## Stage 4.14.0 — R28: Sprite rig repair, Iron Bastion and archive reliability
+
+- Fixed the duplicate-gun composition: the generic firearm baked into Blazkowicz's armed torso frame is cleared by the reproducible atlas generator; the equipped weapon atlas is now the sole visible firearm layer.
+- Fixed crouch composition so a complete crouched body is drawn instead of pasting the standing armed torso over crouched legs. The selected weapon is attached at a lower crouch grip position.
+- Increased the seven weapon-only sprite scales to 0.55 while retaining the authored grip pivot and original 192×96 atlas cells.
+- Moved the standing torso/leg compositor seam to the belt line (72 px) to reduce mismatched upper-thigh overlap; the lower body still comes from the same full-body atlas.
+- Added the two-storey Iron Bastion archetype (type 9), with a distinct twin-tower steel/stone silhouette and a seven-enemy garrison containing at least two randomly selected mutants.
+- Randomized mutant archetypes and their interior placement in building garrisons while retaining existing garrison totals; the Black Sun Keep still has exactly two top-floor defenders.
+- Secret Archive document rewards are restored if an older/missing world state reaches the destroyed-wall event without the guaranteed pickup.
+- Rewrote the six intro monologues to make the perimeter, Agent One's loss, the mission to reach Kessler, and the river/sawmill destination clearer without depicting the meeting.
+- Fixed the player atlas generator: if the bulky authoring contact sheet is absent from the distribution, it now reprocesses the shipped canonical RGBA atlas instead of failing.
+- Added regression coverage for Sprite composition, weapon scale, Iron Bastion geometry/garrison randomization, missing archive documents and comic continuity.
+
+## Stage 4.13.0 — R27: intro comic redesign, radio bunker ambience, cover-breaking tactics and spawn balance
+
+- Replaced the six-panel intro artwork with an original, symbol-safe vintage graphic-novel sheet. Dialogue now appears in six aligned speech balloons over the art, with Russian text kept outside the image asset for clean typography and easy editing.
+- Preserved the story order: the outer door is still inside the guarded perimeter; Richard Wesley / Agent One appears only in memory; Kessler remains a future contact at the sawmill beyond the river.
+- Added a dedicated field radio to the radio bunker's CONTROL ROOM and sparse procedural static/tuning chatter, spatially activated only while the player occupies the bunker interior.
+- Added a distinct close-range dual-knife cover strike for the Ubermutant. Each registered strike applies 10 durability damage to every cover within the knife arc on the same floor; the boss uses suppressive machine-gun fire while the cover is still outside knife reach.
+- Adjusted the R26 spawn bands by the exact requested increments: Sniffer +1 percentage point; vertical platforms +0.5 percentage point; ordinary ammo pickup band −1.5 percentage points.
+- Restored the documented module layout by deleting 146 unreferenced flat legacy modules and three obsolete legacy directories from the delivered archive; domain-folder modules remain canonical.
+- Extended WolfGame with floor-specific enemy spawning, a radio-bunker shortcut, player-vitals controls and per-weapon ammo controls for repeatable QA.
+- Added regression coverage for new radio placement/audio, Ubermutant knife reach, console commands and the exact probability boundaries.
+
+## Existing player Sprite work retained from R26
+
+The R26 full-body player atlas and render-mode separation were retained. The seven-row weapon atlas received a mechanical-detail pass (toggle links, folding-stock hardware, magazine/receiver details, Panzerfaust fins and Tesla/rail-cannon coil components) without changing its 960×672 dimensions, 192×96 cells, weapon slots, action columns or grip pivot. Existing Canvas/Sprite separation, shared grip rig and ladder-artifact fixes remain in place and are covered by the current regression suite.
+
 ## Stage 4.11.1 / R26
 
 - Исправлен вызов вступительного комикса: он зарегистрирован в имеющемся `WolfGame` API как `WolfGame.showIntro()` и документирован в `WolfGame.help()`; лишний глобальный `Wolf` удалён.

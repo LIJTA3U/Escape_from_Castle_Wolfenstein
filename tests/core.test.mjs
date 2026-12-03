@@ -29,9 +29,9 @@ test('PANZERFAUST, RAIL CANNON and TESLA GUN have stable independent slots', () 
   assert.notEqual(weapons[4].kind, weapons[6].kind);
 });
 
-test('all nine building archetypes have valid geometry and room-contained chest anchors', () => {
-  const seen = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(n => chooseBuildingType(() => (n + 0.1) / 9));
-  assert.deepEqual(seen, [0, 1, 2, 3, 4, 5, 6, 7, 8]);
+test('all ten building archetypes have valid geometry and room-contained chest anchors', () => {
+  const seen = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => chooseBuildingType(() => (n + 0.1) / 10));
+  assert.deepEqual(seen, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
   for (const type of seen) {
     const building = createBuildingBlueprint(type + 1, 1000, type, 590);
     assert.ok(building.w > 0 && building.top < 590);

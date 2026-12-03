@@ -8,9 +8,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="description" content="Escape from Castle Wolfenstein — browser action game">
-<meta name="application-version" content="4.11.1">
+<meta name="application-version" content="4.17.0">
 <title>Escape from Castle Wolfenstein</title>
-<link rel="stylesheet" href="./styles.css?v=4.11.1">
+<link rel="stylesheet" href="./styles.css?v=4.17.0">
 </head>
 <body>
 <div id="shell">
@@ -57,13 +57,19 @@
 <div id="bottomHint">B НОЖ / КУЛАКИ · H КАМЕНЬ · E ДВЕРЬ / СУНДУК · C ВЫГЛЯНУТЬ · → ВПЕРЁД · ← НАЗАД · ↑ / SPACE ПРЫЖОК · SHIFT СПРИНТ · G ГРАНАТА · X БРОСИТЬ ПУСТОЕ ОРУЖИЕ · R ПЕРЕЗАРЯДКА · ESC ПАУЗА · F3 CANVAS / СПРАЙТЫ</div>
 <div id="touchStick" aria-label="Движение: левый джойстик"><div id="touchKnob"></div></div><div id="touchAim" aria-label="Прицел: правый джойстик"><div id="touchAimKnob"></div></div><div id="touchActions"><button data-touch="jump">ПРЫЖОК</button><button data-touch="fire">ОГОНЬ</button><button data-touch="melee">УДАР</button><button data-touch="knife">НОЖ / КУЛАКИ</button><button data-touch="stone">КАМЕНЬ</button><button data-touch="peek">ВЫГЛЯНУТЬ</button></div><div id="actionPad" aria-label="Игровые действия"><button data-action="forward">ВПЕРЁД</button><button data-action="backward">НАЗАД</button><button data-action="jump">ПРЫЖОК</button><button data-action="crouch">ПРИСЕСТЬ</button><button data-action="peek">ВЫГЛЯНУТЬ</button><button data-action="fire">ОГОНЬ</button><button data-action="aimUp">↑ ПРИЦЕЛ</button><button data-action="aimDown">↓ ПРИЦЕЛ</button><button data-action="climb">ЛЕСТНИЦА</button><button data-action="descend">СПУСК ВНИЗ</button><button data-action="interact">E ДВЕРЬ</button><button data-action="melee">УДАР</button><button data-action="knife">B НОЖ / КУЛАКИ</button><button data-action="throw">БРОСИТЬ (X)</button><button data-action="stone">КАМЕНЬ (H)</button><button data-action="reload">ПЕРЕЗАРЯДКА</button><button data-action="grenade">ГРАНАТА</button><button data-action="pause">ПАУЗА</button></div>
 <div id="status"></div>
+<div id="storyMissionPanel" class="storyMissionPanel" hidden aria-live="polite">
+ <div class="storyMissionEyebrow">ГЛАВА I · РАКЕТНАЯ БАЗА TOTENKOPF</div>
+ <div id="storyMissionText" class="storyMissionText">ПРОНИКНУТЬ НА РАКЕТНУЮ БАЗУ</div>
+ <div id="storySabotageMeter" class="storySabotageMeter" hidden><i id="storySabotageFill"></i></div>
+</div>
+<div id="achievementToasts" class="achievementToasts" aria-live="polite" aria-relevant="additions" aria-atomic="false"></div>
 <div id="overlay">
  <div class="panel startPanel" id="menuPanel">
-  <div class="menuTopline"><span>CLASSIFIED FIELD DOSSIER</span><span class="menuSerial">17 МАРТА 1943&nbsp; // &nbsp;CASTLE WOLFENSTEIN&nbsp; // &nbsp;FIELD BUILD 4.11.1</span></div>
+  <div class="menuTopline"><span>CLASSIFIED FIELD DOSSIER</span><span class="menuSerial">17 МАРТА 1943&nbsp; // &nbsp;CASTLE WOLFENSTEIN&nbsp; // &nbsp;FIELD BUILD 4.17.0</span></div>
   <div class="menuHeading"><div class="menuEmblem" aria-hidden="true"><span>W</span></div><div class="menuTitleGroup"><div class="kicker">OPERATION WOLFENSTEIN&nbsp; · &nbsp;TOP SECRET</div><h1 class="logo">Escape from <span>Castle</span><em>Wolfenstein</em></h1></div></div>
   <div class="subtitle">После Wolfenstein 3D и боёв во внутренних помещениях замка из Return to Castle Wolfenstein Б.Дж. Бласковиц выбрался из казематов. Ритуал Генриха I ещё не остановлен, а внешние операции Паранормальной дивизии остаются впереди. Сейчас нужно вырваться за периметр Вольфенштайна.</div>
   <div class="chapterBrief"><div class="chapterBriefTop"><span>ПЕРЕХВАЧЕННАЯ СВОДКА · 17.03.1943</span><b>ГЛАВА I / ВНЕШНИЙ ПЕРИМЕТР</b></div><p>Гарнизон СС запирает ворота. Прожекторы прочёсывают долину, радиомачты передают приказ о блокаде. Последний сигнал Сопротивления указывает на старую лесопилку. До линии отхода — казармы, турели и патрульные посты. <strong>Задача: выбраться из окрестностей замка.</strong></p></div>
-  <div class="menuMeta"><span>WITHDRAWAL</span><i></i><span>STEALTH</span><i></i><span>COMBAT</span><i></i><span>BUILD 4.11.1</span></div>
+  <div class="menuMeta"><span>WITHDRAWAL</span><i></i><span>STEALTH</span><i></i><span>COMBAT</span><i></i><span>BUILD 4.17.0</span></div>
   <div class="menuFeatures" aria-label="Ключевые возможности">
    <div class="menuFeature"><b>НОВЫЙ ПРОТИВНИК</b><strong>НЮХАЧ</strong><span>Ползёт на четырёх конечностях · предупреждает перед ударом</span></div>
    <div class="menuFeature"><b>ЭЛИТНЫЙ ОТРЯД</b><strong>БОЙЦЫ СС</strong><span>Координация, обход с фланга и гранаты против укрытий</span></div>
@@ -87,7 +93,7 @@
  </div>
 </div>
 </div>
-<script type="module" src="./js/game.js?v=4.11.1"></script>
-<script type="module" src="./js/game-bootstrap.js?v=4.11.1"></script>
+<script type="module" src="./js/game.js?v=4.17.0"></script>
+<script type="module" src="./js/game-bootstrap.js?v=4.17.0"></script>
 </body>
 </html>

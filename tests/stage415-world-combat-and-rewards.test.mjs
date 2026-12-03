@@ -38,7 +38,7 @@ function emptyGame() {
 }
 
 test('third-floor citadel room doors are internal only; all exterior exits remain on ground floor', () => {
-  for (let type = 0; type <= 8; type += 1) {
+  for (let type = 0; type <= 9; type += 1) {
     const building = createBuildingBlueprint(type + 1, 100, type, 590);
     assert.ok((building.doors || []).filter(door => door.outer).every(door => door.floor === 0), `building ${type} has no upper exterior exit`);
   }
@@ -69,7 +69,7 @@ test('Iron Foundry is a distinct one-storey building with the shared three-guard
 test('developer console registers Tesla Laboratory and accepts archetype 8', async () => {
   const source = await readFile(new URL('../js/modules/ui/developer-console.js', import.meta.url), 'utf8');
   assert.match(source, /tesla_lab\s*:\s*8/);
-  assert.match(source, /type\s*>\s*8/);
+  assert.match(source, /type\s*>\s*9/);
   assert.match(source, /'tesla_lab'/);
   assert.match(source, /tesla_lab'\|'gothic_chapel/);
 });
@@ -103,7 +103,7 @@ test('Hunter exposed skin uses the same base colour for the head, torso and arms
     'the exposed arms use that same base skin colour');
 });
 
-test('vertical lift spawn chance is 7 percent above 520 units and staircase share is 42 percent', () => {
+test('vertical lift spawn chance is 7.5 percent above 520 units and staircase share is 42 percent', () => {
   const makeSpawner = (distance, roll) => {
     const game = emptyGame();
     game.distance = distance;
@@ -113,10 +113,10 @@ test('vertical lift spawn chance is 7 percent above 520 units and staircase shar
     return { game, spawner };
   };
 
-  const increasedLiftBand = makeSpawner(600, .06);
+  const increasedLiftBand = makeSpawner(600, .072);
   assert.equal(increasedLiftBand.spawner.spawnObstacle(90), true);
   assert.ok(increasedLiftBand.game.obstacles.some(obstacle => obstacle.type === 'vertical_platform'),
-    'a 6% roll now enters the expanded vertical-platform band');
+    'a 7.2% roll enters the additional half-point of vertical-platform probability');
 
   const stairAtNewThreshold = makeSpawner(900, .41);
   assert.equal(stairAtNewThreshold.spawner.spawnObstacle(90, 'vertical_platform'), true);
@@ -171,10 +171,14 @@ test('ammo belt is rarer than ordinary ammo and restores two reserve pickups', (
       getObstacleDimensions, createVerticalCover, spawnEnemy() {}, chooseEnemyType: () => 0 });
     return { game, spawner };
   };
-  const ordinary = makeSpawner(.46);
+  const ordinary = makeSpawner(.44);
   assert.equal(ordinary.spawner.spawnPickup(), true);
   assert.equal(ordinary.game.pickups[0].kind, 'ammo');
-  const belt = makeSpawner(.48);
+  const reducedAmmoBand = makeSpawner(.455);
+  assert.equal(reducedAmmoBand.spawner.spawnPickup(), true);
+  assert.equal(reducedAmmoBand.game.pickups[0].kind, 'ammo_belt',
+    'a roll that previously produced ordinary ammo now falls outside its reduced 30.8% band');
+  const belt = makeSpawner(.46);
   assert.equal(belt.spawner.spawnPickup(), true);
   assert.equal(belt.game.pickups[0].kind, 'ammo_belt');
 
