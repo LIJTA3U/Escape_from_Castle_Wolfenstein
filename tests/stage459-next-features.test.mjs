@@ -35,7 +35,7 @@ test('dynamic lighting lowers exposure in dark rooms and cover, and raises it ne
   const lighting = createStealthLightingSystem({ ground: GROUND });
   const dark = lighting.update({ player, buildings: [building], covers: [], obstacles: [], visualFx: [] });
   assert.equal(dark.inBuilding, true);
-  assert.equal(dark.exposure, 17);
+  assert.equal(dark.exposure, 9);
 
   const lampRoom = { ...building, interiorLayout: { decor: [{ kind: 'signal_lamp', floor: 0, center: player.x + 21 - 100 }] } };
   const lit = lighting.update({ player, buildings: [lampRoom], covers: [], obstacles: [], visualFx: [] });

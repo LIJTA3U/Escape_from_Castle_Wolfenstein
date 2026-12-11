@@ -7,22 +7,23 @@ const ARRAY_FIELDS = new Set([
   'enemies', 'covers', 'obstacles', 'pickups', 'bullets', 'enemyBullets',
   'hazards', 'particles', 'muzzleFlashes', 'visualFx', 'drops', 'buildings', 'unlocked', 'weapons'
 ]);
-const OBJECT_FIELDS = new Set(['player', 'mouseAim', 'keys', 'blockedOuterDoor', 'deathSequence']);
-const BOOLEAN_FIELDS = new Set(['mouseAimActive', 'exitWallBlocked', 'secretWallBlocked']);
+const OBJECT_FIELDS = new Set(['player', 'mouseAim', 'keys', 'blockedOuterDoor', 'deathSequence',
+  'storyRiverState', 'cinematicCamera', 'cinematicFolder']);
+const BOOLEAN_FIELDS = new Set(['mouseAimActive', 'exitWallBlocked', 'secretWallBlocked', 'storyCinematicActive']);
 const STRING_FIELDS = new Set(['mode']);
 const NULLABLE_STRING_FIELDS = new Set(['chapterId']);
 const NUMBER_FIELDS = new Set([
   'gameClock', 'hudTimer', 'nextBuildingDistance', 'buildingSerial',
-  'distance', 'score', 'worldSpeed', 'worldOffset', 'runCharge', 'spawnTimer', 'coverTimer',
+  'distance', 'score', 'runKills', 'worldSpeed', 'worldOffset', 'runCharge', 'spawnTimer', 'coverTimer',
   'healthNext', 'flash', 'shake', 'weaponIndex', 'attackCooldown', 'meleeCooldown', 'damageCooldown'
 ]);
 const STATE_FIELDS = new Set([
   'state', 'keys', 'mouseAim', 'mouseAimActive', 'exitWallBlocked', 'secretWallBlocked', 'blockedOuterDoor', 'gameClock', 'hudTimer',
-  'nextBuildingDistance', 'buildingSerial', 'distance', 'score', 'worldSpeed',
+  'nextBuildingDistance', 'buildingSerial', 'distance', 'score', 'runKills', 'worldSpeed',
   'worldOffset', 'runCharge', 'spawnTimer', 'coverTimer', 'healthNext', 'flash', 'shake',
   'enemies', 'covers', 'obstacles', 'pickups', 'bullets', 'enemyBullets', 'hazards', 'particles',
   'muzzleFlashes', 'visualFx', 'drops', 'buildings', 'unlocked', 'player', 'weapons', 'weaponIndex', 'deathSequence',
-  'attackCooldown', 'meleeCooldown', 'damageCooldown', 'notice', 'mode', 'chapterId'
+  'storyRiverState', 'cinematicCamera', 'cinematicFolder', 'storyCinematicActive', 'attackCooldown', 'meleeCooldown', 'damageCooldown', 'notice', 'mode', 'chapterId'
 ]);
 const VALID_STATES = new Set(['start', 'playing', 'paused', 'gameover']);
 
@@ -47,13 +48,26 @@ export function createGameState(bindings) {
   if (!bindings || typeof bindings !== 'object') throw new TypeError('createGameState requires bindings');
   const view = Object.create(null);
   let defaultMode = 'endless';
+  let defaultRunKills = 0;
   let defaultChapterId = null;
+  let defaultStoryRiverState = null;
+  let defaultCinematicCamera = null;
+  let defaultCinematicFolder = null;
+  let defaultStoryCinematicActive = false;
   const optionalBindings = {
     mode: { get: () => defaultMode, set: value => { defaultMode = value; } },
-    chapterId: { get: () => defaultChapterId, set: value => { defaultChapterId = value; } }
+    // Optional only for older isolated test harnesses; the production coordinator binds the live counter.
+    runKills: { get: () => defaultRunKills, set: value => { defaultRunKills = value; } },
+    chapterId: { get: () => defaultChapterId, set: value => { defaultChapterId = value; } },
+    storyRiverState: { get: () => defaultStoryRiverState, set: value => { defaultStoryRiverState = value; } },
+    cinematicCamera: { get: () => defaultCinematicCamera, set: value => { defaultCinematicCamera = value; } },
+    cinematicFolder: { get: () => defaultCinematicFolder, set: value => { defaultCinematicFolder = value; } },
+    storyCinematicActive: { get: () => defaultStoryCinematicActive, set: value => { defaultStoryCinematicActive = value; } }
   };
   for (const key of STATE_FIELDS) {
-    const binding = bindings[key] || optionalBindings[key];
+    const candidate = bindings[key];
+    const binding = optionalBindings[key] && candidate?.get?.() === undefined
+      ? optionalBindings[key] : (candidate || optionalBindings[key]);
     if (!binding || typeof binding.get !== 'function' || typeof binding.set !== 'function') {
       throw new TypeError(`Missing mutable game state binding: ${key}`);
     }

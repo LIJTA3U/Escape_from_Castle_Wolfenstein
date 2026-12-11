@@ -3,8 +3,8 @@ import { isEnemyOnPlayerFloor } from '../../player/player-floor-utils.js';
 
 /** Dedicated controller for hunter combat. */
 export function createHunterAttackController(options = {}) {
-  const { ground = 590, hurt, addParticles, random = Math.random } = options;
-  function updateHunter(enemy, { dt, player, hidden, sameLevel, damageCooldown, state }) {
+  const { ground = 590, hurt, damageEnemy = () => ({ applied: 0 }), addParticles, random = Math.random } = options;
+  function updateHunter(enemy, { dt, player, hidden, sameLevel, damageCooldown, state, hostileTarget = null }) {
       if (!enemy || enemy.dead || enemy.type !== 4 || enemy.stun > 0 || hidden) return;
       const distance = Math.abs(enemy.x - player.x);
       const onSameLevel = typeof sameLevel === 'boolean' ? sameLevel : isEnemyOnPlayerFloor(enemy, player, ground, 66);
@@ -16,10 +16,11 @@ export function createHunterAttackController(options = {}) {
           enemy.meleeAnim = Math.max(enemy.meleeAnim, .08);
           if (enemy.meleeWindup <= 0) {
             if (distance < (enemy.meleeVariant === 'doubleClaw' ? 112 : 100) && damageCooldown <= 0) {
-              hurt();
+              if (hostileTarget) damageEnemy(hostileTarget, 1, 'mutant-friendly-fire');
+              else hurt();
               const away = player.x + player.w * .5 >= enemy.x + enemy.w * .5 ? 1 : -1;
               if (enemy.meleeVariant === 'powerPunch') {
-                player.knockbackVelocity = away * 1140; player.knockbackTime = .28;
+                if (!hostileTarget) { player.knockbackVelocity = away * 1140; player.knockbackTime = .28; }
                 state.notice = 'МУТАНТ-ОХОТНИК ОБРУШИЛ ТЯЖЁЛЫЙ КУЛАК';
                 addParticles(player.x + player.w * .5, player.y - 42, '#a6d56d', 16);
               } else if (enemy.meleeVariant === 'doubleClaw') {

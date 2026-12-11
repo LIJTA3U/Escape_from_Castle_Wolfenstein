@@ -48,7 +48,7 @@ test('progression persists special-action achievements and distance rewards betw
   nextSession.clear();
   assert.equal(nextSession.getProgress().unlockedCount,0);
   assert.equal(nextSession.getProgress().furthestDistance,0);
-  assert.equal(ACHIEVEMENT_DEFINITIONS.length, DISTANCE_MILESTONES.length+18);
+  assert.equal(ACHIEVEMENT_DEFINITIONS.length, DISTANCE_MILESTONES.length+22);
 });
 
 test('Sniffer charges toward the player on all fours and lowers its torso through the full attack warning',()=>{
@@ -107,8 +107,9 @@ test('menu exposes a standalone records screen and its progression API',async()=
   const game=await readFile(new URL('../js/modules/ui/developer-console.js',import.meta.url),'utf8');
   assert.match(menu,/id="recordsBtn"/);
   assert.match(menu,/kind === 'records'/);
-  assert.match(menu,/ЛИЧНАЯ <span>ИСТОРИЯ<\/span>/);
-  assert.match(menu,/Следующий рубеж:/);
+  assert.match(menu,/АРХИВ ОПЕРАТИВНИКА/);
+  assert.match(menu,/archiveProgressTrack/);
+  assert.match(menu,/data-achievement-filter=\"all\"/);
   assert.match(game,/WolfGame\.getAchievements/);
   assert.match(game,/WolfGame\.getProgress/);
 });

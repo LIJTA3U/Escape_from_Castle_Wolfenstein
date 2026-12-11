@@ -564,5 +564,82 @@
     "arms": "player pose atlas",
     "hands": "player pose atlas"
   },
-  "renderingNote": "Weapon frames contain no arms or hands; PLAYER_WEAPON_HAND_RIG attaches the selected firearm to the single pair of hands in the player pose."
+  "renderingNote": "Weapon frames contain no arms or hands; PLAYER_WEAPON_HAND_RIG attaches the selected firearm to the single pair of hands in the player pose.",
+  "r37Calibration": {
+    "weaponOnly": true,
+    "transparentBackground": true,
+    "columns": 5,
+    "rows": 7,
+    "cellWidth": 192,
+    "cellHeight": 96,
+    "canvasVisibleBounds": [
+      {
+        "weapon": "Luger P08",
+        "width": 54,
+        "height": 32
+      },
+      {
+        "weapon": "MP40",
+        "width": 62,
+        "height": 32
+      },
+      {
+        "weapon": "Breach Shotgun",
+        "width": 78,
+        "height": 24
+      },
+      {
+        "weapon": "MP-43",
+        "width": 83,
+        "height": 34
+      },
+      {
+        "weapon": "Panzerfaust",
+        "width": 136,
+        "height": 56
+      },
+      {
+        "weapon": "Rail Cannon",
+        "width": 94,
+        "height": 37
+      },
+      {
+        "weapon": "Tesla Gun",
+        "width": 94,
+        "height": 41
+      }
+    ],
+    "spriteAlphaBounds": [
+      {
+        "width": 68,
+        "height": 43
+      },
+      {
+        "width": 120,
+        "height": 42
+      },
+      {
+        "width": 116,
+        "height": 39
+      },
+      {
+        "width": 124,
+        "height": 46
+      },
+      {
+        "width": 124,
+        "height": 39
+      },
+      {
+        "width": 115,
+        "height": 42
+      },
+      {
+        "width": 117,
+        "height": 44
+      }
+    ],
+    "positioning": "primary and support grip anchors are transformed to the two weapon-neutral hand pivots in Blazkowicz frame 24",
+    "details": "per-weapon mechanical surface details are overlaid by the common Sprite weapon renderer"
+  }
 }

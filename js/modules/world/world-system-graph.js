@@ -7,10 +7,12 @@ import { createBuildingUpdateSystem } from './building-update-system.js';
 import { createEnvironmentSpawnSystem } from './environment-spawn.js';
 import { createWorldCollisionSystem } from './world-collision.js';
 import { createStealthLightingSystem } from './stealth-lighting-system.js';
+import { createInteriorLightSystem } from './interior-light-system.js';
 import { createPlayerUpdateSystem } from '../player/player-update-system.js';
 import { createPickupSystem } from './pickup-system.js';
 import { createWorldSpawnSystem } from './world-spawn-system.js';
 import { createEnvironmentUpdateSystem } from './environment-update-system.js';
+import { createMG42EmplacementSystem } from './mg42-emplacement-system.js';
 import { createBuildingBlueprint, chooseBuildingType } from './building-generation.js';
 import { getObstacleDimensions, createVerticalCover } from './world-generation.js';
 import { pointBlockedByCover } from './cover-system.js';
@@ -54,6 +56,9 @@ export function createWorldSystemGraph({
   const buildingLoot = createBuildingLootSystem({ game, ground: GROUND, random, sfxDoor, addParticles,
     onNoise: event => emitPerceptionNoise({ ...event, source: 'player' }) });
   const interactDoor = buildingLoot.interactDoor;
+  const interiorLightSystem = createInteriorLightSystem({ game, getPlayer, tone,
+    emitNoise: event => emitPerceptionNoise({ ...event, source: 'player' }) });
+  const interactInteriorLight = interiorLightSystem.interact;
 
   const playerTraversalSystem = createPlayerTraversalSystem({ game, ground: GROUND, width: W });
   const { tryClimb, tryDescend, updateStairTraversal } = playerTraversalSystem;
@@ -70,9 +75,24 @@ export function createWorldSystemGraph({
   const { pointBlockedByClosedDoor, segmentBlockedByClosedDoor, pointBlockedByBuildingGeometry,
     traceWorldImpact, segmentBlockedByWorld: rawSegmentBlockedByWorld } = worldCollisionSystem;
   const segmentBlockedByWorld = segmentBlockedByWorldOverride || rawSegmentBlockedByWorld;
+  // Tesla generators remain solid to bodies and projectiles, but their field
+  // does not block optical or acoustic perception. Keep this policy separate
+  // from physical world collision so cover and masonry stay authoritative.
+  const segmentBlockedByPerception = (x1, y1, x2, y2, floorY, excludeObstacle = null, ignoredObjects = null, halfWidth = 0, halfHeight = 0) => {
+    const ignored = new Set(ignoredObjects instanceof Set ? ignoredObjects : Array.isArray(ignoredObjects) ? ignoredObjects : []);
+    for (const obstacle of game.obstacles || []) {
+      if (obstacle?.type === 'tesla_generator' && !obstacle.dead) ignored.add(obstacle);
+    }
+    for (const building of game.buildings || []) {
+      for (const fixture of building.interiorLayout?.decor || []) {
+        if (fixture && (fixture.type === 'interior_light' || fixture.fixtureId) && !fixture.broken) ignored.add(fixture);
+      }
+    }
+    return rawSegmentBlockedByWorld(x1, y1, x2, y2, floorY, excludeObstacle, ignored, halfWidth, halfHeight);
+  };
   const stealthLightingSystem = createStealthLightingSystem({ ground: GROUND, getPose: getSearchlightPose,
     pointInSearchlight, isWorldBlocked: (x1, y1, x2, y2, floor, source) =>
-      segmentBlockedByWorld(x1, y1, x2, y2, floor, source) });
+      segmentBlockedByPerception(x1, y1, x2, y2, floor, source) });
 
   const playerUpdateSystem = createPlayerUpdateSystem({ game, keys, ground: GROUND, tryClimb,
     advanceLadderTraversal: (actor, dt, speed, floor) => {
@@ -97,7 +117,10 @@ export function createWorldSystemGraph({
 
   const worldSpawnSystem = createWorldSpawnSystem({ getState: () => game, random, rand,
     spawnEncounter, spawnCover, spawnPickup, spawnBuilding });
+  const mg42EmplacementSystem = createMG42EmplacementSystem({ game, ground: GROUND, addParticles, tone,
+    emitNoise: event => perceptionEventBus.emit(event) });
   const environmentUpdateSystem = createEnvironmentUpdateSystem({ game, worldSpawnSystem, scanSearchlights,
+    updateMG42Emplacements: dt => mg42EmplacementSystem.update(dt),
     ground: GROUND, width: W, emitPerceptionEvent: event => perceptionEventBus.emit(event),
     getPlayerTarget: () => { const player = getPlayer(); return { x: playerRenderX() + player.w * .5, y: player.y - 45 }; },
     getSearchlightPose, pointInSearchlight,
@@ -108,9 +131,10 @@ export function createWorldSystemGraph({
     enemySpawnSystem, chooseEnemyType, spawnEnemy,
     buildingPopulation, spawnBuilding, exteriorWindowSystem, damageExteriorWindow, buildingLoot, interactDoor,
     playerTraversalSystem, tryClimb, tryDescend, updateStairTraversal, buildingUpdateSystem,
+    interiorLightSystem, interactInteriorLight,
     environmentSpawnSystem, spawnAreaClear, spawnCover, spawnObstacle, spawnEncounter, spawnPickup,
     getBuildingFloorY: floorY, worldCollisionSystem, pointBlockedByClosedDoor, segmentBlockedByClosedDoor,
-    pointBlockedByBuildingGeometry, traceWorldImpact, segmentBlockedByWorld, rawSegmentBlockedByWorld, stealthLightingSystem,
-    playerUpdateSystem, pickupSystem, worldSpawnSystem, environmentUpdateSystem
+    pointBlockedByBuildingGeometry, traceWorldImpact, segmentBlockedByWorld, segmentBlockedByPerception, rawSegmentBlockedByWorld, stealthLightingSystem,
+    playerUpdateSystem, pickupSystem, worldSpawnSystem, mg42EmplacementSystem, environmentUpdateSystem
   });
 }

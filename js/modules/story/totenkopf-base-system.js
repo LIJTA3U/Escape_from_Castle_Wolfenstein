@@ -1,4 +1,5 @@
 import { CHAPTER_1_ROCKET_BRIEF } from './objective-tracker.js';
+import { getChapterOneObjectivePresentation } from './story-objective-adapter.js';
 
 const STORY_BAND_START = 5850;
 const STORY_BASE_START = 6000;
@@ -24,6 +25,7 @@ export function createTotenkopfBaseSystem({
   addParticles = () => {},
   tone = () => {},
   playExplosion = () => {},
+  spawnEnemy = null,
   setNotice = (message) => { game.notice = message; },
   ground = 590,
   documentRef = globalThis.document
@@ -43,12 +45,15 @@ export function createTotenkopfBaseSystem({
   let rocket = null;
   let consoleObject = null;
   let outerExit = null;
+  let outerExitGate = null;
+  let outerCompoundObjects = [];
+  let outerCompoundRoutes = [];
+  let outerCompoundEntered = false;
   let sabotage = null;
   let alarmSent = false;
   let teslaEventSent = false;
   let radioEventSent = false;
   let evacuationEventSent = false;
-  let lastPanelText = '';
 
   const campaign = () => storyRuntime.getCampaignSave?.() || {};
   const snapshot = () => storyRuntime.debug.getSnapshot();
@@ -67,28 +72,9 @@ export function createTotenkopfBaseSystem({
     setNotice(message, duration);
   }
 
-  function updateMissionPanel(state = snapshot(), sabotageState = sabotage?.getSnapshot?.()) {
-    const panel = documentRef?.getElementById?.('storyMissionPanel');
-    const text = documentRef?.getElementById?.('storyMissionText');
-    const progressWrap = documentRef?.getElementById?.('storySabotageMeter');
-    const progressFill = documentRef?.getElementById?.('storySabotageFill');
-    if (!panel) return;
-    const active = game.mode === 'story' && spawned;
-    panel.hidden = !active;
-    if (!active) return;
-
-    let title = 'ПРОНИКНУТЬ НА РАКЕТНУЮ БАЗУ TOTENKOPF';
-    if (state.phase === 'baseEntered') title = 'НАЙТИ ГЛАВНЫЙ ПУНКТ УПРАВЛЕНИЯ';
-    else if (state.phase === 'rocketControlReached') title = sabotageState?.status === 'running'
-      ? 'САМОУНИЧТОЖЕНИЕ V2 · НЕ ПОКИДАЙТЕ ПОСТ'
-      : 'ОСТАНОВИТЬ ЗАПУСК V2 · НАЖМИТЕ E У ПУЛЬТА';
-    else if (state.phase === 'selfDestructArmed' || state.phase === 'rocketDestroyed' || state.phase === 'evacuation') {
-      title = 'НАЙТИ ВЫХОД И ДОБРАТЬСЯ ДО ВНЕШНЕГО ПЕРИМЕТРА';
-    }
-    else if (state.escape?.outerCompoundReached) title = 'ВНЕШНИЙ ПЕРИМЕТР ДОСТИГНУТ';
-    if (text && title !== lastPanelText) { text.textContent = title; lastPanelText = title; }
-    if (progressWrap) progressWrap.hidden = sabotageState?.status !== 'running';
-    if (progressFill) progressFill.style.width = `${Math.round(clamp01(sabotageState?.progress) * 100)}%`;
+  function updateMissionPanel() {
+    // Objective copy/progress is rendered by the single shared StoryMissionPanel.
+    // This local hook deliberately performs no DOM writes.
   }
 
   function tagFacility(building, role, label) {
@@ -131,6 +117,94 @@ export function createTotenkopfBaseSystem({
     return true;
   }
 
+
+  function createSabotageSequence() {
+    sabotage = storyRuntime.debug.createRocketSabotageSequence({
+      durationSeconds: 4.5,
+      canInteract: nearConsole,
+      isInterrupted: () => (Number(player().damagePulse) || 0) > 0,
+      onProgress: progress => { if (consoleObject) consoleObject.sabotageProgress = clamp01(progress); },
+      onInterrupted: () => {
+        if (consoleObject) consoleObject.sabotageProgress = 0;
+        notify('САМОУНИЧТОЖЕНИЕ ПРЕРВАНО · ПОВТОРИТЕ ПОПЫТКУ', 2.5);
+      },
+      onCompleted: () => {
+        if (rocket) rocket.destroyed = true;
+        if (commandBuilding?.storyRocketSilo) commandBuilding.storyRocketSilo.rocketDestroyed = true;
+        if (consoleObject) { consoleObject.dead = true; consoleObject.sabotageProgress = 1; }
+        const blastX = rocket ? rocket.x + rocket.w * .5 : commandBuilding.x + commandBuilding.w * .5;
+        const blastY = rocket ? rocket.y + rocket.h * .62 : ground - 180;
+        game.visualFx.push({ kind: 'blast', x: blastX, y: blastY, life: .9, max: .9, radius: 172 });
+        addParticles(blastX, blastY, '#f2d59b', 34);
+        addParticles(blastX, blastY - 38, '#59636a', 24);
+        addParticles(blastX, blastY - 58, '#e58a48', 18);
+        game.shake = Math.max(game.shake || 0, 9);
+        game.flash = Math.max(game.flash || 0, .12);
+        playExplosion();
+        tone(58, .38, 'sawtooth', .075);
+        emitBaseAlarm();
+        notify('V2 УНИЧТОЖЕНА · НА БАЗЕ ОБЪЯВЛЕНА ПОЛНАЯ БОЕВАЯ ТРЕВОГА', 6);
+      }
+    });
+  }
+
+  function adoptRestoredWorld() {
+    facilities = (game.buildings || []).filter(building => building?.storyFacilityId === 'totenkopf');
+    commandBuilding = facilities.find(building => building.storyRole === 'rocket-command') || null;
+    teslaBuilding = facilities.find(building => building.storyRole === 'tesla-laboratory') || null;
+    radioBuilding = facilities.find(building => building.storyRole === 'radio-bunker') || null;
+    primaryGenerator = (game.obstacles || []).find(item => item.storyObjectiveId === 'totenkopf-tesla-generator') || null;
+    radioCenter = (game.obstacles || []).find(item => item.storyObjectiveId === 'totenkopf-radio-centre') || null;
+    rocket = (game.obstacles || []).find(item => item.type === 'totenkopf_v2') || null;
+    consoleObject = (game.obstacles || []).find(item => item.type === 'rocket_control_console') || null;
+    outerExit = (game.obstacles || []).find(item => item.type === 'totenkopf_outer_exit') || null;
+    outerExitGate = (game.obstacles || []).find(item => item.type === 'story_outer_compound_gate') || null;
+    outerCompoundObjects = (game.obstacles || []).filter(item => item.storyOuterCompound === true);
+    outerCompoundRoutes = outerCompoundObjects.filter(item => item.storyEvacuationRoute === true);
+    spawned = !!commandBuilding && !!consoleObject && !!rocket;
+    if (!spawned) return false;
+    if (commandBuilding && rocket) {
+      // R37 snapshots stored the V2 as a freestanding yard prop. Re-adoption
+      // migrates only its world-object placement into the R38 shaft; the
+      // durable destroyed flag always comes from CampaignSave.
+      const siloWidth = 276;
+      const siloCenterX = commandBuilding.x + commandBuilding.w * .565;
+      const siloTopY = commandBuilding.top - 214;
+      commandBuilding.storyRocketSilo ||= {
+        id: 'totenkopf-v2-launch-shaft', centerX: siloCenterX,
+        left: siloCenterX - siloWidth * .5, width: siloWidth,
+        topY: siloTopY, bottomY: ground - 18, rocketDestroyed: false
+      };
+      Object.assign(rocket, {
+        x: commandBuilding.storyRocketSilo.centerX - 42,
+        y: commandBuilding.storyRocketSilo.topY + 30,
+        w: 84,
+        h: Math.max(220, ground - commandBuilding.storyRocketSilo.topY - 112),
+        floorY: ground, worldY: true, buildingId: commandBuilding.id,
+        storyFacilityId: 'totenkopf', keepInsideBuilding: true,
+        decorative: true, renderedInBuilding: true
+      });
+      commandBuilding.storyRocketSilo.rocketDestroyed = !!(campaign().main?.rocketDestroyed || campaign().main?.rocketLaunchPrevented);
+    }
+    const saved = campaign();
+    alarmSent = !!saved.main?.rocketDestroyed;
+    teslaEventSent = !!saved.optional?.teslaGeneratorDestroyed;
+    radioEventSent = !!saved.optional?.radioCentreDestroyed;
+    evacuationEventSent = !!saved.escape?.outerCompoundReached;
+    outerCompoundEntered = !!saved.escape?.outerCompoundEntered;
+    if (saved.main?.rocketDestroyed) {
+      rocket.destroyed = true; rocket.dead = true; consoleObject.dead = true;
+      if (commandBuilding?.storyRocketSilo) commandBuilding.storyRocketSilo.rocketDestroyed = true;
+    }
+    if (saved.optional?.teslaGeneratorDestroyed) { if (primaryGenerator) primaryGenerator.dead = true; disableTeslaCircuit(); }
+    if (saved.optional?.radioCentreDestroyed && radioCenter) radioCenter.dead = true;
+    if (outerCompoundEntered && outerExit) outerExit.triggered = true;
+    if (outerCompoundEntered && !outerExitGate) createOuterCompound();
+    if (saved.escape?.outerCompoundReached && outerExitGate) outerExitGate.triggered = true;
+    createSabotageSequence();
+    return true;
+  }
+
   function spawnBase() {
     if (spawned) return false;
     facilities = BASE_LAYOUT.map(layout => {
@@ -159,10 +233,20 @@ export function createTotenkopfBaseSystem({
     createFence('totenkopf-powered-fence-alpha', facilities[0].x + facilities[0].w + 55, generatorId);
     createFence('totenkopf-powered-fence-bravo', teslaBuilding.x + teslaBuilding.w + 47, generatorId);
 
+    // The rocket-command block is a dedicated launch hall, not an ordinary
+    // type-4 crypt. The vertical shaft is an authored part of this facility.
+    const siloWidth = 276;
+    const siloCenterX = commandBuilding.x + commandBuilding.w * .565;
+    const siloTopY = commandBuilding.top - 214;
+    commandBuilding.storyRocketSilo = {
+      id: 'totenkopf-v2-launch-shaft', centerX: siloCenterX,
+      left: siloCenterX - siloWidth * .5, width: siloWidth,
+      topY: siloTopY, bottomY: ground - 18, rocketDestroyed: false
+    };
     const commandFloor = commandBuilding.floorYs?.[1] ?? ground - 160;
     consoleObject = {
       id: 'totenkopf-main-rocket-control-console', type: 'rocket_control_console',
-      x: commandBuilding.x + 356, y: commandFloor - 92, w: 72, h: 92,
+      x: commandBuilding.x + 136, y: commandFloor - 92, w: 72, h: 92,
       floorY: commandFloor, floorIndex: 1, worldY: true,
       buildingId: commandBuilding.id, storyFacilityId: 'totenkopf',
       decorative: true, keepInsideBuilding: true, dead: false,
@@ -170,18 +254,21 @@ export function createTotenkopfBaseSystem({
     };
     game.obstacles.push(consoleObject);
 
-    // V2 prop sits in the service yard immediately behind the command building.
+    // The V2 is physically located inside the authored shaft. Its obstacle
+    // record owns destruction/campaign state while the building renderer draws
+    // the rocket as part of the launch-hall architecture.
     rocket = {
       id: 'totenkopf-v2-rocket', type: 'totenkopf_v2',
-      x: commandBuilding.x + commandBuilding.w + 72, y: ground - 246,
-      w: 76, h: 246, floorY: ground, worldY: true,
-      storyFacilityId: 'totenkopf', decorative: true, keepInsideBuilding: false,
+      x: siloCenterX - 42, y: siloTopY + 30,
+      w: 84, h: Math.max(220, ground - siloTopY - 112), floorY: ground, worldY: true,
+      buildingId: commandBuilding.id, storyFacilityId: 'totenkopf',
+      decorative: true, keepInsideBuilding: true, renderedInBuilding: true,
       destroyed: false, dead: false
     };
     game.obstacles.push(rocket);
 
     outerExit = {
-      id: 'totenkopf-outer-compound-exit', type: 'totenkopf_outer_exit',
+      id: 'totenkopf-outer-compound-entry', type: 'totenkopf_outer_exit',
       x: radioBuilding.x + radioBuilding.w + 92, y: ground - 166,
       w: 94, h: 166, floorY: ground, worldY: true,
       storyFacilityId: 'totenkopf', decorative: true, keepInsideBuilding: false,
@@ -192,8 +279,10 @@ export function createTotenkopfBaseSystem({
     const saved = campaign();
     if (saved.main?.rocketDestroyed || saved.main?.rocketLaunchPrevented) {
       rocket.destroyed = true;
+      rocket.dead = true;
       rocket.destroyedAt = 'restored-from-campaign-save';
       consoleObject.dead = true;
+      commandBuilding.storyRocketSilo.rocketDestroyed = true;
       emitBaseAlarm();
     }
     if (saved.optional?.teslaGeneratorDestroyed && primaryGenerator) {
@@ -205,44 +294,73 @@ export function createTotenkopfBaseSystem({
       radioCenter.dead = true;
       restoreRadioDisruption();
     }
-    if (saved.escape?.outerCompoundReached) {
+    if (saved.escape?.outerCompoundEntered) {
       outerExit.triggered = true;
+      outerCompoundEntered = true;
+      createOuterCompound();
+    }
+    if (saved.escape?.outerCompoundReached && outerExitGate) {
+      outerExitGate.triggered = true;
       evacuationEventSent = true;
     }
 
-    sabotage = storyRuntime.debug.createRocketSabotageSequence({
-      durationSeconds: 4.5,
-      canInteract: nearConsole,
-      isInterrupted: () => (Number(player().damagePulse) || 0) > 0,
-      onProgress: progress => {
-        if (consoleObject) consoleObject.sabotageProgress = clamp01(progress);
-      },
-      onInterrupted: () => {
-        if (consoleObject) consoleObject.sabotageProgress = 0;
-        notify('САМОУНИЧТОЖЕНИЕ ПРЕРВАНО · ПОВТОРИТЕ ПОПЫТКУ', 2.5);
-      },
-      onCompleted: () => {
-        if (rocket) rocket.destroyed = true;
-        if (consoleObject) { consoleObject.dead = true; consoleObject.sabotageProgress = 1; }
-        const blastX = rocket ? rocket.x + rocket.w * .5 : commandBuilding.x + commandBuilding.w + 95;
-        const blastY = ground - 116;
-        game.visualFx.push({ kind: 'blast', x: blastX, y: blastY, life: .9, max: .9, radius: 172 });
-        addParticles(blastX, blastY, '#f2d59b', 34);
-        addParticles(blastX, blastY - 38, '#59636a', 24);
-        addParticles(blastX, blastY - 58, '#e58a48', 18);
-        game.shake = Math.max(game.shake || 0, 9);
-        game.flash = Math.max(game.flash || 0, .12);
-        playExplosion();
-        tone(58, .38, 'sawtooth', .075);
-        emitBaseAlarm();
-        notify('V2 УНИЧТОЖЕНА · НА БАЗЕ ОБЪЯВЛЕНА ПОЛНАЯ БОЕВАЯ ТРЕВОГА', 6);
-      }
-    });
+    createSabotageSequence();
 
     spawned = true;
-    lastPanelText = '';
     notify('TOTENKOPF · КОМПЛЕКС ВПЕРЕДИ · НАЙДИТЕ ГЛАВНЫЙ ПУНКТ УПРАВЛЕНИЯ', 5);
     updateMissionPanel();
+    return true;
+  }
+
+  function createOuterCompound() {
+    if (outerExitGate || !outerExit) return false;
+    const routeX = outerExit.x + outerExit.w - 24;
+    const routeWidth = 610;
+    const lowerRoute = {
+      id: 'chapter1-evac-service-ditch-route', type: 'bypass_route',
+      x: routeX, y: ground, w: routeWidth, h: 122, platformY: ground - 32,
+      storyOuterCompound: true, storyEvacuationRoute: true,
+      storyRouteLevel: 'lower', storyEvacRouteId: 'service-ditch',
+      active: true, phase: .4, keepInsideBuilding: true, dead: false
+    };
+    const upperRoute = {
+      id: 'chapter1-evac-north-wall-route', type: 'bypass_route',
+      x: routeX + 8, y: ground, w: routeWidth - 16, h: 180, platformY: ground - 108,
+      storyOuterCompound: true, storyEvacuationRoute: true,
+      storyRouteLevel: 'upper', storyEvacRouteId: 'north-wall',
+      active: true, phase: 1.7, keepInsideBuilding: true, dead: false
+    };
+    const wall = {
+      id: 'chapter1-outer-perimeter-wall', type: 'story_outer_wall',
+      x: routeX - 30, y: ground - 212, w: routeWidth + 92, h: 212,
+      storyOuterCompound: true, decorative: true, keepInsideBuilding: true, dead: false
+    };
+    const towerA = {
+      id: 'chapter1-outer-watchtower-west', type: 'story_outer_tower',
+      x: routeX + 72, y: ground - 246, w: 86, h: 246,
+      storyOuterCompound: true, decorative: true, keepInsideBuilding: true, dead: false
+    };
+    const towerB = {
+      id: 'chapter1-outer-watchtower-east', type: 'story_outer_tower',
+      x: routeX + routeWidth - 132, y: ground - 224, w: 86, h: 224,
+      storyOuterCompound: true, decorative: true, keepInsideBuilding: true, dead: false
+    };
+    const barricade = {
+      id: 'chapter1-outer-ditch-barricade', type: 'barrel',
+      x: routeX + 326, y: ground - 64, w: 56, h: 64,
+      floorY: ground, storyOuterCompound: true, decorative: false,
+      hp: 8, maxHp: 8, dead: false, phase: .2
+    };
+    outerExitGate = {
+      id: 'chapter1-outer-compound-gate', type: 'story_outer_compound_gate',
+      x: routeX + routeWidth - 70, y: ground - 146, w: 48, h: 146,
+      floorY: ground, storyOuterCompound: true, decorative: true,
+      keepInsideBuilding: true, dead: false, triggered: false
+    };
+    outerCompoundObjects = [lowerRoute, upperRoute, wall, towerA, towerB, barricade, outerExitGate];
+    outerCompoundRoutes = [lowerRoute, upperRoute];
+    game.obstacles.push(...outerCompoundObjects);
+    notify('ВНЕШНИЙ ПЕРИМЕТР · ВЫБЕРИТЕ ПУТЬ ЧЕРЕЗ СЕВЕРНУЮ СТЕНУ ИЛИ СЕРВИСНЫЙ ЖЕЛОБ', 5);
     return true;
   }
 
@@ -252,6 +370,26 @@ export function createTotenkopfBaseSystem({
       if (obstacle.linkedGeneratorId !== primaryGenerator.id) continue;
       obstacle.disabledPermanently = true;
       obstacle.active = false;
+    }
+    if (teslaBuilding) {
+      teslaBuilding.powerDisabled = true;
+      teslaBuilding.powerDisabledAt = Number(game.gameClock) || 0;
+      for (const fixture of teslaBuilding.interiorLayout?.decor || []) {
+        if (['wall_torch', 'wall_lamp', 'ceiling_lamp', 'industrial_lamp', 'signal_lamp', 'chandelier', 'candelabra'].includes(fixture.kind)) {
+          fixture.active = false;
+        }
+      }
+    }
+    // The sudden transformer/generator shutdown is a loud environmental cue.
+    // Guards hear a noisy sector and investigate; this does not reveal the
+    // player's exact position or instantly confirm visual contact.
+    if (!primaryGenerator.powerCutNoiseSent) {
+      primaryGenerator.powerCutNoiseSent = true;
+      perceptionEventBus?.emit?.({ type: 'noise', source: 'environment', sourceId: primaryGenerator.id,
+        kind: 'power-cut', x: primaryGenerator.x + (primaryGenerator.w || 0) * .5,
+        y: (primaryGenerator.floorY ?? ground) - 36, floorY: primaryGenerator.floorY ?? ground,
+        radius: 900, intensity: .96, life: 4.4, buildingId: teslaBuilding.id,
+        floorIndex: 0 });
     }
   }
 
@@ -296,16 +434,42 @@ export function createTotenkopfBaseSystem({
   }
 
   function checkOuterExit() {
-    if (!outerExit || outerExit.triggered || evacuationEventSent) return;
     const state = snapshot();
-    if (state.phase !== 'evacuation' || !state.main?.rocketLaunchPrevented) return;
-    if ((player().floorIndex || 0) !== 0 || Math.abs(playerFloorY() - ground) > 50) return;
+    if (!outerCompoundEntered && outerExit && !outerExit.triggered &&
+        state.phase === 'evacuation' && state.main?.rocketLaunchPrevented &&
+        (player().floorIndex || 0) === 0 && Math.abs(playerFloorY() - ground) <= 50) {
+      const px = playerCenterX();
+      if (px >= outerExit.x - 26 && px <= outerExit.x + outerExit.w + 26) {
+        if (storyRuntime.debug.dispatch('outer-compound-entered', {
+          physical: true, source: 'totenkopf-outer-compound-entry', distance: game.distance,
+          floorIndex: player().floorIndex || 0, playerY: playerFloorY()
+        })) {
+          outerCompoundEntered = true;
+          outerExit.triggered = true;
+          createOuterCompound();
+        }
+      }
+    }
+    if (!outerCompoundEntered || evacuationEventSent || !outerExitGate || outerExitGate.triggered) return;
     const px = playerCenterX();
-    if (px < outerExit.x - 26 || px > outerExit.x + outerExit.w + 26) return;
-    if (storyRuntime.debug.dispatch('base-evacuated', { source: 'totenkopf-outer-compound-exit' })) {
+    const py = playerFloorY();
+    const touchingGate = px >= outerExitGate.x - 28 && px <= outerExitGate.x + outerExitGate.w + 28 &&
+      (player().floorIndex || 0) <= 1 && py >= ground - 132 && py <= ground + 8;
+    if (!touchingGate) return;
+    const routeId = player().storyEvacRouteId;
+    if (!['north-wall', 'service-ditch'].includes(routeId)) return;
+    if (!snapshot().escape?.routeId) {
+      storyRuntime.debug.dispatch('evacuation-route-selected', {
+        physical: true, routeId, source: 'outer-compound-physical-route'
+      });
+    }
+    if (storyRuntime.debug.dispatch('base-evacuated', {
+      physical: true, routeId, source: 'outer-compound-exit-gate',
+      distance: game.distance, floorIndex: player().floorIndex || 0, playerY: playerFloorY()
+    })) {
       evacuationEventSent = true;
-      outerExit.triggered = true;
-      notify('ВНЕШНИЙ ПЕРИМЕТР ДОСТИГНУТ · ЦЕЛЬ ВЫПОЛНЕНА', 5);
+      outerExitGate.triggered = true;
+      notify('ВНЕШНИЙ ПЕРИМЕТР ПРОЙДЕН · ДОБЕРИТЕСЬ ДО РЕКИ', 5);
     }
   }
 
@@ -315,25 +479,26 @@ export function createTotenkopfBaseSystem({
     facilities = [];
     commandBuilding = teslaBuilding = radioBuilding = null;
     primaryGenerator = radioCenter = rocket = consoleObject = outerExit = null;
+    outerExitGate = null;
+    outerCompoundObjects = [];
+    outerCompoundRoutes = [];
+    outerCompoundEntered = false;
     sabotage = null;
     alarmSent = teslaEventSent = radioEventSent = evacuationEventSent = false;
-    lastPanelText = '';
   }
 
   function update(dt = 0) {
     if (game.mode !== 'story') {
       const panel = documentRef?.getElementById?.('storyMissionPanel');
-      if (panel) panel.hidden = true;
       if (spawned) resetLocal();
       return;
     }
     if (game.distance < STORY_BAND_START) {
       if (spawned) resetLocal();
       const panel = documentRef?.getElementById?.('storyMissionPanel');
-      if (panel) panel.hidden = true;
       return;
     }
-    if (!spawned && game.distance >= STORY_BASE_START) spawnBase();
+    if (!spawned && game.distance >= STORY_BASE_START && game.distance <= STORY_BAND_END) spawnBase();
     if (!spawned) return;
 
     // Discover the room from proximity to its authored console, not a waypoint marker.
@@ -345,18 +510,22 @@ export function createTotenkopfBaseSystem({
     sabotage?.update?.(Math.max(0, Number(dt) || 0));
     processTeslaObjective();
     checkOuterExit();
-    updateMissionPanel(snapshot(), sabotage?.getSnapshot?.());
+    updateMissionPanel();
   }
 
   return Object.freeze({
     update,
     handleInteract,
     onRadioCenterDestroyed,
+    adoptRestoredWorld,
     reset: resetLocal,
+    debugSpawn: () => { if (game.mode !== 'story') throw new Error('Totenkopf debug spawn is Story Mode only'); spawnBase(); return facilities; },
     getSnapshot: () => Object.freeze({
       spawned, facilities: Object.freeze([...facilities]),
       phase: snapshot().phase,
       rocketDestroyed: !!rocket?.destroyed,
+      outerCompoundEntered, outerCompoundRoutes: Object.freeze([...outerCompoundRoutes]),
+      outerCompoundReached: evacuationEventSent,
       sabotage: sabotage?.getSnapshot?.() || null
     })
   });

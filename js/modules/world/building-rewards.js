@@ -1,11 +1,13 @@
 /** One-shot reward policy for clearing a populated building. */
 export function awardBuildingClear(game, building, {
   bonus = 500,
+  suppressReward = false,
   addParticles = () => {},
   playRewardSound = () => {}
 } = {}) {
   if (!game || !building || building.remaining !== 0 || building.rewarded) return false;
   building.rewarded = true;
+  if (suppressReward) return true;
   game.score += bonus;
   game.notice = `РУИНЫ ЗАЧИЩЕНЫ · БОНУС +${bonus}`;
   playRewardSound();

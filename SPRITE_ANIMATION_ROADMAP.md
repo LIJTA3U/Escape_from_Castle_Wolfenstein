@@ -1,4 +1,16 @@
-# Спрайтовая анимация Бласковица — статус 4.15.0 / R29
+> **Current R61 verification:** regression tests assert one complete 128×112 body cell per pose followed by weapon/hand overlays; both player atlases pass grid, alpha, sole-anchor and adjacent-frame bounds validation. The full in-browser visual matrix (actions × directions × weapons × resolutions) was not run for R53 and is still an open acceptance task. The R36/R35 notes below describe historical milestones.
+
+## R36 — asset and animation regression
+
+R36 does not generate or replace character frames. Local runtime asset references resolve; Blazkowicz, weapon, Geist, Kessler and intro-comic assets have valid file signatures, and the character PNGs retain RGBA alpha. Existing frame-range/anchor tests remain in the full suite. Live animation, pivot and floor-contact visual acceptance remains open because browser playback did not initialize.
+
+## R35 — Kessler reference-guided atlas
+
+R35 adds `assets/sprites/kessler/kessler-old-blood-atlas.png`: 384×864 RGBA, 4 columns × 6 rows, 96×144 pixels per cell, 24 frames, shared pivot X=48 and sole/floor anchor Y=138. The metadata file lists six 4-frame cycles: idle, talking, walking, turning, gesturing and alert. `kessler-sprite-atlas.js` selects frames for the existing environment renderer; it does not introduce a second actor renderer.
+
+The supplied comparison image is the art guide, specifically its 2015 The Old Blood side. The atlas is original generated artwork, not official game files. It contains no prohibited insignia/political symbols. It should be considered **reference-guided, not likeness-approved** until checked in the actual game camera at desktop and mobile sizes. Automated checks validate PNG dimensions/alpha/frame ranges, not facial accuracy or foot contact in the rendered world.
+
+# Спрайтовая анимация персонажей — статус 4.21.0 / R36
 
 ## R28 verification boundary
 
@@ -57,3 +69,13 @@ npm test
 ## R29 validation status
 
 Per-weapon grip offsets/scales are now separate. The atlas still does not provide a complete set of authored whole-body transition frames for all 21 actions in the request. The runtime still uses existing cells and state selection for idle/walk/run/crouch/jump/ladder/melee/grenade/death; aim, fire and reload mostly combine the armed torso pose with the separate weapon atlas. Standing/crouch/ladder drop transitions and every weapon/action combination have not been proven by browser screenshots. This roadmap is therefore **in progress**, not complete.
+
+
+## R37 sprite-rig update
+
+- [x] Remove the embedded firearm from active Blazkowicz character frames; use neutral frame 24 for two-handed attachment.
+- [x] Remove the obsolete R36 `armed-*` source frame bank.
+- [x] Normalize 42 body frames to a 128×112 cell with floor anchor y=108. The clean 4×4 action atlas is rebuilt from the same character-only source. Airborne frames 20–23 are clean locomotion poses; their jump silhouette still needs browser visual acceptance.
+- [x] Attach the seven separate weapon sprites using per-model Canvas-bound calibration, primary/support grip metadata and rotated hand overlays.
+- [x] Keep weapon attachment during crouch and compatible jump/landing poses.
+- [ ] Browser visual verification of every locomotion/combat pose, both facing directions and all seven weapons remains pending. Automated atlas metadata and composition-order tests do not prove pixel-perfect seams or contact animation.

@@ -6,16 +6,26 @@ export function createViewportController({
   if (!shell || !windowRef) throw new TypeError('ViewportController requires a shell element and window');
 
   let lastLayout = '';
+  let overlayObserver = null;
+
+  function keepPortraitUi() {
+    const overlay = shell.querySelector?.('#overlay') || windowRef.document?.getElementById?.('overlay');
+    // The title screen and the standalone achievement archive are information
+    // interfaces, not the horizontal platform game. Keep them upright on a
+    // portrait handset; gameplay/pause still uses the wider rotated stage.
+    return !!(overlay?.classList?.contains('pcMenuOverlay') || overlay?.classList?.contains('archiveOverlay'));
+  }
 
   function resize() {
     const viewport = windowRef.visualViewport;
     const vw = Math.max(1, Math.round(Number(viewport?.width || windowRef.innerWidth) || 1));
     const vh = Math.max(1, Math.round(Number(viewport?.height || windowRef.innerHeight) || 1));
-    const portrait = vw < 700 && vh > vw;
-    const layout = `${vw}x${vh}:${portrait ? 'portrait' : 'landscape'}`;
+    const portraitViewport = vw < 700 && vh > vw;
+    const rotateForGameplay = portraitViewport && !keepPortraitUi();
+    const layout = `${vw}x${vh}:${rotateForGameplay ? 'rotated-gameplay' : 'upright-ui'}`;
     if (layout === lastLayout) return;
     lastLayout = layout;
-    if (portrait) {
+    if (rotateForGameplay) {
       shell.style.width = `${vh}px`;
       shell.style.height = `${vw}px`;
       shell.style.left = '50%';
@@ -40,6 +50,19 @@ export function createViewportController({
     windowRef.addEventListener('resize', resize, options);
     viewport?.addEventListener('resize', resize, options);
     windowRef.addEventListener('orientationchange', resize, options);
+
+    const overlay = shell.querySelector?.('#overlay') || windowRef.document?.getElementById?.('overlay');
+    const MutationObserverCtor = windowRef.MutationObserver;
+    if (overlay && typeof MutationObserverCtor === 'function') {
+      overlayObserver = new MutationObserverCtor(() => {
+        // Force one recalculation when navigation changes menu/archive/gameplay
+        // context without a physical device rotation.
+        lastLayout = '';
+        resize();
+      });
+      overlayObserver.observe(overlay, { attributes: true, attributeFilter: ['class'] });
+    }
+
     resize();
     let bound = true;
     return () => {
@@ -48,6 +71,8 @@ export function createViewportController({
       windowRef.removeEventListener('resize', resize);
       viewport?.removeEventListener('resize', resize);
       windowRef.removeEventListener('orientationchange', resize);
+      overlayObserver?.disconnect?.();
+      overlayObserver = null;
     };
   }
 

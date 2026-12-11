@@ -22,6 +22,7 @@ function makeDamageGame() {
 function killWithCause(cause) {
   const game = makeDamageGame();
   const calls = { streak: 0, complete: 0, overlay: 0, hud: 0 };
+  const particleCalls = [];
   const controller = createPlayerDamageController({
     game,
     applyDamage: () => ({ applied: true, defeated: true, armorAbsorbed: false, cooldown: 0 }),
@@ -30,10 +31,10 @@ function killWithCause(cause) {
     getGameLifecycle: () => ({ gameOver: () => { calls.complete += 1; } }),
     showOverlay: name => { if (name === 'gameover') calls.overlay += 1; },
     updateHud: () => { calls.hud += 1; },
-    tone: quiet, addParticles: quiet, navigatorRef: null
+    tone: quiet, addParticles: (...args) => { particleCalls.push(args); }, navigatorRef: null
   });
   controller.hurt(1, cause);
-  return { game, calls };
+  return { game, calls, particleCalls };
 }
 
 test('deathSequence is a declared mutable slot on the sealed game-state facade', async () => {
@@ -61,35 +62,35 @@ test('deathSequence is a declared mutable slot on the sealed game-state facade',
   }]));
   const game = createGameState(bindings);
   assert.equal(Object.isExtensible(game), false);
-  game.deathSequence = { elapsed: 0, remaining: 5, explosive: true };
+  game.deathSequence = { elapsed: 0, remaining: 3.5, explosive: true };
   game.deathSequence.elapsed += .25;
   assert.equal(game.deathSequence.elapsed, .25);
 });
 
-test('mine and explosion deaths create an ash mound and retain the five-second tableau', () => {
+test('mine and explosion deaths create an ash mound and retain the 3.5-second tableau', () => {
   for (const cause of ['mine', 'explosion', 'mine-explosion', 'grenade-impact', 'panzerfaust-impact', 'barrel-blast']) {
-    const { game } = killWithCause(cause);
-    assert.equal(game.deathSequence.remaining, 5);
+    const { game, particleCalls } = killWithCause(cause);
+    assert.equal(game.deathSequence.remaining, 3.5);
     assert.equal(game.deathSequence.elapsed, 0);
     assert.equal(game.deathSequence.explosive, true, `${cause} is an explosive death cause`);
     assert.equal(game.shake, 2, 'death shake is one quarter of the previous 8px hit shake');
     assert.equal(game.player.deathPose, true);
     assert.equal(game.visualFx[0].kind, 'playerAshPile');
-    assert.equal(game.visualFx[0].life, 5);
+    assert.equal(game.visualFx[0].life, 3.5);
   }
 });
 
-test('explosive death sequence advances, then completes exactly once after five seconds', () => {
+test('explosive death sequence advances, then completes exactly once after 3.5 seconds', () => {
   const { game, calls } = killWithCause('mine');
   const sequence = game.deathSequence;
   let effectDt = 0;
   let hudUpdates = 0;
   let fallUpdates = 0;
-  updatePlayerDeathSequence(game, 2.5, {
+  updatePlayerDeathSequence(game, 1, {
     updateEffects: dt => { effectDt += dt; }, updateHud: () => { hudUpdates += 1; },
     updateDeathFall: dt => { fallUpdates += dt; }
   });
-  assert.equal(sequence.elapsed, 2.5);
+  assert.equal(sequence.elapsed, 1);
   assert.equal(sequence.remaining, 2.5);
   assert.equal(calls.complete, 0);
   updatePlayerDeathSequence(game, 2.5, {
@@ -101,8 +102,8 @@ test('explosive death sequence advances, then completes exactly once after five 
   assert.equal(calls.overlay, 1);
   assert.equal(calls.hud, 2);
   assert.equal(hudUpdates, 2);
-  assert.equal(effectDt, 5);
-  assert.equal(fallUpdates, 5, 'death keeps applying vertical physics throughout the death tableau');
+  assert.equal(effectDt, 3.5);
+  assert.equal(fallUpdates, 3.5, 'death keeps applying vertical physics throughout the death tableau');
   updatePlayerDeathSequence(game, 1, { updateEffects: quiet, updateHud: quiet });
   assert.equal(calls.complete, 1, 'completion cannot fire twice');
 });

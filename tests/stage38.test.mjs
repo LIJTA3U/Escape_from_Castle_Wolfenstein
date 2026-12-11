@@ -28,8 +28,8 @@ test('ordinary projectile damages and destroys a searchlight through the impact 
   assert.equal(light.dead, true);
   assert.equal(game.score, 35);
   assert.equal(game.notice, 'ПРОЖЕКТОР УНИЧТОЖЕН');
-  assert.equal(game.visualFx.length, 2);
-  assert.equal(particles.length, 2);
+  assert.equal(game.visualFx.length, 3, 'metal object impact adds a dedicated sparks effect');
+  assert.equal(particles.length, 3, 'metal impacts add a spark burst alongside the existing searchlight debris');
   assert.equal(tones.length, 1);
 });
 

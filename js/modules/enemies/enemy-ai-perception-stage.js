@@ -3,7 +3,7 @@ import { evaluateEnemyAwareness } from './enemy-perception.js';
 /** Stage 2: update awareness from targeting facts; this stage never moves actors. */
 export function createEnemyPerceptionStage() {
   return Object.freeze({
-    update(enemy, targeting, { dt } = {}) {
+    update(enemy, targeting, { dt, detectionRate = 1 } = {}) {
       if (!enemy || !targeting || !Number.isFinite(dt) || dt < 0) {
         throw new TypeError('Enemy perception stage requires enemy, targeting facts and dt');
       }
@@ -15,7 +15,8 @@ export function createEnemyPerceptionStage() {
         playerX: targeting.playerCenterX,
         playerY: targeting.playerCenterY,
         enemyEyeY: targeting.enemyEyeY,
-        dt
+        dt,
+        detectionRate
       });
     }
   });

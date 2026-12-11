@@ -2,6 +2,9 @@ import { BUILDING_DOOR_WIDTH } from './building-geometry.js';
 
 const DECOR_HALF_WIDTH = Object.freeze({
   wall_torch: 18,
+  wall_lamp: 18,
+  ceiling_lamp: 22,
+  industrial_lamp: 20,
   stained_glass: 32,
   stone_column: 23,
   chandelier: 36,
@@ -22,6 +25,10 @@ const DECOR_HALF_WIDTH = Object.freeze({
 });
 
 const overlaps = (a, b) => a.left < b.right && b.left < a.right;
+const FUNCTIONAL_LIGHTS = new Set(['wall_torch', 'wall_lamp', 'ceiling_lamp', 'industrial_lamp', 'signal_lamp', 'chandelier', 'candelabra']);
+const MOUNTED_LIGHTS = new Set(['wall_torch', 'wall_lamp', 'ceiling_lamp', 'industrial_lamp', 'signal_lamp']);
+const isFunctionalLight = entry => !!entry && (entry.type === 'interior_light' || FUNCTIONAL_LIGHTS.has(entry.kind));
+const isMountedLight = entry => !!entry && (entry.type === 'interior_light' || MOUNTED_LIGHTS.has(entry.kind));
 
 /** Window anchors are expressed in building-local X and never cross doors, ladders or chests. */
 export function getInteriorWindowAnchors(building) {
@@ -82,6 +89,53 @@ function findSafeAnchor(room, half, reserved, preferred = null) {
   }
   candidates.sort((a, b) => b.score - a.score || a.center - b.center);
   return candidates.length ? candidates[0].center : null;
+}
+
+function appendGeneratedInteriorLights(building, floors, roomsByFloor, reservedByFloor, decor, reserve) {
+  let serial = 0;
+  for (const floor of floors) {
+    const rooms = [...(roomsByFloor.get(floor) || [])].sort((a, b) =>
+      (b.x1 - b.x0) - (a.x1 - a.x0));
+    let placedOnFloor = 0;
+    for (const room of rooms) {
+      if (placedOnFloor >= 6) break;
+      const industrial = [4, 5, 6, 7, 8, 9].includes(building.buildingType) ||
+        /CONTROL|LAB|POWER|RADAR|ENGINE|FOUNDRY|BUNKER/i.test(room.name || '');
+      const roomWidth = room.x1 - room.x0;
+      const fractions = roomWidth > 420 ? [.31, .69] : roomWidth > 250 ? [.5] : [.5];
+      // Wall and ceiling lights sit above floor furniture. Ignore bunk/locker
+      // reservations while still respecting doors, windows, stairs, ladders,
+      // chests and other light fixtures; this keeps narrow checkpoint rooms lit.
+      const lightReservations = reservedByFloor(floor)
+        .filter(item => !['bunk', 'locker', 'furniture'].includes(item.kind))
+        // Keep generated lamps farther from the two interactive targets that
+        // share the E key. The extra 10px applies only to light placement;
+        // it does not squeeze authored chests, doors, stairs or radio props.
+        .map(item => ['door', 'chest'].includes(item.kind)
+          ? { ...item, left: item.left - 10, right: item.right + 10 } : item);
+      for (const fraction of fractions) {
+        if (placedOnFloor >= 6) break;
+        const half = industrial ? DECOR_HALF_WIDTH.industrial_lamp
+          : (placedOnFloor % 2 === 0 ? DECOR_HALF_WIDTH.ceiling_lamp : DECOR_HALF_WIDTH.wall_lamp);
+        const center = findSafeAnchor(room, half + 2, lightReservations,
+          room.x0 + roomWidth * fraction);
+        if (center == null) continue;
+        const kind = industrial ? 'industrial_lamp'
+          : placedOnFloor % 2 === 0 ? 'ceiling_lamp' : 'wall_lamp';
+        const fixtureId = `${building.id || `building-${building.buildingType || 0}`}-light-${floor}-${serial++}`;
+        decor.push({ kind, index: 1000 + serial, floor, center, width: half * 2, room: room.name,
+          buildingId: building.id ?? null, type: 'interior_light', fixtureId, active: true, broken: false, silentlySwitchable: true,
+          circuit: building.powerCircuitId || building.id || 'local' });
+        // lightReservations is a filtered working copy (floor furniture is
+        // deliberately ignored for wall/ceiling fixtures). Update that copy
+        // as well as the authoritative list, otherwise two lamps can select
+        // the same free anchor during a single room pass.
+        lightReservations.push(interval(center, half + 5, `light:${fixtureId}`));
+        reserve(floor, center, half + 5, `light:${fixtureId}`);
+        placedOnFloor += 1;
+      }
+    }
+  }
 }
 
 /**
@@ -148,6 +202,9 @@ export function createInteriorLayout(building) {
         reserve(placement.center, half + 5, `decor:${kind}`);
       }
     });
+    const singleRooms = new Map([[0, (building.rooms || []).filter(room => room.floor === 0)]]);
+    appendGeneratedInteriorLights(building, [0], singleRooms, () => reserved, decor,
+      (_floor, center, half, kind) => reserve(center, half, kind));
     return { windows: [], furniture: [], decor };
   }
   const floors = Array.from({ length: Math.max(1, building.floorYs?.length || 2) }, (_, index) => index);
@@ -210,6 +267,9 @@ export function createInteriorLayout(building) {
     }
   });
 
+  const roomsByFloor = new Map(floors.map(floor => [floor, (building.rooms || []).filter(room => room.floor === floor)]));
+  appendGeneratedInteriorLights(building, floors, roomsByFloor, floor => reserved.get(floor), decor,
+    (floor, center, half, kind) => reserve(floor, center, half, kind));
   return { windows, furniture, decor };
 }
 
@@ -252,11 +312,15 @@ export function validateInteriorLayout(building, layout = building?.interiorLayo
       }
       const current = interval(entry.center, width * 0.5, kind);
       for (const obstacle of staticObstacles) {
+        const mountedLight = kind === 'decor' && isMountedLight(entry);
+        if (mountedLight && ['bunk', 'locker', 'furniture'].includes(obstacle.kind)) continue;
         if (obstacle.floor === entry.floor && overlaps(current, obstacle.interval)) {
           errors.push(`${kind} overlaps ${obstacle.kind} on floor ${entry.floor}`);
         }
       }
       for (const previous of placed) {
+        const mountedLight = kind === 'decor' && isMountedLight(entry);
+        if (mountedLight && previous.kind === 'furniture') continue;
         if (previous.floor === entry.floor && overlaps(current, previous.interval)) {
           errors.push(`${kind} overlaps ${previous.kind} on floor ${entry.floor}`);
         }

@@ -14,6 +14,7 @@ export function createRunSession({
   weaponDefinitions,
   initialWeaponReloads = () => 0,
   resetWeaponRuntime,
+  resetRuntimeSystems = [],
   updateHud
 } = {}) {
   const required = [game, createPlayerState, runSeedManager, resetRandomStreams,
@@ -26,6 +27,10 @@ export function createRunSession({
   function reset() {
     worldSpawnSystem?.resetSpawning?.();
     dogPerceptionSystem?.clear?.();
+    for (const resetSystem of resetRuntimeSystems) {
+      if (typeof resetSystem === 'function') resetSystem();
+      else resetSystem?.resetForRun?.();
+    }
     progressionSystem.reset();
     noDamageKillStreak.reset();
     resetRandomStreams(runSeedManager.beginRun());
@@ -33,6 +38,7 @@ export function createRunSession({
     game.player = createPlayerState(playerStart);
     game.distance = 0;
     game.score = 0;
+    game.runKills = 0;
     game.worldSpeed = 0;
     game.worldOffset = 0;
     game.runCharge = 0;

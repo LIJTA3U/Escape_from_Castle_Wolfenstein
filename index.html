@@ -8,9 +8,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="description" content="Escape from Castle Wolfenstein — browser action game">
-<meta name="application-version" content="4.17.0">
+<meta name="application-version" content="4.55.0">
 <title>Escape from Castle Wolfenstein</title>
-<link rel="stylesheet" href="./styles.css?v=4.17.0">
+<link rel="stylesheet" href="./styles.css?v=4.55.0">
 </head>
 <body>
 <div id="shell">
@@ -19,6 +19,7 @@
  <div class="statgroup">
   <div class="stat"><small>DISTANCE</small><b id="distance">0000 m</b></div>
   <div class="stat"><small>SCORE</small><b id="score">000000</b></div>
+  <div class="stat"><small>KILLS</small><b id="kills">000</b></div>
   <div class="stat"><small>VITALITY</small><b id="health">♥</b></div><div class="stat"><small>ARMOR</small><b id="armor">0</b></div><div class="stat"><small>GRENADES</small><b id="grenades">0 / 2</b></div>
  </div>
  <div class="rightHudStack">
@@ -29,6 +30,16 @@
   </div>
   <button id="hudModeToggle" type="button" aria-pressed="true" title="Переключить интерфейс (F2)">HUD: FIELD</button>
   <button id="playerRenderToggle" type="button" aria-pressed="false" title="Переключить Canvas / спрайты (F3)">PLAYER: CANVAS</button>
+  <div id="storyRunline" class="storyRunline" hidden>
+   <div id="storySaveBadge" class="storySaveBadge" aria-live="polite"><svg class="savepointIcon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 2h13l5 5v15H2V2h2z" fill="#273238" stroke="#e2bd78" stroke-width="1.5"/><path d="M7 2h9v7H7z" fill="#d5d9d2" stroke="#a8b4ae" stroke-width="1"/><path d="M9 3h5v5H9z" fill="#56666b"/><path d="M6 13h12v8H6z" fill="#b9c3bd" stroke="#e7d4a7" stroke-width="1"/><path d="M8 15h8v4H8z" fill="#58686a"/><path d="M17 3h2v4h-2z" fill="#e2bd78"/></svg><b id="storySaveLabel">СТАРТ · ВНЕШНИЙ ПЕРИМЕТР</b></div>
+   <button id="storyMissionToggle" class="storyMissionToggle" type="button" aria-expanded="false" aria-controls="storyMissionPanel"><span id="storyMissionToggleText">ЦЕЛИ</span><span data-mission-chevron>+</span></button>
+  </div>
+  <section id="storyMissionPanel" class="storyMissionPanel" hidden aria-live="polite">
+   <div class="storyMissionHeader"><span class="storyMissionEyebrow">ГЛАВА I · ОПЕРАЦИЯ TOTENKOPF</span><span class="storyMissionLive">АКТИВНО</span></div>
+   <div id="storyMissionText" class="storyMissionText">ПРОНИКНУТЬ НА РАКЕТНУЮ БАЗУ</div>
+   <div id="storySabotageMeter" class="storySabotageMeter" hidden><i id="storySabotageFill"></i></div>
+   <div id="storyMissionDetails" class="storyMissionDetails" hidden><div class="storyMissionListHeading">ЖУРНАЛ ЦЕЛЕЙ</div><ol id="storyMissionChecklist" class="storyMissionChecklist"></ol></div>
+  </section>
  </div>
 </div>
 <div id="classicHud" role="group" aria-label="Ретро HUD в стиле Wolfenstein 3D" hidden>
@@ -38,6 +49,7 @@
  </div>
  <div class="retroHudCell retroFloor"><small>DISTANCE</small><b id="retroDistance">0000 M</b></div>
  <div class="retroHudCell retroScore"><small>SCORE</small><b id="retroScore">000000</b></div>
+ <div class="retroHudCell retroKills"><small>KILLS</small><b id="retroKills">000</b></div>
  <div class="retroHudCell retroArmor"><small>ARMOR</small><b id="retroArmor">00</b></div>
  <div class="retroFaceCell"><canvas id="classicHudFace" width="96" height="96" aria-label="Анимированный портрет Бласковица"></canvas><span>B.J.</span></div>
  <div class="retroHudCell retroHealth"><small>HEALTH</small><b id="retroHealth">100%</b><i class="retroHealthTrack"><i id="retroHealthFill"></i></i></div>
@@ -54,46 +66,64 @@
  <div class="signatureMeter"><div><small>ЗАМЕТНОСТЬ</small><b id="visibilityValue">18%</b></div><span class="signatureTrack"><i id="visibilityBar"></i></span></div>
  <div class="signaturePosition" id="positionValue">X 0210 · FLOOR 1</div>
 </div>
-<div id="bottomHint">B НОЖ / КУЛАКИ · H КАМЕНЬ · E ДВЕРЬ / СУНДУК · C ВЫГЛЯНУТЬ · → ВПЕРЁД · ← НАЗАД · ↑ / SPACE ПРЫЖОК · SHIFT СПРИНТ · G ГРАНАТА · X БРОСИТЬ ПУСТОЕ ОРУЖИЕ · R ПЕРЕЗАРЯДКА · ESC ПАУЗА · F3 CANVAS / СПРАЙТЫ</div>
+<div id="bottomHint">B НОЖ / КУЛАКИ · H КАМЕНЬ · E ДВЕРЬ / СУНДУК · C ВЫГЛЯНУТЬ · → ВПЕРЁД · ← НАЗАД · ↑ / SPACE ПРЫЖОК · SHIFT СПРИНТ · G ГРАНАТА · X БРОСИТЬ ОРУЖИЕ · R ПЕРЕЗАРЯДКА · ESC ПАУЗА · F3 CANVAS / СПРАЙТЫ</div>
 <div id="touchStick" aria-label="Движение: левый джойстик"><div id="touchKnob"></div></div><div id="touchAim" aria-label="Прицел: правый джойстик"><div id="touchAimKnob"></div></div><div id="touchActions"><button data-touch="jump">ПРЫЖОК</button><button data-touch="fire">ОГОНЬ</button><button data-touch="melee">УДАР</button><button data-touch="knife">НОЖ / КУЛАКИ</button><button data-touch="stone">КАМЕНЬ</button><button data-touch="peek">ВЫГЛЯНУТЬ</button></div><div id="actionPad" aria-label="Игровые действия"><button data-action="forward">ВПЕРЁД</button><button data-action="backward">НАЗАД</button><button data-action="jump">ПРЫЖОК</button><button data-action="crouch">ПРИСЕСТЬ</button><button data-action="peek">ВЫГЛЯНУТЬ</button><button data-action="fire">ОГОНЬ</button><button data-action="aimUp">↑ ПРИЦЕЛ</button><button data-action="aimDown">↓ ПРИЦЕЛ</button><button data-action="climb">ЛЕСТНИЦА</button><button data-action="descend">СПУСК ВНИЗ</button><button data-action="interact">E ДВЕРЬ</button><button data-action="melee">УДАР</button><button data-action="knife">B НОЖ / КУЛАКИ</button><button data-action="throw">БРОСИТЬ (X)</button><button data-action="stone">КАМЕНЬ (H)</button><button data-action="reload">ПЕРЕЗАРЯДКА</button><button data-action="grenade">ГРАНАТА</button><button data-action="pause">ПАУЗА</button></div>
 <div id="status"></div>
-<div id="storyMissionPanel" class="storyMissionPanel" hidden aria-live="polite">
- <div class="storyMissionEyebrow">ГЛАВА I · РАКЕТНАЯ БАЗА TOTENKOPF</div>
- <div id="storyMissionText" class="storyMissionText">ПРОНИКНУТЬ НА РАКЕТНУЮ БАЗУ</div>
- <div id="storySabotageMeter" class="storySabotageMeter" hidden><i id="storySabotageFill"></i></div>
-</div>
 <div id="achievementToasts" class="achievementToasts" aria-live="polite" aria-relevant="additions" aria-atomic="false"></div>
-<div id="overlay">
- <div class="panel startPanel" id="menuPanel">
-  <div class="menuTopline"><span>CLASSIFIED FIELD DOSSIER</span><span class="menuSerial">17 МАРТА 1943&nbsp; // &nbsp;CASTLE WOLFENSTEIN&nbsp; // &nbsp;FIELD BUILD 4.17.0</span></div>
-  <div class="menuHeading"><div class="menuEmblem" aria-hidden="true"><span>W</span></div><div class="menuTitleGroup"><div class="kicker">OPERATION WOLFENSTEIN&nbsp; · &nbsp;TOP SECRET</div><h1 class="logo">Escape from <span>Castle</span><em>Wolfenstein</em></h1></div></div>
-  <div class="subtitle">После Wolfenstein 3D и боёв во внутренних помещениях замка из Return to Castle Wolfenstein Б.Дж. Бласковиц выбрался из казематов. Ритуал Генриха I ещё не остановлен, а внешние операции Паранормальной дивизии остаются впереди. Сейчас нужно вырваться за периметр Вольфенштайна.</div>
-  <div class="chapterBrief"><div class="chapterBriefTop"><span>ПЕРЕХВАЧЕННАЯ СВОДКА · 17.03.1943</span><b>ГЛАВА I / ВНЕШНИЙ ПЕРИМЕТР</b></div><p>Гарнизон СС запирает ворота. Прожекторы прочёсывают долину, радиомачты передают приказ о блокаде. Последний сигнал Сопротивления указывает на старую лесопилку. До линии отхода — казармы, турели и патрульные посты. <strong>Задача: выбраться из окрестностей замка.</strong></p></div>
-  <div class="menuMeta"><span>WITHDRAWAL</span><i></i><span>STEALTH</span><i></i><span>COMBAT</span><i></i><span>BUILD 4.17.0</span></div>
-  <div class="menuFeatures" aria-label="Ключевые возможности">
-   <div class="menuFeature"><b>НОВЫЙ ПРОТИВНИК</b><strong>НЮХАЧ</strong><span>Ползёт на четырёх конечностях · предупреждает перед ударом</span></div>
-   <div class="menuFeature"><b>ЭЛИТНЫЙ ОТРЯД</b><strong>БОЙЦЫ СС</strong><span>Координация, обход с фланга и гранаты против укрытий</span></div>
-   <div class="menuFeature"><b>ГОТИЧЕСКАЯ ЛОКАЦИЯ</b><strong>ЧЁРНАЯ ЦИТАДЕЛЬ</strong><span>Три этажа · семь защитников · отдельные гарнизоны</span></div>
-   <div class="menuFeature"><b>СНАРЯЖЕНИЕ</b><strong>ЗОЛОТЫЕ РЕЛИКВИИ</strong><span>Корона и печать Чёрного Солнца</span></div>
-  </div>
-  <div class="rule"></div>
-  <div class="sectionCaption">FIELD MANUAL <span> / </span> CONTROLS</div>
-  <div class="controls">
-   <div><span class="key">→ / D</span> вперёд</div><div><span class="key">← / A</span> назад</div>
-   <div><span class="key">SPACE</span> прыжок</div><div><span class="key">SHIFT</span> спринт</div>
-   <div><span class="key">S / ↓</span> присесть</div><div><span class="key">W / Z</span> подъём / спуск по лестнице</div>
-   <div><span class="key">J / K / ЛКМ</span> стрельба</div><div><span class="key">F / V</span> ближний бой / оттолкнуть собаку</div><div><span class="key">B</span> переключить кулаки / боевой нож</div><div><span class="key">H</span> бросить камень для отвлечения врагов</div>
-   <div><span class="key">1–7 / NUMPAD</span> выбрать оружие</div><div><span class="key">Q</span> следующее оружие</div>
-   <div><span class="key">E</span> дверь / сундук</div><div><span class="key">C</span> выглянуть из укрытия</div>
-   <div><span class="key">R</span> перезарядка</div><div><span class="key">G</span> граната</div>
-   <div><span class="key">ESC</span> пауза</div><div><span class="key">T</span> рестарт</div><div><span class="key">F2</span> переключить ретро / полевой HUD</div><div><span class="key">F3</span> переключить Canvas / спрайты игрока</div>
-  </div>
-  <div class="actions"><button id="startBtn">НАЧАТЬ ОТХОД</button><button class="secondary" id="recordsBtn">ТАБЛИЦА РЕКОРДОВ</button><button class="secondary" id="soundBtn">ЗВУК: ВКЛ</button></div>
-  <div class="note">Совет: при появлении индикатора атаки уклоняйся до удара. Если боец СС заметит тебя в укрытии, через 8 секунд он бросит противотанковую гранату. Командир подавляет огнём, напарник пытается обойти с фланга. Консоль разработчика: <code>WolfGame.help()</code> — справка, <code>WolfGame.list()</code> — объекты и типы для спавна.</div>
- </div>
+<div id="overlay" class="pcMenuOverlay">
+ <div class="pcMainMenu" id="menuPanel">
+  <aside class="pcMenuRail">
+   <img class="pcMenuLogo" src="./assets/ui/escape-from-castle-wolfenstein-logo.svg?v=4.55.0" alt="Escape from Castle Wolfenstein">
+   <div class="pcMenuBuild">PC FIELD EDITION<br>FIELD BUILD 4.55.0 · STORY BUILD</div>
+   <nav class="pcMenuNav" aria-label="Главное меню">
+    <button id="continueStoryBtn" disabled><span class="menuNavIcon">▶</span><span>ПРОДОЛЖИТЬ КАМПАНИЮ</span></button>
+    <button id="newCampaignBtn"><span class="menuNavIcon">✦</span><span>НОВАЯ КАМПАНИЯ</span></button>
+    <button id="startBtn"><span class="menuNavIcon">∞</span><span>БЕСКОНЕЧНЫЙ РЕЖИМ</span></button>
+    <button id="recordsBtn"><span class="menuNavIcon">▤</span><span>АРХИВ / ДОСТИЖЕНИЯ</span></button>
+    <button id="soundBtn"><span class="menuNavIcon">♫</span><span>ЗВУК: ВКЛЮЧЁН</span></button>
+   </nav>
+   <div class="pcMenuRailFooter">ЛОКАЛЬНЫЕ СОХРАНЕНИЯ<br>CAMPAIGN + GLOBAL PROGRESSION<br><button id="introReplayBtn" class="secondary" type="button">ОТКРЫТЬ ВСТУПИТЕЛЬНЫЙ КОМИКС</button></div>
+  </aside>
+  <main class="pcMenuMain">
+   <div class="pcMenuTopline"><span>TACTICAL OPERATIONS INTERFACE</span><b>17 MAR 1943 · CASTLE WOLFENSTEIN</b></div>
+   <section class="pcMenuHero">
+    <span class="pcMenuHeroTag">CLASSIFIED · CHAPTER I</span>
+    <div class="pcMenuKicker">ГЛАВА I / СЮЖЕТНАЯ КАМПАНИЯ</div>
+    <h1>ESCAPE FROM<br><em>CASTLE WOLFENSTEIN</em></h1>
+    <p>Б.Дж. Бласковиц выбрался из казематов и покинул крепость, но путь к отходу ещё не открыт. Тревога, патрули и неизвестный маршрут через долину отделяют его от Сопротивления.</p>
+   </section>
+   <div class="pcMenuColumns">
+    <section class="pcMenuBrief"><div class="pcSectionLabel">СЮЖЕТ · ГЛАВА I</div>
+     <p>Мёртвая голова готовит запуск ракеты V2 с химической боеголовкой по Лондону. Бласковиц должен добраться до командного пункта базы Тотенкопф, уничтожить ракету, пережить боевую тревогу, выбраться с базы и пересечь реку. За рекой находится лесопилка, где его ждёт Людвиг Кесслер.</p>
+    </section>
+    <section class="pcMenuFeatures"><div class="pcSectionLabel">ОСОБЕННОСТИ ИГРЫ</div>
+     <div class="pcFeatureRow"><span class="pcFeatureIcon">⌖</span><span><b>СТЕЛС И ВОСПРИЯТИЕ</b>Шум, видимость, укрытия, патрули и локальная радиокоординация</span></div>
+     <div class="pcFeatureRow"><span class="pcFeatureIcon">⚙</span><span><b>АВТОРСКИЙ TOTENKOPF</b>Четыре специализированных корпуса, V2, Tesla и радиоцентр</span></div>
+     <div class="pcFeatureRow"><span class="pcFeatureIcon">⚡</span><span><b>ОПАСНЫЕ ПРОТИВНИКИ</b>Geist, мутанты, турели, элитные отряды и Нюхач</span></div>
+     <div class="pcFeatureRow"><span class="pcFeatureIcon">▧</span><span><b>ДВА РЕЖИМА ОТОБРАЖЕНИЯ</b>Полевой и ретро HUD, Canvas и Sprite Player</span></div>
+    </section>
+   </div>
+   <section class="pcMenuTools" aria-label="Справочные разделы">
+    <div class="pcMenuToolsActions">
+     <button id="controlsToggleBtn" class="pcMenuToolButton" type="button" aria-expanded="false" aria-controls="controlsPanel"><span class="pcMenuToolIcon" aria-hidden="true">⌨</span><strong>УПРАВЛЕНИЕ И КЛАВИШИ</strong><small>Показать раскладку управления</small></button>
+     <button id="helpOpenBtn" class="pcMenuToolButton" type="button" aria-haspopup="dialog" aria-controls="fieldHelpDialog"><span class="pcMenuToolIcon" aria-hidden="true">▤</span><strong>ОТКРЫТЬ СПРАВКУ</strong><small>Цели, тактика и игровые системы</small></button>
+    </div>
+    <div id="controlsPanel" class="pcControlsPanel" hidden>
+     <div class="controls"><div><span class="key">→ / D</span> вперёд</div><div><span class="key">← / A</span> назад</div><div><span class="key">SPACE</span> прыжок</div><div><span class="key">SHIFT</span> спринт</div><div><span class="key">S / ↓</span> присесть</div><div><span class="key">W / Z</span> подъём / спуск по лестнице</div><div><span class="key">J / K / ЛКМ</span> стрельба</div><div><span class="key">F / V</span> ближний бой</div><div><span class="key">B</span> кулаки / нож</div><div><span class="key">H</span> бросить камень</div><div><span class="key">1–7</span> выбрать оружие</div><div><span class="key">Q</span> следующее оружие</div><div><span class="key">E</span> взаимодействие</div><div><span class="key">C</span> выглянуть</div><div><span class="key">R</span> перезарядка</div><div><span class="key">G</span> граната</div><div><span class="key">ESC</span> пауза</div><div><span class="key">F2 / F3</span> HUD / Player render</div></div>
+    </div>
+   </section>
+   <section id="fieldHelpDialog" class="pcHelpDialog" hidden>
+    <article class="pcHelpCard" role="dialog" aria-modal="true" aria-labelledby="fieldHelpTitle">
+     <header class="pcHelpHeader"><div><span>FIELD MANUAL · CHAPTER I</span><h2 id="fieldHelpTitle">СПРАВКА ОПЕРАТИВНИКА</h2></div><button id="helpCloseBtn" type="button">ЗАКРЫТЬ</button></header>
+     <div class="pcHelpBody"><section><h3>ЗАДАЧА ОПЕРАЦИИ</h3><p>Покинуть внешний периметр замка, добраться до комплекса Тотенкопф, сорвать запуск V2 с химической боеголовкой, выбраться к реке и найти связного Людвига Кесслера у лесопилки.</p></section><section><h3>СКРЫТНОСТЬ И ОБНАРУЖЕНИЕ</h3><p>Шум привлекает патрули. Прожекторы увеличивают заметность. Приседание, укрытия и тень снижают вероятность обнаружения; брошенный камень отвлекает часовых.</p></section><section><h3>БОЙ И СНАРЯЖЕНИЕ</h3><p>Хедшоты наносят повышенный урон. Следи за боезапасом, используй гранаты против групп и держи дистанцию от тяжёлых противников.</p></section><section><h3>МИР И ВЗАИМОДЕЙСТВИЕ</h3><p>Клавиша E используется для дверей, контейнеров и сюжетных объектов. Лестницы, окна, разрушаемые укрытия и альтернативные маршруты меняют путь через здания.</p></section><section><h3>РЕЖИМЫ</h3><p>Сюжетная кампания сохраняет контрольные точки и задания. Бесконечный режим — отдельный забег. Глобальные достижения доступны из меню и паузы.</p></section></div>
+    </article>
+   </section>
+   <footer class="pcMenuFooter"><span>НАЧАТЬ ОТХОД</span><span>ENDLESS MODE · DEFAULT MODE</span><span>STORY MODE · CHAPTER I</span><span>BUILD 4.55.0</span></footer>
+  </main>
 </div>
 </div>
-<script type="module" src="./js/game.js?v=4.17.0"></script>
-<script type="module" src="./js/game-bootstrap.js?v=4.17.0"></script>
+</div>
+<script type="module" src="./js/game.js?v=4.55.0"></script>
+<script type="module" src="./js/game-bootstrap.js?v=4.55.0"></script>
 </body>
 </html>

@@ -33,6 +33,11 @@ export function specialHeadHitbox(e) {
       h: 35 * scale
     };
   }
+  if (e.type === 14) {
+    const center = e.x + e.w * .5;
+    const bob = Math.sin((Number(e.attackPhase) || 0) * 1.7) * 1.4;
+    return { x: center - 23, y: e.y - 169 + bob, w: 46, h: 48 };
+  }
   if (e.type === 13) {
     const facing = (e.sniffFacing ?? -1) < 0 ? -1 : 1;
     const center = e.x + e.w * .5;
@@ -109,7 +114,8 @@ export function getEnemyHitboxes(e) {
     // The widened Geist hit zones share the renderer's 1.10 horizontal scale.
     geist: getGeistHitboxes(e),
     uber: { body: { x: x - 2, y: y - 139, w: w + 4, h: 137 }, head: { x: x + 22, y: y - 202, w: Math.max(1, w - 44), h: 66 } },
-    sniffer: { body: { x: x + 5, y: y - 111, w: Math.max(1, w - 10), h: 108 }, head: { x: x + 36, y: y - 169, w: 50, h: 58 } }
+    sniffer: { body: { x: x + 5, y: y - 111, w: Math.max(1, w - 10), h: 108 }, head: { x: x + 36, y: y - 169, w: 50, h: 58 } },
+    scribe: { body: { x: x + 7, y: y - 128, w: Math.max(1, w - 14), h: 126 }, head: { x: x + w * .5 - 23, y: y - 169, w: 46, h: 48 } }
   };
   const selected = e.type === 7 ? hitboxes.dog
     : e.type === 3 ? hitboxes.grenadier
@@ -119,7 +125,8 @@ export function getEnemyHitboxes(e) {
             : e.type === 9 ? hitboxes.looper
             : e.type === 10 ? hitboxes.geist
               : e.type === 11 ? hitboxes.uber
-              : e.type === 13 ? hitboxes.sniffer : hitboxes.human;
+              : e.type === 13 ? hitboxes.sniffer
+                : e.type === 14 ? hitboxes.scribe : hitboxes.human;
   const special = specialHeadHitbox(e);
   return { body: selected.body, head: special || selected.head };
 }

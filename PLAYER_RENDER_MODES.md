@@ -1,4 +1,18 @@
-# Режимы рендеринга игрока — 4.15.0 / R29
+> **Текущий статус R61:** Sprite-композитор рисует тело и ноги Бласковица одной полной ячейкой атласа 128×112; общий масштаб rig составляет 0.9075 в Canvas и Sprite режимах; оружие и кисти накладываются после неё в согласованной системе координат. Split-body склейка верхней и нижней частей из разных кадров удалена. Атласные проверки и регрессионные тесты проходят; браузерная визуальная приёмка всех поз/направлений/оружий в этом прогоне не завершена.
+
+# Режимы рендеринга игрока — 4.21.0 / R36
+
+## R36 — regression status
+
+R36 does not change Blazkowicz body frames, compositor seams/pivots, the seven weapon grip anchors, Geist atlas or Kessler actor sprite composition. The shipped atlases and metadata are checked for presence/signature and retain the R35 animation contracts. In-game visual acceptance remains unverified because a real browser walkthrough could not be completed; static atlas checks do not prove camera composition, alpha-edge appearance, floor contact or animation quality.
+
+## R35 — Kessler cinematic sprite integration
+
+The sawmill Kessler actor remains rendered by the existing environment Canvas renderer; Blazkowicz's Player Canvas/Sprite selection, body compositor, weapon grip rig, physics and hitbox remain unchanged. The R35 4×6 RGBA Kessler atlas contains six data-driven animation cycles and a shared floor anchor. It is an original generated, symbol-free interpretation guided by the user-provided right-hand 2015 The Old Blood reference, not an extracted official game model. Face likeness, animation timing and floor contact still require live-browser acceptance.
+
+## R34 — historical authored NPC sprite integration boundary
+
+R34 introduced the environment-renderer actor path and technical 4×6 blockout contract. R35 replaces that visual blockout while retaining the same shared renderer and floor anchor.
 
 ## R28 regression note
 
@@ -96,3 +110,16 @@ This corrects the former 0.55 universal offset/scale mathematically, but this re
 ## R30: repaired armed pose
 
 The full-atlas generator restores the documented weapon-neutral grip pose from action frame 7 into the upper 72px of armed full-atlas frame 24. This replaces the forearm/glove pixels that were previously removed with the baked-in generic firearm. The runtime still uses one canonical body atlas plus the weapon-only atlas; no second arm rig is drawn.
+
+
+## R37 — weapon-neutral Sprite composition
+
+The active Blazkowicz atlas is 6×7 (128×112 cells, 768×784 RGBA) with stable floor anchor y=108. It contains only the character: weapon art, ladders and level props are not embedded. The deprecated R36 armed frame bank was removed. Frame 24 is a neutral two-hand weapon-ready pose.
+
+In Sprite Mode the compositor draws the current lower-body motion frame and weapon-ready upper body, then draws a separate weapon-only atlas layer and restores the primary/support hand patches above it. The hand patches inherit the same aim rotation as the weapon. Crouch and jump/landing use the same weapon attachment path; melee, grenade throw, climbing and death retain their authored action frames. Canvas Player Mode is unchanged.
+
+Each of the seven Sprite weapons has measured alpha bounds and separate X/Y display scales derived from the corresponding Canvas-model visible bounds. The two grip anchors map to the body hand pivots; per-model mechanical highlights are added in the shared weapon renderer.
+
+## R39 — Canvas gait and weapon readability
+
+The Canvas locomotion pose now scales foot lift, swing and body bob by actual horizontal speed; at zero speed both feet settle on the shared floor baseline. Canvas weapon models receive additional per-model surface details for MP40, Breach Shotgun, MP-43 and Rail Cannon without changing their combat configuration. The supplied gameplay video supports a general player/weapon readability concern but is not high-resolution enough to certify the exact hand anchors or every animation seam. Browser visual acceptance remains a separate requirement.

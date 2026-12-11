@@ -1,6 +1,17 @@
-# Story Mode — design record and implementation status (R30)
+> **Current R61 status:** the implemented campaign ends at Chapter I after the Kessler finale. Endless and Story share the same simulation/runtime. The proposed chapters after Chapter I, a general location-transition/fade controller and a separate map interface are not implemented. Historical R32/R34/R35/R36/R39 notes below are retained as a design record; use `CHAPTER_1_MISSION_FLOW.md` and `AUDIT_REPORT_R61.md` for the current behavior.
 
-> **Status: partial playable vertical slice (R32), not a complete campaign.** The menu can start Story Mode; the 6000 m Totenkopf facility, Main Control Room console, V2 destruction transaction, linked Tesla barriers, radio-centre objective and Outer Compound trigger use the existing world systems. The river/bridge, sawmill, Ludwig Kessler NPC/cutscene, chapter-completion screen and full lockdown/reinforcement flow remain unimplemented.
+# Story Mode — design record and implementation status (R36)
+
+> **Status: R36 retains the R35 Chapter I finale and results flow; no new chapter or story sequence is added. The 0.5 percentage-point dog spawn adjustment applies only to shared random spawn selectors; fixed Story set pieces are unchanged. Browser end-to-end acceptance remains open.**
+
+> **Historical R35 status:** R35 implemented the Chapter I finale and results flow. After all physical river/sawmill prerequisites, E starts the deterministic Kessler state machine. Completion or safe skip commits `kesslerScenePlayed` and `chapterComplete`, unlocks the existing global “ПЕРВАЯ ГЛАВА” achievement once, and opens the Chapter I results screen. The current 4×6 Kessler atlas is an original generated, symbol-free interpretation guided by the user-provided 2015 The Old Blood screenshot; it is not an official extracted model. Browser visual QA remains open.
+
+## R34 — historical sawmill boundary
+
+- 8500 m locates the encounter only. The sawmill is instantiated only in Story Mode after the save-backed `riverCrossed` fact and `sawmill-approach` encounter flag; it is not generated in Endless.
+- `sawmill-zone-reached` requires physical overlap at the authored yard entrance. `sawmill-npc-spawned` is one-shot and identifies `ludwig-kessler`. `kessler-encounter-available` requires a nearby player interaction on the ground floor.
+- `sawmill-arrival` snapshots the NPC and scenery after spawn. CampaignSave v1/v2 migrate to v3 and preserve prior campaign facts and objectives.
+- The 4×6 RGBA blockout atlas defines idle/talking/walking/turning/gesturing/alert cycles. This is a technical sprite contract only; the Old Blood character-specific silhouette, face, hair and clothing still require a verified source reference and art integration.
 
 ## Runtime mode boundary
 
@@ -14,19 +25,19 @@ The target design is a mode configuration passed once to the shared composition 
 
 The mode config may choose spawn/event providers and update objective state, but it must not copy player, combat, AI, rendering or physics systems. Story objectives should subscribe to committed gameplay events (for example `generatorDestroyed`, `radioDestroyed`, `rocketSystemDestroyed`, `bridgeLowered`, `kesslerConversationComplete`) instead of polling visual effects.
 
-## Chapter 1 beats (full plan; R32 partial implementation)
+## Chapter 1 beats (R35 implementation status)
 
 | World distance | Authored event | Completion contract |
 |---:|---|---|
 | 0–5999 m | Perimeter escape and travel | The intro dossier is presentation only; player control begins after it closes. |
 | 6000 m | Totenkopf rocket complex | Main objective: reach command control and activate rocket self-destruct. Optional: disable Tesla generator and radio centre. |
-| 6000 m onward | Emergency lockdown and exfiltration | Alert state changes enemy reinforcements, doors/searchlights and route pressure; player must reach the outer perimeter. |
-| 7000–8000 m | River and raised bridge | E activates a proximity-checked bridge motor; the bridge collider moves with the visual deck and is traversable only in safe states. |
-| approx. 8500 m | Sawmill and Ludwig Kessler | Kessler is an animated NPC. A blocking cutscene ends after the information handoff and invitation to shelter; Chapter 1 then completes. |
+| 6000 m onward | Full Alert and Outer Compound | Finite reinforcement waves, dynamic door/searchlight lockdown and two physical evacuation routes; the exit gate confirms evacuation. |
+| 7000–8000 m | River, raised bridge and technical bypass | One `bridgeProgress` drives deck animation/state; the bridge is traversable only at safe progress, otherwise use the physical maintenance bypass. |
+| approx. 8500 m | Story-only sawmill yard and Kessler finale | Encounter band is eligible only after `riverCrossed`; physical yard entry and E contact make the scene ready. The nine-state finale then commits `kesslerScenePlayed`, `chapterComplete` and the existing global `chapter1_complete` achievement once. A generated 4×6 symbol-free atlas is guided by the supplied 2015 The Old Blood reference; exact likeness and live browser rendering remain unverified. |
 
-These are world-distance targets, not screen coordinates. R32 implements the 6000 m base entry and Outer Compound trigger. River/bridge and sawmill remain future authored events; progression to the river is gated until the Outer Compound objective is complete.
+These are world-distance targets, not screen coordinates. R35 carries forward the R33 Totenkopf/evacuation/river route and R34's sawmill. Distance only locates the encounter; physical `riverCrossed`, yard entry, NPC readiness and E interaction gate the finale.
 
-## R32 — playable Totenkopf vertical slice
+## R32 — historical playable Totenkopf vertical slice baseline
 
 `js/modules/story/totenkopf-base-system.js` spawns four authored buildings at the 6000 m trigger using existing building blueprints and population services. The Main Rocket Control Room is on the upper floor of the command building. The player discovers it by reaching the console's real floor/range, then holds E for 4.5 seconds; leaving range/floor or taking a damage interrupt cancels the attempt. Completion saves V2 launch prevention, plays the destruction effect once and emits the existing enemy alarm event.
 
@@ -46,7 +57,7 @@ The new rocket-console interaction service is a configurable, frame-updated hold
 
 ## Objective state model
 
-Proposed serializable state:
+Current serializable state (CampaignSave v4):
 
 ```js
 {
@@ -55,7 +66,7 @@ Proposed serializable state:
   main: { rocketControlReached: false, selfDestructArmed: false, rocketDestroyed: false },
   optional: { teslaGeneratorDestroyed: false, radioCentreDestroyed: false },
   bridge: { mechanismActivated: false, deckLowered: false },
-  ending: { kesslerScenePlayed: false, chapterComplete: false }
+  ending: { kesslerSceneStarted: false, kesslerScenePlayed: false, chapterComplete: false, sceneInProgress: false, sceneState: 'idle', sceneLineIndex: 0, completedAt: null }
 }
 ```
 
@@ -70,3 +81,7 @@ Objective changes should be represented in the existing HUD and mission log thro
 ## Continuity rules
 
 The folder, Totenkopf rocket, chemical warhead and the exact operation are **author-created elements for Escape from Castle Wolfenstein** per the user's override. Do not claim that Totenkopf or its London chemical payload is a documented mission/weapon from the source games. The source-game dossier should distinguish operations from mission/level names; see `STORY_CONTINUITY.md`.
+
+## R39 — Story location presentation and mission journal
+
+Story background selection is explicitly keyed to the current campaign phase and confirmed crossing state. The outer perimeter, river valley and sawmill each have distinct authored backdrops; the sawmill does not appear before `riverCrossed`. The expandable mission journal is docked with the HUD/renderer controls. `StoryMissionPanel` is the only writer of the primary mission text and sabotage progress; encounter systems publish state/notice changes rather than directly editing the HUD. The bridge objective is promoted when bridge motor activation is committed.

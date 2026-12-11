@@ -2,6 +2,7 @@ import { createEnemyTargetingStage } from './enemy-ai-targeting-stage.js';
 import { createEnemyPerceptionStage } from './enemy-ai-perception-stage.js';
 import { createEnemyDecisionStage } from './enemy-ai-decision-stage.js';
 import { createEnemyNavigationStage } from './enemy-ai-navigation-stage.js';
+import { triggerPlayerPortraitReaction } from '../player/player-state.js';
 
 /**
  * Composition root for the four independent enemy-AI stages. The public update
@@ -24,7 +25,7 @@ export function createEnemyAISystem({ enemyTypes, ground = 590, hiddenBy, worldB
     navigation: navigationStage
   });
 
-  function update(enemy, { dt, player, playerBox, buildings, hidden: hiddenOverride, sightRangeScale = 1 } = {}) {
+  function update(enemy, { dt, player, playerBox, buildings, hidden: hiddenOverride, sightRangeScale = 1, detectionRate = 1 } = {}) {
     if (!enemy || !player || !playerBox || !Array.isArray(buildings) || !Number.isFinite(dt) || dt < 0) {
       throw new TypeError('Enemy AI update requires enemy, player, player box, buildings and dt');
     }
@@ -36,7 +37,15 @@ export function createEnemyAISystem({ enemyTypes, ground = 590, hiddenBy, worldB
       : Math.max(0.7, Math.min(1.4, Number(sightRangeScale) || 1));
     const range = baseRange * scale;
     const targeting = targetingStage.update(enemy, { player, playerBox, hidden, range, worldBlocked });
-    const perception = perceptionStage.update(enemy, targeting, { dt });
+    const perception = perceptionStage.update(enemy, targeting, { dt, detectionRate });
+    if (perception.visualContact && perception.state === 'alert' && !enemy.playerPortraitSpottedReported) {
+      if (!(player.portraitReaction === 'spotted' && (player.portraitReactionTimer || 0) > 0)) {
+        triggerPlayerPortraitReaction(player, 'spotted', .68);
+      }
+      enemy.playerPortraitSpottedReported = true;
+    } else if (!perception.recentVisualContact) {
+      enemy.playerPortraitSpottedReported = false;
+    }
     const intent = decisionStage.update(enemy, targeting, perception);
     // Canines have a dedicated patrol/chase/leap movement controller. Running
     // generic navigation here moved them a second time before their attack

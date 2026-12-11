@@ -2,12 +2,12 @@ const STORAGE_KEY = 'ecw.comic-intro.seen.v1';
 const EVENT_NAME = 'wolf:show-comic-intro';
 
 export const COMIC_DIALOGUE_LINES = Object.freeze([
-  'За дверью — караульный двор. Прожекторы, часовые… Сначала надо выбраться за периметр.',
-  'Досье RTCW: операция «Воскрешение» — «Раскопки», «Возвращение в замок» и «Генрих». Отдельно — записи Хельги фон Шаббс и материалы Nachtsonne.',
-  'Ричард Уэсли. Агент Один. Ты прикрыл мне отход. Я помню — и не забуду.',
-  'Ты успел сказать: «Найди Кесслера у лесопилки». Я не подведу тебя.',
-  'Ракета Totenkopf несёт неизвестную химическую боеголовку. Цель — Лондон. Я не дам ей взлететь.',
-  'Найду диспетчерскую, уничтожу ракету и уйду с базы. За рекой — лесопилка. Кесслер получит папку.'
+  'За тайным выходом — караульный двор. Прожекторы, часовые, десятки бойцов и жуткие твари… Сначала надо выбраться за периметр.',
+  'Я нашёл папку с секретными документами. В них подтверждаются зловещие слухи о замке Вольфенштайн и территории вокруг него. В папке содержится информация об операции «Воскрешение», проекте «Оружие мести», записях Хельги фон Шаббс о раскопках и упоминаниях некоей операции «Нахтзонне».',
+  'Уэсли... Я не смог спасти тебя... Я отомщу им!',
+  'Твоими последними словами были: «Найди нашего связного Кесслера у лесопилки, передай ему папку и заверши задание, Бласко, что бы ни случилось». Я не подведу тебя.',
+  'Перед побегом я узнал, что ракеты V2 Тотенкопфа, являющиеся частью проекта «Оружие мести», несут неизвестную химическую боеголовку. Цель — Лондон. Я ни за что не дам ей взлететь.',
+  'Я должен найти диспетчерскую, уничтожить ракеты и уйти с базы, полной нацистов. Звучит просто, не так ли? За мостом река — лесопилка. Надеюсь, что Кесслер ждёт меня там.'
 ]);
 
 /**
@@ -42,11 +42,12 @@ export function fitComicDialogueBubbles(bubbles, { maxFontSize = null, minFontSi
 
 /** One-page six-panel story prologue. It is presentation-only and never mutates game state. */
 export function createComicIntro({ windowRef = globalThis.window, documentRef = globalThis.document,
-  imageUrl = new URL('../../../assets/story/comic-intro.webp?v=4.17.0', import.meta.url).href,
+  imageUrl = new URL('../../../assets/story/comic-intro.webp?v=4.55.0', import.meta.url).href,
   storage = null } = {}) {
   if (!windowRef || !documentRef?.createElement || !documentRef.body) return null;
   let root = null;
   let dismissed = false;
+  let seen = false;
   let dialogueBubbles = [];
   const fitDialogue = () => fitComicDialogueBubbles(dialogueBubbles, {
     minFontSize: 5.2, getComputedStyleRef: windowRef.getComputedStyle?.bind(windowRef)
@@ -65,6 +66,7 @@ export function createComicIntro({ windowRef = globalThis.window, documentRef = 
     dismissed = true;
     if (remember) {
       try { storage?.setItem(STORAGE_KEY, '1'); } catch { /* storage may be disabled */ }
+      seen = true;
     }
     return true;
   };
@@ -104,10 +106,23 @@ export function createComicIntro({ windowRef = globalThis.window, documentRef = 
     const skip = documentRef.createElement('button');
     skip.type = 'button';
     skip.className = 'comicIntroSkip';
-    skip.textContent = 'ПРОПУСТИТЬ  ›';
+    skip.textContent = 'В ГЛАВНОЕ МЕНЮ  ›';
     skip.addEventListener('click', () => close());
     footer.append(hint, skip);
-    root.append(page, footer);
+    const transcript = documentRef.createElement('section');
+    transcript.className = 'comicIntroTranscript';
+    transcript.setAttribute('aria-label', 'Текст вступительного комикса');
+    COMIC_DIALOGUE_LINES.forEach((line, index) => {
+      const entry = documentRef.createElement('p');
+      const number = documentRef.createElement('span');
+      number.className = 'comicIntroTranscriptNumber';
+      number.textContent = String(index + 1).padStart(2, '0');
+      const text = documentRef.createElement('span');
+      text.textContent = line;
+      entry.append(number, text);
+      transcript.append(entry);
+    });
+    root.append(page, transcript, footer);
     documentRef.body.append(root);
     scheduleFit();
     skip.focus({ preventScroll: true });
@@ -127,10 +142,11 @@ export function createComicIntro({ windowRef = globalThis.window, documentRef = 
   const onResize = () => scheduleFit();
   windowRef.addEventListener('resize', onResize);
 
-  let seen = false;
   try { seen = storage?.getItem(STORAGE_KEY) === '1'; } catch { /* private browsing */ }
-  if (!seen) show({ force: true });
+  dismissed = seen;
 
-  const api = Object.freeze({ show: () => show({ force: true }), close: () => close(), get visible() { return !!root; } });
+  // The comic is opened only by an explicit menu action. It must never cover the
+  // menu's start buttons during application boot or steal the first click.
+  const api = Object.freeze({ show: () => show({ force: true }), close: () => close(), get visible() { return !!root; }, get seen() { return seen; } });
   return api;
 }

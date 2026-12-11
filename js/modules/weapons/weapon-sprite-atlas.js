@@ -20,37 +20,69 @@ export const PLAYER_WEAPON_SPRITE_LAYOUT = Object.freeze({
 /**
  * Authored attachment transforms for the full-body armed pose in the canonical
  * 6x7 Blazkowicz atlas. The weapon-only PNGs overlay its existing grip; no
- * additional arms or hands are generated.
+ * the two weapon-neutral hand patches are restored above the firearm layer.
  */
-const BODY_HAND_PIVOT = Object.freeze({ x: 86, y: 43 });
-const makeWeaponRig = (scale, gripX, gripY) => Object.freeze({
-  scale,
-  // Authored contact point in the 192x96 weapon source cell. The renderer
-  // scales this point before subtracting it from the body's hand pivot.
-  grip: Object.freeze({ x: gripX, y: gripY }),
-  pivot: BODY_HAND_PIVOT
-});
+const BODY_HAND_PIVOT = Object.freeze({ x: 95, y: 33 });
+const SUPPORT_HAND_PIVOT = Object.freeze({ x: 72, y: 36 });
+export const PLAYER_WEAPON_CANVAS_BOUNDS = Object.freeze([
+  Object.freeze({ width: 54, height: 32 }),  // Luger P08: .70-scaled Canvas vector.
+  Object.freeze({ width: 62, height: 32 }),  // MP40.
+  Object.freeze({ width: 78, height: 24 }),  // Breach Shotgun.
+  Object.freeze({ width: 83, height: 34 }),  // MP-43.
+  Object.freeze({ width: 136, height: 56 }), // Panzerfaust.
+  Object.freeze({ width: 94, height: 37 }),  // Rail Cannon.
+  Object.freeze({ width: 94, height: 41 })   // Tesla Gun.
+]);
+export const PLAYER_WEAPON_SPRITE_ALPHA_BOUNDS = Object.freeze([
+  Object.freeze({ width: 68, height: 43 }),
+  Object.freeze({ width: 118, height: 56.1 }),
+  Object.freeze({ width: 116, height: 39 }),
+  Object.freeze({ width: 124, height: 46 }),
+  Object.freeze({ width: 124, height: 39 }),
+  Object.freeze({ width: 115, height: 42 }),
+  Object.freeze({ width: 117, height: 44 })
+]);
+const makeWeaponRig = (index, gripX, gripY) => {
+  const canvas = PLAYER_WEAPON_CANVAS_BOUNDS[index];
+  const sprite = PLAYER_WEAPON_SPRITE_ALPHA_BOUNDS[index];
+  const scaleX = canvas.width / sprite.width;
+  const scaleY = canvas.height / sprite.height;
+  // The support grip is authored from the two actual hand pivots rather than
+  // guessed per weapon: after scale, it lands on the support glove exactly.
+  const secondaryGrip = Object.freeze({
+    x: gripX + (SUPPORT_HAND_PIVOT.x - BODY_HAND_PIVOT.x) / scaleX,
+    y: gripY + (SUPPORT_HAND_PIVOT.y - BODY_HAND_PIVOT.y) / scaleY
+  });
+  return Object.freeze({ index, scale: (scaleX + scaleY) * .5, scaleX, scaleY,
+    showSupportHandOverlay: index !== 0,
+    grip: Object.freeze({ x: gripX, y: gripY }), secondaryGrip,
+    pivot: BODY_HAND_PIVOT, supportPivot: SUPPORT_HAND_PIVOT,
+    canvasBounds: canvas, spriteBounds: sprite });
+};
 
 /**
- * Per-weapon attachment calibration for the authored 192x96 atlas cells.
- * Grip points are measured from the real silhouettes in
- * scripts/generate-weapon-sprite-atlas.py (trigger grip or the midpoint of the
- * two support grips for heavy launchers). They are deliberately not shared:
- * a common source pivot moved every barrel away from the character's hands.
+ * Weapon-only attachment calibration. Main and support grips map to the two
+ * hand patches in clean frame 24. Sprite display bounds are matched against the
+ * measured Canvas weapon drawing; weapon gameplay values are unchanged.
  */
 const WEAPON_HAND_RIGS = Object.freeze([
-  makeWeaponRig(0.48, 108, 61), // Luger P08: compact one-hand grip.
-  makeWeaponRig(0.37, 109, 62), // MP40: trigger grip, support hand under the fore-end.
-  makeWeaponRig(0.38, 109, 62), // Breach Shotgun: trigger grip with forward pump support.
-  makeWeaponRig(0.37, 110, 62), // MP-43: trigger grip and forward handguard.
-  makeWeaponRig(0.40, 121, 59), // Panzerfaust: midpoint between the two tube grips.
-  makeWeaponRig(0.38, 106, 60), // Rail Cannon: midpoint between rear and forward grips.
-  makeWeaponRig(0.38, 109, 62)  // Tesla Gun: insulated rear grip and forward stabilizer.
+  makeWeaponRig(0, 115, 50),  // Luger P08: trigger/grip contact on the angled wooden handle.
+  makeWeaponRig(1, 57, 49),   // MP40: rear pistol grip, not the forward magazine/receiver.
+  makeWeaponRig(2, 109, 62),  // Breach Shotgun.
+  makeWeaponRig(3, 110, 62),  // MP-43.
+  makeWeaponRig(4, 121, 59),  // Panzerfaust.
+  makeWeaponRig(5, 106, 60),  // Rail Cannon.
+  makeWeaponRig(6, 109, 62)   // Tesla Gun.
 ]);
 
 export const PLAYER_WEAPON_HAND_RIG = Object.freeze({
   bodyFrameOrigin: Object.freeze({ x: -43, y: -108 }),
   bodyHand: BODY_HAND_PIVOT,
+  supportHand: SUPPORT_HAND_PIVOT,
+  handOverlay: Object.freeze({
+    primary: Object.freeze({ sx: 89, sy: 25, sw: 13, sh: 14 }),
+    support: Object.freeze({ sx: 66, sy: 30, sw: 13, sh: 13 })
+  }),
   weapons: WEAPON_HAND_RIGS,
   // Backwards-compatible aliases for older integrations. New rendering code
   // must resolve the exact weapon slot through `weapons[index]`.
@@ -115,42 +147,62 @@ export function selectPlayerWeaponSpriteFrame({
 /** Load one local PNG once; drawing then uses source rectangles from that image. */
 export function createWeaponSpriteAtlas({
   documentRef = globalThis.document,
-  src = new URL('../../../assets/sprites/weapons/weapons-atlas.png?v=4.17.0', import.meta.url).href
+  src = new URL('../../../assets/sprites/weapons/weapons-atlas.png?v=4.55.0', import.meta.url).href
 } = {}) {
   let image = null;
+  let requested = false;
   let ready = false;
   let failed = false;
   const listeners = new Set();
+  const status = () => Object.freeze({ ready, failed, loading: requested && !ready && !failed,
+    requested, src: image?.currentSrc || image?.src || src });
   const notify = () => {
-    const status = Object.freeze({ ready, failed, src: image?.currentSrc || image?.src || src });
+    const snapshot = status();
     for (const listener of [...listeners]) {
-      try { listener(status); } catch (error) {
+      try { listener(snapshot); } catch (error) {
         globalThis.console?.warn?.('[Weapon sprites] status listener failed', error);
       }
     }
   };
 
-  if (documentRef?.createElement) {
+  // Do not request the supplied PNG atlas while the game is in Canvas mode.
+  // Sprite renderer explicitly calls load() when that mode becomes active.
+  function load() {
+    if (requested) return !failed;
+    requested = true;
+    if (!documentRef?.createElement) {
+      failed = true;
+      notify();
+      return false;
+    }
     image = documentRef.createElement('img');
+    if (!image) {
+      failed = true;
+      notify();
+      return false;
+    }
     image.decoding = 'async';
     image.onload = () => { ready = true; failed = false; notify(); };
     image.onerror = () => { ready = false; failed = true; notify(); };
+    notify();
     image.src = src;
-  } else {
-    failed = true;
+    return true;
   }
 
   return Object.freeze({
+    load,
+    get requested() { return requested; },
     get ready() { return ready; },
     get failed() { return failed; },
     get src() { return image?.currentSrc || image?.src || src; },
     subscribe(listener) {
       if (typeof listener !== 'function') return () => {};
       listeners.add(listener);
-      listener(Object.freeze({ ready, failed, src: image?.currentSrc || image?.src || src }));
+      listener(status());
       return () => listeners.delete(listener);
     },
     draw(ctx, pose, dx, dy, dw, dh) {
+      load();
       if (!ready || !image || !ctx?.drawImage || !pose) return false;
       ctx.drawImage(image, pose.sx, pose.sy, pose.sw, pose.sh, dx, dy, dw, dh);
       return true;

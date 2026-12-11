@@ -111,14 +111,21 @@ test('Sprite mode uses the seven-weapon PNG atlas while Canvas keeps its own pro
       set(target, key, value) { target[key] = value; return true; } });
   };
   const fakeImage = { src: '', onload: null, onerror: null };
-  const documentRef = { createElement: tag => tag === 'img' ? fakeImage : null };
+  let imageRequests = 0;
+  const documentRef = { createElement: tag => { if (tag !== 'img') return null; imageRequests += 1; return fakeImage; } };
   const weapons = Array.from({ length: PLAYER_WEAPON_SPRITE_COUNT }, (_, index) => ({
     ammo: index === 4 ? 2 : 12, suppressed: false
   }));
   const game = { player: { facing: 1, weaponThrown: false, fireAnim: 0, reloadAnim: 0,
     reloadTarget: -1, panzerLoadTimer: 0 }, weapons, weaponIndex: 0 };
   const renderer = createWeaponRenderer({ ctx: context(), game, documentRef });
+  assert.equal(renderer.getWeaponSpriteStatus(), 'idle');
+  assert.equal(imageRequests, 0, 'Canvas renderer construction does not request the PNG weapon atlas');
+  renderer.drawHeldWeapon(210, 590, -9);
+  assert.equal(imageRequests, 0, 'Canvas drawing remains independent of all supplied weapon sprites');
+  renderer.loadWeaponSpriteAtlas();
   assert.equal(renderer.getWeaponSpriteStatus(), 'loading');
+  assert.equal(imageRequests, 1, 'the PNG atlas is requested only after Sprite mode explicitly loads it');
   fakeImage.onload();
   assert.equal(renderer.getWeaponSpriteStatus(), 'ready');
 
@@ -145,8 +152,10 @@ test('Sprite mode uses the seven-weapon PNG atlas while Canvas keeps its own pro
 
   const beforeCanvas = calls.length;
   const canvasRenderer = createWeaponRenderer({ ctx: context(), game, documentRef });
+  const requestsBeforeCanvas = imageRequests;
   canvasRenderer.drawHeldWeapon(210, 590, -9);
   assert.equal(calls.length, beforeCanvas, 'Canvas mode continues to draw the original vector weapon model');
+  assert.equal(imageRequests, requestsBeforeCanvas, 'a separate Canvas renderer instance never requests weapon PNGs');
 });
 
 test('weapon atlas restores MP-43 and keeps distinct Rail Cannon/Tesla silhouettes', async () => {
@@ -502,10 +511,10 @@ test('aiming behind the player updates body and gun facing, while explosive Canv
     'the equipped sprite weapon receives the same resolved facing as the body');
   assert.match(weaponRenderer, /const facing = options\.facing \?\? \(player\.facing \|\| 1\)/,
     'the weapon renderer uses the body-facing override');
-  assert.match(playerRenderer, /deathSequence\?\.explosive&&elapsedDeath>=\.82/,
-    'Sprite body disappears after the explosion impact beat');
-  assert.match(playerRenderer, /deathSequence\?\.explosive && Math\.max\(0,Number\(deathSequence\.elapsed\)\|\|0\)>=\.82/,
-    'Canvas body disappears at the same ash-effect transition');
+  assert.match(playerRenderer, /if \(deathSequence\?\.explosive\) return true;/,
+    'Sprite renderer immediately hides the body when the explosive death state is committed');
+  assert.match(playerRenderer, /if \(game\.deathSequence\?\.explosive\) return;/,
+    'Canvas renderer uses the same immediate ash transition');
 });
 
 test('secret archive portal is redrawn from live floor state outside cached building bitmaps', async () => {
@@ -559,4 +568,44 @@ test('mobile viewport resize rounds sub-pixel jitter and skips duplicate layout 
   dispose();
   dispose();
   assert.equal(listeners.size, 0, 'event listeners are disposed once without leaks');
+});
+
+test('portrait main menu and archive remain upright while gameplay rotates to landscape', () => {
+  const listeners = new Map();
+  const resizeEvents = new Map();
+  let observerCallback = null;
+  let observerDisconnected = false;
+  class FakeMutationObserver {
+    constructor(callback) { observerCallback = callback; }
+    observe() {}
+    disconnect() { observerDisconnected = true; }
+  }
+  const viewport = {
+    width: 390, height: 844,
+    addEventListener(type, callback) { resizeEvents.set(type, callback); },
+    removeEventListener(type) { resizeEvents.delete(type); }
+  };
+  const classes = new Set(['pcMenuOverlay']);
+  const overlay = { classList: { contains: name => classes.has(name) } };
+  const style = {};
+  const shell = { style, querySelector: selector => selector === '#overlay' ? overlay : null };
+  const windowRef = {
+    innerWidth: 390, innerHeight: 844, visualViewport: viewport,
+    MutationObserver: FakeMutationObserver,
+    addEventListener(type, callback) { listeners.set(type, callback); },
+    removeEventListener(type) { listeners.delete(type); }
+  };
+  const controller = createViewportController({ shell, windowRef });
+  const dispose = controller.bind();
+  assert.equal(style.transform, 'none', 'title screen stays upright in portrait');
+  classes.delete('pcMenuOverlay');
+  observerCallback();
+  assert.match(style.transform, /rotate\(90deg\)/, 'active gameplay keeps the landscape playfield');
+  classes.add('archiveOverlay');
+  observerCallback();
+  assert.equal(style.transform, 'none', 'standalone archive returns to the portrait UI layout');
+  dispose();
+  assert.equal(observerDisconnected, true);
+  assert.equal(listeners.size, 0);
+  assert.equal(resizeEvents.size, 0);
 });

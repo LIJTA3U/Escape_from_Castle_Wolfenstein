@@ -24,12 +24,21 @@ export function createGameLifecycle({ getState, setState, resetRun, loop } = {})
     return true;
   }
 
-  function startNewGame() {
-    if (disposed) return false;
+  let startInProgress = false;
+
+  function startNewGame({ beforeTransition } = {}) {
+    if (disposed || startInProgress) return false;
     const current = getState();
-    if (current !== 'playing' && !TRANSITIONS[current]?.has('playing')) return false;
-    resetRun();
-    return transition('playing');
+    // A second click while already playing must never reset a live run.
+    if (current === 'playing' || !TRANSITIONS[current]?.has('playing')) return false;
+    startInProgress = true;
+    try {
+      resetRun();
+      if (typeof beforeTransition === 'function') beforeTransition();
+      return transition('playing');
+    } finally {
+      startInProgress = false;
+    }
   }
 
   function pause() { return transition('paused'); }

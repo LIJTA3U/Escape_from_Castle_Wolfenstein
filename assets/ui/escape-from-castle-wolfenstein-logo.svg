@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="360" viewBox="0 0 1100 360" role="img" aria-labelledby="title desc">
+  <title id="title">Escape from Castle Wolfenstein</title>
+  <desc id="desc">Original gothic steel and brass game title logo.</desc>
+  <defs>
+    <linearGradient id="steel" x1="0" y1="0" x2="0.08" y2="1">
+      <stop offset="0" stop-color="#f3f0e2"/><stop offset=".18" stop-color="#aeb9b9"/><stop offset=".44" stop-color="#e1e3d8"/><stop offset=".62" stop-color="#69787e"/><stop offset=".86" stop-color="#c6c9bf"/><stop offset="1" stop-color="#4d5a60"/>
+    </linearGradient>
+    <linearGradient id="brass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe6a4"/><stop offset=".3" stop-color="#b58a4d"/><stop offset=".7" stop-color="#70502e"/><stop offset="1" stop-color="#dfbb78"/>
+    </linearGradient>
+    <linearGradient id="red" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b96b5d"/><stop offset="1" stop-color="#67352f"/></linearGradient>
+    <filter id="shadow" x="-20%" y="-30%" width="140%" height="170%"><feGaussianBlur in="SourceAlpha" stdDeviation="5" result="blur"/><feOffset dy="7" result="offset"/><feComponentTransfer><feFuncA type="linear" slope=".8"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <pattern id="brushed" width="9" height="7" patternUnits="userSpaceOnUse"><path d="M0 1H9M2 4H7" stroke="#fff" stroke-opacity=".08" stroke-width=".65"/></pattern>
+  </defs>
+  <g opacity=".55" fill="none" stroke="#7c8b8d" stroke-width="7">
+    <path d="M85 298V132L184 44 283 132V298M817 298V132L916 44 1015 132V298"/>
+    <path d="M110 135H258M842 135H990M138 298V177M230 298V177M870 298V177M960 298V177" stroke-width="3"/>
+    <path d="M184 44V12M916 44V12" stroke="#c29b5d" stroke-width="5"/>
+  </g>
+  <g filter="url(#shadow)" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-weight="900">
+    <text x="550" y="88" font-size="46" letter-spacing="13" fill="#fff0c9" stroke="#263238" stroke-width="4" paint-order="stroke" opacity="1">ESCAPE FROM</text>
+    <text x="550" y="204" font-size="138" letter-spacing="7" fill="url(#steel)" stroke="#111a20" stroke-width="17" paint-order="stroke">CASTLE</text>
+    <text x="550" y="315" font-size="116" letter-spacing="3" fill="url(#steel)" stroke="#111a20" stroke-width="18" paint-order="stroke">WOLFENSTEIN</text>
+    <text x="550" y="204" font-size="138" letter-spacing="7" fill="url(#brushed)" stroke="url(#brass)" stroke-width="3" paint-order="stroke" opacity=".95">CASTLE</text>
+    <text x="550" y="315" font-size="116" letter-spacing="3" fill="url(#brushed)" stroke="url(#brass)" stroke-width="3" paint-order="stroke" opacity=".95">WOLFENSTEIN</text>
+  </g>
+  <path d="M292 106H808M240 335H860" stroke="url(#brass)" stroke-width="3" opacity=".9"/>
+  <path d="M260 106l18-11 18 11M804 106l18-11 18 11" stroke="url(#brass)" stroke-width="3" fill="none"/>
+</svg>

@@ -2,6 +2,7 @@ import { createShieldRicochet, isShieldFrontProjectile, SHIELD_SOLDIER_TYPE } fr
 import { getEnemyShieldHitbox, rectanglesIntersect } from '../combat/combat-hitboxes.js';
 import { reportEnemyUnderFire, reportEnemyNearMiss, reportNearbyEnemyFire, reportNearbyEnemyNearMiss } from '../enemies/enemy-perception.js';
 import { createEnemySpatialIndex } from '../enemies/enemy-spatial-index.js';
+import { triggerPlayerPortraitReaction } from './player-state.js';
 
 
 const ENEMY_RETURN_FIRE_DELAY = 0.18;
@@ -68,6 +69,25 @@ export function createPlayerProjectileSystem({
     return true;
   }
 
+  function createThrownWeaponPickup(projectile, x = projectile.x, y = projectile.y) {
+    if (!projectile || projectile.pickupCreated) return false;
+    projectile.pickupCreated = true;
+    const floorY = Number.isFinite(projectile.floorY) ? projectile.floorY : ground;
+    const w = 30, h = 30;
+    const pickup = {
+      x: Math.max(-40, Math.min(width - w + 40, x - w * .5)),
+      y: floorY - h, w, h, kind: 'weapon', weapon: projectile.weaponIndex,
+      ammo: Math.max(0, Math.floor(Number(projectile.ammo) || 0)),
+      reloads: Math.max(0, Math.floor(Number(projectile.reloads) || 0)),
+      stayOnSurface: true, bob: 0, buildingId: projectile.buildingId ?? null,
+      floorIndex: projectile.floorIndex || 0, fromThrownWeapon: true,
+      dead: false, gone: false
+    };
+    game.pickups.push(pickup);
+    game.visualFx.push({ kind: 'weaponDropImpact', x, y: floorY - 5, weapon: projectile.weaponIndex, life: .36, max: .36 });
+    return true;
+  }
+
   function update(dt) {
     if (!Number.isFinite(dt) || dt < 0) throw new RangeError('PlayerProjectileSystem dt must be non-negative');
     const bullets = game.bullets;
@@ -95,12 +115,18 @@ export function createPlayerProjectileSystem({
         projectileDt = Math.max(0, dt - delayBefore);
       }
       if (projectile.kind === 'thrownStone' && projectile.launched === false) continue;
-      const previous = advanceProjectile(projectile, projectileDt);
+      const ballistic = projectile.kind === 'thrownWeapon' || projectile.kind === 'thrownStone' && projectile.launched;
+      if (projectile.kind === 'thrownWeapon') projectile.gravity = projectile.gravity || .14;
+      if (projectile.kind === 'thrownStone' && projectile.launched) projectile.gravity = projectile.gravity || .28;
+      const previous = advanceProjectile(projectile, projectileDt, { gravity: ballistic });
       const previousX = previous.x, previousY = previous.y;
+
+      if (projectile.kind === 'thrownWeapon') {
+        projectile.angle = (Number(projectile.angle) || 0) + (Number(projectile.spin) || 0) * projectileDt;
+      }
 
       if (projectile.kind === 'thrownStone') {
         projectile.angle = (projectile.angle || 0) + (projectile.spin || 0) * projectileDt;
-        projectile.vy += (projectile.gravity || .28) * 60 * projectileDt;
         projectile.angle = Math.atan2(projectile.vy, projectile.vx);
         const impact = traceWorldImpact(previousX, previousY, projectile.x, projectile.y,
           projectile.floorY ?? ground, projectile.w * .5, projectile.h * .5);
@@ -152,8 +178,31 @@ export function createPlayerProjectileSystem({
         projectile.floorY ?? ground, projectile.w * .5, projectile.h * .5,
         null, projectile.kind === 'rail' ? (projectile.railPiercedObjects || []) : null);
       let blockedByWorld = false;
+      let thrownWeaponTarget = null;
+      if (projectile.kind === 'thrownWeapon') {
+        const ordered = [...candidateEnemies].filter(enemy => enemy && !enemy.dead)
+          .sort((a, b) => {
+            const project = enemy => ((enemy.x + enemy.w * .5) - previousX) * projectile.vx +
+              ((enemy.y - enemy.h * .5) - previousY) * projectile.vy;
+            return project(a) - project(b);
+          });
+        for (const enemy of ordered) {
+          if (Math.abs((enemy.floorY ?? ground) - (projectile.floorY ?? ground)) > 76) continue;
+          if (!classifyEnemyHit(sweptBox, enemy)) continue;
+          const enemyProgress = ((enemy.x + enemy.w * .5) - previousX) * projectile.vx +
+            ((enemy.y - enemy.h * .5) - previousY) * projectile.vy;
+          const worldProgress = worldHit
+            ? (worldHit.x - previousX) * projectile.vx + (worldHit.y - previousY) * projectile.vy
+            : Infinity;
+          if (enemyProgress <= worldProgress) thrownWeaponTarget = enemy;
+          break;
+        }
+      }
 
       while (worldHit) {
+        // A direct target hit wins only when its swept collision precedes the
+        // wall; otherwise the world collision owns the thrown weapon impact.
+        if (projectile.kind === 'thrownWeapon' && thrownWeaponTarget) break;
         if (projectile.kind === 'rail' && canRailPenetrateWorldImpact(worldHit, projectile) &&
             registerRailObstaclePenetration(projectile, worldHit.object)) {
           addParticles(worldHit.x, worldHit.y, '#a8f3ff', 6);
@@ -163,9 +212,73 @@ export function createPlayerProjectileSystem({
             null, projectile.railPiercedObjects);
           continue;
         }
-        resolveWorldImpact(projectile, worldHit);
+        if (projectile.kind === 'thrownWeapon') {
+          projectile.x = worldHit.x;
+          projectile.y = worldHit.y;
+        } else {
+          resolveWorldImpact(projectile, worldHit);
+        }
         blockedByWorld = true;
         break;
+      }
+
+      if (projectile.kind === 'thrownWeapon') {
+        let hitEnemy = thrownWeaponTarget;
+        if (!hitEnemy && !blockedByWorld) {
+          const ordered = [...candidateEnemies].filter(enemy => enemy && !enemy.dead)
+            .sort((a, b) => {
+              const ax = a.x + a.w * .5, bx = b.x + b.w * .5;
+              const at = (ax - previousX) * projectile.vx + ((a.y - a.h * .5) - previousY) * projectile.vy;
+              const bt = (bx - previousX) * projectile.vx + ((b.y - b.h * .5) - previousY) * projectile.vy;
+              return at - bt;
+            });
+          for (const enemy of ordered) {
+            if (Math.abs((enemy.floorY ?? ground) - (projectile.floorY ?? ground)) > 76) continue;
+            if (!classifyEnemyHit(sweptBox, enemy)) continue;
+            hitEnemy = enemy;
+            break;
+          }
+        }
+        if (hitEnemy) {
+          // Stop the physical weapon at the target along the swept segment. The
+          // swept hit test covers a whole fixed tick, so leaving the projectile
+          // at the tick's far endpoint could visually carry it through a wall
+          // that happened to be behind the enemy in that same tick.
+          const segmentX = projectile.x - previousX;
+          const segmentY = projectile.y - previousY;
+          const segmentLengthSquared = segmentX * segmentX + segmentY * segmentY;
+          if (segmentLengthSquared > 0) {
+            const targetX = hitEnemy.x + hitEnemy.w * .5;
+            const targetY = hitEnemy.y - hitEnemy.h * .5;
+            const progress = Math.max(0, Math.min(1,
+              ((targetX - previousX) * segmentX + (targetY - previousY) * segmentY) / segmentLengthSquared));
+            projectile.x = previousX + segmentX * progress;
+            projectile.y = previousY + segmentY * progress;
+          }
+          const hitPart = classifyEnemyHit(sweptBox, hitEnemy);
+          const dealt = projectile.damage * (hitPart === 'head' ? 1.35 : 1);
+          damageEnemy(hitEnemy, dealt, 'thrown_weapon');
+          hitEnemy.hit = .18;
+          hitEnemy.stun = Math.max(Number(hitEnemy.stun) || 0, .48 + Math.min(.38, dealt * .035));
+          primeEnemyReturnFire(hitEnemy);
+          game.score += hitPart === 'head' ? 8 : 2;
+          game.notice = hitPart === 'head' ? 'БРОШЕННОЕ ОРУЖИЕ · ПОПАДАНИЕ В ГОЛОВУ' : 'ПРЯМОЕ ПОПАДАНИЕ БРОШЕННЫМ ОРУЖИЕМ';
+          addParticles(projectile.x, projectile.y, projectile.color || '#c8d0ca', 12);
+          game.visualFx.push({ kind: 'thrownWeaponHit', x: projectile.x, y: projectile.y - 12, weapon: projectile.weaponIndex, life: .42, max: .42 });
+          emitNoise({ x: projectile.x, y: projectile.y, floorY: projectile.floorY ?? ground, radius: 300,
+            kind: 'thrown-weapon-impact', source: 'player', level: 48, life: 1.8 });
+          createThrownWeaponPickup(projectile, projectile.x, projectile.floorY ?? ground);
+          projectile.life = 0;
+          continue;
+        }
+        const floorHit = projectile.y + projectile.h * .5 >= (projectile.floorY ?? ground) - 1;
+        if (blockedByWorld || floorHit || projectile.life <= 0 || projectile.x < -80 || projectile.x > width + 80) {
+          if (floorHit && !blockedByWorld) projectile.y = (projectile.floorY ?? ground) - projectile.h * .5;
+          createThrownWeaponPickup(projectile, projectile.x, projectile.floorY ?? ground);
+          projectile.life = 0;
+          continue;
+        }
+        continue;
       }
 
       if (!blockedByWorld && ['bullet', 'rail', 'shotgunPellet'].includes(projectile.kind)) {
@@ -291,6 +404,7 @@ export function createPlayerProjectileSystem({
             { kind: 'headshot', x: projectile.x, y: projectile.y, life: .52, max: .52 },
             { kind: 'headshotRing', x: projectile.x, y: projectile.y, life: .28, max: .28 }
           );
+          triggerPlayerPortraitReaction(game.player, 'headshot', .78);
           onHeadshot({ projectile, enemy, x: projectile.x, y: projectile.y });
         }
         primeEnemyReturnFire(enemy);

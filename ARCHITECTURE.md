@@ -1,4 +1,77 @@
-# Архитектура проекта — актуальное состояние 4.15.0 / R29
+# Архитектура проекта
+
+## Текущее состояние — R61 / runtime 4.55.0
+
+- `js/game.js` остаётся composition root; 204 runtime modules распределены по 12 доменным папкам (`js/modules/`). Всего в проекте 206 JavaScript-файлов, включая bootstrap и проверочные/служебные модули.
+- R56 исправил bootstrap TDZ: `segmentBlockedByPerception` становится доступен только после завершения деструктуризации `gameSystemGraph`. Активный menu soundtrack — `assets/audio/main_menu_theme.mp3`; старое имя `Perimeter_Blackout_Menu_Theme.mp3` в runtime не запрашивается.
+- R57 разделяет weapon render modes: процедурный Canvas renderer сохраняет собственную геометрию Luger/knife/MP-40; PNG atlas из `assets/sprites/weapons/` используется только через явный Sprite renderer и загружается лениво после переключения режима. `drawHeldWeapon()` не включает image atlas в Canvas path; `knife-renderer.js` получает `useSprite` только из `playerRenderMode === 'sprite'`.
+- R57 player atlas генератор (`scripts/generate-player-full-atlas.py`) использует `UNIFORM_SOURCE_SCALE = 0.50`, общий `groundAnchorY = 108` и удаление detached sheet marks перед построением клеток. 42 source cells компонуются в full-body atlas; alpha-connected-component checks и sole-anchor bounds в `scripts/validate-animation-atlases.py` ловят разрывы, остатки сетки и некорректные границы.
+- `selectBlazkowiczActionSpriteFrame()` выбирает full-body позы для ходьбы, бега, стойки, приседания, прыжка/приземления, получения урона/смерти, лазания, подбора, гранаты и melee. Bayonet strike использует шесть исходных кадров 30–35. Fire/aim/reload остаются ответственностью equipped-weapon atlas, чтобы не рисовать поверх рук второй generic gun rig. В случаях, где source art не содержит отдельного hand-drawn transition (например, pickup/jump), используется ближайшая доступная согласованная поза, а не выдуманный новый кадр.
+- R57 `world/mg42-emplacement-system.js` управляет шестикадровой очередью MG 42 через общий hostile projectile pipeline: 6 секунд до первой очереди, 6 пуль с шагом 95 мс и 6 секунд до следующей. `world/mg42-destruction-system.js` обслуживает HP, эффекты уничтожения, score и achievement event; пять прямых попаданий Luger наносят ровно пять единиц прочности. Оператор выбирается из Wehrmacht infantry (`type` 0/1/2) или SS (`type` 8); shield bearer (`type` 12) исключён. Препятствие блокирует actors/projectiles/sight.
+- MG 42 размещается в roadside world generation после 680 m с вероятностью 3% на подходящем спавне; `WolfGame.spawnObstacle('mg42_nest', distance)` позволяет тестировать и вручную создавать экземпляр. Оператор является seated visual occupant этого препятствия, а не самостоятельным enemy actor с собственным pathfinding/AI и жизненным циклом.
+- R57 `game.runKills` — live state binding; `run-session.js` сбрасывает счётчик на новый run, `enemy-death.js` публикует единичное событие после idempotent death claim, combat graph увеличивает счётчик и открывает `run_100_kills` на 100. HUD snapshot, ретро HUD, game-over panel и `WolfGame.getRunStats()` используют один счётчик.
+- R57 achievements: `mg42_nest_destroyed` («ТИШИНА НА ПЕРИМЕТРЕ») и `run_100_kills` («Жуткий Билли»). Они хранятся в общем progression store; одно и то же уничтожение/смерть не может выдать событие повторно.
+- R56 portrait reactions remain priority-arbitrated, cycle through three deterministic variants and respond to player actions, damage causes, guard sighting, headshots and hostile-projectile near misses. `WolfGame` exposes runtime snapshots, debug weapon equip, portrait reactions and projectile clearing.
+- R55 акустика работает через `core/acoustic-propagation.js` и единый perception event bus. Шаги формируют материал-зависимые события; двери, стекло, выключатели и разрушение ламп публикуют отдельные типы шума. `enemy-perception.js` преобразует услышанное в неточный поисковый сектор, не выдавая его за зрительный контакт.
+- R55 генераторы образуют локальное поле маскировки для тихих действий игрока. Маскировка ослабляет шаги, дверные звуки и щелчки у слушателя в пределах акустического радиуса, учитывает этажи, здание и препятствия и применяется как к обычным противникам, так и к собакам. Выстрелы, взрывы и разбитое стекло не маскируются.
+- R55 `stealth-lighting-system.js` вычисляет exposure по активным fixture profiles, световым вспышкам, опасностям, прожекторам и укрытиям. Результат поступает в `player-signature-system.js`; `detectionRate` меняет скорость накопления подозрения у стандартного AI и собак. `stealth-lighting-renderer.js` рисует световые пулы на Canvas; выключение/разрушение лампы и `building.powerDisabled` одинаково учитываются в рендерере и perception.
+- Один игровой loop, единый Canvas world renderer, общий input command bus, общие collision/combat services и общий Audio runtime обслуживают Endless Mode и Story Mode. Story-specific orchestration находится в `story-game-runtime.js` и `story-runtime.js`; кампанийные факты не смешиваются с глобальным progression/achievement store.
+- CampaignSave использует схему v5 под исходным localStorage key. Снимок мира версии 1 перед применением проходит структурную проверку в `checkpoint-world-snapshot.js`; некорректный снимок отбрасывается, checkpoint snapshot сбрасывается, а мир восстанавливается из сохранённых сюжетных фактов и детерминированной контрольной точки.
+- R53 Story autosave captures a version-1 world snapshot at every newly crossed 2,000 m milestone (2,000 / 4,000 / …). It persists distance, floor, player Y and story phase in the existing CampaignSave v5 record; Continue restores the newer valid autosave or checkpoint. The storage key and v5 schema are unchanged.
+- R53 Geist target acquisition queries nearby enemy actors on the same floor, rejects blocked line-of-sight candidates, locks a chosen target through the attack, and applies damage through `damageEnemy(..., 'geist')`. Geist kills bypass player reward/streak callbacks.
+- R53 exterior windows retain local facade anchors and are re-synchronized after world movement. Broken panes cut a transparent jagged aperture out of an offscreen facade bitmap; collision retains the corresponding crouch-through passage.
+- R54 window-exit transit no longer competes with vertical traversal: `stairTravel`/`stairBuildingId` own the player during stair interpolation, and stale `windowExitTransit` is cleared rather than applying an exterior drop.
+- R54 enemy faction targeting lives in `geist-threat-system.js` and `enemy-update-system.js`: human ranged classes fire at visible Geist, mutant melee/ranged controllers target its actor reference, dogs retreat, and the SS commander role emits an alarm event. Turrets (`type` 5/6) are excluded from both directions of target acquisition.
+- R54 perception uses `segmentBlockedByPerception`, separate from physical `segmentBlockedByWorld`. Tesla generators are ignored by visual/hearing occlusion but remain solid to actors and projectiles. Noise propagation no longer drops events merely because the listener and source have the same building ID.
+- R54 projectile resolution compares swept actor/player intersections with the first world obstruction. It no longer discards a projectile at a farther wall before a nearer player hit; thrown grenades detonate on wall contact, acid/shadow-trail projectiles stop and deposit a floor hazard, and cover durability handling remains on its dedicated path.
+- R61 raises the complete player render rig by 10% over R60 (0.9075 transform), keeps the weapon/hand/knife rig attached, adds forward-search fallback to `WolfGame.spawnMG42Nest`, and differentiates interaction radii for lights, chests and doors. Desktop classic HUD face width is 74px; mobile remains compact.
+- `npm run check` запускает проверки импортов/циклов, синтаксиса, локальных ресурсов (с отдельно помеченной внешней пользовательской боевой темой), Node regression tests, manifest checksums и player animation atlases. R61: 206 JS files, 204 runtime modules, 872 tests.
+- Исторические разделы ниже описывают соответствующие предыдущие релизы и не являются актуальным описанием версии или схемы сохранения.
+
+## Исторический архитектурный snapshot R36 — runtime 4.21.0
+
+## R36 — shared encounter balance and verification
+
+R36 adds `core/encounter-balance.js`, a small stateless helper shared by `enemies/enemy-spawn.js`, `world/environment-spawn.js` and `world/building-population.js`. It subtracts 0.005 (0.5 percentage points) from the selected dog candidate share while redistributing the difference across non-dog alternatives. This helper consumes one RNG sample per decision to preserve seeded call cadence. Explicit/scripted dog spawns bypass the probability helper. The module owns no game state and is not an alternate enemy spawn system.
+
+`npm run check` now also runs `scripts/check-assets.mjs` to resolve local asset references and validate PNG/WebP/MP3 signatures. Runtime/package/cache version is 4.21.0; CampaignSave v4 and the global progression store are unchanged.
+
+## Актуальный Story Mode runtime (R35, unchanged in R36)
+
+R35 добавляет `kessler-final-scene.js` в существующую Story Mode композицию `story-game-runtime.js`. Система не владеет отдельной физикой, камерой, renderer, input или хранилищем достижений: она управляет последовательностью и вызывает общие adapters.
+
+- `story-game-runtime.js` создаёт `createKesslerFinalSceneSystem`, подключает событие E из `story-sawmill-system.js`, маршрутизирует только cinematic update, пока сцена активна, и экспортирует skip/status API.
+- `story-game-bridge.js` связывает сцену с общим `input-command-bus.js`, `audio-manager.js`, `game-lifecycle.js`, `menu-controller.js` и collision graph. `createStoryCinematicSafetyAdapter` проверяет оба actor box и линию видимости до начала.
+- `world-renderer.js` применяет мягкий zoom/offset к существующему Canvas world render; `environment-renderer.js` рисует sprite NPC и dossier prop. Отдельная камера или отдельный render canvas не создаются.
+- `kessler-final-scene.js` владеет девятью детерминированными stage IDs, subtitle/speaker overlay, folder handoff motion, skip fast-forward и fail-safe release. `sceneInProgress`, `sceneState`, `sceneLineIndex` и `completedAt` сохраняются в CampaignSave.
+- `story-chapter-director.js` проверяет Story Mode, физические факты переправы/лесопилки, NPC readiness и обязательные objective IDs. Только `kessler-scene-completed` переводит кампанию в `chapterComplete` и вызывает `progressionSystem.unlock('chapter1_complete')`.
+- `progression-system.js` остаётся единственным глобальным achievement store. `achievement-notifications.js` сохраняет единую очередь уведомлений.
+- `menu-controller.js` показывает factual Chapter I debrief; переход в несуществующую главу заблокирован.
+
+CampaignSave schema version is **4**. R34 version 3 and earlier R30–R33 schemas migrate into v4; the original localStorage key is unchanged. The global achievement store is not migrated or replaced by Chapter Save.
+
+## Runtime version
+
+Package, HTML entry/cache-busting references, sprite asset URLs and app build use **4.21.0 / R36**. The project still uses one game loop, one world renderer, one shared input bus, common collision and the existing audio manager.
+
+---
+
+# Архитектура проекта — исторический snapshot R34
+
+## Story Mode runtime (R34)
+
+`game.js` остаётся lean composition root. `story-game-runtime.js` собирает story-specific провайдеры: `story-runtime.js` / `story-chapter-director.js`, `totenkopf-base-system.js`, `reinforcement-wave-director.js`, `story-river-system.js` и `story-sawmill-system.js`. Физика, платформы, столкновения, враги, оружие, общий Canvas renderer и AudioManager остаются общими подсистемами.
+
+- `campaign-save.js` хранит схему v3 и явно мигрирует v1/v2 под прежним localStorage key. Checkpoint snapshots сериализуют локальное состояние мира; story flags остаются источником необратимых фактов.
+- `story-objective-adapter.js` — единое отображение текущей сюжетной фазы в одну основную HUD-задачу.
+- `reinforcement-wave-director.js` — конечные ID волн и сериализованный ledger; врагов создаёт общий enemy spawn provider.
+- `story-river-system.js` — одна переменная `bridgeProgress` управляет визуальным и доступным физическим состоянием моста; физический проход открыт только в safe state. Альтернативный береговой проход использует общую платформенную физику.
+- `story-sawmill-system.js` — Story-only authored encounter после `riverCrossed`; физический вход создаёт одного Kessler actor, сохраняемого в checkpoint snapshot. Взаимодействие E подтверждает готовность сцены, но не запускает финал.
+- `kessler-sprite-atlas.js` — общий atlas-frame contract для шести анимационных циклов. Текущий PNG — нейтральный RGBA blockout и не является подтверждённым Old Blood артом.
+- `checkpoint-world-snapshot.js` — ограниченный JSON snapshot для respawn. Он не сохраняет и не изменяет глобальный achievement store.
+
+Исторические заметки ниже описывают предыдущие релизы и не являются текущей границей реализации.
+
 
 # R29 corrections
 
@@ -28,7 +101,7 @@
 
 ## Карта модулей
 
-`js/game.js` — composition root: создаёт состояние игры и связывает system graphs. Все 163 ES-модуля сгруппированы по ответственности внутри `js/modules/`:
+`js/game.js` — composition root: создаёт состояние игры и связывает system graphs. Все 184 ES-модуля сгруппированы по ответственности внутри `js/modules/`:
 
 ```text
 js/
@@ -210,7 +283,7 @@ Phaser 4 не входит в runtime-зависимости. Техническ
 
 - `combat-hitboxes.js`: хитбокс головы щитоносца соответствует открытой части шлема над щитом. Хитбокс щитовой плиты теперь повторяет вертикальный bob и текущий визуальный разворот, поэтому на шаге нет рассинхронизации, из-за которой попадание могло переклассифицироваться в щит. `player-projectile-system.js` пропускает head-hit через front-deflect и начисляет x2 damage; щит остаётся рикошетным.
 - Ближний нож использует те же command/damage/pickup слои, что и остальной combat: `enemy-rewards.js` делает 25%-й drop СС, `pickup-system.js` экипирует оружие, `player-actions.js` переключает режим `knife/fist` по `B` и считает таймер трёхударного комбо, `player-renderer.js` рисует взмах, `audio-manager.js` создаёт draw/swing/hit Foley.
-- `battle-music-director.js` рассчитывает только условие боя: 3+ врага в состоянии вовлечённости, тот же этаж, до 940 px, дольше 5 с, либо Ubermutant в пределах 1500 px. Он не владеет аудио; `audio-manager.js` переключает оригинальный `IRON_HORIZON_Breach_Protocol.mp3` и приглушает штатную музыку.
+- `battle-music-director.js` рассчитывает только условие боя: 3+ врага в состоянии вовлечённости, тот же этаж, до 940 px, дольше 5 с, либо Ubermutant в пределах 1500 px. Он не владеет аудио; `audio-manager.js` переключает новый `combat_theme.mp3` и приглушает штатную музыку.
 - `building-generation.js` использует внешний портал с центром 52 px от фасадного края и исключает окно, попадающее в прямоугольник этого портала. `building-update-system.js` требует полного горизонтального/вертикального попадания тела игрока в движущийся дверной проём и не открывает для прохода остальную стену.
 - `environment-renderer.js` содержит разные силуэты семи видов оружия и отдельные пиктограммы ножа/глушителя. Глушитель размещается `building-population.js` в заводе или на верхнем этаже трёхэтажной цитадели.
 - Сюжетная позиция игры изменена: игрок уже сбежал из замка, текущая цель — покинуть его внешние окрестности. Визуальный замок движется как удалённый landmark с замедленным параллаксом.
@@ -467,7 +540,7 @@ AI не вычисляет урон и не выдаёт награды. Runtime
 - `building-generation.js` знает archetype `6` (`black_sun_keep`): девять комнат на трёх уровнях, двери и stair links для каждого перехода; `building-population.js` задаёт фиксированный гарнизон из семи сущностей с одной light turret и одним mutant. `building-renderer.js` рисует орган, портрет и зеркало, а `building-interior-layout.js` резервирует их позиции вместе с остальным интерьером.
 - `gold_crown` — отдельный pickup kind: он поддержан loot table, pickup handling, Canvas renderer и `WolfGame.spawnPickup/list/help`.
 - `hud-system.js` распознаёт третий этаж. `enemy-targeting-system.js` берёт межэтажный шаг из `BUILDING_FLOOR_SPACING` вместо локальной константы. Тесты геометрии охватывают архетипы `0..6`.
-- `index.html` и `styles.css` содержат обновлённый брифинг и адаптивные карточки функций; `README.md`, `CHANGELOG.md` и `QA_REPORT.md` описывают Stage 4.9 и текущие console aliases.
+- `index.html` и `styles.css` содержат обновлённый брифинг и адаптивные карточки функций; `README.md`, `CHANGELOG.md` и `QA_REPORT_R61.md` описывают Stage 4.9 и текущие console aliases.
 
 
 ### Stage 4.10 integration notes
@@ -549,3 +622,151 @@ AI не вычисляет урон и не выдаёт награды. Runtime
 ## R26 player rendering boundaries
 
 `js/modules/player/player-renderer.js` remains the coordinator for selecting the live player pose. Sprite-only composition is delegated to `js/modules/player/rendering/player-sprite-compositor.js`; it draws the belt-aligned upper armed pose and the live lower locomotion frame from the same full atlas, then invokes the weapon layer once. Canvas mode never enters that compositor and retains the procedural model. The climb-frame generator removes the ladder baked into the character art, leaving the level geometry as the only ladder.
+
+
+## R37 runtime additions (4.22.0)
+
+- `player-sprite-atlas.js` serves the 42-frame weapon-neutral body atlas and stable floor anchors.
+- `player-sprite-compositor.js` composes lower locomotion frames with the weapon-ready upper body, the independent weapon sprite, and two rotated hand patches.
+- `weapon-sprite-atlas.js` stores per-weapon alpha bounds, Canvas visible bounds, primary/support grip coordinates and X/Y calibration. `weapon-renderer.js` applies per-model sprite details and returns grip-transform metadata for the hand overlay.
+- `player-death-sequence.js` owns `PLAYER_DEATH_PRESENTATION_DURATION = 3.5`; `player-damage-controller.js` switches lethal explosive hits to an immediate ash effect. `wolfenstein-retro-hud.js` displays the maximum injury portrait while dead.
+- `enemy-attack-runtime.js` provides `updateGeist` through `supernatural-family-controller.js`; `geist-attack-controller.js` owns wind-up/strike/recover, while `enemy-update-movement-stage.js` owns directional lunge motion and collision-checked impact through the shared damage path.
+
+
+## R38 state-boundary clarification
+
+The game-state facade is intentionally sealed. Story systems must not append incidental fields to it. Alert phase is authoritative in CampaignSave/StoryChapterDirector and is passed as callback data; it is not mirrored into an undeclared `game.storyAlertState` property. The previous transient `storyEmergencyLighting` and `storyCinematicActive` flags were unused outside their writers and have been removed.
+
+The render/collision state that is read across systems is declared explicitly in `createGameState`: `storyRiverState` (environment collision and river visuals), `cinematicCamera` (world camera composition), and `cinematicFolder` (handoff prop rendering). These are optional schema fields with stable null defaults, included in snapshot output.
+
+The Totenkopf `rocket-command` building is a Story-authored render role on the existing command-building archetype. Its `storyRocketSilo` descriptor is part of the building snapshot. The V2 obstacle keeps the persistent objective/destruction identity but opts out of independent world rendering; the launch-hall building renderer draws the V2 inside the vertical shaft.
+
+
+## R42 browser startup contract (runtime 4.29.0)
+
+`index.html` includes two deferred module scripts in document order: `js/game.js` first, then `js/game-bootstrap.js`. `game.js` is the sole composition root and registers `window.bootstrapWolfGame`; the thin bootstrap waits for `DOMContentLoaded` and invokes that registration. The bootstrap does not import `game.js`, preserving the enforced import boundary in `scripts/check-imports.mjs`. It guards duplicate startup and surfaces synchronous/async startup failures in a visible `#bootFailure` panel.
+
+Story Scribe type 14 is a boss-managed actor. It is rendered through the enemy renderer and shares the normal projectile/damage pipeline, but is deliberately skipped by the procedural `EnemyUpdateSystem` loop because it is not part of the fourteen-entry standard `enemyTypes` array. The Scribe encounter controller owns its timed spells, shields, phase shift, teleports, and arena state.
+
+
+## R42 boot contract and Scribe bridge scene dependency
+
+The document loads `game.js` as the composition root before `game-bootstrap.js`. `game.js` registers `window.bootstrapWolfGame`; the thin bootstrap consumes that function, reports startup failures visibly, and does not import the composition root (the import checker intentionally forbids that dependency direction).
+
+Story gameplay runtime constructs the Scribe bridge boss controller at initialization. The river subsystem must expose `getBridgeScene()` as a stable query API; it returns the active bridge/alternate deck, its platform Y, bridge progress, and confirmed river-crossing state. This API was absent in the supplied R41 source and caused runtime construction to fail before the menu could start a game. It is now provided and integration-tested.
+
+Scribe is type 14 and is a story-boss-managed actor. It is excluded from the procedural enemy update loop to avoid indexing the 0–13 ordinary enemy type table. It continues to use the common projectile/damage/progression paths and its dedicated boss controller.
+
+
+## R43 launch transaction and UI navigation (runtime 4.30.0)
+
+### Launch order and failure boundary
+
+The page still has one module composition root: `index.html` loads `js/game.js` before the thin `js/game-bootstrap.js`; `game.js` registers `window.bootstrapWolfGame`. Bootstrap validates the returned runtime (game loop, lifecycle and menu controller), records its step on the document root, and reports synchronous exceptions, rejected promises and failed resources. Once the runtime exists, errors are routed to the menu controller's diagnostic view. The diagnostic view presents a stage, a short user-facing explanation and a technical cause, with retry and main-menu actions.
+
+`MenuController.startGame()` is now a guarded transaction: reject a duplicate/live start; optionally reset only for an explicit new campaign; select the mode; ask `GameLifecycle.startNewGame()` to reset the run; restore Story checkpoint through `beforeTransition`; then commit the state transition to `playing`; ensure audio; draw the first frame; and only then hide the menu. A failed reset, restore, state transition or first draw is caught. If the state had reached `playing`, the error path pauses and returns the lifecycle to `start`, while retaining the diagnostic screen. Audio autoplay errors are logged but do not invalidate an otherwise successful gameplay transition.
+
+`GameLifecycle` now rejects calls while another start is in progress, while disposed, and while already in `playing`; `beforeTransition` runs before the `playing` state becomes visible. This prevents a second menu click from resetting a live session and ensures checkpoint failures do not leave a half-started Story run.
+
+### Campaign save semantics
+
+`CampaignSave` uses `perimeter-approach` as a clean initial checkpoint sentinel. That value alone is not evidence that a player has started or saved a campaign. `hasCampaignProgress()` checks meaningful checkpoint state, snapshots, objective completion and Story facts, and is shared by the menu's Continue availability and launch validation. A clean New Campaign can therefore begin without an old checkpoint. A saved campaign whose required checkpoint cannot be restored aborts before `playing` rather than silently starting from the default world. The global progression store and existing achievement IDs remain untouched; loading does not clear or re-award unlocked achievements.
+
+### One archive and explicit return context
+
+The one `MenuController` owns the `mainMenu`, `pauseMenu` and `achievementArchive` presentation states; `archiveReturnState` records the origin explicitly. Both entry points render the same archive component and consume the existing progression and record stores. Achievement filter and personal-record sections are local view state, not new persistence layers. A main-menu archive exposes only the main-menu return action. A pause archive exposes `В ПАУЗУ` and `ПРОДОЛЖИТЬ ИГРУ`.
+
+When the archive is opened from pause, the existing input command bus is locked and held keys are released. Returning to pause unlocks inputs but leaves the lifecycle `paused`. Direct Continue unlocks input, calls the existing lifecycle `resume()` exactly once, restores audio and hides the overlay; it does not recreate the run or level. `togglePause()` ignores Escape while the archive overlay is active, preventing an accidental unpause behind the archive. No second simulation loop, pause service, progression store, CampaignSave or navigation controller is created. The game loop remains the original runtime loop; world simulation advances only while state is `playing`.
+
+### Audio and responsive layout
+
+AudioManager pauses music and suspends the shared WebAudio context; resume restores the prior music state and context. The archive is a fixed full-viewport overlay with its own scroll regions. Desktop uses a profile sidebar and central archive pane; tablet/mobile collapses the sidebar into a compact header and stacks achievement cards. CSS handles narrow widths, short landscape viewports, safe-area insets, independent archive scrolling and minimum touch target dimensions.
+
+
+## R44 browser launch root cause, menu UI and soundtrack (runtime 4.31.0)
+
+### Why the game appeared not to start
+
+The click path was reaching the lifecycle correctly. `MenuController.startGame()` committed the transition to `playing`, the original game loop rendered frames, and the pause/game state changed. The failure was in the final visual handoff: the early `#overlay.hidden { display:none }` selector was later overridden by `#overlay.pcMenuOverlay { display:flex }` with equal specificity. The controller added `hidden` but left the `pcMenuOverlay` class, so the main menu stayed on screen above an already-running world. This produced the reported symptom without a JavaScript exception or console error.
+
+R44 adds a later, more specific hidden-state rule with `display:none !important`, removes both menu/archive presentation classes as part of the successful handoff, and checks `getComputedStyle(overlay).display` before considering the transition complete. A failed visual handoff is routed to the existing startup diagnostic screen. The intro comic is no longer automatically shown on first boot and therefore cannot intercept the first menu interaction.
+
+### Additional runtime defects
+
+- `getStoryStatus()` traverses the Story sawmill subsystem. That subsystem did not expose the `getSnapshot()` method expected by the status API. R44 adds a stable read-only snapshot on the existing sawmill system; it does not create another Story state store.
+- The achievement list node was cached before `panel.innerHTML` created the archive's markup. The cached reference was therefore `null`, leaving an empty list with no exception. `renderAchievementList()` now resolves the current node after markup insertion.
+- The portrait viewport controller rotated the whole shell even when main menu/archive UI was active. R44 keeps these UI states upright and applies the gameplay rotation only outside the menu/archive presentation states.
+- On mobile, the intro replay button was placed in a desktop-only footer, and a narrow-screen comic footer could clip its return button. These controls are now in the visible menu tool rail and the mobile transcript/return action have their own scrolling and width constraints.
+
+### Navigation and menus
+
+The existing `MenuController` remains the single navigation owner. Controls opens the keyboard layout panel; Help opens a separate field-manual dialog. The intro replay is a distinct action. The existing pause-origin archive remains the shared archive component and keeps its explicit return context. No second menu, progression store, CampaignSave, pause system or simulation loop is added.
+
+### Story inspection and testing surface
+
+The existing `WolfGame` developer API now includes `getPlayerSnapshot()` as a read-only projection of player position, floor, health, world speed/offset, distance and facing. This permits browser QA to verify actual movement without reaching into mutable runtime internals. `getStoryStatus()` uses the sawmill's stable read-only snapshot API.
+
+### Original menu audio
+
+`AudioManager` owns one additional menu music element that is distinct from the existing gameplay and battle music elements. `playMenuMusic()` pauses the other tracks and requests the menu loop; `ensureAudio()` stops/resets menu music and starts the game mix; mute/dispose covers all three tracks. Browser autoplay rejection is handled through the existing first-user-gesture fallback. The current supplied menu track is `assets/audio/main_menu_theme.mp3` and the runtime resolves it relative to `audio-manager.js`. The older `Perimeter_Blackout_Menu_Theme.mp3` asset is not present in the delivered tree and is not requested by the current runtime. `scripts/generate-menu-theme.py` is a historical generator path, not the source of the supplied R56 track.
+
+### Preservation boundaries
+
+The existing CampaignSave v5 schema and storage key are unchanged. The global progression store and achievement IDs are unchanged. The new snapshot functions are read-only; no new persistent data store was introduced. The screenshot and Playwright QA fixtures live only under `qa-screenshots/` and use an ephemeral browser profile.
+
+
+## R45 mode ownership, sprite animation and platform drop-through (runtime 4.32.0)
+
+- `MenuController.startGame` now commits the requested mode inside `GameLifecycle.startNewGame({ beforeTransition })`, after `RunSession.reset()` and before Story checkpoint restore. It asserts the live `game.mode` and invokes `onModeChanged` for immediate Story-only UI refresh.
+- `StoryMissionPanel` remains the sole owner of the Story journal. The HUD toggle's authored flex display now has an explicit `[hidden]` override; Endless mode hides the journal and Story save badge.
+- Blazkowicz retains one sprite atlas coordinate system (128×112, ground anchor 108). The walk flipbook now cycles four phases `[3,4,5,4]`; no per-animation render scale is introduced.
+- Scribe sprite loading is owned by the existing `EnemyRenderer`; `drawScribeModel` uses the 4×4 atlas when ready and keeps the existing Canvas implementation as a fallback. No second enemy store or renderer is created.
+- Platform drop-through is a player movement state (`dropThroughTimer`), not a new physics subsystem. Down+Space clears support IDs and suppresses platform/bypass reattachment during the initial fall.
+- Ubermutant's canonical archetype HP is 40.
+
+
+## R46 — Endless Scribe spawn and player sprite pose integrity
+
+- The Endless debug Scribe path calls the existing Scribe boss factory immediately. The optional pre-battle supply crate is not a spawn prerequisite. `WolfGame.spawnScribe()` validates the live enemy collection before returning success. Story encounter activation remains on its original Story-only gate.
+- Player movement render uses full-body atlas frames for walk/run. The previous upper-ready/lower-gait compositor remains available for non-locomotion action poses; walk/run bypass it so one frame owns the entire silhouette. Armed idle maps to the complete weapon-ready frame. Weapon placement accepts a per-motion pivot override without changing weapon inventory or state ownership.
+- `storyRunline` is a single UI row owned by the existing Story mission panel controller; it composes the active save marker with one concise goals toggle. The full objective model remains in the same journal component.
+- P08 suppressor rendering remains a presentation-only attachment controlled by `weapons[0].suppressed`; its mesh-like Canvas strokes/rectangles are placed relative to the barrel muzzle in weapon-cell coordinates.
+
+
+## R47 Stage 1 — reset-safe encounters and enemy combat
+
+- `RunSession` accepts `resetRuntimeSystems` and calls their `resetForRun()` hook before replacing world collections. The Story gameplay runtime delegates to the Scribe boss controller, which clears its closure-owned actor, encounter flags, player lock, phase state, boss-owned projectiles, and temporary supplies. This closes the orphan-actor lifecycle hole: clearing `game.enemies` alone was insufficient because the boss controller retained a private actor reference and continued to tick it.
+- Tesla reflection visuals are always appended through the injected `game.visualFx` collection.
+- Loper combat is a stateful wind-up → leap → close-range ground Tesla discharge → recovery loop. The leap target uses a bounded correction toward the current player position; it is not an unavoidable homing attack.
+- Raised-platform drop-through is routed through the existing jump command when the player is grounded on a supported platform. A separate descent command is not required for this traversal.
+- `low_stone_barricade` is a low solid world obstacle (96×36) in the procedural obstacle pool; the regular player jump arc clears it.
+- Dog pounce uses a bounded lead based on the player horizontal velocity; existing scent/hearing/pack and safe obstacle-hop systems remain authoritative.
+
+## R47 Stage 2 additions
+- Scribe combat remains owned by `story/scribe-bridge-boss.js`; paired Shadow trails are ordinary enemy projectiles that become hazards in the shared enemy-projectile system.
+- Black Sun presentation is driven by `player.blackSunPhaseActive` and drawn by the existing world renderer; the game-state object is not mutated with an ad-hoc property. Voice playback is routed through the existing AudioManager.
+- Checkpoint capture preserves tagged authored campaign buildings even outside the camera-local snapshot window. Restore uses the existing Totenkopf base system to re-adopt or deterministically rebuild authored facilities when a legacy snapshot is incomplete.
+- Story river trees and zone transitions remain presentation-only in the existing world renderer; collision geometry and CampaignSave ownership are unchanged.
+
+
+## R48 — weapon feedback, jump action atlas, bayonet and environmental audio
+
+- The existing `AudioManager` remains the only sound owner. `sfxShot(kind)` chooses per-weapon profiles; specialist heavy-weapon sounds remain separate. `sfxFootstep` and `sfxAmbient` are handed to the existing `EnvironmentAmbienceSystem` after manager destructuring to avoid temporal-dead-zone reads. Ambient events are sparse and update only while gameplay is active.
+- Casings and metal sparks are records in the shared `game.visualFx` collection. Existing effect update/render systems handle motion, lifetime, scale/tint and cleanup. No new effect loop was created.
+- Recoil stays as a transient player/weapon pose property. Reload pose stays in the weapon atlas row/state selector.
+- Airborne Blazkowicz sprite frames now select full-body cells from the existing companion action atlas. `createPlayerSpriteAtlas` owns one loaded main atlas and one optional action atlas; it draws a complete action cell into the same 128×112 footprint. This avoids the earlier unrelated-cell and splice behavior.
+- MP-43 bayonet state (`player.hasMp43Bayonet`) is owned by player state; pickup registration/collection is in the existing pickup system; spawning is scheduled by WorldSpawnSystem after MP-43 slot unlock; attack and damage are handled by existing PlayerActions. The damage multiplier is 1.25 versus the knife reference.
+- HUD portrait is still rendered by `WolfensteinRetroHud`; reaction selection is a small cause-to-expression mapping in the existing damage/weapon input paths. Dog bite and Loper electric hits retain their cause labels through shared damage handling.
+- `WolfGame.getPlayerSnapshot()` is a read-only debug projection. It now includes bayonet possession, melee animation state and portrait reaction for browser QA; no gameplay state is mutated by reading it.
+
+
+## R49 Stage 1 — runtime hardening
+
+- The Black Sun phase is player-owned (`blackSunPhaseActive` / `blackSunPhaseRemaining`); renderers read this state instead of writing `game.blackSunWorldActive`.
+- The bayonet overlay now animates a brace/thrust/contact/recovery sequence; MP-43 bayonet damage is 3.
+- `low_stone_barricade` replaces the ambiguous `jump_barrier` type.
+- Building garrison retention checks the full player AABB against the facade and exterior threshold; building-sourced loot retains its `buildingId`.
+- `surface-materials.js` is the canonical material property registry. It currently drives footsteps and player noise; friction, traces and material-specific destruction are incremental follow-ups.
+- AudioSystem caps active short voices at 32 and allows priority-based eviction; footsteps use low priority.
+- Developer HUD adds projectile TTL, collision-hit count, last damage cause, AI state counts and per-phase timing.
+- Deterministic replay helper, SHA-256 asset manifest validation and configured atlas-grid/alpha validation were added.

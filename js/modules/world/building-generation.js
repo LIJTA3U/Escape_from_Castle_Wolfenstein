@@ -7,16 +7,16 @@ import { createInteriorLayout, validateInteriorLayout } from './building-interio
  */
 
 const ARCHETYPES = Object.freeze({
-  0: Object.freeze({ key: 'barracks', name: 'Barracks', width: 860, singleStorey: false }),
-  1: Object.freeze({ key: 'factory', name: 'Industrial block', width: 930, singleStorey: false }),
-  2: Object.freeze({ key: 'checkpoint', name: 'Field post', width: 650, singleStorey: true }),
-  3: Object.freeze({ key: 'gothic_chapel', name: 'Gothic chapel', width: 840, singleStorey: false }),
-  4: Object.freeze({ key: 'command_crypt', name: 'Command crypt', width: 1040, singleStorey: false }),
-  5: Object.freeze({ key: 'radio_bunker', name: 'Radio relay bunker', width: 780, singleStorey: true }),
-  6: Object.freeze({ key: 'black_sun_keep', name: 'Black Sun Keep', width: 1160, singleStorey: false, storeys: 3 }),
-  7: Object.freeze({ key: 'iron_foundry', name: 'Iron Foundry', width: 900, singleStorey: true }),
-  8: Object.freeze({ key: 'tesla_lab', name: 'Tesla Laboratory', width: 940, singleStorey: true }),
-  9: Object.freeze({ key: 'iron_bastion', name: 'Iron Bastion', width: 1080, singleStorey: false, storeys: 2 })
+  0: Object.freeze({ key: 'barracks', name: 'Barracks', width: 946, singleStorey: false }),
+  1: Object.freeze({ key: 'factory', name: 'Industrial block', width: 1023, singleStorey: false }),
+  2: Object.freeze({ key: 'checkpoint', name: 'Field post', width: 715, singleStorey: true }),
+  3: Object.freeze({ key: 'gothic_chapel', name: 'Gothic chapel', width: 924, singleStorey: false }),
+  4: Object.freeze({ key: 'command_crypt', name: 'Command crypt', width: 1144, singleStorey: false }),
+  5: Object.freeze({ key: 'radio_bunker', name: 'Radio relay bunker', width: 858, singleStorey: true }),
+  6: Object.freeze({ key: 'black_sun_keep', name: 'Black Sun Keep', width: 1276, singleStorey: false, storeys: 3 }),
+  7: Object.freeze({ key: 'iron_foundry', name: 'Iron Foundry', width: 990, singleStorey: true }),
+  8: Object.freeze({ key: 'tesla_lab', name: 'Tesla Laboratory', width: 1034, singleStorey: true }),
+  9: Object.freeze({ key: 'iron_bastion', name: 'Iron Bastion', width: 1188, singleStorey: false, storeys: 2 })
 });
 
 const BASE_ROOMS = Object.freeze([
@@ -135,16 +135,16 @@ function buildDoors(type, width) {
 }
 
 function decorFor(type) {
-  if (type === 9) return ['iron_grille', 'stone_column', 'signal_lamp', 'steel_cabinet', 'wall_torch', 'tapestry', 'painting'];
-  if (type === 2) return ['wall_torch', 'painting', 'iron_grille'];
-  if (type === 5) return ['signal_lamp', 'radar_console', 'field_radio', 'steel_cabinet', 'cable_tray', 'wall_torch'];
-  if (type === 7) return ['signal_lamp', 'steel_cabinet', 'cable_tray', 'iron_grille', 'wall_torch', 'painting'];
-  if (type === 8) return ['signal_lamp', 'radar_console', 'cable_tray', 'steel_cabinet', 'iron_grille', 'wall_torch'];
-  if (type === 3) return ['gothic_organ', 'strasser_portrait', 'ornate_mirror', 'stained_glass', 'stone_column', 'chandelier', 'tapestry', 'candelabra', 'gothic_arch', 'wall_torch'];
-  if (type === 4) return ['gothic_organ', 'strasser_portrait', 'ornate_mirror', 'stone_column', 'iron_grille', 'painting', 'tapestry', 'candelabra', 'wall_torch', 'gothic_arch'];
-  if (type === 6) return ['black_sun_reliquary', 'gothic_organ', 'strasser_portrait', 'ornate_mirror', 'stone_column', 'gothic_arch', 'wall_torch', 'chandelier', 'tapestry'];
-  if (type === 1) return ['iron_grille', 'wall_torch', 'painting'];
-  return ['wall_torch', 'painting', 'tapestry', 'stone_column'];
+  if (type === 9) return ['iron_grille', 'stone_column', 'industrial_lamp', 'steel_cabinet', 'wall_lamp', 'tapestry', 'painting'];
+  if (type === 2) return ['wall_lamp', 'painting', 'iron_grille'];
+  if (type === 5) return ['industrial_lamp', 'radar_console', 'field_radio', 'steel_cabinet', 'cable_tray', 'wall_lamp'];
+  if (type === 7) return ['industrial_lamp', 'steel_cabinet', 'cable_tray', 'iron_grille', 'wall_lamp', 'painting'];
+  if (type === 8) return ['industrial_lamp', 'radar_console', 'cable_tray', 'steel_cabinet', 'iron_grille', 'wall_lamp'];
+  if (type === 3) return ['gothic_organ', 'strasser_portrait', 'ornate_mirror', 'stained_glass', 'stone_column', 'chandelier', 'tapestry', 'candelabra', 'gothic_arch'];
+  if (type === 4) return ['gothic_organ', 'strasser_portrait', 'ornate_mirror', 'stone_column', 'iron_grille', 'painting', 'tapestry', 'candelabra', 'gothic_arch'];
+  if (type === 6) return ['black_sun_reliquary', 'gothic_organ', 'strasser_portrait', 'ornate_mirror', 'stone_column', 'gothic_arch', 'chandelier', 'tapestry'];
+  if (type === 1) return ['iron_grille', 'wall_lamp', 'painting'];
+  return ['wall_lamp', 'painting', 'tapestry', 'stone_column'];
 }
 
 /** Returns a blueprint for the supported building archetypes 0..9; unknown values safely map to barracks. */

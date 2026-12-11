@@ -122,19 +122,25 @@ test('open exterior doors also clear the world-collision facade query', () => {
     'the collision body has the jamb allowance that the rendered open door needs');
 });
 
-test('start dossier contains the Chapter I post-Wolf3D/RTCW briefing and records return control', async () => {
+test('PC main menu is a dedicated fullscreen entry with separate Story and Endless actions', async () => {
   const { readFile } = await import('node:fs/promises');
   const menu = await readFile(new URL('../js/modules/ui/menu-controller.js', import.meta.url), 'utf8');
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
-  assert.match(menu, /После операций Wolfenstein 3D и боёв внутри замка из Return to Castle Wolfenstein/);
-  assert.match(menu, /ГЛАВА I \/ ВНЕШНИЙ ПЕРИМЕТР/);
-  assert.match(menu, /Задача: выбраться из окрестностей замка/);
-  assert.match(menu, /id="backMenuBtn"[^>]*>← НАЗАД В ГЛАВНОЕ МЕНЮ/);
-  assert.match(menu, /recordsTopAction/);
+  const css = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
+  assert.match(menu, /classList\.toggle\('pcMenuOverlay', kind === 'start'\)/);
+  assert.match(menu, /panel\.className = kind === 'start' \? 'pcMainMenu'/);
+  assert.match(menu, /continueStoryBtn/);
+  assert.match(menu, /newCampaignBtn/);
+  assert.match(menu, /startBtn/);
+  assert.match(menu, /recordsBtn/);
+  assert.match(menu, /introReplayBtn/);
+  assert.match(menu, /assets\/ui\/escape-from-castle-wolfenstein-logo\.svg\?v=4\.55\.0/);
   assert.match(menu, /getGameLifecycle\(\)\?\.toMenu\?\.\(\)/);
   assert.match(menu, /recordsBtn[\s\S]*?showOverlay\('records'\)/);
-  assert.match(html, /id=\"recordsBtn\"/);
-  assert.match(html, /ГЛАВА I \/ ВНЕШНИЙ ПЕРИМЕТР/);
-  assert.match(menu, /Ритуал Генриха I ещё не остановлен/);
+  assert.match(menu, /Мёртвая голова готовит запуск ракеты V2/);
   assert.doesNotMatch(menu, /остановил ритуал Генриха I/);
+  assert.match(html, /id=\"recordsBtn\"/);
+  assert.match(html, /id=\"storyMissionToggle\"/);
+  assert.match(css, /\.pcMenuOverlay/);
+  assert.match(css, /\.pcMainMenu/);
 });

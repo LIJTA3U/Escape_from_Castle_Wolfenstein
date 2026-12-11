@@ -13,6 +13,20 @@ export function createEnvironmentCollisionSystem({ game, ground = 590, rectHit, 
     const player = game.player;
     const obstacles = game.obstacles;
     let secretWallOverlap = false;
+    const riverGap = game.storyRiverState?.gapId
+      ? obstacles.find(item => item.id === game.storyRiverState.gapId) : null;
+    if (riverGap && (player.floorIndex || 0) === 0 && game.worldSpeed > 0 &&
+        playerBox.x + playerBox.w > riverGap.x && playerBox.x < riverGap.x + riverGap.w) {
+      const validRoute = obstacles.some(item => item.active !== false &&
+        (item.storyBridgeDeck || item.storyAlternateDeck) && item.id === player.bypassRouteId);
+      if (!validRoute) {
+        game.worldSpeed = 0;
+        player.vx = 0;
+        game.storyRiverState.blockedAtBank = true;
+      } else {
+        game.storyRiverState.blockedAtBank = false;
+      }
+    }
     for (const obstacle of obstacles) {
       if (obstacle.type === 'secret_weak_wall') {
         if (!obstacle.dead && (player.floorIndex || 0) === (obstacle.floorIndex || 0)
@@ -48,6 +62,7 @@ export function createEnvironmentCollisionSystem({ game, ground = 590, rectHit, 
       }
       if ((obstacle.type === 'electric' || obstacle.type === 'flame') && !obstacle.active) continue;
       if (obstacle.type === 'overhang' && player.crouch) continue;
+      // jump_barrier is crossed by clearing its 62px collision silhouette; no special trigger is needed.
       if (obstacle.type === 'mine') {
         if (!obstacle.triggered) {
           obstacle.triggered = true;

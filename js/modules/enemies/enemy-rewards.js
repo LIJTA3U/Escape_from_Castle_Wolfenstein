@@ -22,16 +22,26 @@ export function createEnemyRewardSystem({
   const particles = addParticles || (() => {});
   const goldSound = playGoldSound || (() => {});
   const uberSound = playUberDeathSound || (() => {});
+  let enemyForDrop = null;
   const addPickup = (pickup, floor = 590) => {
-    const placed = findPickupPlacement(pickup, { obstacles: game.obstacles, covers: game.covers,
+    const buildingId = pickup.buildingId ?? (enemyForDrop?.buildingId ?? null);
+    const placed = findPickupPlacement({ ...pickup, ...(buildingId ? { buildingId } : {}) }, { obstacles: game.obstacles, covers: game.covers,
       ground, searchRadius: 120, searchStep: 12 });
     if (!placed) return false;
     game.pickups.push(placed);
     return true;
   };
 
-  function awardDeathRewards(enemy) {
+  function awardDeathRewards(enemy, source = 'weapon') {
     if (!enemy || !Number.isInteger(enemy.type) || !enemyTypes[enemy.type]) return false;
+    if (source === 'geist') {
+      particles(enemy.x + enemy.w * 0.5, (enemy.floorY ?? ground) - enemy.h * 0.5, '#b7eee8', 16);
+      if (enemy.buildingId) decrementBuildingPopulation(game, enemy.buildingId, { suppressReward: true, bonus: 0 });
+      game.visualFx?.push?.({ kind: 'geistEnemyDeath', x: enemy.x + enemy.w * .5,
+        y: (enemy.floorY ?? ground) - Math.max(24, enemy.h * .5), life: .48, max: .48, radius: 32 });
+      return true;
+    }
+    enemyForDrop = enemy;
 
     const baseKillScore = enemy.type === 13 ? (enemy.dynamiteVariant ? 38 : 28) : enemy.type === 7 ? 22 : enemy.type === 9 ? 42 : enemy.type >= 5 ? 35 : enemy.type >= 3 ? 25 : 15;
     const streak = noDamageKillStreak?.registerKill?.() || { kills: 0, multiplier: 1, milestone: false };

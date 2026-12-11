@@ -1,9 +1,8 @@
 import { findPlayerCover } from './cover-system.js';
 import { getSearchlightPose, pointInSearchlight } from './spotlight-system.js';
+import { INTERIOR_LIGHT_PROFILES, getInteriorLightWorldPosition } from './interior-light-fixtures.js';
 
 const clamp = (value, min = 0, max = 100) => Math.max(min, Math.min(max, Number(value) || 0));
-const LIGHT_DECOR = Object.freeze({ wall_torch: { radius: 190, power: 74 }, candelabra: { radius: 170, power: 68 },
-  chandelier: { radius: 245, power: 82 }, signal_lamp: { radius: 215, power: 91 } });
 
 /**
  * Dynamic light exposure for stealth. It combines interior ambience, nearby
@@ -32,7 +31,7 @@ export function createStealthLightingSystem({
     const room = buildings.find(building => !building.dead && px > building.x + 20 && px < building.x + building.w - 20 &&
       Math.abs((building.floorYs?.[floorIndex] ?? floorY) - floorY) < 70);
 
-    let exposure = room ? 17 : 39;
+    let exposure = room ? 9 : 39;
     let source = room ? 'dark interior' : 'ambient';
     const cover = findPlayerCover(player, covers);
     if (cover && !player.peekState?.active) {
@@ -40,19 +39,26 @@ export function createStealthLightingSystem({
       source = 'cover shadow';
     }
 
-    // Architectural fixtures create overlapping local light pools. Only props
-    // on the player's current floor contribute to the current room's visibility.
-    if (room) {
+    // Architectural fixtures add overlapping pools instead of selecting only
+    // the brightest lamp. A powered-down building contributes no electrical light.
+    if (room && room.powerDisabled !== true) {
+      let fixtureExposure = 0;
       for (const decor of room.interiorLayout?.decor || []) {
-        const light = LIGHT_DECOR[decor.kind];
-        if (!light || decor.floor !== floorIndex) continue;
-        const dx = px - (room.x + decor.center);
-        const dy = py - (floorY - (decor.kind === 'candelabra' ? 45 : 105));
-        const distance = Math.hypot(dx, dy);
+        const light = INTERIOR_LIGHT_PROFILES[decor.kind];
+        if (!light || decor.floor !== floorIndex || decor.active === false || decor.broken === true) continue;
+        const anchor = getInteriorLightWorldPosition(room, decor, ground);
+        if (!anchor) continue;
+        const dx = px - anchor.x;
+        const dy = py - anchor.y;
+        const distance = Math.hypot(dx, dy * .82);
         if (distance >= light.radius) continue;
-        const strength = light.power * (1 - distance / light.radius) ** .68;
-        if (strength > exposure) { exposure = strength; source = decor.kind.replace('_', ' '); }
+        let visibility = 1;
+        if (isWorldBlocked(anchor.x, anchor.y, px, py, floorY, decor)) visibility = .42;
+        const strength = light.power * (1 - distance / light.radius) ** 1.28 * visibility;
+        fixtureExposure += strength;
+        if (strength > 4) source = decor.kind.replaceAll('_', ' ');
       }
+      if (fixtureExposure > 0) exposure = Math.min(100, exposure + fixtureExposure);
     }
 
     // Searchlights produce full exposure only when their cone reaches the player
@@ -99,7 +105,9 @@ export function createStealthLightingSystem({
     }
 
     const inShadow = exposure < 27 && !inSearchlight;
-    latest = Object.freeze({ exposure: Math.round(clamp(exposure)), source, inShadow, inSearchlight, inBuilding: !!room });
+    const detectionFactor = Math.max(.22, Math.min(1.35, .28 + exposure / 100 * 1.07));
+    latest = Object.freeze({ exposure: Math.round(clamp(exposure)), source, inShadow, inSearchlight,
+      inBuilding: !!room, powerDisabled: room?.powerDisabled === true, detectionFactor });
     return latest;
   }
 

@@ -38,7 +38,7 @@ test('missing or invalid player state is handled without throwing', () => {
 });
 
 
-test('lethal damage starts a five-second death tableau before game-over presentation', () => {
+test('lethal damage starts a 3.5-second death tableau before game-over presentation', () => {
   const player = { hp: 1, maxHp: 5, armor: 0, invuln: 0, x: 10, y: 590 };
   const game = { player, damageCooldown: 0, score: 120, distance: 45, flash: 0, shake: 0, notice: '' };
   const calls = [];
@@ -51,7 +51,7 @@ test('lethal damage starts a five-second death tableau before game-over presenta
   assert.equal(controller.hurt(1), true);
   assert.equal(player.hp, 0);
   assert.deepEqual(calls, ['hud:0']);
-  assert.equal(game.deathSequence.remaining, 5);
+  assert.equal(game.deathSequence.remaining, 3.5);
   assert.equal(game.deathSequence.explosive, false);
   assert.equal(player.deathPose, true);
 });

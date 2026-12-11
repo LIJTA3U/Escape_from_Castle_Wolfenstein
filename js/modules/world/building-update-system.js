@@ -26,6 +26,9 @@ export function createBuildingUpdateSystem({
     const buildings = game.buildings;
     const obstacles = game.obstacles;
     let usedBrokenWindow = null;
+    // Ladder/stair interpolation owns vertical position until its landing is
+    // committed. An exterior aperture must never steal that ownership.
+    const traversalOwnsPlayer = player.climbTargetY != null || !!player.stairBuildingId || !!player.climbBuildingId || !!player.stairTravel;
     // Keep an explicit reference to whichever portal stopped the player. The
     // same reference is used for exterior entry doors and interior room doors,
     // so E always opens the barrier the player is actually standing against.
@@ -58,7 +61,7 @@ export function createBuildingUpdateSystem({
     const resolvePhysicalFloorIndex = building => {
       let best = Number.isInteger(player.floorIndex) ? player.floorIndex : 0;
       if (!Array.isArray(building.floorYs) || !Number.isFinite(player.y) ||
-          player.climbTargetY != null || player.stairBuildingId || player.climbBuildingId) return best;
+          player.climbTargetY != null || player.stairBuildingId || player.climbBuildingId || player.stairTravel) return best;
       let nearest = best, nearestDelta = Infinity;
       for (let index = 0; index < building.floorYs.length; index += 1) {
         const delta = Math.abs(building.floorYs[index] - player.y);
@@ -70,7 +73,7 @@ export function createBuildingUpdateSystem({
     // blocked first attempt used to set worldSpeed=0 and then fail to detect the
     // broken aperture on the following frame, permanently pinning the player.
     const windowCrossings = new Map();
-    for (const building of buildings) {
+    if (!traversalOwnsPlayer) for (const building of buildings) {
       if (player.windowExitTransit?.buildingId === building.id) continue;
       // Keep each facade portal independent. A crossing found on one side must
       // never mask a second aperture on the opposite side of the same building.
@@ -155,7 +158,7 @@ export function createBuildingUpdateSystem({
             const movedLeft = wallLeft - proposedScroll;
             const sweptLeft = Math.min(wallLeft, movedLeft);
             const sweptRight = Math.max(wallLeft + wall, movedLeft + wall);
-            const windowCrossing = windowCrossings.get(`${building.id}:${side}`) || (() => {
+            const windowCrossing = traversalOwnsPlayer ? null : (windowCrossings.get(`${building.id}:${side}`) || (() => {
               const pane = obstacles.find(item => item?.type === 'exterior_window' && item.buildingId === building.id &&
                 item.dead && item.floorIndex === resolvePhysicalFloorIndex(building) && item.wallSide === side &&
                 box.y >= item.y - 8 && box.y + box.h <= item.y + item.h + 8 &&
@@ -163,7 +166,7 @@ export function createBuildingUpdateSystem({
               return pane ? { side, broken: true, floorIndex: pane.floorIndex,
                 passageLocalX: Number.isFinite(pane.localX) ? pane.localX : pane.x - building.x,
                 passageWidth: pane.w } : null;
-            })();
+            })());
             const intendedDirection = Math.sign(proposedScroll) || (Math.sign(player.facing) || 1);
             const sideFacingDirection = side === 'right' ? 1 : -1;
             // With actual world motion, a broken window is bidirectional (the
@@ -249,7 +252,7 @@ export function createBuildingUpdateSystem({
       }
     }
 
-    if (usedBrokenWindow) {
+    if (usedBrokenWindow && !traversalOwnsPlayer) {
       player.lastWindowTraversal = usedBrokenWindow;
       // Moving scenery left means the player travels right; the right facade
       // is therefore an exit. The converse applies to reverse movement.
@@ -270,7 +273,8 @@ export function createBuildingUpdateSystem({
 
     // A moving lift carries a standing player with its top surface. Jumping
     // clears the attachment in PlayerUpdateSystem before this phase executes.
-    const playerTraversing = player.climbTargetY != null || !!player.stairBuildingId;
+    const playerTraversing = player.climbTargetY != null || !!player.stairBuildingId || !!player.climbBuildingId || !!player.stairTravel;
+    if (playerTraversing && player.windowExitTransit) player.windowExitTransit = null;
     if (player.verticalPlatformId && !playerTraversing) {
       const lift = obstacles.find(obstacle => obstacle.id === player.verticalPlatformId &&
         (obstacle.type === 'vertical_platform' || obstacle.type === 'fortress_lift' || obstacle.type === 'clockwork_lift') && !obstacle.dead);
@@ -289,7 +293,7 @@ export function createBuildingUpdateSystem({
       building.x -= scroll;
     }
 
-    if (player.windowExitTransit) {
+    if (player.windowExitTransit && !playerTraversing) {
       const transitBuilding = buildings.find(building => building.id === player.windowExitTransit.buildingId);
       if (!transitBuilding) {
         player.windowExitTransit = null;
@@ -332,10 +336,21 @@ export function createBuildingUpdateSystem({
     const standingOnBuildingFloor = player.onGround && buildings.some(building =>
       player.x + player.w > building.x + 24 && player.x < building.x + building.w - 24 &&
       (building.floorYs || []).some(floorY => Math.abs(player.y - floorY) < 3));
-    const bypass = playerTraversing || standingOnBuildingFloor ? null : obstacles.find(obstacle => obstacle.type === 'bypass_route' &&
+    const routeCandidates = playerTraversing || standingOnBuildingFloor || (Number(player.dropThroughTimer) || 0) > 0 ? [] : obstacles.filter(obstacle =>
+      obstacle.type === 'bypass_route' && obstacle.active !== false && obstacle.storyEvacuationRoute === true &&
       obstacle.x < player.x + player.w && obstacle.x + obstacle.w > player.x);
+    let bypass = null;
+    if (routeCandidates.length > 1) {
+      const prefersUpper = Number(player.y) < ground - 42 || (player.floorIndex || 0) > 0;
+      bypass = routeCandidates.find(item => (item.storyRouteLevel === 'upper') === prefersUpper) || routeCandidates[0];
+    } else if (routeCandidates.length === 1) bypass = routeCandidates[0];
+    if (!bypass && !playerTraversing && !standingOnBuildingFloor) {
+      bypass = obstacles.find(obstacle => obstacle.type === 'bypass_route' && obstacle.active !== false &&
+        obstacle.storyEvacuationRoute !== true && obstacle.x < player.x + player.w && obstacle.x + obstacle.w > player.x) || null;
+    }
     if (bypass && !playerTraversing && !( !player.onGround && player.vy < 0 )) {
       if (player.bypassRouteId !== bypass.id) onPlatformLand(bypass);
+      if (bypass.storyEvacuationRoute) player.storyEvacRouteId = bypass.storyEvacRouteId;
       const along = player.x + player.w * 0.5 - bypass.x;
       const ramp = 118;
       const span = bypass.w;
@@ -366,7 +381,7 @@ export function createBuildingUpdateSystem({
     // Ladder traversal owns the player's vertical coordinate until it reaches
     // the target landing. Ordinary floor collision must not snap a descending
     // player back onto the upper slab midway through the climb.
-    if (player.climbTargetY === null && !player.stairBuildingId && !player.onGround && player.vy >= 0) {
+    if (player.climbTargetY === null && !player.stairBuildingId && !player.climbBuildingId && !player.stairTravel && !player.onGround && player.vy >= 0) {
       let landing = ground;
       let landingPlatformId = null;
       let landingObstacle = null;
@@ -379,7 +394,7 @@ export function createBuildingUpdateSystem({
         }
       }
       for (const obstacle of obstacles) {
-        if ((obstacle.type === 'bonus_platform' || obstacle.type === 'gothic_step' || obstacle.type === 'vertical_platform' || obstacle.type === 'fortress_lift' || obstacle.type === 'clockwork_lift') &&
+        if ((Number(player.dropThroughTimer) || 0) <= 0 && obstacle.active !== false && (obstacle.type === 'bonus_platform' || obstacle.type === 'gothic_step' || obstacle.type === 'vertical_platform' || obstacle.type === 'fortress_lift' || obstacle.type === 'clockwork_lift') &&
             player.x + player.w > obstacle.x + 8 && player.x < obstacle.x + obstacle.w - 8 &&
             previousPlayerY <= obstacle.platformY && player.y >= obstacle.platformY &&
             obstacle.platformY < landing) {
@@ -397,10 +412,10 @@ export function createBuildingUpdateSystem({
         if (landingObstacle) onPlatformLand(landingObstacle);
         addParticles(player.x + 20, player.y - 3, '#c3b58e', 5);
       }
-    } else if (player.climbTargetY === null && !player.stairBuildingId && player.onGround && player.y < ground - 10) {
+    } else if (player.climbTargetY === null && !player.stairBuildingId && !player.climbBuildingId && !player.stairTravel && player.onGround && player.y < ground - 10) {
       const supported = buildings.some(building => player.windowExitTransit?.buildingId !== building.id && player.x + player.w > building.x + 24 &&
         player.x < building.x + building.w - 24 && (building.floorYs || []).some(floorY => Math.abs(player.y - floorY) < 3)) ||
-        obstacles.some(obstacle => (obstacle.type === 'bonus_platform' || obstacle.type === 'gothic_step' || obstacle.type === 'bypass_route' || obstacle.type === 'vertical_platform' || obstacle.type === 'fortress_lift' || obstacle.type === 'clockwork_lift') &&
+        obstacles.some(obstacle => obstacle.active !== false && (obstacle.type === 'bonus_platform' || obstacle.type === 'gothic_step' || obstacle.type === 'bypass_route' || obstacle.type === 'vertical_platform' || obstacle.type === 'fortress_lift' || obstacle.type === 'clockwork_lift') &&
           player.x + player.w > obstacle.x + 8 && player.x < obstacle.x + obstacle.w - 8 &&
           Math.abs(player.y - obstacle.platformY) < 3) || player.stairBuildingId !== null ||
         player.bypassRouteId !== null || !!player.verticalPlatformId;

@@ -1,4 +1,6 @@
+import { triggerPlayerPortraitReaction } from './player-state.js';
 import { formatRocketAmmo } from '../weapons/ammo-format.js';
+import { resolveSurfaceMaterial } from '../world/surface-materials.js';
 
 export const PLAYER_NORMAL_JUMP_VELOCITY = -14.8;
 // With the game's 34px/s² gravity and 60Hz movement scale this produces a
@@ -52,6 +54,7 @@ export function createPlayerUpdateSystem({
     frame.previousPlayerY = Number.isFinite(player.y) ? player.y : ground;
     frame.scroll = 0;
     game.gameClock += dt;
+    player.dropThroughTimer = Math.max(0, (Number(player.dropThroughTimer) || 0) - dt);
     if (game.deathSequence || player.deathPose) {
       player.vx = 0; player.vy = 0; player.walkBlend = 0;
       return;
@@ -120,7 +123,23 @@ export function createPlayerUpdateSystem({
     if (Math.abs(target) >= 14) game.runCharge = Math.min(1.5, game.runCharge + dt);
     else game.runCharge = Math.max(0, game.runCharge - dt * 1.8);
 
-    const accel = Math.abs(target) > Math.abs(game.worldSpeed) ? 24 : 30;
+    const underfootObstacle = (game.obstacles || []).find(item => !item.dead &&
+      item.x < player.x + player.w && item.x + item.w > player.x &&
+      Math.abs((item.platformY ?? item.floorY ?? player.y) - player.y) < 20);
+    const underfootCover = (game.covers || []).find(item => !item.dead &&
+      item.x < player.x + player.w && item.x + item.w > player.x &&
+      Math.abs((item.floorY ?? player.y) - player.y) < 18);
+    const surface = underfootObstacle?.material || underfootObstacle?.surface || underfootObstacle?.type ||
+      underfootCover?.material || underfootCover?.surface || 'stone';
+    const material = resolveSurfaceMaterial(surface);
+    player.surfaceMaterial = material.id;
+    // Traction is now the same material contract that drives footsteps and impacts.
+    // Slick mud/glass reduce acceleration; rough stone/gravel provide more grip.
+    const traction = .68 + material.friction * .4;
+    const crouchMotion = kCrouch || player.crouch;
+    const accel = (crouchMotion
+      ? (Math.abs(target) > Math.abs(game.worldSpeed) ? 12 : 16)
+      : (Math.abs(target) > Math.abs(game.worldSpeed) ? 24 : 30)) * traction;
     game.worldSpeed += (target - game.worldSpeed) * Math.min(1, dt * accel);
     if (Math.abs(game.worldSpeed) < .08 && !kRun && !kBack) game.worldSpeed = 0;
     // Once a low hop starts, keep the short collision/visual profile until the
@@ -159,15 +178,31 @@ export function createPlayerUpdateSystem({
     else {
       if (input.jump) {
         if (player.onGround) {
+          const dropThrough = (player.verticalPlatformId != null || player.bypassRouteId != null ||
+            (Array.isArray(game.obstacles) ? game.obstacles : []).some(obstacle => ['bonus_platform', 'gothic_step', 'vertical_platform', 'fortress_lift', 'clockwork_lift', 'bypass_route'].includes(obstacle.type) &&
+              obstacle.active !== false && !obstacle.dead && Number.isFinite(obstacle.platformY) &&
+              player.x + player.w > obstacle.x + 8 && player.x < obstacle.x + obstacle.w - 8 && Math.abs(player.y - obstacle.platformY) < 4));
           player.verticalPlatformId = null;
-          player.crouchJump = !!player.crouch;
-          player.vy = player.crouchJump ? PLAYER_CROUCH_JUMP_VELOCITY : PLAYER_NORMAL_JUMP_VELOCITY;
+          player.bypassRouteId = null;
+          player.storyEvacRouteId = null;
+          player.stairBuildingId = null;
+          player.stairTravel = null;
+          player.stairProgress = 0;
+          player.climbTargetY = null;
+          player.climbBuildingId = null;
+          player.dropThroughTimer = dropThrough ? .42 : 0;
+          player.crouchJump = !dropThrough && !!player.crouch;
+          player.vy = dropThrough ? 2.4 : player.crouchJump ? PLAYER_CROUCH_JUMP_VELOCITY : PLAYER_NORMAL_JUMP_VELOCITY;
           player.onGround = false;
-          tone(player.crouchJump ? 360 : 300, .12, 'square', .04);
+          if (!dropThrough) { player.jumpAnimPhase = 'up'; triggerPlayerPortraitReaction(player, 'jump', .22); }
+          tone(dropThrough ? 190 : player.crouchJump ? 360 : 300, .12, 'square', .04);
           input.jump = false;
+          if (dropThrough) input.crouch = false;
         }
       }
       if (!player.onGround) {
+        if (player.jumpAnimPhase === 'up' && player.vy >= -1.6) player.jumpAnimPhase = 'apex';
+        if (player.vy >= 1.8) player.jumpAnimPhase = 'down';
         player.vy += 34 * dt;
         player.y += player.vy * 60 * dt;
       }
@@ -214,12 +249,13 @@ export function createPlayerUpdateSystem({
     player.stoneThrowAnim = Math.max(0, (player.stoneThrowAnim || 0) - dt);
     player.grenadeThrowAnim = Math.max(0, (player.grenadeThrowAnim || 0) - dt);
     player.fireAnim = Math.max(0, (player.fireAnim || 0) - dt);
+    player.weaponRecoil = Math.max(0, (Number(player.weaponRecoil) || 0) - dt * 5.8);
     player.landAnim = Math.max(0, (player.landAnim || 0) - dt);
-    if (player.airborneLastFrame && player.onGround) player.landAnim = Math.max(player.landAnim, .16);
+    if (player.airborneLastFrame && player.onGround) { player.landAnim = Math.max(player.landAnim, .16); player.jumpAnimPhase = null; triggerPlayerPortraitReaction(player, 'impact', .28); }
     player.airborneLastFrame = !player.onGround;
     player.weaponPickupGlareTimer = Math.max(0, (player.weaponPickupGlareTimer || 0) - dt);
     player.portraitReactionTimer = Math.max(0, (player.portraitReactionTimer || 0) - dt);
-    if (player.portraitReactionTimer <= 0) player.portraitReaction = '';
+    if (player.portraitReactionTimer <= 0) { player.portraitReaction = ''; player.portraitReactionDuration = 0; }
     player.pickupAnim = Math.max(0, (player.pickupAnim || 0) - dt);
     if (player.idleGestureTimer > 0) {
       player.idleGestureTimer = Math.max(0, player.idleGestureTimer - dt);

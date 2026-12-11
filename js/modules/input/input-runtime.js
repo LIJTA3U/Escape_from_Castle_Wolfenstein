@@ -9,15 +9,15 @@ export function createInputRuntime({
   canvas, keys, handlers = {}, getState = () => 'start', width = 1280, height = 720,
   windowRef = globalThis.window, documentRef = globalThis.document,
   getAimTarget = () => ({ x: 0, y: 0 }), setMouseAim = () => {},
-  setMouseAimActive = () => {}, touchHandlers = {}
+  setMouseAimActive = () => {}, touchHandlers = {}, onCommand = () => {}
 } = {}) {
   if (!canvas || !keys || !windowRef || !documentRef) {
     throw new TypeError('InputRuntime requires canvas, key state and browser references');
   }
-  const commands = createInputCommandBus({ keys, handlers });
+  const commands = createInputCommandBus({ keys, handlers, onCommand, onAim: setMouseAim, onAimActive: setMouseAimActive });
   const cleanups = [
     bindKeyboardInput({ commands, getState, windowRef }),
-    bindMouseInput({ canvas, commands, setAim: setMouseAim, setAimActive: setMouseAimActive,
+    bindMouseInput({ canvas, commands, setAim: point => commands.setAim(point), setAimActive: active => commands.setAimActive(active),
       getState, width, height })
   ];
   const handleWindowBlur = () => setMouseAimActive(false);
@@ -28,7 +28,7 @@ export function createInputRuntime({
   cleanups.push(bindTouchInput({
     actionPad: byId('actionPad'), moveStick: byId('touchStick'), moveKnob: byId('touchKnob'),
     aimStick: byId('touchAim'), aimKnob: byId('touchAimKnob'), touchActions: byId('touchActions'),
-    keys, commands, windowRef, getAimTarget, setMouseAim, setMouseAimActive, handlers: touchHandlers
+    keys, commands, windowRef, getAimTarget, setMouseAim: point => commands.setAim(point), setMouseAimActive: active => commands.setAimActive(active), handlers: touchHandlers
   }));
   const viewportController = createViewportController({ shell: byId('shell'), windowRef });
   cleanups.push(viewportController.bind());

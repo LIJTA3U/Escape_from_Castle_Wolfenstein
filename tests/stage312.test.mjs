@@ -147,13 +147,13 @@ test('projectile motion primitives share consistent frame scaling, gravity and l
   const enemyShot = { x: 10, y: 20, vx: -1, vy: 2, gravity: .5, life: 2 };
   advanceEnemyProjectile(enemyShot, .25);
   assert.deepEqual({ x: enemyShot.x, y: enemyShot.y, vy: enemyShot.vy, life: enemyShot.life },
-    { x: -5, y: 50, vy: 9.5, life: 1.75 });
+    { x: -5, y: 106.25, vy: 9.5, life: 1.75 });
 
   const generic = { x: 0, y: 0, vx: 1, vy: 1, gravity: 1, life: .8 };
   const start = advanceProjectileMotion(generic, .1, { gravity: true });
   assert.deepEqual(start, { x: 0, y: 0 });
   assert.ok(Math.abs(generic.x - 6) < 1e-12);
-  assert.ok(Math.abs(generic.y - 6) < 1e-12);
+  assert.ok(Math.abs(generic.y - 24) < 1e-12);
   assert.ok(Math.abs(generic.vy - 7) < 1e-12);
   assert.ok(Math.abs(generic.life - .7) < 1e-12);
 });

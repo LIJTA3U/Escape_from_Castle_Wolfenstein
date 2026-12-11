@@ -39,7 +39,8 @@ export function createBuildingLootSystem({
     }
     if (loot) game.pickups.push(loot);
     sfxDoor();
-    onNoise({ x: building.x + chest.x, y: floorY - 20, floorY, radius: 280, kind: 'metallic', life: 1.4 });
+    onNoise({ x: building.x + chest.x, y: floorY - 20, floorY, radius: 280, intensity: 0.72,
+      kind: 'metallic', life: 1.4, buildingId: building.id, floorIndex: chest.floor });
     addParticles(building.x + chest.x, floorY - 20, '#e3bf78', 12);
     effects.push({ kind: 'chestSpark', x: building.x + chest.x, y: floorY - 22, life: 0.5, max: 0.5 });
     game.notice = 'СУНДУК ОТКРЫТ · ДОБЫЧА ВЫПАЛА';
@@ -48,6 +49,10 @@ export function createBuildingLootSystem({
 
   function toggleDoor(building, door) {
     if (!building || !door) return false;
+    if (door.storyLocked && !door.open) {
+      game.notice = 'ДВЕРЬ ЗАБЛОКИРОВАНА АВАРИЙНЫМ ПРОТОКОЛОМ';
+      return false;
+    }
     const floor = door.floor;
     const dx = building.x + door.x;
     door.open = !door.open;
@@ -64,14 +69,16 @@ export function createBuildingLootSystem({
     }
     sfxDoor();
     const doorFloorY = building.floorYs?.[floor] ?? ground - BUILDING_FLOOR_SPACING * floor;
-    onNoise({ x: dx, y: doorFloorY - 42, floorY: doorFloorY, radius: 360, kind: 'door', life: 1.8 });
+    onNoise({ x: dx, y: doorFloorY - 42, floorY: doorFloorY, radius: door.open ? 340 : 390,
+      intensity: door.open ? 0.86 : 0.94, kind: door.open ? 'door-open' : 'door-close', life: 2.1,
+      buildingId: building.id, floorIndex: floor });
     addParticles(dx + 18, doorFloorY - 30, '#c5b18b', 8);
     effects.push({ kind: 'doorDust', x: dx + 20, y: doorFloorY - 65, life: 0.3, max: 0.3 });
     game.notice = door.open ? 'ДВЕРЬ ОТКРЫТА · ПРОХОД ВНУТРЬ' : 'ДВЕРЬ ЗАКРЫТА';
     return true;
   }
 
-  function findNearestDoor({ outerOnly = false, maxEdgeDistance = 86 } = {}) {
+  function findNearestDoor({ outerOnly = false, maxEdgeDistance = 78 } = {}) {
     const floor = game.player.floorIndex;
     const playerX = game.player.x + game.player.w * 0.5;
     let best = null;
@@ -114,11 +121,11 @@ export function createBuildingLootSystem({
     // Exterior entry points take priority when the player is standing at the
     // façade. This avoids opening a chest visible through the wall instead of
     // the door that provides actual access to the building.
-    const outerDoor = findNearestDoor({ outerOnly: true, maxEdgeDistance: 86 });
+    const outerDoor = findNearestDoor({ outerOnly: true, maxEdgeDistance: 78 });
     if (outerDoor) return toggleDoor(outerDoor.building, outerDoor.door);
 
     let nearbyChest = null;
-    let chestDistance = 78;
+    let chestDistance = 72;
     const playerX = game.player.x + game.player.w * 0.5;
     for (const building of game.buildings) for (const chest of (building.chests || [])) {
       if (chest.opened || chest.floor !== game.player.floorIndex) continue;
@@ -132,7 +139,7 @@ export function createBuildingLootSystem({
     }
     if (nearbyChest) return openChest(nearbyChest.building, nearbyChest.chest);
 
-    const interiorDoor = findNearestDoor({ maxEdgeDistance: 86 });
+    const interiorDoor = findNearestDoor({ maxEdgeDistance: 78 });
     if (!interiorDoor) { game.notice = 'НЕТ ДВЕРИ РЯДОМ'; return false; }
     return toggleDoor(interiorDoor.building, interiorDoor.door);
   }

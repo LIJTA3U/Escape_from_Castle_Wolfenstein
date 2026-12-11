@@ -28,7 +28,10 @@ test('backward sprint turns the player around and reuses the normal walking gait
 test('player renderer has no dedicated backward-walk pose and uses the ordinary gait cycle', async () => {
   const source = await readFile(new URL('../js/modules/player/player-renderer.js', import.meta.url), 'utf8');
   assert.doesNotMatch(source, /backpedal|retreatStep|heelLift/);
-  assert.match(source, /const phase=player\.walk\*1\.25/);
+  assert.match(source, /const phase = \(Number\(walkPhase\) \|\| 0\) \* 1\.25/);
+  assert.match(source, /horizontalSpeed/);
+  assert.match(source, /leftLift/);
+  assert.match(source, /rightLift/);
 });
 
 test('near-missed bullets alert their target and nearby colleagues on the same floor', () => {

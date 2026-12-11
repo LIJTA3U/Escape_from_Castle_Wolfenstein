@@ -1,4 +1,5 @@
 import { getEnemyArchetype } from './enemy-archetypes.js';
+import { chooseWithReducedSpawnShare, DOG_SPAWN_CHANCE_REDUCTION } from '../core/encounter-balance.js';
 /** Enemy archetype selection and safe placement. All spawn rules live here. */
 export function createEnemySpawnSystem({
   game, enemyTypes, width = 1280, ground = 590,
@@ -22,7 +23,7 @@ export function createEnemySpawnSystem({
     const pool = d < 350 ? [0, 0, 0, 1, 2, 3, 7]
       : d < 1100 ? [0, 0, 1, 2, 3, 4, 5, 7]
         : [0, 1, 2, 3, 3, 4, 4, 5, 6, 7, 8, 9];
-    return pool[Math.floor(random() * pool.length)];
+    return chooseWithReducedSpawnShare(pool, 7, random, DOG_SPAWN_CHANCE_REDUCTION);
   }
 
   function getEnemyDimensions(type) {
@@ -193,7 +194,7 @@ export function createEnemySpawnSystem({
     return {
       x, y: floorY, floorY,
       w: dimensions.w, h: dimensions.h,
-      type, ...getEnemyArchetype(type), floorIndex, hp: enemyTypes[type].hp, maxHp: enemyTypes[type].hp,
+      type, ...getEnemyArchetype(type), floorIndex, ...(looper ? { looperSpawnDistance: Math.max(0, Number(game.distance) || 0) } : {}), hp: enemyTypes[type].hp, maxHp: enemyTypes[type].hp,
       aim: 0, fireCooldown: rand(0.25, 0.95), stun: 0, dead: false, hit: 0,
       runPhase: rand(0, 6), walkBlend: 0, attackPending: false, attackTimer: 0,
       attackPhase: rand(0, 6), poseVariant: Math.abs(Math.floor((Number(x) || 0) + type * 13)) % 3, meleeWindup: 0, meleeCooldown: rand(0.4, 1.1), size,

@@ -5,12 +5,14 @@ import { createWeaponRuntime, resetWeaponRuntime } from './modules/weapons/weapo
 import { createWorldUpdateSystem } from './modules/world/world-update-system.js';
 import { createPerformanceProfiler } from './modules/core/performance-profiler.js';
 import { createEventJournal } from './modules/core/event-journal.js';
+import { createReplayController } from './modules/core/replay-controller.js';
+import { attachWolfGamePublicApi } from './modules/core/wolf-game-public-api.js';
 import { createGameState } from './modules/core/game-state.js';
 import { createGameSystemGraph } from './modules/core/game-system-graph.js';
 import { reportEnemiesToNoise, reportEnemiesToAlarm, reportGeistPresence } from './modules/enemies/enemy-perception.js';
 import { createProgressionSystem } from './modules/progression/progression-system.js';
-import { createStoryRuntime } from './modules/story/story-runtime.js';
-import { createTotenkopfBaseRuntime } from './modules/story/totenkopf-base-system.js';
+import { createStoryGameplayBridge, createStoryCinematicSafetyAdapter } from './modules/story/story-game-bridge.js';
+import { hasCampaignProgress } from './modules/story/campaign-save.js';
 import { createDogPerceptionSystem } from './modules/enemies/dog-perception.js';
 import { createPerceptionEventBus } from './modules/core/perception-event-bus.js';
 import { createPlayerSignatureSystem } from './modules/player/player-signature-system.js';
@@ -30,16 +32,16 @@ import { createAudioRuntime as createAudioManager } from './modules/audio/audio-
 import { resolveAdaptiveMusicState } from './modules/audio/music-state-director.js';
 import { createBattleMusicDirector } from './modules/audio/battle-music-director.js';
 import { createRadioAmbienceSystem } from './modules/audio/radio-ambience-system.js';
+import { createEnvironmentAmbienceSystem } from './modules/audio/environment-ambience-system.js';
 import { createRenderRuntime } from './modules/rendering/render-runtime.js';
 import { createInputRuntime } from './modules/input/input-runtime.js';
 import { createGameRuntime } from './modules/core/game-runtime.js';
 import { createDeveloperConsole } from './modules/ui/developer-console.js';
 import { createComicIntro } from './modules/ui/comic-intro.js';
+import { createStoryMissionPanel } from './modules/ui/story-mission-panel.js';
 import { getInitialBlazkowiczRenderMode, persistBlazkowiczRenderMode } from './modules/player/player-sprite-atlas.js';
 let activeRuntime = null;
 let gameLifecycle = null;
-
-/** Build and start one browser game instance. The bootstrap module owns DOM readiness. */
 export function bootstrapGame() {
 'use strict';
 if (activeRuntime) return activeRuntime;
@@ -66,9 +68,10 @@ function resetRandomStreams(seed = activeSeed){
  visualRandomSystem.setSeed(gameplayRandomSystem.fork('visual-effects').getSeed());
  return activeSeed;
 }
-let state='start',keys=Object.create(null),soundOn=true;
+let state='start',keys=Object.create(null),soundOn=true,inputCommandBus=null,menuController=null;
+let replayController=null;
 let mouseAim=null,mouseAimActive=false,exitWallBlocked=false,secretWallBlocked=false,blockedOuterDoor=null,gameClock=0,hudTimer=0,nextBuildingDistance=520,buildingSerial=1;
-let distance=0,score=0,worldSpeed=0,worldOffset=0,runCharge=0,spawnTimer=1.4,coverTimer=3.1,healthNext=520,flash=0,shake=0;
+let distance=0,score=0,runKills=0,worldSpeed=0,worldOffset=0,runCharge=0,spawnTimer=1.4,coverTimer=3.1,healthNext=520,flash=0,shake=0;
 let enemies=[],covers=[],obstacles=[],pickups=[],bullets=[],enemyBullets=[],hazards=[],particles=[],muzzleFlashes=[],visualFx=[],drops=[],buildings=[],unlocked=[true,false,false,false,false,false,false];
 let player=createPlayerState({x:PLAYER_X,y:GROUND}),weaponIndex=0,attackCooldown=0,meleeCooldown=0,damageCooldown=0,notice='',noticeTimer=0,deathSequence=null;
 const initialWeaponReloads=index=>[4,3,4,3,0,0,3][index]??0;
@@ -89,6 +92,7 @@ const gameState = createGameState({
   buildingSerial: { get: () => buildingSerial, set: value => buildingSerial = value },
   distance: { get: () => distance, set: value => distance = value },
   score: { get: () => score, set: value => score = value },
+  runKills: { get: () => runKills, set: value => runKills = value },
   worldSpeed: { get: () => worldSpeed, set: value => worldSpeed = value },
   worldOffset: { get: () => worldOffset, set: value => worldOffset = value },
   runCharge: { get: () => runCharge, set: value => runCharge = value },
@@ -119,14 +123,23 @@ const gameState = createGameState({
   notice: { get: () => notice, set: value => { notice = value; noticeTimer = value ? 3.5 : 0; } },
 });
 const perceptionEventBus = createPerceptionEventBus();
+let perceptionWorldBlocker = () => false;
 const dogPerceptionSystem = createDogPerceptionSystem({ autoScent: false });
 const playerSignatureSystem = createPlayerSignatureSystem({ eventBus: perceptionEventBus, ground: GROUND });
-const emitPerceptionNoise = event => perceptionEventBus.emit({ ...event, type: 'noise' });
+const emitPerceptionNoise = event => {
+  const fromPlayer = event?.source === 'player';
+  return perceptionEventBus.emit({ ...event, type: 'noise',
+    // Environmental emitters keep their own world identity; only player-made
+    // sounds inherit the player's current room/floor when metadata is omitted.
+    buildingId: event.buildingId ?? (fromPlayer ? player.buildingId ?? null : null),
+    floorIndex: Number.isInteger(event.floorIndex) ? event.floorIndex : (fromPlayer ? player.floorIndex ?? 0 : 0) });
+};
 const emitPerceptionVisual = event => perceptionEventBus.emit({ ...event, type: 'sight', source: event?.source || 'player' });
 perceptionEventBus.subscribe('noise', event => {
   dogPerceptionSystem.emitNoise(event);
   reportEnemiesToNoise(gameState.enemies, event, { ground: GROUND,
-    isWorldBlocked: (x1, y1, x2, y2, floorY) => segmentBlockedByWorld(x1, y1, x2, y2, floorY) });
+    isWorldBlocked: (x1, y1, x2, y2, floorY) => perceptionWorldBlocker(x1, y1, x2, y2, floorY),
+    maskingSources: gameState.obstacles, maskingBuildings: gameState.buildings });
 });
 perceptionEventBus.subscribe('scent', event => {
   if (event.source === 'player') dogPerceptionSystem.emitScent(event);
@@ -147,24 +160,40 @@ perceptionEventBus.subscribe('radio', event => {
   }
 });
 perceptionEventBus.subscribe('supernatural', event => reportGeistPresence(gameState.enemies, event, { ground: GROUND }));
-
 const audioManager = createAudioManager({ isEnabled: () => soundOn, visualRandomRange: visualRand });
-const battleMusicDirector = createBattleMusicDirector();
-const radioAmbienceSystem = createRadioAmbienceSystem({ game: gameState, getPlayer: () => player,
-  playRadioBurst: () => audioManager.sfxRadioChatter(), ground: GROUND, random: () => visualRandomSystem.next() });
 const { ensureAudio, tone, sweepTone, sfxRailCannon, sfxShot, sfxTesla, sfxGeist,
   sfxGold, sfxDoor, sfxHeadshot, sfxLauncher, sfxPanzerLoad, sfxRocketFlight,
   sfxRocketImpact, sfxExplosion, sfxDogBark, sfxDogGrowl, sfxDogBite,
   sfxReloadStart, sfxMagazineSwap, sfxEmptyClick, sfxSuppressedShot,
+  sfxRiverWash, sfxRiverWind, sfxBridgeChain, sfxSawmillWood, sfxSawmillMechanism,
+  sfxMetalImpact, sfxFootstep, sfxAmbient, sfxBayonetSwing, sfxBayonetHit,
   sfxKnifeDraw, sfxKnifeSwing, sfxKnifeHit } = audioManager;
-
-function rectHit(a,b){return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y}
+const battleMusicDirector = createBattleMusicDirector();
+const radioAmbienceSystem = createRadioAmbienceSystem({ game: gameState, getPlayer: () => player,
+  playRadioBurst: () => audioManager.sfxRadioChatter(), ground: GROUND, random: () => visualRandomSystem.next() });
+const environmentAmbienceSystem = createEnvironmentAmbienceSystem({ game: gameState,
+  playFootstep: sfxFootstep, playAmbient: sfxAmbient, random: () => visualRandomSystem.next() });
+let collisionCount = 0;
+function rectHit(a,b){const hit=a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;if(hit)collisionCount++;return hit}
 function playerBox(){return getPlayerCombatBox(player,player.peekState||{active:false,offsetX:0})}
 function playerRenderX(){return getPlayerRenderPose(player,GROUND).x}
 function addParticles(x,y,color,n=8){const cap=180;if(particles.length>cap)particles.splice(0,particles.length-cap);for(let i=0;i<Math.min(n,cap-particles.length);i++)particles.push({x,y,vx:visualRand(-3,3),vy:visualRand(-4,1),life:visualRand(.25,.65),max:.65,color,size:visualRand(2,5)})}
 const eventJournal = createEventJournal({ capacity: 1600, now: () => gameClock }); eventJournal.record('run-start', { seed: activeSeed });
-const storyRuntime = createStoryRuntime({ gameState, progressionSystem, eventJournal, documentRef: document, windowRef: window, playAchievementSound: () => tone(880, .11, 'triangle', .04) });
-// Browser shell passes live dependencies into the domain graph.
+const cinematicSafety = createStoryCinematicSafetyAdapter({ ground: GROUND, getCollisionGraph: () => gameSystemGraph });
+const storyGameplay = createStoryGameplayBridge({
+  game: gameState, progressionSystem, eventJournal, documentRef: document, windowRef: window, width: W, ground: GROUND,
+  spawnBuilding: (...args) => spawnBuilding(...args), spawnEnemy: (...args) => spawnEnemy(...args),
+  perceptionEventBus, playerBox, rectHit, createPlayerState, getSeed: () => activeSeed, setSeed: resetRandomStreams,
+  addParticles, tone, playExplosion: sfxExplosion, playWaterSound: sfxRiverWash, playWindSound: sfxRiverWind,
+  playChainSound: sfxBridgeChain, playSawmillWood: sfxSawmillWood, playSawmillMechanism: sfxSawmillMechanism,
+  setNotice: (message, duration = 3.5) => { notice = message; noticeTimer = duration; }, audioManager,
+  getInputCommands: () => inputCommandBus, getGameLifecycle: () => gameLifecycle,
+  getMenuController: () => menuController, cinematicSafety
+});
+const { storyRuntime, base: totenkopfBaseSystem, river: storyRiverSystem, sawmill: storySawmillSystem, waves: reinforcementWaveSystem } = storyGameplay; // Browser shell passes live dependencies into the domain graph.
+const storyMissionPanel = createStoryMissionPanel({ documentRef: document, getMode: () => gameState.mode,
+  getCampaignSave: () => storyRuntime.getCampaignSave(),
+  getSabotageState: () => totenkopfBaseSystem.getSnapshot?.().sabotage || null });
 const gameSystemGraph = createGameSystemGraph({
   game: gameState, width: W, height: H, ground: GROUND, enemyTypes, progressionSystem,
   random, rand, visualRand, rectHit, playerBox, playerRenderX,
@@ -173,13 +202,15 @@ const gameSystemGraph = createGameSystemGraph({
   addParticles, tone, sweepTone,
   sfxGold, sfxDoor, sfxHeadshot, sfxLauncher, sfxPanzerLoad, sfxRocketFlight,
   sfxRocketImpact, sfxExplosion, sfxTesla, sfxGeist, sfxDogBark, sfxDogGrowl,
-  sfxDogBite, sfxMagazineSwap,
+  sfxDogBite, sfxMagazineSwap, sfxMetalImpact,
   dogPerceptionSystem, perceptionEventBus, emitPerceptionNoise,
+  emitPerceptionAlarm: event => perceptionEventBus.emit({ ...event, type: 'alarm', source: event?.source || 'geist-commander' }),
   eventJournal, getActiveSeed: () => activeSeed,
   getGameLifecycle: () => gameLifecycle,
   showOverlay: kind => showOverlay(kind), updateHud: () => updateHud(),
   setNotice: (message, duration = 3.5) => { notice = message; noticeTimer = duration; },
-  onAchievementUnlocked: achievement => storyRuntime.notifyAchievement(achievement)
+  onAchievementUnlocked: achievement => storyRuntime.notifyAchievement(achievement),
+  tryCheckpointRespawn: () => storyGameplay.restoreCheckpoint()
 });
 const {
   coverDestructionSystem, damageCover, damageCoversInBlast, destroyCover, findCoverOnSegment, ensureCoverDurability,
@@ -190,6 +221,7 @@ const {
   playerTraversalSystem, tryClimb, tryDescend, updateStairTraversal, buildingUpdateSystem,
   environmentSpawnSystem, spawnAreaClear, spawnCover, spawnObstacle, spawnEncounter, spawnPickup,
   worldCollisionSystem, pointBlockedByClosedDoor, segmentBlockedByClosedDoor, pointBlockedByBuildingGeometry,
+  interactInteriorLight, segmentBlockedByPerception,
   traceWorldImpact, segmentBlockedByWorld, stealthLightingSystem,
   explosionSystem, applyBlast, environmentDestructionSystem, detonatePanzerRocket, detonateBarrel, destroyObstacle,
   teslaGeneratorSystem, damageTeslaGenerator, radioControlSystem, damageRadioControlCenter,
@@ -199,17 +231,12 @@ const {
   dogAISystem, dogPackSystem, enemyBuildingExitQueue, enemyUpdateSystem,
   playerUpdateSystem, pickupSystem, worldSpawnSystem, environmentUpdateSystem
 } = gameSystemGraph;
-
-const totenkopfBaseSystem = createTotenkopfBaseRuntime({ game: gameState, spawnBuilding, storyRuntime, perceptionEventBus, ground: GROUND, documentRef: document, addParticles, tone, playExplosion: sfxExplosion, setNotice: (message, duration = 3.5) => { notice = message; noticeTimer = duration; } });
-
+perceptionWorldBlocker = segmentBlockedByPerception;
 function updatePlayerMotion(frame){ playerUpdateSystem.updateMotion(frame); }
 function updateBuildings(frame){buildingUpdateSystem.update(frame)}
-
 function updatePlayerActions({dt}){playerUpdateSystem.updateActionTimers(dt,{fireHeld:!!keys.fire,fire:shoot})}
-function updateSpawning({dt}){worldSpawnSystem.updateSpawning(dt);totenkopfBaseSystem.update(dt)}
-
+function updateSpawning({dt}){worldSpawnSystem.updateSpawning(dt);storyGameplay.update(dt)}
 function updateEnvironment(frame){environmentUpdateSystem.update(frame)}
-
 function updateEnemies(frame){
  player.peekState=getPeekState(player,covers,!!keys.peek);
  const pb=playerBox();frame.playerBox=pb;
@@ -218,14 +245,13 @@ function updateEnemies(frame){
  // Cover checks: cover must stand between player and threat. The overlap at player position makes full concealment.
  enemyUpdateSystem.update({dt:frame.dt,scroll:frame.scroll,pb,signature:playerSignatureSystem.getState()});
  radioAmbienceSystem.update(frame.dt);
+ environmentAmbienceSystem.update(frame.dt);
  updateAdaptiveMusic(frame.dt);
 }
-
 const environmentCollisionSystem = createEnvironmentCollisionSystem({
  game:gameState,ground:GROUND,rectHit,hurt,detonateBarrel,destroyObstacle,addParticles,tone
 });
 function resolveEnvironmentCollisions(frame){environmentCollisionSystem.update({playerBox:frame.playerBox||playerBox()})}
-
 function updatePickups({dt,playerBox:pb}){pickupSystem.update({dt,playerBox:pb});}
 function updatePlayerProjectiles({dt}){playerProjectileSystem.update(dt);}
 function updateEnemyProjectiles({dt,playerBox:pb}){enemyProjectileSystem.update(dt,pb);}
@@ -254,7 +280,6 @@ function updateHudPhase({dt}){
  if(hudTimer<=0){updateHud();hudTimer=.08;}
  if(noticeTimer>0){noticeTimer-=dt;if(noticeTimer<=0){notice='';noticeTimer=0;updateHud();}}
 }
-
 const performanceProfiler = createPerformanceProfiler({ capacity: 120 }); const comicIntro = createComicIntro({ windowRef: window, documentRef: document });
 createDeveloperConsole({
   windowRef: window,
@@ -276,12 +301,12 @@ createDeveloperConsole({
   noDamageKillStreak,
   progressionSystem,
   performanceProfiler,
-  eventJournal,
-  documentRef: document,
+  eventJournal, documentRef: document,
   getObjectChecks: () => worldCollisionSystem.getObjectChecks(),
-  showIntro: () => comicIntro?.show() ?? false, storyDebug: storyRuntime.debug
+  getCollisionCount: () => collisionCount,
+  showIntro: () => comicIntro?.show() ?? false, storyDebug: storyRuntime.debug, storyGameplay,
+  updateHud: () => { if (typeof updateHud === 'function') updateHud(); }
 });
-
 const worldUpdateSystem = createWorldUpdateSystem({profiler:performanceProfiler,systems:{
  playerMotion:updatePlayerMotion,
  buildings:updateBuildings,
@@ -294,11 +319,13 @@ const worldUpdateSystem = createWorldUpdateSystem({profiler:performanceProfiler,
  playerProjectiles:updatePlayerProjectiles,
  enemyProjectiles:updateEnemyProjectiles,
  effects:updateEffects,
- progression:()=>{progressionUpdateSystem.update();if(gameState.mode==='story')storyRuntime.updateDistance(gameState.distance,gameState.mode);},
+ progression:()=>{progressionUpdateSystem.update();if(gameState.mode==='story')storyRuntime.updateDistance(gameState.distance,gameState.mode,{floorIndex:player.floorIndex||0,playerY:player.y??GROUND});},
  hud:updateHudPhase
 }});
 let lastJournalFloor = 0;
 function updateWorld(dt){
+ replayController?.step?.();
+ if (storyGameplay.isCinematicActive?.()) { storyGameplay.updateCinematic(dt); return; }
  if (updatePlayerDeathSequence(gameState, dt, { updateEffects: effectsUpdateSystem.update, updateHud: updateHudPhase,
    updateDeathFall: step => updateDeadPlayerFall(gameState, step, { ground: GROUND }) })) return;
  const floorBefore = player.floorIndex || 0;
@@ -307,7 +334,6 @@ function updateWorld(dt){
  if (floorAfter !== floorBefore) eventJournal.record('floor-change',{seed:activeSeed,from:floorBefore,to:floorAfter});
  lastJournalFloor = floorAfter;
 }
-
 const playerActions = createPlayerActions({
  game: gameState, ground: GROUND, width: W,
  randomRange: rand, visualRandomRange: visualRand,
@@ -316,7 +342,7 @@ const playerActions = createPlayerActions({
  damageEnemy, damageTeslaGenerator, killEnemy,
  sfxLauncher, sfxPanzerLoad, sfxRocketFlight, sfxRailCannon, sfxShot, sfxSuppressedShot,
  sfxReloadStart, sfxEmptyClick, sfxTesla, sfxGeist,
- sfxKnifeDraw, sfxKnifeSwing, sfxKnifeHit,
+ sfxKnifeDraw, sfxKnifeSwing, sfxKnifeHit, sfxBayonetSwing, sfxBayonetHit,
  tone: (...args) => tone(...args), sweepTone: (...args) => sweepTone(...args), addParticles,
  dogPerceptionSystem,
  emitNoise: event => emitPerceptionNoise(event),
@@ -331,7 +357,7 @@ const hudController = createHudController({ game: gameState, documentRef: docume
  getSignature: () => playerSignatureSystem.getState() });
 const wolfensteinHudController = createWolfensteinHudController({ game: gameState, documentRef: document, windowRef: window,
  getSignature: () => playerSignatureSystem.getState(), isHidden });
-const updateHud = () => { hudController.update(); wolfensteinHudController.update(); };
+const updateHud = () => { hudController.update(); wolfensteinHudController.update(); storyMissionPanel.update(); };
 const rendererOptions = { ctx, game: gameState, enemyTypes, width: W, height: H, ground: GROUND,
   playerX: PLAYER_X, rand: visualRand, getAimAngle, getSearchlightPose,
   getLightingState: () => stealthLightingSystem.getState(), isHidden, drawUberMutantSprite };
@@ -385,6 +411,13 @@ const playerRenderStatusCleanup = renderRuntime.player.onSpriteStatusChange(stat
   }
   updatePlayerRenderToggle(status.failed ? 'failed' : status.ready ? 'ready' : 'loading');
 });
+replayController = createReplayController({
+  getSeed: () => activeSeed, applySeed: resetRandomStreams, getState: () => state,
+  getTick: () => gameClock, getInputBus: () => inputCommandBus,
+  getLifecycle: () => gameLifecycle, getMenuController: () => menuController,
+  setNotice: (message, duration) => { notice = message; noticeTimer = duration; },
+  runtimeVersion: '4.55.0'
+});
 const onPlayerRenderToggleClick = () => togglePlayerRenderMode();
 for (const button of playerRenderToggleButtons) button.addEventListener('click', onPlayerRenderToggleClick);
 const onPlayerRenderHotkey = event => {
@@ -397,15 +430,14 @@ const playerRenderToggleCleanup = () => {
   playerRenderStatusCleanup?.();
 };
 const draw = () => { renderRuntime.draw(); window.WolfGame?.updateDevHud?.(); };
-
-let menuController = null;
 function showOverlay(kind, result = null) { return menuController?.showOverlay(kind, result); }
 function startGame() { return menuController?.startGame(); }
 function togglePause() { return menuController?.togglePause(); }
 const inputRuntime = createInputRuntime({
   canvas, keys, getState: () => state, width: W, height: H, windowRef: window, documentRef: document,
   handlers: { fire: shoot, melee, toggleMeleeWeapon, throwWeapon, throwStone: playerActions.throwStone, pause: togglePause, restart: startGame,
-    switchWeapon: cycle, selectWeapon, interact: () => totenkopfBaseSystem.handleInteract() || interactDoor(), reload, grenade: throwGrenade,
+    switchWeapon: cycle, selectWeapon, interact: () => storyGameplay.handleInteract() || interactInteriorLight() || interactDoor(), reload, grenade: throwGrenade,
+    cinematicSkip: () => storyGameplay.skipScene(),
     descend: tryDescend, climb: tryClimb },
   getAimTarget: angle => {
     const pose = getPlayerMuzzlePose(player, 0, weaponIndex);
@@ -413,36 +445,54 @@ const inputRuntime = createInputRuntime({
   },
   setMouseAim: point => { mouseAim = point; },
   setMouseAimActive: active => { mouseAimActive = active; },
-  touchHandlers: { fire: shoot, melee, interact: () => totenkopfBaseSystem.handleInteract() || interactDoor(), throwWeapon, climb: tryClimb,
+  onCommand: replayController.onCommand,
+  touchHandlers: { fire: shoot, melee, interact: () => storyGameplay.handleInteract() || interactInteriorLight() || interactDoor(), throwWeapon, climb: tryClimb,
     descend: tryDescend, reload, grenade: throwGrenade, pause: togglePause }
 });
+inputCommandBus = inputRuntime.commands;
 player = createPlayerState({ x: PLAYER_X, y: GROUND });
 weapons.forEach((weapon, index) => resetWeaponRuntime(weapon, GAME_WEAPONS[index], { reloads: initialWeaponReloads(index) }));
 const gameRuntime = createGameRuntime({
   update: updateWorld, draw, getState: () => state,
   setState: value => { gameState.state = value; }, gameState,
-  cleanups: [inputRuntime.dispose, audioManager.dispose, playerRenderToggleCleanup, totenkopfBaseSystem.dispose], performanceProfiler, windowRef: window,
+  cleanups: [inputRuntime.dispose, audioManager.dispose, playerRenderToggleCleanup, storyMissionPanel.dispose, storyGameplay.dispose], performanceProfiler, windowRef: window,
   getPerformanceSnapshot: () => ({ enemies: enemies.length, playerProjectiles: bullets.length, enemyProjectiles: enemyBullets.length, particles: particles.length, effects: visualFx.length, objectChecks: worldCollisionSystem.getObjectChecks(), seed: activeSeed }),
   runSessionOptions: {
     game: gameState, createPlayerState, playerStart: { x: PLAYER_X, y: GROUND },
     runSeedManager, resetRandomStreams, progressionSystem, noDamageKillStreak,
     worldSpawnSystem, dogPerceptionSystem, inputCommands: inputRuntime.commands,
+    resetRuntimeSystems: [storyGameplay],
     weapons, weaponDefinitions: GAME_WEAPONS, initialWeaponReloads, resetWeaponRuntime,
     updateHud
   },
   menuOptions: {
     documentRef: document, windowRef: window, screenRef: screen,
     getGameState: () => gameState, recordSystem, progressionSystem, weapons,
+    getCampaignSave: () => storyRuntime.getCampaignSave(),
+    onNewCampaign: () => storyRuntime.debug.resetCampaign(),
+    showIntro: () => comicIntro?.show() ?? false,
     getSoundOn: () => soundOn, setSoundOn: value => { soundOn = !!value; audioManager.setEnabled(soundOn); },
-    ensureAudio, pauseAudio: audioManager.pauseMusic, resumeAudio: audioManager.resumeMusic, updateHud,
-    onStartMode: storyRuntime.debug.selectMode
+    ensureAudio, pauseAudio: audioManager.pauseMusic, resumeAudio: audioManager.resumeMusic,
+    onMenuMusicRequested: audioManager.playMenuMusic,
+    setInputLock: locked => inputCommandBus?.setLocked?.(locked), updateHud,
+    onStartMode: storyRuntime.debug.selectMode,
+    onModeChanged: () => storyMissionPanel.update(),
+    onAfterStart: (mode, options = {}) => {
+      replayController.onRunStart(mode);
+      if (mode !== 'story') return true;
+      const restored = storyGameplay.restoreCheckpoint();
+      if (!options.newCampaign && hasCampaignProgress(storyRuntime.getCampaignSave()) && !restored) {
+        throw new Error('В сохранении обнаружен прогресс, но контрольная точка не восстановилась. Запуск остановлен, чтобы не начать кампанию с пустого состояния.');
+      }
+      return restored;
+    }
   }
 });
 gameLifecycle = gameRuntime.gameLifecycle;
 menuController = gameRuntime.menuController;
-activeRuntime = Object.freeze({ audioManager, inputRuntime, renderRuntime, gameRuntime, totenkopfBaseSystem,
-  dispose() { storyRuntime.dispose(); gameRuntime.dispose(); activeRuntime = null; } });
+attachWolfGamePublicApi(window, { menuController, replayController, gameState, gameLifecycle, audioManager });
+activeRuntime = Object.freeze({ audioManager, inputRuntime, renderRuntime, gameRuntime, totenkopfBaseSystem, storyRiverSystem, reinforcementWaveSystem,
+  dispose() { gameRuntime.dispose(); activeRuntime = null; } });
 return activeRuntime;
 }
-
 if (typeof window !== 'undefined') window.bootstrapWolfGame = bootstrapGame;

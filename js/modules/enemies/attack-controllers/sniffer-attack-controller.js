@@ -3,8 +3,8 @@ import { getEnemyMovementScale } from '../enemy-status-system.js';
 
 /** Dedicated controller for sniffer combat. */
 export function createSnifferAttackController(options = {}) {
-  const { hurt, addParticles, tone, random = Math.random } = options;
-  function updateSniffer(enemy, { dt, player, hidden, sameLevel, damageCooldown, state, visualFx = [] }) {
+  const { hurt, damageEnemy = () => ({ applied: 0 }), addParticles, tone, random = Math.random } = options;
+  function updateSniffer(enemy, { dt, player, hidden, sameLevel, damageCooldown, state, visualFx = [], hostileTarget = null }) {
       if (!enemy || enemy.dead || enemy.type !== 13 || enemy.stun > 0) return;
       const floorY = enemy.floorY ?? 590;
       const playerCenter = player.x + player.w * .5;
@@ -48,10 +48,11 @@ export function createSnifferAttackController(options = {}) {
           const impactGap = Math.abs(playerCenter - (enemy.x + enemy.w * .5));
           const range = enemy.sniffVariant === 'lungeClaw' ? 118 : 98;
           if (impactGap < range && damageCooldown <= 0) {
-            hurt();
+            if (hostileTarget) damageEnemy(hostileTarget, 1, 'mutant-friendly-fire');
+            else hurt();
             if (enemy.sniffVariant === 'lungeClaw') {
-              player.knockbackVelocity = direction * 460;
-              player.knockbackTime = .16;
+              if (!hostileTarget) { player.knockbackVelocity = direction * 460;
+                player.knockbackTime = .16; }
               state.notice = 'НЮХАЧ ВПИЛСЯ КОГТЯМИ';
             } else {
               state.notice = 'НЮХАЧ РАЗОРВАЛ КОГТЯМИ';

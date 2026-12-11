@@ -3,17 +3,29 @@ import { CHAPTER_1_ENCOUNTERS } from './encounter-definition.js';
 
 const PHASE_ORDER = Object.freeze([
   'approach', 'baseEntered', 'rocketControlReached', 'selfDestructArmed', 'rocketDestroyed',
-  'evacuation', 'riverApproach', 'bridgeLowering', 'bridgePassable', 'sawmillApproach',
-  'kesslerScene', 'chapterComplete'
+  'evacuation', 'riverApproach', 'bridgeLowering', 'bridgePassable', 'riverCrossed',
+  'sawmillApproach', 'kesslerScene', 'chapterComplete'
+]);
+const KESSLER_SCENE_STATES = Object.freeze(['approach', 'cameraFocusBJ', 'kesslerReveal', 'identityCheck', 'wesleyReference', 'folderHandoff', 'missionContext', 'shelterInvitation', 'sceneComplete']);
+const SCENE_STATE_INDEX = new Map(KESSLER_SCENE_STATES.map((state, index) => [state, index]));
+const KESSLER_SCENE_REQUIRED_OBJECTIVES = Object.freeze(['locate-main-control-room', 'stop-v2-launch', 'reach-outer-compound', 'cross-river', 'reach-sawmill', 'kessler-encounter-available']);
+const CHECKPOINTS = new Set([
+  'totenkopf-main-control-room', 'totenkopf-emergency-evacuation',
+  'totenkopf-outer-compound', 'river-approach', 'river-opposite-bank', 'sawmill-arrival'
 ]);
 
-/** Chapter 1 story-event coordinator. It never simulates actors or changes collision. */
+/** Chapter 1 event coordinator. Gameplay systems own actors, collision and physical confirmation. */
 export function createStoryChapterDirector({
   campaignSave,
   progressionSystem = null,
   onAchievementUnlocked = () => {},
   onEncounter = () => {},
   onPhaseChanged = () => {},
+  onAlertStateChanged = () => {},
+  onStoryEvent = () => {},
+  onCheckpointActivated = () => null,
+  onAutosaveActivated = () => null,
+  onAutosaveSaved = () => {},
   objectives = CHAPTER_1_OBJECTIVES,
   encounters = CHAPTER_1_ENCOUNTERS
 } = {}) {
@@ -21,8 +33,6 @@ export function createStoryChapterDirector({
     throw new TypeError('StoryChapterDirector requires a campaign save system');
   }
   const initial = campaignSave.getState();
-  // R30 saves used two earlier objective IDs. Map them in memory and persist
-  // the current IDs so returning players keep their completed mission records.
   const legacyObjectiveIds = new Map([
     ['rocket-destroyed', 'stop-v2-launch'],
     ['base-evacuated', 'reach-outer-compound']
@@ -45,15 +55,28 @@ export function createStoryChapterDirector({
   });
   const encounterById = new Map(encounters.map(encounter => [encounter.id, encounter]));
   const phases = new Set(PHASE_ORDER);
-  const emitted = new Set(initial.encounterFlags);
+  const emitted = new Set(campaignSave.getState().encounterFlags);
 
   function current() { return campaignSave.getState(); }
+  function record(type, payload = {}) {
+    onStoryEvent(type, Object.freeze({ ...payload, phase: current().phase, alertState: current().alertState }));
+  }
   function setPhase(next, context = null) {
     if (!phases.has(next)) throw new RangeError(`Unknown Chapter 1 phase: ${next}`);
     const before = current().phase;
     if (before === next) return false;
     campaignSave.setPhase(next);
     onPhaseChanged(next, before, context);
+    record('chapter-phase-changed', { phase: next, previous: before, context });
+    return true;
+  }
+  function setAlertState(next, context = null) {
+    if (!['NORMAL', 'SUSPICIOUS', 'FULL_ALERT', 'EVACUATION'].includes(next)) return false;
+    const before = current().alertState;
+    if (before === next) return false;
+    campaignSave.commit(draft => { draft.alertState = next; });
+    onAlertStateChanged(next, before, context);
+    record('base-alert-state-changed', { state: next, previous: before, context });
     return true;
   }
   function completeObjective(id, context) { tracker.complete(id, context); }
@@ -62,18 +85,33 @@ export function createStoryChapterDirector({
     if (achievement) onAchievementUnlocked(achievement);
     return achievement;
   }
-  function triggerEncounter(definition, distance) {
+  function activateCheckpoint(id, payload = {}) {
+    if (!CHECKPOINTS.has(id)) return false;
+    const state = current();
+    const context = {
+      distance: payload.distance ?? state.checkpointState?.distance ?? 0,
+      floorIndex: payload.floorIndex ?? 0,
+      playerY: payload.playerY ?? 590,
+      phase: state.phase
+    };
+    let worldSnapshot = null;
+    try { worldSnapshot = onCheckpointActivated(id, Object.freeze({ ...context, phase: state.phase })); } catch { worldSnapshot = null; }
+    const changed = campaignSave.setCheckpoint(id, { ...context, worldSnapshot });
+    if (changed) record('checkpoint-activated', { checkpointId: id, ...context });
+    return changed;
+  }
+  function triggerEncounter(definition, distance, { phase = current().phase, requireDistance = true } = {}) {
     if (!definition || emitted.has(definition.id)) return false;
     const state = current();
     if (definition.requiresPhase && state.phase !== definition.requiresPhase) return false;
-    if (distance < definition.trigger.min || distance > definition.trigger.max) return false;
+    if (requireDistance && (distance < definition.trigger.min || distance > definition.trigger.max)) return false;
     emitted.add(definition.id);
     campaignSave.markEncounterTriggered(definition.id);
-    onEncounter(definition, Object.freeze({ distance, phase: state.phase }));
+    onEncounter(definition, Object.freeze({ distance, phase }));
     return true;
   }
 
-  function updateDistance(distance, mode = 'story') {
+  function updateDistance(distance, mode = 'story', details = {}) {
     const value = Number(distance);
     if (mode !== 'story' || !Number.isFinite(value) || value < 0) return [];
     const triggered = [];
@@ -81,16 +119,32 @@ export function createStoryChapterDirector({
     const baseEncounter = encounterById.get('totenkopf-complex');
     if (triggerEncounter(baseEncounter, value)) triggered.push(baseEncounter.id);
 
-    if (current().phase === 'evacuation' && current().escape.outerCompoundReached && value >= 7000 && value <= 8000) {
-      const riverEncounter = encounterById.get('river-and-raised-bridge');
-      if (triggerEncounter(riverEncounter, value)) triggered.push(riverEncounter.id);
-      setPhase('riverApproach', { distance: value });
+    // Distance locates authored world bands only. It never completes an
+    // evacuation, selects a river route, lowers a bridge or confirms crossing.
+    if (current().phase === 'riverCrossed' && value >= 8500) {
+      const sawmillEncounter = encounterById.get('sawmill-approach');
+      if (triggerEncounter(sawmillEncounter, value)) {
+        triggered.push(sawmillEncounter.id);
+        campaignSave.commit(draft => { draft.sawmill.encounterSpawned = true; });
+      }
     }
 
-    if (current().phase === 'bridgePassable' && value >= 8500) {
-      const sawmillEncounter = encounterById.get('sawmill-and-kessler');
-      if (triggerEncounter(sawmillEncounter, value)) triggered.push(sawmillEncounter.id);
-      setPhase('sawmillApproach', { distance: value });
+    const latestMilestone = Math.floor(value / 2000) * 2000;
+    const lastMilestone = Number(current().autosaveState?.milestone) || 0;
+    if (latestMilestone >= 2000 && latestMilestone > lastMilestone) {
+      const context = {
+        milestone: latestMilestone,
+        distance: value,
+        floorIndex: Math.max(0, Math.min(3, Math.floor(Number(details.floorIndex) || 0))),
+        playerY: Number.isFinite(details.playerY) ? details.playerY : 590,
+        phase: current().phase
+      };
+      let worldSnapshot = null;
+      try { worldSnapshot = onAutosaveActivated(latestMilestone, Object.freeze({ ...context })); } catch { worldSnapshot = null; }
+      if (typeof campaignSave.setAutosave === 'function' && campaignSave.setAutosave({ ...context, worldSnapshot })) {
+        try { onAutosaveSaved(latestMilestone, Object.freeze({ ...context })); } catch { /* The durable save has already committed. */ }
+        record('campaign-autosaved', { milestone: latestMilestone, distance: value, floorIndex: context.floorIndex });
+      }
     }
     return triggered;
   }
@@ -101,10 +155,8 @@ export function createStoryChapterDirector({
     switch (eventName) {
       case 'rocket-control-reached':
         if (state.phase !== 'baseEntered' || state.main.rocketControlReached) return false;
-        campaignSave.commit(draft => {
-          draft.main.rocketControlReached = true;
-          draft.checkpointId = 'totenkopf-main-control-room';
-        });
+        campaignSave.commit(draft => { draft.main.rocketControlReached = true; });
+        activateCheckpoint('totenkopf-main-control-room', payload);
         completeObjective('locate-main-control-room', payload);
         setPhase('rocketControlReached', payload);
         return true;
@@ -118,12 +170,15 @@ export function createStoryChapterDirector({
         campaignSave.commit(draft => {
           draft.main.rocketDestroyed = true;
           draft.main.rocketLaunchPrevented = true;
-          draft.checkpointId = 'totenkopf-emergency-evacuation';
           draft.destroyedObjectIds = [...new Set([...draft.destroyedObjectIds, 'totenkopf-rocket-system'])];
         });
         completeObjective('stop-v2-launch', payload);
         setPhase('rocketDestroyed', payload);
+        setAlertState('FULL_ALERT', payload);
+        record('rocket-system-destroyed', payload);
         setPhase('evacuation', payload);
+        setAlertState('EVACUATION', payload);
+        activateCheckpoint('totenkopf-emergency-evacuation', payload);
         unlock('rocket_system_destroyed');
         return true;
       case 'tesla-generator-destroyed':
@@ -133,6 +188,7 @@ export function createStoryChapterDirector({
           draft.destroyedObjectIds = [...new Set([...draft.destroyedObjectIds, String(payload.objectId || 'totenkopf-tesla-generator')])];
         });
         completeObjective('tesla-generator-destroyed', payload);
+        record('tesla-generator-destroyed', payload);
         return true;
       case 'radio-centre-destroyed':
         if (state.phase === 'approach' || state.optional.radioCentreDestroyed) return false;
@@ -141,25 +197,56 @@ export function createStoryChapterDirector({
           draft.destroyedObjectIds = [...new Set([...draft.destroyedObjectIds, String(payload.objectId || 'totenkopf-radio-centre')])];
         });
         completeObjective('radio-centre-disabled', payload);
+        record('radio-centre-destroyed', payload);
+        return true;
+      case 'outer-compound-entered':
+        if (!payload.physical || !state.main.rocketLaunchPrevented || state.phase !== 'evacuation' || state.escape.outerCompoundEntered) return false;
+        campaignSave.commit(draft => { draft.escape.outerCompoundEntered = true; });
+        record('outer-compound-entered', payload);
         return true;
       case 'base-evacuated':
-        if (!state.main.rocketLaunchPrevented || state.phase !== 'evacuation' || state.escape.outerCompoundReached) return false;
+        if (!payload.physical || !state.main.rocketLaunchPrevented || state.phase !== 'evacuation' ||
+            !state.escape.outerCompoundEntered || state.escape.outerCompoundReached ||
+            !['north-wall', 'service-ditch'].includes(payload.routeId) || state.escape.routeId !== payload.routeId) return false;
         campaignSave.commit(draft => {
           draft.escape.outerCompoundReached = true;
-          draft.checkpointId = 'totenkopf-outer-compound';
+          draft.escape.routeId = payload.routeId;
         });
         completeObjective('reach-outer-compound', payload);
+        activateCheckpoint('totenkopf-outer-compound', payload);
+        record('base-evacuated', payload);
         return true;
+      case 'evacuation-route-selected':
+        if (!state.escape.outerCompoundEntered || state.escape.routeId || !['north-wall', 'service-ditch'].includes(payload.routeId)) return false;
+        campaignSave.commit(draft => { draft.escape.routeId = payload.routeId; });
+        record('evacuation-route-selected', payload);
+        return true;
+      case 'river-approach-reached': {
+        if (!payload.physical || !state.escape.outerCompoundReached || state.escape.riverApproachReached || state.phase !== 'evacuation') return false;
+        campaignSave.commit(draft => {
+          draft.escape.riverApproachReached = true;
+          draft.river.approachReached = true;
+        });
+        completeObjective('find-river-crossing', payload);
+        activateCheckpoint('river-approach', payload);
+        setPhase('riverApproach', payload);
+        const encounter = encounterById.get('river-and-raised-bridge');
+        triggerEncounter(encounter, Number(payload.distance) || 0, { requireDistance: false });
+        record('river-approach-reached', payload);
+        return true;
+      }
       case 'bridge-motor-activated':
-        if (state.phase !== 'riverApproach' || state.bridge.mechanismActivated) return false;
+        if (!payload.physical || !payload.panelAccessible || state.phase !== 'riverApproach' || state.bridge.mechanismActivated || !state.bridge.motorAvailable) return false;
         campaignSave.commit(draft => { draft.bridge.mechanismActivated = true; });
         setPhase('bridgeLowering', payload);
+        record('bridge-motor-activated', payload);
         return true;
       case 'bridge-progress': {
-        if (!state.bridge.mechanismActivated || state.bridge.deckLowered) return false;
-        const progress = Math.max(0, Math.min(1, Number(payload.progress) || 0));
-        if (progress <= state.bridge.deckProgress) return false;
+        if (!state.bridge.mechanismActivated || state.bridge.deckLowered || state.phase !== 'bridgeLowering') return false;
+        const progress = clamp01(payload.progress);
+        if (progress <= state.bridgeProgress) return false;
         campaignSave.commit(draft => {
+          draft.bridgeProgress = progress;
           draft.bridge.deckProgress = progress;
           if (progress >= 1) draft.bridge.deckLowered = true;
         });
@@ -167,23 +254,128 @@ export function createStoryChapterDirector({
           setPhase('bridgePassable', payload);
           completeObjective('bridge-lowered', payload);
         }
+        record('bridge-progress', { progress });
         return true;
       }
-      case 'kessler-scene-started':
-        if (state.phase !== 'sawmillApproach' || state.ending.kesslerSceneStarted || state.ending.chapterComplete) return false;
-        campaignSave.commit(draft => { draft.ending.kesslerSceneStarted = true; });
-        setPhase('kesslerScene', payload);
+      case 'bridge-motor-disabled':
+        if (!state.escape.riverApproachReached || !state.bridge.motorAvailable) return false;
+        campaignSave.commit(draft => { draft.bridge.motorAvailable = false; });
+        record('bridge-motor-disabled', payload);
         return true;
-      case 'kessler-conversation-complete':
-        if (state.phase !== 'kesslerScene' || !state.ending.kesslerSceneStarted || state.ending.chapterComplete) return false;
+      case 'river-alternate-route-started':
+        if (!payload.physical || !['riverApproach', 'bridgeLowering'].includes(state.phase) || state.escape.alternateRouteStarted || state.escape.riverCrossed) return false;
+        campaignSave.commit(draft => {
+          draft.escape.alternateRouteStarted = true;
+          draft.river.alternateRouteStarted = true;
+        });
+        record('river-alternate-route-started', payload);
+        return true;
+      case 'river-crossed': {
+        const bridgeSafe = payload.route === 'bridge' && state.bridgeProgress >= 1 && state.bridge.deckLowered;
+        const alternateSafe = payload.route === 'alternate' && state.escape.alternateRouteStarted;
+        if (!payload.physical || state.phase === 'riverCrossed' || (!bridgeSafe && !alternateSafe)) return false;
+        campaignSave.commit(draft => {
+          draft.escape.riverCrossed = true;
+          draft.river.crossed = true;
+          if (alternateSafe) {
+            draft.escape.alternateRouteCompleted = true;
+            draft.river.alternateRouteCompleted = true;
+          }
+        });
+        completeObjective('cross-river', payload);
+        activateCheckpoint('river-opposite-bank', payload);
+        setPhase('riverCrossed', payload);
+        record('river-crossed', payload);
+        return true;
+      }
+      case 'sawmill-zone-reached':
+        if (!payload.physical || !state.escape.riverCrossed || state.phase !== 'riverCrossed' ||
+            !state.encounterFlags.includes('sawmill-approach') || state.sawmill.approachReached) return false;
+        campaignSave.commit(draft => { draft.sawmill.approachReached = true; });
+        setPhase('sawmillApproach', payload);
+        completeObjective('reach-sawmill', payload);
+        record('sawmill-zone-reached', payload);
+        return true;
+      case 'sawmill-npc-spawned':
+        if (state.phase !== 'sawmillApproach' || !state.sawmill.approachReached ||
+            state.sawmill.kesslerSpawned || payload.actorId !== 'ludwig-kessler' || !payload.authoredSpawn) return false;
+        campaignSave.commit(draft => { draft.sawmill.kesslerSpawned = true; });
+        record('sawmill-npc-spawned', payload);
+        return true;
+      case 'kessler-encounter-available':
+        if (state.phase !== 'sawmillApproach' || !state.sawmill.approachReached || !state.sawmill.kesslerSpawned ||
+            state.sawmill.kesslerEncounterAvailable || !payload.physical || !payload.npcPresent ||
+            payload.actorId !== 'ludwig-kessler') return false;
+        campaignSave.commit(draft => {
+          draft.sawmill.kesslerEncounterAvailable = true;
+          draft.sawmill.kesslerSceneReady = true;
+        });
+        completeObjective('kessler-encounter-available', payload);
+        record('kessler-encounter-available', payload);
+        return true;
+      case 'kessler-scene-started': {
+        const requiredDone = KESSLER_SCENE_REQUIRED_OBJECTIVES.every(id => state.completedObjectives.includes(id));
+        if (payload.mode !== 'story' || !payload.physical || !payload.playerSafe || !payload.npcSafe ||
+            payload.actorId !== 'ludwig-kessler' || state.phase !== 'sawmillApproach' ||
+            !state.escape.riverCrossed || !state.sawmill.approachReached || !state.sawmill.kesslerSpawned ||
+            !state.sawmill.kesslerEncounterAvailable || !state.sawmill.kesslerSceneReady ||
+            state.ending.kesslerScenePlayed || state.ending.chapterComplete || state.ending.sceneInProgress || !requiredDone) return false;
+        campaignSave.commit(draft => {
+          draft.ending.kesslerSceneStarted = true;
+          draft.ending.sceneInProgress = true;
+          draft.ending.sceneState = 'approach';
+          draft.ending.sceneLineIndex = 0;
+        });
+        setPhase('kesslerScene', payload);
+        record('kessler-scene-started', payload);
+        return true;
+      }
+      case 'kessler-scene-state-changed': {
+        if (!state.ending.sceneInProgress || state.ending.kesslerScenePlayed || state.ending.chapterComplete ||
+            !SCENE_STATE_INDEX.has(payload.state)) return false;
+        const previousIndex = SCENE_STATE_INDEX.get(state.ending.sceneState) ?? -1;
+        const nextIndex = SCENE_STATE_INDEX.get(payload.state);
+        const nextLine = Math.max(0, Math.min(20, Math.floor(Number(payload.lineIndex) || 0)));
+        const forward = payload.fastForward === true;
+        if ((!forward && (nextIndex < previousIndex || nextIndex > previousIndex + 1)) ||
+            (nextIndex === previousIndex && !forward && nextLine !== state.ending.sceneLineIndex + 1) ||
+            (nextIndex > previousIndex && nextLine !== 0)) return false;
+        if (payload.state === state.ending.sceneState && nextLine === state.ending.sceneLineIndex) return false;
+        campaignSave.commit(draft => {
+          draft.ending.sceneState = payload.state;
+          draft.ending.sceneLineIndex = nextLine;
+        });
+        record('kessler-scene-state-changed', { state: payload.state, lineIndex: nextLine, fastForward: forward });
+        return true;
+      }
+      case 'kessler-scene-aborted':
+        if (!state.ending.sceneInProgress || state.ending.chapterComplete || state.ending.kesslerScenePlayed) return false;
+        campaignSave.commit(draft => {
+          draft.ending.sceneInProgress = false;
+          draft.ending.sceneState = 'idle';
+          draft.ending.sceneLineIndex = 0;
+        });
+        if (current().phase === 'kesslerScene') setPhase('sawmillApproach', { recovered: true, reason: payload.reason || 'aborted' });
+        record('kessler-scene-aborted', { reason: payload.reason || 'aborted' });
+        return true;
+      case 'kessler-scene-completed': {
+        if (!payload.sequenceComplete || payload.state !== 'sceneComplete' || !state.ending.sceneInProgress ||
+            state.ending.sceneState !== 'sceneComplete' || state.ending.kesslerScenePlayed || state.ending.chapterComplete) return false;
         campaignSave.commit(draft => {
           draft.ending.kesslerScenePlayed = true;
           draft.ending.chapterComplete = true;
+          draft.ending.sceneInProgress = false;
+          draft.ending.completedAt = new Date().toISOString();
+          draft.completedObjectives = [...new Set([...draft.completedObjectives, 'kessler-conversation-complete'])];
         });
         completeObjective('kessler-conversation-complete', payload);
         setPhase('chapterComplete', payload);
+        record('chapter-complete', { source: 'kessler-final-scene', achievement: 'chapter1_complete' });
         unlock('chapter1_complete');
         return true;
+      }
+      case 'kessler-conversation-complete':
+        return false;
       default:
         return false;
     }
@@ -195,24 +387,31 @@ export function createStoryChapterDirector({
     tracker.reset([]);
     emitted.clear();
     onPhaseChanged('approach', previous, { reset: true });
+    onAlertStateChanged('NORMAL', current().alertState, { reset: true });
     return getSnapshot();
   }
 
   function getSnapshot() {
+    const state = current();
     return Object.freeze({
-      ...current(),
-      main: Object.freeze({ ...current().main }),
-      optional: Object.freeze({ ...current().optional }),
-      escape: Object.freeze({ ...current().escape }),
-      bridge: Object.freeze({ ...current().bridge }),
-      ending: Object.freeze({ ...current().ending }),
+      ...state,
+      main: Object.freeze({ ...state.main }),
+      optional: Object.freeze({ ...state.optional }),
+      escape: Object.freeze({ ...state.escape }),
+      bridge: Object.freeze({ ...state.bridge }),
+      river: Object.freeze({ ...state.river }),
+      sawmill: Object.freeze({ ...state.sawmill }),
+      checkpointState: Object.freeze({ ...state.checkpointState }),
+      reinforcementWaves: Object.freeze({ launched: Object.freeze([...state.reinforcementWaves.launched]), completed: Object.freeze([...state.reinforcementWaves.completed]) }),
+      ending: Object.freeze({ ...state.ending }),
       completedObjectives: Object.freeze(tracker.getCompleted()),
       objectives: Object.freeze(tracker.getSnapshot()),
       encounterFlags: Object.freeze([...emitted])
     });
   }
 
-  return Object.freeze({ updateDistance, dispatch, reset, getSnapshot, objectives: tracker });
+  return Object.freeze({ updateDistance, dispatch, reset, getSnapshot, activateCheckpoint, objectives: tracker });
 }
 
+const clamp01 = value => Math.max(0, Math.min(1, Number(value) || 0));
 export const CHAPTER_1_PHASES = PHASE_ORDER;

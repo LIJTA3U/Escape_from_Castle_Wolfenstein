@@ -3,7 +3,7 @@ import { getEnemyMovementScale } from '../enemy-status-system.js';
 
 /** Dedicated controller for uber mutant combat. */
 export function createUberMutantAttackController(options = {}) {
-  const { ground = 590, playerBox, segmentBlockedByWorld, hurt, addParticles, sweepTone, tone,
+  const { ground = 590, playerBox, segmentBlockedByWorld, hurt, damageEnemy = () => ({ applied: 0 }), addParticles, sweepTone, tone,
     launchEnemyAttack = () => {} } = options;
   function updateUberMutant(enemy, {
       dt, player, hidden, damageCooldown, dx, sameLevel, covers, obstacles,
@@ -11,6 +11,14 @@ export function createUberMutantAttackController(options = {}) {
       onObstacleDestroyed = () => false
     }) {
       if (!enemy || enemy.dead || enemy.type !== 11 || enemy.stun > 0) return;
+      const actorTarget = player?.actorRef || null;
+      const getTargetBox = () => actorTarget
+        ? { x: actorTarget.x, y: (actorTarget.floorY ?? actorTarget.y ?? ground) - (actorTarget.h || 54),
+          w: actorTarget.w || 42, h: actorTarget.h || 54 }
+        : playerBox();
+      const applyTargetDamage = amount => actorTarget
+        ? damageEnemy(actorTarget, amount, 'mutant-friendly-fire')
+        : hurt();
       const gap = Math.abs(dx);
       const visible = sameLevel && !hidden && gap < 760;
       const alerted = enemy.alerted || Number.isFinite(enemy.investigateX);
@@ -75,7 +83,8 @@ export function createUberMutantAttackController(options = {}) {
           const gravity = .045;
           enemyBullets.push({ type: 'knife', x: startX, y: startY,
             vx: (targetX - startX) / frames, vy: (targetY - startY - .5 * gravity * frames * frames) / frames,
-            gravity, r: 8, life: frames / 60 + .5, floorY: enemy.floorY ?? ground, thrownByUber: true });
+            gravity, r: 8, life: frames / 60 + .5, floorY: enemy.floorY ?? ground, thrownByUber: true,
+            ...(actorTarget ? { targetActorRef: actorTarget, damage: 2 } : {}) });
           if (side === 'left') enemy.uberKnifeLeftThrown = true; else enemy.uberKnifeRightThrown = true;
           enemy.uberKnifeRestoreTimer = 2.35;
           visualFx.push({ kind: 'uberKnifeThrow', x: startX, y: startY, facing: direction, life: .28, max: .28 });
@@ -223,7 +232,7 @@ export function createUberMutantAttackController(options = {}) {
         const progress = 1 - enemy.uberLowerSlashTimer / enemy.uberLowerSlashDuration;
         if (!enemy.uberLowerSlashHit && progress >= .52) {
           enemy.uberLowerSlashHit = true;
-          const box = playerBox();
+          const box = getTargetBox();
           const targetX = box.x + box.w * .5;
           const targetY = box.y + box.h * .6;
           const blocked = segmentBlockedByWorld(bossCenter + enemy.lookDir*26, enemy.y - 62, targetX, targetY, enemy.floorY ?? ground);
@@ -231,8 +240,8 @@ export function createUberMutantAttackController(options = {}) {
           addParticles(targetX, player.y - 38, '#c94a55', 14);
           sweepTone(480, 94, .2, 'sawtooth', .05);
           if (!isCurrentlyHidden() && !blocked && sameLevel && player.onGround &&
-              Math.abs(targetX - bossCenter) < 156 && damageCooldown <= 0) {
-            hurt(); state.notice = 'УБЕРМУТАНТ РАССЁК НИЖНИМИ НОЖАМИ';
+              Math.abs(targetX - bossCenter) < 156 && (actorTarget || damageCooldown <= 0)) {
+            applyTargetDamage(2); state.notice = actorTarget ? 'УБЕРМУТАНТ АТАКУЕТ GEIST' : 'УБЕРМУТАНТ РАССЁК НИЖНИМИ НОЖАМИ';
           } else state.notice = 'УБЕРМУТАНТ ПРОМАХНУЛСЯ НИЖНИМИ НОЖАМИ';
         }
       }
@@ -255,7 +264,7 @@ export function createUberMutantAttackController(options = {}) {
         const progress = 1 - enemy.uberMeleeTimer / enemy.uberMeleeDuration;
         if (!enemy.uberMeleeHit && progress >= .48) {
           enemy.uberMeleeHit = true;
-          const currentPlayerBox = playerBox();
+          const currentPlayerBox = getTargetBox();
           const playerCenterX = currentPlayerBox.x + currentPlayerBox.w * .5;
           const mutantCenterX = enemy.x + enemy.w * .5;
           const playerCenterY = currentPlayerBox.y + currentPlayerBox.h * .5;
@@ -265,8 +274,8 @@ export function createUberMutantAttackController(options = {}) {
           sweepTone(510, 105, .2, 'sawtooth', .052);
           tone(84, .12, 'square', .035);
           if (!isCurrentlyHidden() && !blocked && sameLevel && player.onGround &&
-              Math.abs(playerCenterX - mutantCenterX) < 158 && damageCooldown <= 0) {
-            hurt(); state.notice = 'УБЕРМУТАНТ РАССЁК ВАС ДВУМЯ НОЖАМИ';
+              Math.abs(playerCenterX - mutantCenterX) < 158 && (actorTarget || damageCooldown <= 0)) {
+            applyTargetDamage(3); state.notice = actorTarget ? 'УБЕРМУТАНТ АТАКУЕТ GEIST' : 'УБЕРМУТАНТ РАССЁК ВАС ДВУМЯ НОЖАМИ';
           } else state.notice = 'УБЕРМУТАНТ ПРОМАХНУЛСЯ НОЖАМИ';
         }
       }
@@ -284,9 +293,9 @@ export function createUberMutantAttackController(options = {}) {
         visualFx.push({ kind: 'knifeArc', x: bossCenter, y: enemy.y - 174, life: .28, max: .28 });
         addParticles(player.x + player.w * .5, player.y - 45, '#c94a55', 10);
         sweepTone(420, 110, .16, 'sawtooth', .04);
-        const currentPlayerBox = playerBox();
-        if (!isCurrentlyHidden() && Math.abs(currentPlayerBox.x + currentPlayerBox.w * .5 - bossCenter) < 126 && damageCooldown <= 0) {
-          hurt(); state.notice = 'УДЕРЖИВАЙТЕСЬ: УБЕРМУТАНТ НАНЁС УДАР СВЕРХУ';
+        const currentPlayerBox = getTargetBox();
+        if (!isCurrentlyHidden() && Math.abs(currentPlayerBox.x + currentPlayerBox.w * .5 - bossCenter) < 126 && (actorTarget || damageCooldown <= 0)) {
+          applyTargetDamage(2); state.notice = actorTarget ? 'УБЕРМУТАНТ АТАКУЕТ GEIST' : 'УДЕРЖИВАЙТЕСЬ: УБЕРМУТАНТ НАНЁС УДАР СВЕРХУ';
         }
       }
     }

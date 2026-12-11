@@ -37,10 +37,16 @@ export function createEffectsUpdateSystem({ game } = {}) {
     for (const effect of visualFx) {
       effect.life -= dt;
       if (effect.kind === 'casing') {
-        effect.x += effect.vx * 60 * dt;
-        effect.y += effect.vy * 60 * dt;
-        effect.vy += 13 * dt;
-        effect.rot += effect.spin * dt;
+        effect.x += (effect.vx || 0) * 60 * dt;
+        effect.y += (effect.vy || 0) * 60 * dt;
+        effect.vy = (effect.vy || 0) + 13 * dt;
+        effect.rot += (effect.spin || 0) * dt;
+        if (Number.isFinite(effect.floorY) && effect.y >= effect.floorY - 1) {
+          effect.y = effect.floorY - 1;
+          if ((effect.bounceCount || 0) < 1 && Math.abs(effect.vy) > .9) { effect.vy *= -.24; effect.vx *= .55; effect.bounceCount = 1; }
+          else { effect.vy = 0; effect.vx *= .82; effect.spin *= .55; }
+        }
+      } else if (effect.kind === 'metalImpactSparks') {
       } else if (effect.kind === 'rocketSmoke' || effect.kind === 'rocketFlame') {
         effect.x += (effect.vx || 0) * 60 * dt;
         effect.y += (effect.vy || 0) * 60 * dt;

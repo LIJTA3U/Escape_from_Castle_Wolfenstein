@@ -1,6 +1,27 @@
+> **Текущий статус R61 / runtime 4.55.0:** Endless Mode остаётся режимом по умолчанию; Story Mode использует тот же runtime и содержит завершённую Chapter I (Totenkopf → V2 sabotage → Full Alert/эвакуация → физическая переправа → лесопилка → сцена Кесслера). Следующие главы из списка предложений ниже не реализованы. Отдельный универсальный переход/затемнение локаций и отдельная карта отсутствуют. Документ ниже сохраняет исторические архитектурные предложения и промежуточный статус R32–R39; актуальная реализация описана в `CHAPTER_1_MISSION_FLOW.md` и `AUDIT_REPORT_R61.md`.
+
 # Предложение: разделение Endless и Story Mode
 
-Документ описывает архитектуру двух режимов и текущую реализацию. R32 добавляет выбор Endless / Story Mode в меню и первый авторский игровой сегмент Totenkopf; при этом оба режима используют общую симуляцию, а полный Chapter Director для реки, моста, лесопилки и Кесслера ещё не подключён.
+Документ описывает архитектуру двух режимов и актуальную реализацию R36 (основа главы I — R35). Endless и Story Mode используют общую симуляцию; R36 снижает долю собак в общих случайных таблицах на 0,5 процентного пункта, не меняя авторские сюжетные появления. Story Mode включает Totenkopf, Full Alert, эвакуацию, checkpoints, реку, переправу, лесопилку и финальную встречу с Кесслером. Глава I завершается только после финальной внутриигровой сцены; следующая глава пока отсутствует. Kessler sprite — оригинальная reference-guided интерпретация без запрещённой символики, а не официальная извлечённая модель.
+
+
+## R36 — current implementation boundary
+
+- R36 does not add campaign content. It retains the R35 Story Mode route and results/achievement commit, and adds a shared −0.5 percentage-point reduction to random dog selection in enemy pools, paired encounters, the dog-and-mine pattern and Iron Bastion non-mutant guard selection. Explicit authored/scripted dog placements remain unchanged.
+- Endless remains the default menu mode and uses the same common runtime. Its procedural dog chance receives only the explicitly requested small adjustment; no Endless progression, scoring, map cadence or difficulty rules were changed. Story-authored set pieces remain gated by Story state.
+- Automated chapter state-graph tests and all legacy test suites pass. The full in-browser chapter walkthrough remains unverified due to Chromium startup/navigation timeout.
+
+## R35 — historical implementation boundary
+
+- Story Mode reaches the authored sawmill only after the physical `riverCrossed` fact. Kessler is a one-time NPC in the shared environment renderer; the final meeting can be started only after objective and interaction prerequisites.
+- R35 adds a deterministic in-world cinematic state machine and a results overlay. It uses shared game camera/render, input-command bus, AudioManager, CampaignSave and global progression services.
+- `chapterComplete` and `chapter1_complete` are committed once after the scene's final state or safe skip. Reload during an unfinished scene clears the transient state and permits a clean restart; reload after completion does not replay the finale.
+- Endless does not create the authored sawmill or finale. The next Story chapter is not implemented and the results action is disabled.
+- CampaignSave v3 migrates into v4; global achievements remain in the existing progression store.
+
+## R34 — historical implementation boundary
+
+The existing Endless runtime remains the shared simulation owner. R34 adds story-owned event orchestration and authored set-pieces without duplicating physics, AI, combat, rendering or audio. `CampaignSave` v1/v2→v3 migration preserves existing objective/destruction facts and adds serializable wave, lockdown, checkpoint and river/bridge state. The story route extends from the opposite river bank to the sawmill yard. A floor-anchored Kessler actor can be approached and marked scene-ready; the exact Old Blood likeness and the chapter finale are not yet approved/implemented.
 
 ## 1. Главный принцип
 
@@ -107,3 +128,7 @@ R30 уже добавляет `mode` и `chapterId` в `STATE_FIELDS` с сов�
 - Не сохранять только `distance` для сюжетного режима.
 - Не связывать завершение кампании с единственным обязательным секретом или достижением.
 - Не показывать встречу с Кесслером до финальной катсцены.
+
+## R39 — presentation separation
+
+R39 changes the Story presentation layer only: Story gets phase-aware perimeter/river/sawmill backdrops while Endless retains the original background renderer. The mission journal is Story-only and is docked to the HUD and player-render selectors. Main menu is a dedicated PC-style screen; it does not replace the pause/game-over/records overlays.

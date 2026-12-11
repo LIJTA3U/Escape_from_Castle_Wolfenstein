@@ -19,6 +19,7 @@ import { cleanupEnemyActors } from './enemy-update-cleanup-stage.js';
 import { resolveEnemySeparation } from './enemy-separation.js';
 import { createEnemySpatialIndex } from './enemy-spatial-index.js';
 import { createDogWorldOverlapResolver } from './dog-world-overlap.js';
+import { findVisibleGeistThreat, createActorTargetProxy, shouldCommanderRaiseGeistAlarm } from './geist-threat-system.js';
 
 /** Per-enemy simulation coordinator; decisions and attack rules live in dedicated systems. */
 export function createEnemyUpdateSystem({
@@ -39,12 +40,14 @@ export function createEnemyUpdateSystem({
   dogPerceptionSystem = null,
   dogPackSystem = createDogPackSystem(),
   isWorldBlocked = () => false,
+  isPerceptionBlocked = isWorldBlocked, emitPerceptionAlarm = () => {},
   canShootDirect = null,
   width = 1280,
   random = Math.random,
   destroyObstacle = () => false,
   buildingExitQueue = null,
   damageCover = () => ({ damaged: false, destroyed: false }),
+  damageEnemy = () => ({ applied: 0 }),
   sfxDogBark = () => {},
   sfxDogGrowl = () => {},
   sfxDogBite = () => {}
@@ -61,7 +64,7 @@ export function createEnemyUpdateSystem({
       typeof hurt !== 'function' || typeof addParticles !== 'function' ||
       typeof sfxGeist !== 'function' || typeof tone !== 'function' ||
       typeof resolveActorCoverCollision !== 'function' || typeof rectHit !== 'function' ||
-      typeof dogAISystem?.update !== 'function' || typeof dogPackSystem?.coordinate !== 'function' || typeof isWorldBlocked !== 'function' ||
+      typeof damageEnemy !== 'function' || typeof dogAISystem?.update !== 'function' || typeof dogPackSystem?.coordinate !== 'function' || typeof isWorldBlocked !== 'function' ||
       typeof sfxDogBark !== 'function' || typeof sfxDogGrowl !== 'function' || typeof sfxDogBite !== 'function' ||
       (dogPerceptionSystem && (typeof dogPerceptionSystem.update !== 'function' || typeof dogPerceptionSystem.sense !== 'function'))) {
     throw new TypeError('Enemy update requires game collections and AI/attack/collision dependencies');
@@ -87,7 +90,7 @@ export function createEnemyUpdateSystem({
   });
   const movementStage = createEnemyMovementStage({
     game, ground, width, isWorldBlocked, findOccludingBuilding: findOutdoorBuildingBetween,
-    hurt, addParticles, sfxGeist, tone, random
+    hurt, addParticles, sfxGeist, tone, random, playerBox, damageEnemy, rectHit
   });
   const dogUpdateStage = createEnemyDogUpdateStage({
     game, ground, aiSystem, dogAISystem, dogPerceptionSystem,
@@ -96,8 +99,64 @@ export function createEnemyUpdateSystem({
     sfxDogBark, sfxDogGrowl, sfxDogBite
   });
   const updateSSSquadBehavior = createEnemySSSquadBehaviorStage({ ground, enemyTypes, addParticles, tone });
+  const geistPlayerTarget = Object.freeze({ kind: 'player' });
+  const geistTargetLocks = new WeakMap();
 
+  function enemyTargetBox(actor) {
+    const floorY = Number.isFinite(actor?.floorY) ? actor.floorY : Number.isFinite(actor?.y) ? actor.y : ground;
+    const h = Math.max(24, Number(actor?.h) || 54);
+    return { x: actor.x, y: floorY - h, w: Math.max(18, Number(actor?.w) || 42), h };
+  }
 
+  function resolveGeistTarget(geist, pb, playerFloorY, enemySpatialIndex) {
+    const locked = geistTargetLocks.get(geist);
+    const attackCommitted = geist.geistAttackState === 'windup' || geist.geistAttackState === 'strike' || geist.diving;
+    let committed = attackCommitted ? locked : null;
+    if (attackCommitted && committed === undefined) {
+      committed = geist.geistTargetKind === 'enemy' ? (geist._geistTargetActor ?? null) : geistPlayerTarget;
+    }
+    if (committed === geistPlayerTarget) return { kind: 'player', box: pb, floorY: playerFloorY };
+    if (committed && typeof committed === 'object') {
+      const box = enemyTargetBox(committed);
+      return { kind: 'enemy', actor: committed, box,
+        floorY: Number.isFinite(committed.floorY) ? committed.floorY : committed.y ?? ground };
+    }
+    if (attackCommitted && geist.geistTargetKind === 'enemy') {
+      return { kind: 'enemy', actor: null, box: null, floorY: NaN };
+    }
+
+    const geistFloor = Number.isFinite(geist.floorY) ? geist.floorY : ground;
+    const centerX = geist.x + geist.w * .5;
+    const sourceY = geist.y - Math.max(24, geist.h * .72);
+    const candidates = enemySpatialCandidates(geist, geistFloor, centerX, sourceY, enemySpatialIndex);
+    if (candidates.length) {
+      candidates.sort((a, b) => a.distance - b.distance);
+      const chosen = candidates[0].actor;
+      return { kind: 'enemy', actor: chosen, box: enemyTargetBox(chosen),
+        floorY: Number.isFinite(chosen.floorY) ? chosen.floorY : chosen.y ?? ground };
+    }
+    return { kind: 'player', box: pb, floorY: playerFloorY };
+  }
+
+  function enemySpatialCandidates(geist, geistFloor, centerX, sourceY, enemySpatialIndex) {
+    const possible = enemySpatialIndex.queryAabb({ left: centerX - 148, right: centerX + 148 }, {
+      floorY: geistFloor, floorTolerance: 72, exclude: geist
+    });
+    const result = [];
+    for (const actor of possible) {
+      if (!actor || actor.dead || actor.storyBossManaged === true || actor.type === 5 || actor.type === 6 || actor.type === 10 ||
+          !Number.isFinite(actor.x) || !Number.isFinite(actor.w)) continue;
+      const floorY = Number.isFinite(actor.floorY) ? actor.floorY : Number.isFinite(actor.y) ? actor.y : ground;
+      if (Math.abs(floorY - geistFloor) >= 72) continue;
+      const box = enemyTargetBox(actor);
+      const targetX = box.x + box.w * .5;
+      const targetY = box.y + box.h * .5;
+      const distance = Math.abs(targetX - centerX);
+      if (distance > 148 || isWorldBlocked(centerX, sourceY, targetX, targetY, geistFloor)) continue;
+      result.push({ actor, distance });
+    }
+    return result;
+  }
 
   function update({ dt, scroll = 0, pb = playerBox(), signature = null } = {}) {
     if (!Number.isFinite(dt) || dt < 0 || !Number.isFinite(scroll)) {
@@ -105,7 +164,7 @@ export function createEnemyUpdateSystem({
     }
     const tick = prepareTick({ dt, scroll, pb, signature });
     const { player, enemies, buildings, covers, obstacles, enemyBullets, visualFx, state,
-      damageCooldown, sightRangeScale, enemyWorldScroll, hiddenCache, hiddenByEnemy,
+      damageCooldown, sightRangeScale, detectionRate, enemyWorldScroll, hiddenCache, hiddenByEnemy,
       ssRoles, dogRoles, playerFloorY } = tick;
     const enemySpatialIndex = createEnemySpatialIndex(enemies, { ground });
 
@@ -113,8 +172,49 @@ export function createEnemyUpdateSystem({
       // A claimed death must stop all simulation immediately; otherwise a dog
       // latch or a pending Hunter wind-up can still damage the player this tick.
       if (!enemy || enemy.dead) continue;
+      // Story boss actors are advanced by their dedicated encounter controller.
+      // They intentionally sit outside the procedural enemyTypes registry.
+      if (enemy.storyBossManaged === true) continue;
+      if (enemy.type === 8) enemy.ssRole = ssRoles.get(enemy)?.role ?? 'commander-suppressor';
+      const geistThreat = findVisibleGeistThreat(enemy, enemies, { ground, maxDistance: 620, floorTolerance: 78, isBlocked: isPerceptionBlocked });
+      enemy.hostileGeistTarget = geistThreat || null;
+      if (shouldCommanderRaiseGeistAlarm(enemy, geistThreat, dt)) {
+        const sourceX = enemy.x + enemy.w * .5;
+        const sourceY = (enemy.floorY ?? ground) - (enemy.h || 70) * .58;
+        emitPerceptionAlarm({ source: 'geist-commander', kind: 'geist-sighting', x: geistThreat.x + geistThreat.w * .5,
+          y: (geistThreat.floorY ?? geistThreat.y) - (geistThreat.h || 72) * .5, floorY: geistThreat.floorY ?? ground,
+          range: 1080, ttl: 5.5, witnessX: sourceX, witnessY: sourceY });
+        enemy.alerted = true; enemy.awarenessState = 'alert';
+        state.notice = 'КОМАНДИР ЗАМЕТИЛ GEIST · ПОДНЯТА ТРЕВОГА';
+      }
+      const geistTargetProxy = geistThreat ? createActorTargetProxy(geistThreat, ground) : null;
 
-      movementStage.update(enemy, { dt, scroll, enemyWorldScroll, player, buildings, visualFx, damageCooldown });
+      const playerFloorY = getPlayerLogicalFloorY(player, ground);
+      const geistTarget = enemy.type === 10 ? resolveGeistTarget(enemy, pb, playerFloorY, enemySpatialIndex) : null;
+      movementStage.update(enemy, { dt, scroll, enemyWorldScroll, player, playerBox: pb,
+        geistTarget, buildings, visualFx, damageCooldown });
+
+      // A living MG42 operator remains a real, damageable enemy, but its
+      // movement/attack AI is owned by the emplacement until it is displaced.
+      if (enemy.seatedMG42 && enemy.mg42NestId) {
+        const nest = obstacles.find(item => item?.id === enemy.mg42NestId && item.type === 'mg42_nest' && !item.dead);
+        if (nest && nest.operator === enemy && !enemy.dead) {
+          enemy.x = nest.x + 34;
+          enemy.floorY = ground;
+          enemy.y = ground;
+          enemy.crouch = true;
+          enemy.walkBlend = 0;
+          enemy.aim = 1;
+          enemy.attackPending = false;
+          enemy.mg42SeatFacing = nest.aimFacing === 1 ? 1 : -1;
+          enemy.guardLookDir = enemy.mg42SeatFacing;
+          continue;
+        }
+        enemy.seatedMG42 = false;
+        enemy.mg42NestId = null;
+        enemy.crouch = false;
+        enemy.aim = 0;
+      }
 
       enemy.enemyFamily = getEnemyFamily(enemy.type);
       advanceEnemyStatus(enemy, dt);
@@ -136,49 +236,60 @@ export function createEnemyUpdateSystem({
       // Enemy has been scrolled/moved for this tick; refresh any pack prepass concealment.
       hiddenCache.delete(enemy);
       let ai = null;
-      if (enemy.type === 8) enemy.ssRole = ssRoles.get(enemy)?.role ?? 'commander-suppressor';
       let flankActive = (enemy.type === 7 || enemy.type === 8) && !!enemy.flankPlan?.active;
       const dogStageResult = dogUpdateStage.update(enemy, {
         dt, scroll, enemyWorldScroll, player, buildings, covers, obstacles, pb, hiddenByEnemy,
-        dogRoles, damageCooldown, state, sightRangeScale
+        dogRoles, damageCooldown, state, sightRangeScale, detectionRate
       });
       if (dogStageResult) ai = dogStageResult.ai;
 
       enemy.navBlockedCooldown = Math.max(0, (enemy.navBlockedCooldown || 0) - dt);
       const navigationStart = { x: enemy.x + enemy.w * .5, y: enemy.y - enemy.h * .5, floorY: enemy.floorY ?? ground };
       const hiddenBeforeDecision = hiddenByEnemy(enemy);
+      const looperPursuitExpired = enemy.type === 9 && Number.isFinite(enemy.looperSpawnDistance) &&
+        (Number(game.distance) || 0) - enemy.looperSpawnDistance >= 100;
+      if (looperPursuitExpired) {
+        enemy.looperPursuitExpired = true; enemy.investigateTimer = 0; enemy.investigateX = null;
+        enemy.charging = false; enemy.leaping = false; enemy.leapTellTimer = 0;
+        enemy.aim = 0; enemy.walkBlend = 0; enemy.attackPending = false;
+      }
       // Flanking owns movement while active. Other AI/navigation layers must not
       // overwrite its waypoints or roll its movement back against the same cover.
-      flankActive = enemyFlankPlanner.update(enemy, {
+      flankActive = looperPursuitExpired ? false : enemyFlankPlanner.update(enemy, {
         dt, player, playerBox: pb, covers, obstacles,
         sameLevel: isEnemyOnPlayerFloor(enemy, player, ground, 72),
         worldSpeed: game.worldSpeed || 0,
 canShootDirect: hasDirectShot
       });
-      if (!ai && (enemy.type === 4 || enemy.type === 9 || enemy.type === 13)) {
+      if (!ai && !looperPursuitExpired && (enemy.type === 4 || enemy.type === 9 || enemy.type === 13)) {
         // These archetypes need floor-aware targeting before their bespoke attack
         // runtime. Reuse this decision below rather than calculating AI twice.
-        ai = aiSystem.update(enemy, { dt, player, playerBox: pb, buildings, sightRangeScale,
+        ai = aiSystem.update(enemy, { dt, player, playerBox: pb, buildings, sightRangeScale, detectionRate,
           hidden: enemy.type === 10 && enemy.geistSenseTimer > 0 ? false : hiddenBeforeDecision });
       }
-      const coverMeleeActive = !flankActive && coverMeleeController.update(enemy, {
+      const coverMeleeActive = !looperPursuitExpired && !flankActive && coverMeleeController.update(enemy, {
         dt, player, covers, sameLevel: ai?.sameLevel ?? true, state,
         hasVisualKnowledge: !!ai?.recentVisualContact
       });
       if (enemy.type === 4 && !flankActive && !coverMeleeActive) {
         runAttack('mutant', 'updateHunter', 'updateHunter', enemy, {
-          dt, player, hidden: ai.hidden || !ai.canAttack, sameLevel: ai.sameLevel, damageCooldown, state
+          dt, player: geistTargetProxy || player, hostileTarget: geistThreat,
+          hidden: geistThreat ? false : (ai.hidden || !ai.canAttack), sameLevel: geistThreat ? true : ai.sameLevel,
+          damageCooldown: geistThreat ? 0 : damageCooldown, state
         });
       }
       if (enemy.type === 13 && !flankActive && !coverMeleeActive) {
         runAttack('mutant', 'updateSniffer', 'updateSniffer', enemy, {
-          dt, player, hidden: hiddenBeforeDecision || ai.hidden || !ai.canAttack, sameLevel: ai.sameLevel,
-          damageCooldown, state, visualFx
+          dt, player: geistTargetProxy || player, hostileTarget: geistThreat,
+          hidden: geistThreat ? false : (hiddenBeforeDecision || ai.hidden || !ai.canAttack), sameLevel: geistThreat ? true : ai.sameLevel,
+          damageCooldown: geistThreat ? 0 : damageCooldown, state, visualFx
         });
       }
-      if (enemy.type === 9 && !flankActive) {
+      if (enemy.type === 9 && !flankActive && !looperPursuitExpired) {
         runAttack('mutant', 'updateLooper', 'updateLooper', enemy, {
-          dt, player, hidden: ai.hidden, sameLevel: ai.sameLevel, damageCooldown, enemyBullets, state
+          dt, player: geistTargetProxy || player, hostileTarget: geistThreat,
+          hidden: geistThreat ? false : ai.hidden, sameLevel: geistThreat ? true : ai.sameLevel,
+          damageCooldown: geistThreat ? 0 : damageCooldown, enemyBullets, state
         });
       }
 
@@ -187,10 +298,12 @@ canShootDirect: hasDirectShot
       if (updateEnemyOffscreenLifecycle(enemy, { dt, playerInsideHome })) enemy.dead = true;
       if (enemy.dead) continue;
 
-      if (!ai) ai = aiSystem.update(enemy, { dt, player, playerBox: pb, buildings, sightRangeScale,
-        hidden: enemy.type === 10 && enemy.geistSenseTimer > 0 ? false : hiddenBeforeDecision });
+      if (!ai) ai = looperPursuitExpired
+        ? Object.freeze({ dx: (enemy.x + enemy.w * .5) - (player.x + player.w * .5), sameLevel: false, hidden: true, canAttack: false, visible: false, recentVisualContact: false, range: 0, targetX: enemy.x + enemy.w * .5, intent: 'patrol' })
+        : aiSystem.update(enemy, { dt, player, playerBox: pb, buildings, sightRangeScale, detectionRate,
+          hidden: enemy.type === 10 && enemy.geistSenseTimer > 0 ? false : hiddenBeforeDecision });
       const { dx, sameLevel } = ai;
-      if (enemy.type === 10 && sameLevel && !ai.hidden && !enemy.diving &&
+      if (enemy.type === 10 && geistTarget?.kind !== 'enemy' && sameLevel && !ai.hidden && !enemy.diving &&
           !enemy.geistBlinkState && (enemy.geistBlinkCooldown || 0) <= 0 &&
           Math.abs(dx) > 145 && Math.abs(dx) < 620 && enemy.stun <= 0) {
         // Geist deliberately rematerializes behind the player's facing direction.
@@ -208,6 +321,17 @@ canShootDirect: hasDirectShot
         tone(420, .12, 'sawtooth', .042);
         state.notice = 'GEIST ИСЧЕЗАЕТ В ЭЛЕКТРИЧЕСКОМ ИСКАЖЕНИИ';
       }
+      if (enemy.type === 10) {
+        runAttack('supernatural', 'updateGeist', 'updateGeist', enemy, {
+          dt, player, playerBox: pb, dx, sameLevel, hidden: ai.hidden,
+          canAttack: !!ai.canAttack, damageCooldown,
+          hostileTarget: geistTarget, visualFx, ground
+        });
+        if (enemy.geistAttackState === 'windup' || enemy.geistAttackState === 'strike' || enemy.diving) {
+          geistTargetLocks.set(enemy, enemy.geistTargetKind === 'enemy'
+            ? (enemy._geistTargetActor ?? geistTarget?.actor ?? null) : geistPlayerTarget);
+        } else geistTargetLocks.delete(enemy);
+      }
       if (enemy.type === 8) {
         updateSSSquadBehavior(enemy, ssRoles.get(enemy), {
           dt, ai, dx, sameLevel, player, pb, covers, enemyBullets, visualFx, state,
@@ -223,9 +347,13 @@ canShootDirect: hasDirectShot
       }
       if (enemy.type === 11) {
         runAttack('boss', 'updateUbermutant', 'updateUberMutant', enemy, {
-          dt, player, hidden: ai.hidden, damageCooldown, dx, sameLevel,
-          covers, obstacles, enemyBullets, visualFx, state, hasVisualKnowledge: !!ai?.recentVisualContact,
-          isCurrentlyHidden: () => hiddenByEnemy(enemy),
+          dt, player: geistTargetProxy || player, hidden: geistThreat ? false : ai.hidden,
+          damageCooldown: geistThreat ? 0 : damageCooldown,
+          dx: geistThreat ? (enemy.x + enemy.w * .5) - (geistThreat.x + geistThreat.w * .5) : dx,
+          sameLevel: geistThreat ? true : sameLevel,
+          covers, obstacles, enemyBullets, visualFx, state,
+          hasVisualKnowledge: !!geistThreat || !!ai?.recentVisualContact,
+          isCurrentlyHidden: () => geistThreat ? false : hiddenByEnemy(enemy),
           onObstacleDestroyed: (target, source) => {
             if (covers.includes(target)) {
               const strikeX = source.x + source.w * .5;
@@ -262,16 +390,17 @@ canShootDirect: hasDirectShot
       const directFireLock = !flankActive && !enemy.worldOccludedByBuildingId &&
         enemy.type !== 7 && enemy.type !== 9 && enemy.type !== 10 && enemy.type !== 11 && enemy.type !== 13 &&
         !!ai.canAttack && !!ai.visible && hasDirectShot(enemy, player, pb);
-      if (!flankActive) aiSystem.updateBuildingNavigation(enemy, {
+      if (!flankActive && !looperPursuitExpired) aiSystem.updateBuildingNavigation(enemy, {
         dt,
         player,
         buildings,
         ground,
         targetX: enemy.type === 7 && enemy.dogAlerted ? enemy.dogLastSeenX
           : enemy.type === 8 && enemy.ssRole === 'flanker' && enemy.ssSquadAlerted ? enemy.ssFlankTargetX
+            : enemy.type === 8 && enemy.ssRole === 'route-blocker' && enemy.ssSquadAlerted ? enemy.ssBlockTargetX
             : followingLastKnownPosition ? enemy.investigateX : null,
         targetFloorY: enemy.type === 7 && enemy.dogAlerted ? enemy.dogLastSeenY
-          : enemy.type === 8 && enemy.ssRole === 'flanker' && enemy.ssSquadAlerted ? (player.floorIndex > 0 ? player.y : ground)
+          : enemy.type === 8 && (enemy.ssRole === 'flanker' || enemy.ssRole === 'route-blocker') && enemy.ssSquadAlerted ? (player.floorIndex > 0 ? player.y : ground)
             : followingLastKnownPosition ? rememberedFloorY : null,
         holdFirePosition: directFireLock,
         onDoorOpened: (room, door) => {
@@ -365,10 +494,17 @@ canShootDirect: hasDirectShot
         !!blockingPlayerCover && !!enemy.alerted && !!ai.recentVisualContact && sameLevel &&
         Math.abs(dx) > 40 && Math.abs(dx) < enemyRange &&
         isCoveredFromEnemy(player, covers, enemy.x + enemy.w * .5, { groundY: ground });
+      const geistCombatVisible = !!geistThreat && enemy.type !== 5 && enemy.type !== 6 && enemy.type !== 11 &&
+        Math.abs((geistThreat.x + geistThreat.w * .5) - (enemy.x + enemy.w * .5)) <= (enemyTypes[enemy.type]?.range || 620);
+      const geistCombatDx = geistThreat ? (geistThreat.x + geistThreat.w * .5) - (enemy.x + enemy.w * .5) : dx;
+      if (geistThreat && [0, 1, 2, 3, 4, 8, 12].includes(enemy.type)) {
+        enemy.lookDir = Math.sign(geistCombatDx) || enemy.lookDir || 1;
+        enemy.facingPlayer = geistCombatDx < 0;
+      }
       runAttack((enemy.type === 5 || enemy.type === 6) ? 'turret' : 'soldier', 'updateRanged', 'updateRanged', enemy, {
-        dt, visible: (visible || coverAttackVisible) && !flankActive && !(enemy.type === 3 && enemy.grenadierGrenadeBusy),
+        dt, visible: (visible || coverAttackVisible || geistCombatVisible) && !flankActive && !(enemy.type === 3 && enemy.grenadierGrenadeBusy),
         attackCover: coverAttackVisible,
-        dx: (enemy.type === 5 || enemy.type === 6) && enemy.turretAttackTarget
+        dx: geistCombatVisible ? geistCombatDx : (enemy.type === 5 || enemy.type === 6) && enemy.turretAttackTarget
           ? (enemy.x + enemy.w * 0.5) - enemy.turretAttackTarget.x : dx,
         enemyType: enemyTypes[enemy.type]
       });

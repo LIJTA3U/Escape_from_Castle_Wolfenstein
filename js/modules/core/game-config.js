@@ -62,7 +62,7 @@ export const enemyTypes=[
  {name:'Элитный боец СС',kind:'ss',hp:5,color:'#272b2d',armor:'#161c20',range:760,fire:.9},
  {name:'Лопер',kind:'looper',hp:6,color:'#6f655d',armor:'#25323c',range:390,fire:2.6},
 {name:'Geist',kind:'geist',hp:2,color:'#9dd8d1',armor:'#5a8d91',range:780,fire:2.4},
- {name:'Ubermutant',kind:'uber',hp:37,color:'#9b7045',armor:'#493522',range:760,fire:3.5},
+ {name:'Ubermutant',kind:'uber',hp:40,color:'#9b7045',armor:'#493522',range:760,fire:3.5},
  {name:'Щитоносец вермахта',kind:'shield',hp:7,color:'#657064',armor:'#343e3b',range:570,fire:1.65},
  {name:'Нюхач (Блутшляйхер)',kind:'sniffer',hp:3,color:'#9aa58a',armor:'#485247',range:500,fire:99}
 ];

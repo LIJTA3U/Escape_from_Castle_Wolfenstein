@@ -1,7 +1,7 @@
 import { applyDamage, claimDeath } from '../combat/damage-system.js';
 
 /** Idempotent death transition; reward policy is delegated to enemy-rewards.js. */
-export function createEnemyDeathSystem({ awardDeathRewards, onEvent = () => {} } = {}) {
+export function createEnemyDeathSystem({ awardDeathRewards, onEvent = () => {}, onEnemyKilled = () => {} } = {}) {
   if (typeof awardDeathRewards !== 'function') {
     throw new TypeError('Enemy death system requires an enemy reward transaction');
   }
@@ -9,7 +9,9 @@ export function createEnemyDeathSystem({ awardDeathRewards, onEvent = () => {} }
   function killEnemy(enemy, source = 'weapon') {
     if (!claimDeath(enemy)) return false;
     enemy.deathSource = source;
-    awardDeathRewards(enemy, source);
+    if (enemy.storyBossManaged) onEvent('story-boss-defeated', { bossId: enemy.storyBossId, source });
+    else awardDeathRewards(enemy, source);
+    onEnemyKilled(enemy, source);
     return true;
   }
 

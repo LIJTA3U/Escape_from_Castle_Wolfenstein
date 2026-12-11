@@ -51,10 +51,16 @@ test('enemy awareness badge is drawn beside the head and flips side near the vie
   assert.doesNotMatch(source, /const x=e\.x\+e\.w\*\.5,y=e\.y-e\.h-17/);
 });
 
-test('the escaped player sees the castle receding as a distant landmark', async () => {
+test('Endless retains the original distant fortress landmark while Story swaps to authored perimeter, river and sawmill backdrops', async () => {
   const source = await readFile(new URL('../js/modules/world/world-renderer-systems.js', import.meta.url), 'utf8');
-  assert.match(source, /drawCastle\(i\*1320\+160,GROUND,1\.08\)/);
-  assert.match(source, /Restore the original fortress landmark anchor, ground baseline and scale/);
+  assert.match(source, /function selectStoryBackgroundZone\(gameMode, worldDistance, storyRiverState = null\)/);
+  assert.match(source, /if \(gameMode !== 'story'\) return 'endless'/);
+  assert.match(source, /if \(d >= 8420 && storyRiverState\?\.riverCrossed === true\) return 'sawmill'/);
+  assert.match(source, /drawStoryPerimeterBackdrop/);
+  assert.match(source, /drawStoryRiverBackdrop/);
+  assert.match(source, /drawStorySawmillBackdrop/);
+  assert.match(source, /drawCastle\(i\*1320\+160,GROUND,1\.08\)/,
+    'the original castle landmark remains in the legacy Endless background');
   assert.doesNotMatch(source, /Deep footing overlaps the ridge top/);
 });
 

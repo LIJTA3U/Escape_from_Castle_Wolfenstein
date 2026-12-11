@@ -1,0 +1,182 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-11T21:39:56.491Z",
+  "count": 35,
+  "assets": [
+    {
+      "path": "assets/audio/Black_Sun_Citadel_Siege_Overture.mp3",
+      "bytes": 2305449,
+      "sha256": "37abc0d54aabc170352b9702c56a31cd94144c040de1f9e00e864fee66ec8bea"
+    },
+    {
+      "path": "assets/audio/main_menu_theme.mp3",
+      "bytes": 5497872,
+      "sha256": "02db56a498b98a1109058a908002807345596fcbbb11cde134f915fe6c3a3679"
+    },
+    {
+      "path": "assets/audio/README.md",
+      "bytes": 2685,
+      "sha256": "6d0a0e07bc566857f6da9193859853a6a23e2c85df0577078e36e5c7ccf01eb4"
+    },
+    {
+      "path": "assets/audio/scribe/du-gehoerst-mir.wav",
+      "bytes": 90828,
+      "sha256": "e8286e36322746a6e78a85e9e530ba292ec5b826f965ec21583a6ce95474cf88"
+    },
+    {
+      "path": "assets/audio/scribe/haltet-die-stellung.wav",
+      "bytes": 100076,
+      "sha256": "d09980da1d4b29c011013c0b4940f87e149b699416bee90d869826f194b4cf7a"
+    },
+    {
+      "path": "assets/audio/scribe/knie-nieder.wav",
+      "bytes": 76766,
+      "sha256": "fc969f89f3393a6abf2ef1f82e60449fd4f421856a9d833d559424993ba3d76c"
+    },
+    {
+      "path": "assets/audio/scribe/non-transibis.wav",
+      "bytes": 106734,
+      "sha256": "9881435b56c16c8f1600384bb7f1ab86abf014cbde98fabe9f6a4998e78245d1"
+    },
+    {
+      "path": "assets/audio/scribe/scutum-tenebris.wav",
+      "bytes": 117444,
+      "sha256": "39fff2e819e37963ff45c505c22418cfdfd125667b091e092f4932952588ccba"
+    },
+    {
+      "path": "assets/audio/scribe/umbra-vigilat.wav",
+      "bytes": 109356,
+      "sha256": "42869e98c955be9f7d900868e166edcff8b9e7d8e49f4474f4f4411362c9ff5d"
+    },
+    {
+      "path": "assets/sprites/blazkowicz/blazkowicz-action-atlas.png",
+      "bytes": 127277,
+      "sha256": "07aa1f78ad322ed78d5ea42a74c1528f8a46b8d841e5de1d95a0c67ec5acca40"
+    },
+    {
+      "path": "assets/sprites/blazkowicz/blazkowicz-full-atlas.frames.json",
+      "bytes": 14210,
+      "sha256": "3ca773711d0c71d98577bd4b9465ebd9b10ae6cdaee546af0ca1456d3f9e3cf4"
+    },
+    {
+      "path": "assets/sprites/blazkowicz/blazkowicz-full-atlas.png",
+      "bytes": 329719,
+      "sha256": "42fbeb2eedf27093510c19a7c865f96f817b5f344ec460bf5e7d3f3bcd75920b"
+    },
+    {
+      "path": "assets/sprites/blazkowicz/README.md",
+      "bytes": 3442,
+      "sha256": "e8ea3f23cafb448e48b1c570b47dacb4b1b5bdadaae2e3cd6e1125762726ef79"
+    },
+    {
+      "path": "assets/sprites/blazkowicz/source/blazkowicz-r37-clean-atlas-source.png",
+      "bytes": 1401157,
+      "sha256": "968b70dd0eba18688b21803da12c59b6a4011cfca74f0746326acdb3dc0b756e"
+    },
+    {
+      "path": "assets/sprites/blazkowicz/sprite-atlas-actions.json",
+      "bytes": 2385,
+      "sha256": "2474b794385145ba1ee1cd9fa78d1f0bbe043e49959b8e7c67f73afef4cd83bb"
+    },
+    {
+      "path": "assets/sprites/blazkowicz/sprite-atlas-armed.json",
+      "bytes": 354,
+      "sha256": "8969a0c72d72d38a4e6bd38ac84075f271818cfa2adc367777fa2d6a9443a4c1"
+    },
+    {
+      "path": "assets/sprites/blazkowicz/sprite-atlas.json",
+      "bytes": 545,
+      "sha256": "da78ae015bd0d6a7072a779e093535e2a43bcf9a33fcc735edc50b5e96238ac9"
+    },
+    {
+      "path": "assets/sprites/geist/geist-atlas.png",
+      "bytes": 351675,
+      "sha256": "a972d9655b57c99b530abeb6d4ad73194eb7dab8d89818a0ed25c39247a3e7e5"
+    },
+    {
+      "path": "assets/sprites/geist/geist-source-contact-sheet.png",
+      "bytes": 2384351,
+      "sha256": "861f9b18dbc8d973ab3c8fd0d1f86d73983ee2c7afa3b0e5974707f69930c9c2"
+    },
+    {
+      "path": "assets/sprites/geist/README.md",
+      "bytes": 1325,
+      "sha256": "99475bd2b767faaf469bcd58b563673565837b399901603f2aeccc326111e055"
+    },
+    {
+      "path": "assets/sprites/kessler/kessler-blockout-atlas.png",
+      "bytes": 9539,
+      "sha256": "bf5b8adeb534f4ab3b452d07b6ba5ee21f77dbceed249d686736eed8d12f80e3"
+    },
+    {
+      "path": "assets/sprites/kessler/kessler-old-blood-atlas.json",
+      "bytes": 680,
+      "sha256": "dc15b6fc43e2fadf337511c4d63140e1c2bd806084b7ad94d10fe441cb64a667"
+    },
+    {
+      "path": "assets/sprites/kessler/kessler-old-blood-atlas.png",
+      "bytes": 338954,
+      "sha256": "9f43ded0cb89bb5a1fd5fe96665d6419a458a7815b81d8247e03e29f56b862b6"
+    },
+    {
+      "path": "assets/sprites/portraits/wilhelm-strasse-tno-pixel.png",
+      "bytes": 79303,
+      "sha256": "4c3ac96f0a49c1fb473472400192beee6803ecef6fe9eaf16f5148ca5a3da523"
+    },
+    {
+      "path": "assets/sprites/scribe/README.md",
+      "bytes": 667,
+      "sha256": "24bb79fa8d187d2047d09f78c0fc8e98888b64a6d0e4b486def7e035b7e3c2b6"
+    },
+    {
+      "path": "assets/sprites/scribe/scribe-veil-atlas.png",
+      "bytes": 438785,
+      "sha256": "ad0f3649ff9bc6ba79dd840ea69380e410396cdb06841173f3ae35e559d98c1d"
+    },
+    {
+      "path": "assets/sprites/weapons/README.md",
+      "bytes": 2361,
+      "sha256": "36ac12cd2e4839f528bcc2c0a09bf818138955edfdcf3c3d189ab6b7d0e0971a"
+    },
+    {
+      "path": "assets/sprites/weapons/source/knife_1.png",
+      "bytes": 10546,
+      "sha256": "052db65c141d3fbe97f177e766d40afbc8d4d753512ed72eb770229e509c7f3b"
+    },
+    {
+      "path": "assets/sprites/weapons/source/luger.png",
+      "bytes": 18927,
+      "sha256": "e7d1368d769c1c6aa485153b6afb3cf04959b5726e3b0ac1c706bc0aafb55753"
+    },
+    {
+      "path": "assets/sprites/weapons/source/mp40.png",
+      "bytes": 30779,
+      "sha256": "b2de69a6e6ef6df3d7daef7942bc28e7352ef08a9acc295649a6ebace4daeb57"
+    },
+    {
+      "path": "assets/sprites/weapons/source/SPRITE_SOURCE_NOTES.md",
+      "bytes": 619,
+      "sha256": "eaef9b171122dc4653b32069d07315382ae23e383291c7273b02176e1ca3bf6d"
+    },
+    {
+      "path": "assets/sprites/weapons/weapons-atlas.json",
+      "bytes": 13018,
+      "sha256": "7c4234905dcdb5ffecb8a42fab5cf2fc92071dcf15bb1181d8c67b89c9b51952"
+    },
+    {
+      "path": "assets/sprites/weapons/weapons-atlas.png",
+      "bytes": 25472,
+      "sha256": "12df2f872a45d46545a60b905b740a4b977cd9328d0986408b6888a5ccca5d88"
+    },
+    {
+      "path": "assets/story/comic-intro.webp",
+      "bytes": 588272,
+      "sha256": "a72bd682be67d02bbd40ff0d3f2d89e6c9eebe0d714092bafdba4e2bde7b0dd8"
+    },
+    {
+      "path": "assets/ui/escape-from-castle-wolfenstein-logo.svg",
+      "bytes": 2966,
+      "sha256": "16798cc19d32f1bc8b1c622a4d7ea6d9c42c91bb15a059862091d403cbb0a923"
+    }
+  ]
+}

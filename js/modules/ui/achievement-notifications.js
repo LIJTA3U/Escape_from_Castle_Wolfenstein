@@ -1,4 +1,6 @@
 const ICONS = Object.freeze({
+  mg42_nest_destroyed: '⚙',
+  run_100_kills: '☠',
   chapter1_complete: 'I',
   rocket_cutter: '↗',
   geist_hunter: '✧'

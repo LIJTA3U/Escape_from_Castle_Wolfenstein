@@ -167,7 +167,9 @@ export function createExteriorWindowSystem({ game, addParticles = () => {}, tone
     addParticles(x, y, '#829ba5', 8);
     game.visualFx?.push({ kind: 'glassShatter', x, y, life: 0.48, max: 0.48, radius: 34 });
     tone(430, 0.11, 'triangle', 0.035);
-    onNoise({ x, y, floorY: windowObject.floorY ?? game.player?.y ?? 590, radius: 820, kind: 'glass-break', life: 4.2 });
+    onNoise({ x, y, floorY: windowObject.floorY ?? game.player?.y ?? 590, radius: 820, intensity: 1,
+      kind: 'glass-break', life: 4.2, buildingId: building?.id ?? windowObject.buildingId ?? null,
+      floorIndex: windowObject.floorIndex ?? game.player?.floorIndex ?? 0 });
     return true;
   }
 

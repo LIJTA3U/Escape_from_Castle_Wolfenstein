@@ -16,6 +16,14 @@ export function createWorldRenderer({ ctx, game, world, buildings, player, weapo
       const { enemies: currentEnemies, obstacles, covers, pickups, bullets, enemyBullets, particles, muzzleFlashes, buildings: currentBuildings, player: currentPlayer, shake, flash, state } = game;
       ctx.save();
       if (shake > 0) ctx.translate(rand(-shake, shake), rand(-shake, shake));
+      const cinematicCamera = game.cinematicCamera;
+      if (cinematicCamera?.active) {
+        const zoom = Math.max(.94, Math.min(1.2, Number(cinematicCamera.zoom) || 1));
+        const offsetX = Number(cinematicCamera.offsetX) || 0;
+        ctx.translate(W / 2 + offsetX, H / 2);
+        ctx.scale(zoom, zoom);
+        ctx.translate(-W / 2, -H / 2);
+      }
       world.drawBackground();
       effects.drawAtmosphereFx();
       effects.drawSignalEffects();
@@ -34,7 +42,7 @@ export function createWorldRenderer({ ctx, game, world, buildings, player, weapo
         const altitude = Math.max(0, baseY - enemy.y);
         if (enemy.type === 13) {
           world.drawSnifferShadow(enemy.x, baseY, enemy.w, altitude, enemy.sniffPhase || 0, enemy.snifferState || 'sniff', .54);
-        } else if (![0, 1, 2, 3, 4, 5, 6, 8, 12].includes(enemy.type)) {
+        } else if (![0, 1, 2, 3, 4, 5, 6, 8, 12, 14].includes(enemy.type)) {
           // These renderers draw their own contact shadow. Do not pay for a second
           // radial gradient before drawing the same actor on the next pass.
           world.drawDynamicShadow(enemy.x, baseY, enemy.w, altitude, enemy.type === 7 ? .42 : enemy.type === 10 ? .10 : .30);
@@ -48,6 +56,7 @@ export function createWorldRenderer({ ctx, game, world, buildings, player, weapo
       for (const pickup of pickups) if (pickup.x > -40 && pickup.x < W + 40) environment.drawPickup(pickup);
       for (const enemy of currentEnemies) if (enemy.x > -120 && enemy.x < W + 120) enemies.drawSoldier(enemy);
       environment.drawEnemyHazards();
+      environment.drawCinematicProp?.();
       effects.drawEnergyEffects();
       for (const projectile of bullets) weapons.drawProjectile(projectile);
       for (const projectile of enemyBullets) weapons.drawEnemyProjectile(projectile);
@@ -60,6 +69,15 @@ export function createWorldRenderer({ ctx, game, world, buildings, player, weapo
       ctx.globalAlpha = 1;
       effects.drawVisualFx();
       for (const flashItem of muzzleFlashes) weapons.drawMuzzleFlash(flashItem);
+      if (game.storyCinematicActive && currentPlayer.cinematicSpotlight) {
+        const centerX = currentPlayer.x + currentPlayer.w * .5;
+        const centerY = currentPlayer.y - currentPlayer.h * .48;
+        const spotlight = ctx.createRadialGradient(centerX, centerY, 8, centerX, centerY, 126);
+        spotlight.addColorStop(0, 'rgba(217,190,135,.19)');
+        spotlight.addColorStop(.58, 'rgba(170,157,127,.075)');
+        spotlight.addColorStop(1, 'rgba(170,157,127,0)');
+        ctx.save(); ctx.fillStyle = spotlight; ctx.fillRect(centerX - 130, centerY - 130, 260, 260); ctx.restore();
+      }
       player.drawPlayer();
       lighting?.draw?.();
       // The secret entrance is a persistent world landmark once the weak wall
@@ -67,7 +85,7 @@ export function createWorldRenderer({ ctx, game, world, buildings, player, weapo
       // turning away or leaving the lit cone cannot make the discovered portal
       // vanish from the world. The aperture remains transparent.
       for (const building of currentBuildings) buildings.drawSecretArchivePortalFrame?.(building);
-      if (flash > 0) { ctx.fillStyle = `rgba(210,45,36,${flash * 1.3})`; ctx.fillRect(0, 0, W, H); }
+      if (flash > 0) { ctx.fillStyle = `rgba(210,45,36,${Math.min(.12, flash * .5)})`; ctx.fillRect(0, 0, W, H); }
       drawPlayerDamageFeedback(ctx, currentPlayer, W, H, game.gameClock);
       ctx.restore();
       if (state === 'paused') { ctx.fillStyle = '#080f16aa'; ctx.fillRect(0, 0, W, H); ctx.fillStyle = '#f2e7cf'; ctx.textAlign = 'center'; ctx.font = 'bold 42px Consolas'; ctx.fillText('ПАУЗА', W / 2, H / 2); }

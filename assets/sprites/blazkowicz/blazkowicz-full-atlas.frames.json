@@ -1,892 +1,730 @@
 {
-  "source": "new single-style 42-frame pixel-art atlas",
+  "source": "R37 clean weapon-neutral character sheets",
   "columns": 6,
   "rows": 7,
   "frameWidth": 128,
   "frameHeight": 112,
-  "scale": 0.5,
+  "atlasWidth": 768,
+  "atlasHeight": 784,
+  "groundAnchorY": 108,
+  "weaponEmbedded": false,
+  "environmentEmbedded": false,
+  "uniformSourceScale": 0.5,
+  "alphaComponentThreshold": 24,
   "frames": [
     {
       "frame": 0,
       "row": 0,
       "col": 0,
-      "source": [
-        42,
-        10,
-        128,
-        201
-      ],
-      "scaled": [
-        46,
-        98
-      ],
+      "source": "body-sheet:0,0",
       "atlas": [
-        41,
-        10,
-        87,
+        43,
+        22,
+        85,
         108
-      ]
+      ],
+      "groundAnchorY": 108,
+      "sourceScale": 0.5,
+      "detachedMarksRemoved": true,
+      "weaponEmbedded": false,
+      "environmentEmbedded": false
     },
     {
       "frame": 1,
       "row": 0,
       "col": 1,
-      "source": [
-        213,
-        10,
-        301,
-        201
-      ],
-      "scaled": [
-        47,
-        98
-      ],
+      "source": "body-sheet:0,1",
       "atlas": [
-        168,
-        10,
-        215,
+        172,
+        20,
+        212,
         108
-      ]
+      ],
+      "groundAnchorY": 108,
+      "sourceScale": 0.5,
+      "detachedMarksRemoved": true,
+      "weaponEmbedded": false,
+      "environmentEmbedded": false
     },
     {
       "frame": 2,
       "row": 0,
       "col": 2,
-      "source": [
-        384,
-        10,
-        469,
-        201
-      ],
-      "scaled": [
-        46,
-        98
-      ],
+      "source": "body-sheet:0,2",
       "atlas": [
-        297,
-        10,
-        343,
+        298,
+        20,
+        342,
         108
-      ]
+      ],
+      "groundAnchorY": 108,
+      "sourceScale": 0.5,
+      "detachedMarksRemoved": true,
+      "weaponEmbedded": false,
+      "environmentEmbedded": false
     },
     {
       "frame": 3,
       "row": 0,
       "col": 3,
-      "source": [
-        553,
-        13,
-        645,
-        201
-      ],
-      "scaled": [
-        49,
-        97
-      ],
+      "source": "body-sheet:0,3",
       "atlas": [
-        423,
-        11,
-        472,
+        425,
+        22,
+        471,
         108
-      ]
+      ],
+      "groundAnchorY": 108,
+      "sourceScale": 0.5,
+      "detachedMarksRemoved": true,
+      "weaponEmbedded": false,
+      "environmentEmbedded": false
     },
     {
       "frame": 4,
       "row": 0,
       "col": 4,
-      "source": [
-        721,
-        12,
-        819,
-        201
-      ],
-      "scaled": [
-        52,
-        98
-      ],
+      "source": "body-sheet:0,4",
       "atlas": [
-        550,
-        10,
-        602,
+        554,
+        23,
+        598,
         108
-      ]
+      ],
+      "groundAnchorY": 108,
+      "sourceScale": 0.5,
+      "detachedMarksRemoved": true,
+      "weaponEmbedded": false,
+      "environmentEmbedded": false
     },
     {
       "frame": 5,
       "row": 0,
       "col": 5,
-      "source": [
-        868,
-        13,
-        999,
-        201
-      ],
-      "scaled": [
-        68,
-        97
-      ],
+      "source": "body-sheet:0,5",
       "atlas": [
-        670,
-        11,
-        738,
+        678,
+        24,
+        731,
         108
-      ]
+      ],
+      "groundAnchorY": 108,
+      "sourceScale": 0.5,
+      "detachedMarksRemoved": true,
+      "weaponEmbedded": false,
+      "environmentEmbedded": false
     },
     {
       "frame": 6,
       "row": 1,
       "col": 0,
-      "source": [
-        32,
-        244,
-        134,
-        408
-      ],
-      "scaled": [
-        54,
-        85
-      ],
+      "source": "body-sheet:1,0",
       "atlas": [
-        37,
-        135,
-        91,
+        33,
+        140,
+        95,
         220
-      ]
+      ],
+      "groundAnchorY": 108,
+      "sourceScale": 0.5,
+      "detachedMarksRemoved": true,
+      "weaponEmbedded": false,
+      "environmentEmbedded": false
     },
     {
       "frame": 7,
       "row": 1,
       "col": 1,
-      "source": [
-        188,
-        236,
-        315,
-        410
-      ],
-      "scaled": [
-        66,
-        90
-      ],
+      "source": "body-sheet:1,1",
       "atlas": [
-        159,
-        130,
-        225,
+        158,
+        136,
+        226,
         220
-      ]
+      ],
+      "groundAnchorY": 108,
+      "sourceScale": 0.5,
+      "detachedMarksRemoved": true,
+      "weaponEmbedded": false,
+      "environmentEmbedded": false
     },
     {
       "frame": 8,
       "row": 1,
       "col": 2,
-      "source": [
-        348,
-        232,
-        487,
-        400
-      ],
-      "scaled": [
-        72,
-        87
-      ],
+      "source": "body-sheet:1,2",
       "atlas": [
-        284,
-        133,
-        356,
+        286,
+        139,
+        354,
         220
-      ]
+      ],
+      "groundAnchorY": 108,
+      "sourceScale": 0.5,
+      "detachedMarksRemoved": true,
+      "weaponEmbedded": false,
+      "environmentEmbedded": false
     },
     {
       "frame": 9,
       "row": 1,
       "col": 3,
-      "source": [
-        528,
-        237,
-        649,
-        405
-      ],
-      "scaled": [
-        64,
-        87
-      ],
+      "source": "body-sheet:1,3",
       "atlas": [
-        416,
-        133,
-        480,
+        418,
+        137,
+        478,
         220
-      ]
+      ],
+      "groundAnchorY": 108,
+      "sourceScale": 0.5,
+      "detachedMarksRemoved": true,
+      "weaponEmbedded": false,
+      "environmentEmbedded": false
     },
     {
       "frame": 10,
       "row": 1,
       "col": 4,
-      "source": [
-        685,
-        235,
-        821,
-        408
-      ],
-      "scaled": [
-        71,
-        90
-      ],
+      "source": "body-sheet:1,4",
       "atlas": [
-        540,
-        130,
-        611,
+        547,
+        137,
+        605,
         220
-      ]
+      ],
+      "groundAnchorY": 108,
+      "sourceScale": 0.5,
+      "detachedMarksRemoved": true,
+      "weaponEmbedded": false,
+      "environmentEmbedded": false
     },
     {
       "frame": 11,
       "row": 1,
       "col": 5,
-      "source": [
-        873,
-        236,
-        1000,
-        408
-      ],
-      "scaled": [
-        66,
-        89
-      ],
+      "source": "body-sheet:1,5",
       "atlas": [
-        671,
-        131,
-        737,
+        670,
+        136,
+        738,
         220
-      ]
+      ],
+      "groundAnchorY": 108,
+      "sourceScale": 0.5,
+      "detachedMarksRemoved": true,
+      "weaponEmbedded": false,
+      "environmentEmbedded": false
     },
     {
       "frame": 12,
       "row": 2,
       "col": 0,
-      "source": [
-        31,
-        465,
-        134,
-        592
-      ],
-      "scaled": [
-        54,
-        66
-      ],
+      "source": "body-sheet:2,0",
       "atlas": [
-        37,
-        266,
-        91,
+        38,
+        272,
+        90,
         332
-      ]
+      ],
+      "groundAnchorY": 108,
+      "sourceScale": 0.5,
+      "detachedMarksRemoved": true,
+      "weaponEmbedded": false,
+      "environmentEmbedded": false
     },
     {
       "frame": 13,
       "row": 2,
       "col": 1,
-      "source": [
-        201,
-        465,
-        312,
-        592
-      ],
-      "scaled": [
-        58,
-        66
-      ],
+      "source": "body-sheet:2,1",
       "atlas": [
-        163,
-        266,
-        221,
+        166,
+        256,
+        217,
         332
-      ]
+      ],
+      "groundAnchorY": 108,
+      "sourceScale": 0.5,
+      "detachedMarksRemoved": true,
+      "weaponEmbedded": false,
+      "environmentEmbedded": false
     },
     {
       "frame": 14,
       "row": 2,
       "col": 2,
-      "source": [
-        367,
-        465,
-        479,
-        592
-      ],
-      "scaled": [
-        59,
-        66
-      ],
+      "source": "body-sheet:2,2",
       "atlas": [
-        290,
-        266,
-        349,
+        296,
+        250,
+        345,
         332
-      ]
+      ],
+      "groundAnchorY": 108,
+      "sourceScale": 0.5,
+      "detachedMarksRemoved": true,
+      "weaponEmbedded": false,
+      "environmentEmbedded": false
     },
     {
       "frame": 15,
       "row": 2,
       "col": 3,
-      "source": [
-        546,
-        468,
-        651,
-        592
-      ],
-      "scaled": [
-        56,
-        65
-      ],
+      "source": "body-sheet:2,3",
       "atlas": [
-        420,
-        267,
-        476,
+        418,
+        252,
+        477,
         332
-      ]
+      ],
+      "groundAnchorY": 108,
+      "sourceScale": 0.5,
+      "detachedMarksRemoved": true,
+      "weaponEmbedded": false,
+      "environmentEmbedded": false
     },
     {
       "frame": 16,
       "row": 2,
       "col": 4,
-      "source": [
-        702,
-        469,
-        827,
-        592
-      ],
-      "scaled": [
-        66,
-        64
-      ],
+      "source": "body-sheet:2,4",
       "atlas": [
-        543,
-        268,
-        609,
+        552,
+        258,
+        600,
         332
-      ]
+      ],
+      "groundAnchorY": 108,
+      "sourceScale": 0.5,
+      "detachedMarksRemoved": true,
+      "weaponEmbedded": false,
+      "environmentEmbedded": false
     },
     {
       "frame": 17,
       "row": 2,
       "col": 5,
-      "source": [
-        880,
-        472,
-        998,
-        592
-      ],
-      "scaled": [
-        62,
-        63
-      ],
+      "source": "body-sheet:2,5",
       "atlas": [
-        673,
-        269,
-        735,
+        668,
+        249,
+        739,
         332
-      ]
+      ],
+      "groundAnchorY": 108,
+      "sourceScale": 0.5,
+      "detachedMarksRemoved": true,
+      "weaponEmbedded": false,
+      "environmentEmbedded": false
     },
     {
       "frame": 18,
       "row": 3,
       "col": 0,
-      "source": [
-        40,
-        689,
-        143,
-        800
-      ],
-      "scaled": [
-        54,
-        58
-      ],
+      "source": "body-sheet:2,0",
       "atlas": [
-        37,
-        386,
-        91,
+        38,
+        384,
+        90,
         444
-      ]
+      ],
+      "groundAnchorY": 108,
+      "sourceScale": 0.5,
+      "detachedMarksRemoved": true,
+      "weaponEmbedded": false,
+      "environmentEmbedded": false
     },
     {
       "frame": 19,
       "row": 3,
       "col": 1,
-      "source": [
-        206,
-        657,
-        313,
-        800
-      ],
-      "scaled": [
-        56,
-        74
-      ],
+      "source": "body-sheet:2,1",
       "atlas": [
-        164,
-        370,
-        220,
+        166,
+        368,
+        217,
         444
-      ]
+      ],
+      "groundAnchorY": 108,
+      "sourceScale": 0.5,
+      "detachedMarksRemoved": true,
+      "weaponEmbedded": false,
+      "environmentEmbedded": false
     },
     {
       "frame": 20,
       "row": 3,
       "col": 2,
-      "source": [
-        374,
-        627,
-        489,
-        795
-      ],
-      "scaled": [
-        60,
-        87
-      ],
+      "source": "body-sheet:2,2",
       "atlas": [
-        290,
-        357,
-        350,
+        296,
+        362,
+        345,
         444
-      ]
+      ],
+      "groundAnchorY": 108,
+      "sourceScale": 0.5,
+      "detachedMarksRemoved": true,
+      "weaponEmbedded": false,
+      "environmentEmbedded": false
     },
     {
       "frame": 21,
       "row": 3,
       "col": 3,
-      "source": [
-        543,
-        620,
-        669,
-        754
-      ],
-      "scaled": [
-        66,
-        70
-      ],
+      "source": "body-sheet:2,3",
       "atlas": [
-        415,
-        374,
-        481,
+        418,
+        364,
+        477,
         444
-      ]
+      ],
+      "groundAnchorY": 108,
+      "sourceScale": 0.5,
+      "detachedMarksRemoved": true,
+      "weaponEmbedded": false,
+      "environmentEmbedded": false
     },
     {
       "frame": 22,
       "row": 3,
       "col": 4,
-      "source": [
-        724,
-        645,
-        817,
-        800
-      ],
-      "scaled": [
-        50,
-        80
-      ],
+      "source": "body-sheet:2,4",
       "atlas": [
-        551,
-        364,
-        601,
+        552,
+        370,
+        600,
         444
-      ]
+      ],
+      "groundAnchorY": 108,
+      "sourceScale": 0.5,
+      "detachedMarksRemoved": true,
+      "weaponEmbedded": false,
+      "environmentEmbedded": false
     },
     {
       "frame": 23,
       "row": 3,
       "col": 5,
-      "source": [
-        894,
-        676,
-        994,
-        800
-      ],
-      "scaled": [
-        53,
-        65
-      ],
+      "source": "body-sheet:2,5",
       "atlas": [
-        677,
-        379,
-        730,
+        668,
+        361,
+        739,
         444
-      ]
+      ],
+      "groundAnchorY": 108,
+      "sourceScale": 0.5,
+      "detachedMarksRemoved": true,
+      "weaponEmbedded": false,
+      "environmentEmbedded": false
     },
     {
       "frame": 24,
       "row": 4,
       "col": 0,
-      "source": [
-        25,
-        841,
-        148,
-        1022
-      ],
-      "scaled": [
-        64,
-        94
-      ],
+      "source": "body-sheet:3,0",
       "atlas": [
-        32,
-        462,
-        96,
+        41,
+        470,
+        87,
         556
-      ]
+      ],
+      "groundAnchorY": 108,
+      "sourceScale": 0.5,
+      "detachedMarksRemoved": true,
+      "weaponEmbedded": false,
+      "environmentEmbedded": false
     },
     {
       "frame": 25,
       "row": 4,
       "col": 1,
-      "source": [
-        190,
-        841,
-        319,
-        1022
-      ],
-      "scaled": [
-        68,
-        94
-      ],
+      "source": "body-sheet:3,1",
       "atlas": [
-        158,
-        462,
-        226,
+        169,
+        471,
+        215,
         556
-      ]
+      ],
+      "groundAnchorY": 108,
+      "sourceScale": 0.5,
+      "detachedMarksRemoved": true,
+      "weaponEmbedded": false,
+      "environmentEmbedded": false
     },
     {
       "frame": 26,
       "row": 4,
       "col": 2,
-      "source": [
-        364,
-        841,
-        521,
-        1022
-      ],
-      "scaled": [
-        82,
-        94
-      ],
+      "source": "body-sheet:3,2",
       "atlas": [
-        279,
-        462,
-        361,
+        295,
+        470,
+        345,
         556
-      ]
+      ],
+      "groundAnchorY": 108,
+      "sourceScale": 0.5,
+      "detachedMarksRemoved": true,
+      "weaponEmbedded": false,
+      "environmentEmbedded": false
     },
     {
       "frame": 27,
       "row": 4,
       "col": 3,
-      "source": [
-        535,
-        841,
-        639,
-        1022
-      ],
-      "scaled": [
-        55,
-        94
-      ],
+      "source": "body-sheet:3,3",
       "atlas": [
-        420,
-        462,
-        475,
+        423,
+        472,
+        473,
         556
-      ]
+      ],
+      "groundAnchorY": 108,
+      "sourceScale": 0.5,
+      "detachedMarksRemoved": true,
+      "weaponEmbedded": false,
+      "environmentEmbedded": false
     },
     {
       "frame": 28,
       "row": 4,
       "col": 4,
-      "source": [
-        707,
-        841,
-        797,
-        1022
-      ],
-      "scaled": [
-        48,
-        94
-      ],
+      "source": "body-sheet:3,4",
       "atlas": [
         552,
-        462,
-        600,
+        470,
+        599,
         556
-      ]
+      ],
+      "groundAnchorY": 108,
+      "sourceScale": 0.5,
+      "detachedMarksRemoved": true,
+      "weaponEmbedded": false,
+      "environmentEmbedded": false
     },
     {
       "frame": 29,
       "row": 4,
       "col": 5,
-      "source": [
-        878,
-        841,
-        989,
-        1022
-      ],
-      "scaled": [
-        58,
-        94
-      ],
+      "source": "body-sheet:3,5",
       "atlas": [
-        675,
-        462,
+        674,
+        474,
         733,
         556
-      ]
+      ],
+      "groundAnchorY": 108,
+      "sourceScale": 0.5,
+      "detachedMarksRemoved": true,
+      "weaponEmbedded": false,
+      "environmentEmbedded": false
     },
     {
       "frame": 30,
       "row": 5,
       "col": 0,
-      "source": [
-        19,
-        1068,
-        133,
-        1244
-      ],
-      "scaled": [
-        60,
-        91
-      ],
+      "source": "body-sheet:4,0",
       "atlas": [
-        34,
-        577,
-        94,
+        39,
+        581,
+        89,
         668
-      ]
+      ],
+      "groundAnchorY": 108,
+      "sourceScale": 0.5,
+      "detachedMarksRemoved": true,
+      "weaponEmbedded": false,
+      "environmentEmbedded": false
     },
     {
       "frame": 31,
       "row": 5,
       "col": 1,
-      "source": [
-        191,
-        1068,
-        321,
-        1244
-      ],
-      "scaled": [
-        68,
-        91
-      ],
+      "source": "body-sheet:4,1",
       "atlas": [
-        158,
-        577,
-        226,
+        164,
+        581,
+        220,
         668
-      ]
+      ],
+      "groundAnchorY": 108,
+      "sourceScale": 0.5,
+      "detachedMarksRemoved": true,
+      "weaponEmbedded": false,
+      "environmentEmbedded": false
     },
     {
       "frame": 32,
       "row": 5,
       "col": 2,
-      "source": [
-        364,
-        1062,
-        481,
-        1244
-      ],
-      "scaled": [
-        62,
-        94
-      ],
+      "source": "body-sheet:4,2",
       "atlas": [
         289,
-        574,
+        580,
         351,
         668
-      ]
+      ],
+      "groundAnchorY": 108,
+      "sourceScale": 0.5,
+      "detachedMarksRemoved": true,
+      "weaponEmbedded": false,
+      "environmentEmbedded": false
     },
     {
       "frame": 33,
       "row": 5,
       "col": 3,
-      "source": [
-        529,
-        1068,
-        653,
-        1244
-      ],
-      "scaled": [
-        65,
-        91
-      ],
+      "source": "body-sheet:4,3",
       "atlas": [
-        415,
-        577,
-        480,
+        420,
+        582,
+        476,
         668
-      ]
+      ],
+      "groundAnchorY": 108,
+      "sourceScale": 0.5,
+      "detachedMarksRemoved": true,
+      "weaponEmbedded": false,
+      "environmentEmbedded": false
     },
     {
       "frame": 34,
       "row": 5,
       "col": 4,
-      "source": [
-        716,
-        1066,
-        823,
-        1244
-      ],
-      "scaled": [
-        56,
-        92
-      ],
+      "source": "body-sheet:4,4",
       "atlas": [
-        548,
-        576,
-        604,
+        544,
+        582,
+        608,
         668
-      ]
+      ],
+      "groundAnchorY": 108,
+      "sourceScale": 0.5,
+      "detachedMarksRemoved": true,
+      "weaponEmbedded": false,
+      "environmentEmbedded": false
     },
     {
       "frame": 35,
       "row": 5,
       "col": 5,
-      "source": [
-        844,
-        1078,
-        989,
-        1244
-      ],
-      "scaled": [
-        76,
-        86
-      ],
+      "source": "body-sheet:4,5",
       "atlas": [
-        666,
-        582,
-        742,
+        668,
+        588,
+        739,
         668
-      ]
+      ],
+      "groundAnchorY": 108,
+      "sourceScale": 0.5,
+      "detachedMarksRemoved": true,
+      "weaponEmbedded": false,
+      "environmentEmbedded": false
     },
     {
       "frame": 36,
       "row": 6,
       "col": 0,
-      "source": [
-        19,
-        1305,
-        139,
-        1483
-      ],
-      "scaled": [
-        63,
-        92
-      ],
+      "source": "body-sheet:5,0",
       "atlas": [
-        32,
-        688,
-        95,
+        44,
+        698,
+        85,
         780
-      ]
+      ],
+      "groundAnchorY": 108,
+      "sourceScale": 0.5,
+      "detachedMarksRemoved": true,
+      "weaponEmbedded": false,
+      "environmentEmbedded": false
     },
     {
       "frame": 37,
       "row": 6,
       "col": 1,
-      "source": [
-        201,
-        1305,
-        320,
-        1483
-      ],
-      "scaled": [
-        62,
-        92
-      ],
+      "source": "body-sheet:5,1",
       "atlas": [
-        161,
-        688,
-        223,
+        171,
+        700,
+        213,
         780
-      ]
+      ],
+      "groundAnchorY": 108,
+      "sourceScale": 0.5,
+      "detachedMarksRemoved": true,
+      "weaponEmbedded": false,
+      "environmentEmbedded": false
     },
     {
       "frame": 38,
       "row": 6,
       "col": 2,
-      "source": [
-        383,
-        1277,
-        462,
-        1482
-      ],
-      "scaled": [
-        42,
-        106
-      ],
+      "source": "body-sheet:6,3",
       "atlas": [
-        299,
-        674,
-        341,
+        297,
+        675,
+        343,
         780
-      ]
+      ],
+      "groundAnchorY": 108,
+      "sourceScale": 0.5,
+      "detachedMarksRemoved": true,
+      "weaponEmbedded": false,
+      "environmentEmbedded": false
     },
     {
       "frame": 39,
       "row": 6,
       "col": 3,
-      "source": [
-        550,
-        1277,
-        627,
-        1486
-      ],
-      "scaled": [
-        42,
-        108
-      ],
+      "source": "body-sheet:6,4",
       "atlas": [
-        427,
+        426,
         672,
-        469,
+        470,
         780
-      ]
+      ],
+      "groundAnchorY": 108,
+      "sourceScale": 0.5,
+      "detachedMarksRemoved": true,
+      "weaponEmbedded": false,
+      "environmentEmbedded": false
     },
     {
       "frame": 40,
       "row": 6,
       "col": 4,
-      "source": [
-        717,
-        1293,
-        801,
-        1482
-      ],
-      "scaled": [
-        45,
-        98
-      ],
+      "source": "body-sheet:6,5",
       "atlas": [
-        553,
-        682,
-        598,
+        556,
+        679,
+        595,
         780
-      ]
+      ],
+      "groundAnchorY": 108,
+      "sourceScale": 0.5,
+      "detachedMarksRemoved": true,
+      "weaponEmbedded": false,
+      "environmentEmbedded": false
     },
     {
       "frame": 41,
       "row": 6,
       "col": 5,
-      "source": [
-        852,
-        1416,
-        1015,
-        1481
-      ],
-      "scaled": [
-        84,
-        36
-      ],
+      "source": "body-sheet:6,0",
       "atlas": [
-        662,
-        744,
-        746,
+        664,
+        757,
+        743,
         780
-      ]
+      ],
+      "groundAnchorY": 108,
+      "sourceScale": 0.5,
+      "detachedMarksRemoved": true,
+      "weaponEmbedded": false,
+      "environmentEmbedded": false
     }
   ]
 }

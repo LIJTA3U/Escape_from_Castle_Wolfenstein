@@ -186,7 +186,7 @@ export function createDogAttackController(options = {}) {
         enemy.dogLatch -= dt; enemy.dogBite -= dt; enemy.aim = 1;
         if (enemy.dogBite <= 0) {
           if (damageCooldown <= 0) {
-            hurt(); addParticles(player.x + player.w - 1, player.y - 30, '#c85b48', 10);
+            hurt(1, 'dog-bite'); addParticles(player.x + player.w - 1, player.y - 30, '#c85b48', 10);
             tone(58, .15, 'sawtooth', .06);
           }
           enemy.dogBite = .72; enemy.biteAnim = .32;
@@ -256,7 +256,10 @@ export function createDogAttackController(options = {}) {
           if (enemy.dogWindup <= 0) {
             enemy.dogState = 'leap';
             enemy.dogLeap = 0;
-            enemy.dogLeapTargetX = player.x + player.w - 18;
+            const playerVelocity = Math.max(-18, Math.min(18, Number(player.vx) || 0));
+            // Lead a moving target slightly, but cap the prediction so a quick
+            // direction change can still make the dog miss its pounce.
+            enemy.dogLeapTargetX = player.x + player.w - 18 + playerVelocity * 7;
             enemy.dogLeapDirection = direction;
             tone(360, .07, 'triangle', .035);
           }

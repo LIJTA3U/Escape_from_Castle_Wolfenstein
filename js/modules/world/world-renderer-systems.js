@@ -34,7 +34,10 @@ export function createWorldRendererSystems({ ctx: canvasContext, game, width = 1
   let state;
   let mouseAim;
   let mouseAimActive;
+  let mode;
   let backgroundCanvas = null;
+  let previousStoryZone = null;
+  let storyTransitionFlash = 0;
   let frameActive = false;
   const sync = () => {
     if (frameActive) return;
@@ -69,6 +72,7 @@ export function createWorldRendererSystems({ ctx: canvasContext, game, width = 1
     state = game.state;
     mouseAim = game.mouseAim;
     mouseAimActive = game.mouseAimActive;
+    mode = game.mode || 'endless';
   };
 
 function drawMountain(points,fill,parallax){
@@ -214,15 +218,15 @@ function drawCastle(x,baseY,scale=1){
  // Additional arrow slits and stone ribs reinforce the layered Alpine keep facade.
  ctx.strokeStyle='#778187';ctx.lineWidth=3;for(const bx of [308,520]){ctx.beginPath();ctx.moveTo(bx,-356);ctx.lineTo(bx,-8);ctx.stroke();}
  ctx.fillStyle='#202b33';for(const bx of [326,492])for(const by of [-164,-112,-60]){ctx.fillRect(bx,by,8,25);ctx.fillStyle='#667177';ctx.fillRect(bx-2,by-3,12,4);ctx.fillStyle='#202b33';}
- // Imperial German national tricolour (1871–1918): black, white and red bands.
- // Kept as a plain historical state flag without modern extremist insignia.
+ // Historical German Empire black-white-red horizontal tricolour banners.
+ // The flags carry no emblem or additional political insignia.
  for(const bx of [174,640]){
   ctx.strokeStyle='#aab0a7';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(bx,-252);ctx.lineTo(bx,-328);ctx.stroke();
   ctx.save();ctx.beginPath();ctx.moveTo(bx+2,-326);ctx.lineTo(bx+50,-320);ctx.lineTo(bx+43,-281);ctx.lineTo(bx+2,-286);ctx.closePath();ctx.clip();
-  ctx.fillStyle='#171a1d';ctx.fillRect(bx+1,-330,52,16);
-  ctx.fillStyle='#e4e0d5';ctx.fillRect(bx+1,-314,52,16);
-  ctx.fillStyle='#9f3034';ctx.fillRect(bx+1,-298,52,20);
-  ctx.globalAlpha=.18;ctx.fillStyle='#ffffff';ctx.beginPath();ctx.moveTo(bx+13,-328);ctx.lineTo(bx+23,-328);ctx.lineTo(bx+18,-280);ctx.lineTo(bx+8,-280);ctx.closePath();ctx.fill();ctx.globalAlpha=1;
+  ctx.fillStyle='#17191a';ctx.fillRect(bx+1,-330,52,17);
+  ctx.fillStyle='#ece8dc';ctx.fillRect(bx+1,-313,52,17);
+  ctx.fillStyle='#9c2927';ctx.fillRect(bx+1,-296,52,17);
+  ctx.globalAlpha=.16;ctx.fillStyle='#080d10';ctx.beginPath();ctx.moveTo(bx+1,-330);ctx.lineTo(bx+12,-328);ctx.lineTo(bx+7,-282);ctx.lineTo(bx+1,-286);ctx.closePath();ctx.fill();ctx.globalAlpha=1;
   ctx.strokeStyle='#c4ad7d';ctx.lineWidth=1.5;ctx.strokeRect(bx+2,-326,47,43);ctx.restore();
  }
  // Snow on windward roof edges, rubble and damaged masonry.
@@ -276,18 +280,162 @@ function buildBackgroundCache(){
  const mainCtx=ctx,oldOffset=worldOffset,oldClock=gameClock;ctx=backgroundCanvas.getContext('2d',{alpha:false});worldOffset=0;gameClock=0;drawBackgroundStatic();ctx=mainCtx;worldOffset=oldOffset;gameClock=oldClock;
 }
 
+function selectStoryBackgroundZone(gameMode, worldDistance, storyRiverState = null) {
+ if (gameMode !== 'story') return 'endless';
+ const d = Math.max(0, Number(worldDistance) || 0);
+ if (d >= 8420 && storyRiverState?.riverCrossed === true) return 'sawmill';
+ if (d >= 6900) return 'river';
+ if (d >= 5750) return 'perimeter';
+ return 'castle';
+}
+
+function drawStorySky(base = '#121d25', horizon = '#63727a') {
+ const sky=ctx.createLinearGradient(0,0,0,GROUND);sky.addColorStop(0,base);sky.addColorStop(.62,horizon);sky.addColorStop(1,'#343f3b');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+ const moon=ctx.createRadialGradient(W*.78,96,6,W*.78,96,136);moon.addColorStop(0,'rgba(215,218,206,.24)');moon.addColorStop(1,'rgba(215,218,206,0)');ctx.fillStyle=moon;ctx.fillRect(W*.62,0,W*.32,240);
+}
+
+function drawStoryForestLine(seedOffset = 0, dark = '#20302d') {
+ // Layered Alpine spruce silhouettes: tapered boughs, visible trunks and
+ // alternating depth planes replace the old round, lollipop-shaped crowns.
+ for(let i=0;i<18;i++){
+  const x=((i*137-worldOffset*.13+seedOffset)%(W+180)+W+180)%(W+180)-90;
+  const h=82+(i%5)*22,base=GROUND-6,top=base-h;
+  ctx.fillStyle='#171f20';ctx.fillRect(x-3,top+h*.46,6,h*.54);
+  for(let tier=0;tier<5;tier++){
+   const yy=top+12+tier*(h*.15),half=11+tier*5.7;
+   ctx.fillStyle=(i+tier)%3===0?'#34483a':dark;
+   ctx.beginPath();ctx.moveTo(x,yy-15);ctx.lineTo(x-half,yy+18);ctx.lineTo(x-half*.55,yy+14);ctx.lineTo(x-half*.9,yy+31);ctx.lineTo(x+half*.9,yy+31);ctx.lineTo(x+half*.55,yy+14);ctx.lineTo(x+half,yy+18);ctx.closePath();ctx.fill();
+   ctx.strokeStyle='rgba(113,137,104,.22)';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x,yy-8);ctx.lineTo(x-half*.55,yy+21);ctx.moveTo(x,yy-8);ctx.lineTo(x+half*.55,yy+21);ctx.stroke();
+  }
+  ctx.fillStyle='rgba(8,15,16,.22)';ctx.fillRect(x-1,top+24,2,h*.7);
+ }
+}
+function drawStoryPerimeterBackdrop(){
+ drawStorySky('#111b22','#52636a');
+ drawMountain([[0,410],[72,324],[144,374],[220,268],[305,362],[392,246]],'#34464e',.07);
+ drawMountain([[0,432],[120,348],[210,388],[342,301],[465,390]],'#263a40',.12);
+ drawStoryForestLine(0,'#2b3931');
+ // The castle has fallen behind. A distant perimeter wall, two watch towers and
+ // a checkpoint floodlight identify the outer compound instead of recycling it.
+ ctx.fillStyle='#273239';ctx.fillRect(0,GROUND-142,W,142);
+ for(let i=-1;i<5;i++){
+  const x=i*360-((worldOffset*.22)%360);
+  ctx.fillStyle='#354247';ctx.fillRect(x,GROUND-194,290,52);
+  ctx.fillStyle='#596568';ctx.fillRect(x-6,GROUND-198,302,8);
+  for(let k=0;k<8;k++){ctx.fillStyle='#202b30';ctx.fillRect(x+12+k*36,GROUND-212,19,17);}
+  for(const tx of [x+34,x+246]){ctx.fillStyle='#172226';ctx.fillRect(tx,GROUND-262,14,68);ctx.fillStyle='#748078';ctx.fillRect(tx-8,GROUND-269,30,8);ctx.fillStyle='#d5a35b';ctx.fillRect(tx+4,GROUND-249,4,8);}
+  ctx.fillStyle='#11191d';ctx.fillRect(x+94,GROUND-128,84,86);ctx.fillStyle='rgba(132,168,173,.28)';ctx.fillRect(x+103,GROUND-120,66,34);
+ }
+ // Wet gravel shoulder and scattered anti-vehicle obstacles.
+ ctx.fillStyle='#39403b';ctx.fillRect(0,GROUND-12,W,12);ctx.fillStyle='#202a2a';ctx.fillRect(0,GROUND,W,H-GROUND);
+ for(let i=0;i<16;i++){const x=((i*109-worldOffset*.72)%(W+40)+W+40)%(W+40)-20;ctx.fillStyle=i%2?'#6a6658':'#484f4a';ctx.beginPath();ctx.moveTo(x,GROUND-12);ctx.lineTo(x+10,GROUND-43);ctx.lineTo(x+19,GROUND-12);ctx.closePath();ctx.fill();}
+}
+
+function drawStoryRiverBackdrop(){
+ drawStorySky('#101a27','#52616b');
+ drawMountain([[0,420],[65,330],[134,382],[224,268],[304,362],[400,249]],'#344650',.06);
+ drawMountain([[0,432],[96,345],[194,386],[304,294],[420,405]],'#293a43',.1);
+ drawStoryForestLine(120,'#233c36');
+ // Muddy banks frame the actual authored river gap. The visible water opening
+ // follows the same world obstacle used by bridge collision and crossing.
+ ctx.fillStyle='#3f443a';ctx.fillRect(0,GROUND-38,W,38);
+ ctx.fillStyle='#59604c';ctx.fillRect(0,GROUND-38,W,7);
+ ctx.fillStyle='#262e2d';ctx.fillRect(0,GROUND,W,H-GROUND);
+ let water = obstacles.find(item=>item?.id==='chapter1-river-water'&&!item.dead);
+ let gap = obstacles.find(item=>item?.id==='chapter1-river-gap'&&!item.dead);
+ const fallbackX=W*.66, waterX=water?.x??fallbackX, waterW=water?.w??Math.min(520,W*.42);
+ // The river basin extends below the shallow water surface; no stone causeway
+ // is painted underneath the gap, making a false continuous road impossible.
+ const riverTop=water?.y??GROUND-34;
+ const waterGradient=ctx.createLinearGradient(0,riverTop,0,H);waterGradient.addColorStop(0,'#29414b');waterGradient.addColorStop(.23,'#1c3440');waterGradient.addColorStop(1,'#0b1b25');
+ ctx.fillStyle=waterGradient;ctx.fillRect(waterX,riverTop,waterW,H-riverTop);
+ ctx.fillStyle='#657060';ctx.fillRect(waterX-34,GROUND-39,34,8);ctx.fillRect(waterX+waterW,GROUND-39,34,8);
+ // Rock shelves and reeds are placed only on the two banks, never in the gap.
+ for(let i=0;i<10;i++){
+  const side=i<5?0:1,idx=i%5;
+  const rx=side===0?waterX-90+idx*17:waterX+waterW+18+idx*17;
+  ctx.fillStyle=idx%2?'#5c6251':'#77705c';ctx.beginPath();ctx.moveTo(rx,GROUND-29);ctx.lineTo(rx+8,GROUND-44-(idx%3)*6);ctx.lineTo(rx+20,GROUND-28);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='#66764d';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(rx+7,GROUND-32);ctx.lineTo(rx+3,GROUND-65);ctx.moveTo(rx+11,GROUND-32);ctx.lineTo(rx+15,GROUND-59);ctx.stroke();
+ }
+ // Layered current, pale cold reflections and long broken light strips.
+ const t=(gameClock||0)*.32;
+ for(let layer=0;layer<4;layer++){
+  ctx.globalAlpha=.26-layer*.045;ctx.strokeStyle=layer%2?'#7d9297':'#b0a88b';ctx.lineWidth=layer===3?1:1.6;ctx.beginPath();
+  for(let x=waterX-20;x<=waterX+waterW+20;x+=26){const y=riverTop+12+layer*11+Math.sin((x-waterX)*.018-t*(1+layer*.15)+layer)*3;if(x===waterX-20)ctx.moveTo(x,y);else ctx.lineTo(x,y);}ctx.stroke();
+ }
+ ctx.globalAlpha=1;
+ // A broken timber/stone landing on the near bank and low bridge approach lamps.
+ ctx.fillStyle='#3e4540';ctx.fillRect(waterX-84,GROUND-55,62,12);ctx.fillStyle='#8c7958';ctx.fillRect(waterX-86,GROUND-58,65,4);
+ for(const lx of [waterX-64,waterX+waterW+44]){ctx.fillStyle='#1b282b';ctx.fillRect(lx,GROUND-102,6,54);ctx.fillStyle='#d59c55';ctx.fillRect(lx-2,GROUND-108,10,7);}
+}
+
+function drawStorySawmillBackdrop(){
+ drawStorySky('#101821','#4b5a56');
+ drawMountain([[0,430],[88,360],[176,392],[272,326],[390,410]],'#293c37',.055);
+ drawStoryForestLine(260,'#263f31');
+ // The mountain castle is replaced by a remote sawmill roofline, stacks of
+ // lumber, a chimney plume and isolated amber work lights.
+ ctx.fillStyle='#3a4038';ctx.fillRect(0,GROUND-36,W,36);ctx.fillStyle='#252b28';ctx.fillRect(0,GROUND,W,H-GROUND);
+ for(let i=-1;i<4;i++){
+  const x=i*390-((worldOffset*.19)%390);
+  ctx.fillStyle='#263338';ctx.fillRect(x+38,GROUND-212,270,175);
+  ctx.fillStyle='#59625a';ctx.beginPath();ctx.moveTo(x+20,GROUND-212);ctx.lineTo(x+96,GROUND-260);ctx.lineTo(x+260,GROUND-260);ctx.lineTo(x+330,GROUND-212);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#151f22';ctx.fillRect(x+114,GROUND-162,106,125);ctx.fillStyle='rgba(198,151,87,.24)';ctx.fillRect(x+126,GROUND-146,82,88);
+  ctx.fillStyle='#5e5746';ctx.fillRect(x+278,GROUND-306,24,94);ctx.fillStyle='#7a7b71';ctx.fillRect(x+272,GROUND-310,36,8);
+  for(let j=0;j<4;j++){const sx=x+8+(j%2)*52,sy=GROUND-30-(j%3)*15;ctx.fillStyle='#795b3e';ctx.fillRect(sx,sy,62,11);ctx.fillStyle='#b38c5c';ctx.fillRect(sx+4,sy+2,54,3);ctx.beginPath();ctx.ellipse(sx+4,sy+5,5,5,0,0,Math.PI*2);ctx.fillStyle='#c19b6b';ctx.fill();}
+  const glow=ctx.createRadialGradient(x+170,GROUND-95,4,x+170,GROUND-95,90);glow.addColorStop(0,'rgba(218,150,76,.22)');glow.addColorStop(1,'rgba(218,150,76,0)');ctx.fillStyle=glow;ctx.fillRect(x+80,GROUND-190,180,180);
+ }
+ // Wind-driven smoke is inexpensive and tied to the existing game clock.
+ for(let i=0;i<5;i++){const x=180+i*250-Math.sin(gameClock*.12+i)*26,y=GROUND-320-i%2*22;ctx.globalAlpha=.08+i*.012;ctx.fillStyle='#a5aaa1';ctx.beginPath();ctx.ellipse(x,y,30+i*4,11+i*2,-.18,0,Math.PI*2);ctx.fill();}
+ ctx.globalAlpha=1;
+}
+
+function drawStoryBackdrop(zone){
+ if(zone==='perimeter') drawStoryPerimeterBackdrop();
+ else if(zone==='river') drawStoryRiverBackdrop();
+ else if(zone==='sawmill') drawStorySawmillBackdrop();
+}
+
 function drawBackground(){
- if(!backgroundCanvas)buildBackgroundCache();ctx.drawImage(backgroundCanvas,0,0);
- const beamX=630+Math.sin(gameClock*.22)*280;ctx.save();ctx.globalAlpha=.075;ctx.fillStyle='#e1e8e9';ctx.beginPath();ctx.moveTo(160,420);ctx.lineTo(beamX-55,70);ctx.lineTo(beamX+55,70);ctx.closePath();ctx.fill();ctx.globalAlpha=.035;for(let i=0;i<2;i++){const sx=170+i*760,tx=sx+Math.sin(gameClock*.17+i*2.4)*260;ctx.beginPath();ctx.moveTo(sx,GROUND-145);ctx.lineTo(tx-26,45);ctx.lineTo(tx+26,45);ctx.closePath();ctx.fill();}ctx.restore();
- drawMountain([[0,414],[54,342],[111,375],[176,256],[232,347],[294,211],[352,328],[390,414]],'#778791',.045);
- drawMountain([[0,400],[95,240],[170,348],[275,190],[370,400]],'#61727f',.085);
- drawMountain([[0,420],[120,280],[210,360],[340,220],[390,420]],'#3a4b59',.14);
- // Restore the original fortress landmark anchor, ground baseline and scale.
- // The original layout repeats at 1320 world pixels and uses the full 1.08 scale.
- ctx.save();ctx.translate(-worldOffset*.022,0);
- for(let i=-1;i<4;i++)drawCastle(i*1320+160,GROUND,1.08);
- ctx.restore();
- drawCloudsAndFoliage();for(const e of enemies){if(e.aim>0&&e.x>-30&&e.x<W+30){const hidden=isHidden();ctx.save();ctx.globalAlpha=hidden?.035:.075;ctx.fillStyle='#f0ca73';ctx.beginPath();ctx.moveTo(e.x,e.y-e.h*.62);ctx.lineTo(PLAYER_X-20,player.y-130);ctx.lineTo(PLAYER_X-20,player.y+20);ctx.closePath();ctx.fill();ctx.restore();}}
+ if(mode==='story'){
+  const zone=selectStoryBackgroundZone(mode,distance,game.storyRiverState);
+  if(zone!=='castle') drawStoryBackdrop(zone);
+  else {
+   if(!backgroundCanvas)buildBackgroundCache();ctx.drawImage(backgroundCanvas,0,0);
+   drawMountain([[0,414],[54,342],[111,375],[176,256],[232,347],[294,211],[352,328],[390,414]],'#778791',.045);
+   drawMountain([[0,400],[95,240],[170,348],[275,190],[370,400]],'#61727f',.085);
+   drawMountain([[0,420],[120,280],[210,360],[340,220],[390,420]],'#3a4b59',.14);
+   ctx.save();ctx.translate(-worldOffset*.022,0);for(let i=-1;i<4;i++)drawCastle(i*1320+160,GROUND,1.08);ctx.restore();
+   drawCloudsAndFoliage();
+  }
+ }else{
+  if(!backgroundCanvas)buildBackgroundCache();ctx.drawImage(backgroundCanvas,0,0);
+  const beamX=630+Math.sin(gameClock*.22)*280;ctx.save();ctx.globalAlpha=.075;ctx.fillStyle='#e1e8e9';ctx.beginPath();ctx.moveTo(160,420);ctx.lineTo(beamX-55,70);ctx.lineTo(beamX+55,70);ctx.closePath();ctx.fill();ctx.globalAlpha=.035;for(let i=0;i<2;i++){const sx=170+i*760,tx=sx+Math.sin(gameClock*.17+i*2.4)*260;ctx.beginPath();ctx.moveTo(sx,GROUND-145);ctx.lineTo(tx-26,45);ctx.lineTo(tx+26,45);ctx.closePath();ctx.fill();}ctx.restore();
+  drawMountain([[0,414],[54,342],[111,375],[176,256],[232,347],[294,211],[352,328],[390,414]],'#778791',.045);
+  drawMountain([[0,400],[95,240],[170,348],[275,190],[370,400]],'#61727f',.085);
+  drawMountain([[0,420],[120,280],[210,360],[340,220],[390,420]],'#3a4b59',.14);
+  // Restore the original fortress landmark anchor, ground baseline and scale in Endless mode.
+  ctx.save();ctx.translate(-worldOffset*.022,0);for(let i=-1;i<4;i++)drawCastle(i*1320+160,GROUND,1.08);ctx.restore();
+  drawCloudsAndFoliage();
+ }
+ if(mode==='story'){
+  const zone=selectStoryBackgroundZone(mode,distance,game.storyRiverState);
+  if(previousStoryZone!==null && zone!==previousStoryZone) storyTransitionFlash=.42;
+  previousStoryZone=zone;
+  storyTransitionFlash=Math.max(0,storyTransitionFlash-1/60);
+  if(storyTransitionFlash>0){ctx.save();ctx.globalAlpha=Math.min(.22,storyTransitionFlash*.42);ctx.fillStyle='#090f15';ctx.fillRect(0,0,W,H);ctx.restore();}
+ }
+ if(player?.blackSunPhaseActive){
+  ctx.save();ctx.fillStyle='rgba(5,7,18,.62)';ctx.fillRect(0,0,W,H);
+  const sunX=W*.76,sunY=H*.18;const glow=ctx.createRadialGradient(sunX,sunY,8,sunX,sunY,Math.min(W,H)*.48);
+  glow.addColorStop(0,'rgba(24,15,48,.96)');glow.addColorStop(.24,'rgba(66,39,112,.58)');glow.addColorStop(1,'rgba(8,12,28,0)');
+  ctx.fillStyle=glow;ctx.fillRect(0,0,W,H);ctx.fillStyle='#080710';ctx.shadowColor='#9b75e8';ctx.shadowBlur=34;
+  ctx.beginPath();ctx.arc(sunX,sunY,Math.min(W,H)*.085,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
+  ctx.strokeStyle='rgba(157,124,224,.55)';ctx.lineWidth=2;
+  for(let i=0;i<5;i++){const a=gameClock*.13+i*Math.PI*2/5;ctx.beginPath();ctx.ellipse(sunX,sunY,Math.min(W,H)*(.12+i*.025),Math.min(W,H)*(.04+i*.008),a,0,Math.PI*2);ctx.stroke();}
+  ctx.restore();
+ }
+ for(const e of enemies){if(e.aim>0&&e.x>-30&&e.x<W+30){const hidden=isHidden();ctx.save();ctx.globalAlpha=hidden?.035:.075;ctx.fillStyle='#f0ca73';ctx.beginPath();ctx.moveTo(e.x,e.y-e.h*.62);ctx.lineTo(PLAYER_X-20,player.y-130);ctx.lineTo(PLAYER_X-20,player.y+20);ctx.closePath();ctx.fill();ctx.restore();}}
 }
 
 function drawCloudsAndFoliage(){
@@ -349,6 +497,7 @@ function drawSnifferShadow(x,baseY,w,altitude=0,phase=0,state='sniff',opacity=.5
 }
   return Object.freeze({ beginFrame() { frameActive = false; sync(); frameActive = true; }, endFrame() { frameActive = false; },      drawMountain( ...args ) { sync(); return drawMountain(...args); },
     drawCastle( ...args ) { sync(); return drawCastle(...args); },
+    selectStoryBackgroundZone,
     drawBackgroundStatic( ...args ) { sync(); return drawBackgroundStatic(...args); },
     buildBackgroundCache( ...args ) { sync(); return buildBackgroundCache(...args); },
     drawBackground( ...args ) { sync(); return drawBackground(...args); },

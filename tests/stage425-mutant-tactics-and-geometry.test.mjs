@@ -234,7 +234,7 @@ test('Ubermutant overhead strike reuses the upper arm pair instead of drawing a 
   assert.equal(idleUpperArmStarts.length, 0, 'resting upper-arm paths are suppressed during the overhead pose');
   assert.ok(calls.some(call => call[0] === 'moveTo' && call[1] === enemy.x + 25 && call[2] === enemy.y - 119),
     'the existing upper shoulder anchors drive the overhead pose');
-  assert.equal(enemyTypes[11].hp, 37, 'Ubermutant health is increased by three from its previous 34 HP');
+  assert.equal(enemyTypes[11].hp, 40, 'Ubermutant health is raised to the requested 40 HP');
 });
 
 test('Ubermutant lower-hand knife attack has an animated tell, a contact frame and one damaging hit', () => {
@@ -284,7 +284,7 @@ test('Ubermutant breaks a mine in his approach lane and is damaged/stunned by it
     covers: [], obstacles: game.obstacles, enemyBullets, visualFx, state,
     onObstacleDestroyed: (target, source) => destruction.destroyObstacle(target, source) });
   assert.equal(mine.dead, true);
-  assert.ok(boss.hp < 37, 'the blast damages the Ubermutant');
+  assert.ok(boss.hp < 40, 'the blast damages the Ubermutant');
   assert.ok(boss.stun > 0, 'the blast interrupts the Ubermutant');
   assert.ok(game.visualFx.some(fx => fx.kind === 'mineExplosion'));
 });

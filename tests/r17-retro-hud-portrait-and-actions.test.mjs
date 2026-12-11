@@ -81,7 +81,7 @@ test('radio, Tesla generator and grenade kills produce distinct Wolfenstein face
 });
 
 
-test('HUD eye iris remains blue across reactions and weapon pickup, while undamaged death state is terminal', () => {
+test('HUD eye iris remains blue across reactions and weapon pickup, while death portrait shows maximum injuries', () => {
   const render = options => {
     const canvas = makeCanvas(64, 64);
     drawRetroBlazkowiczFace(canvas, options);
@@ -101,7 +101,10 @@ test('HUD eye iris remains blue across reactions and weapon pickup, while undama
   for (const health of [100, 20]) {
     const dead = render({ health, dead: true, newWeapon: true, reaction: 'tesla', time: 1 });
     assert.ok(dead.includes('#211c23'), 'death expression wins over transient reactions');
-    assert.ok(!dead.includes('#a84e48') && !dead.includes('#9d4541') && !dead.includes('#71313a'),
-      'terminal death pose never invents or carries the health-tier damage overlay');
+    assert.ok(dead.includes('#a84e48') && dead.includes('#9d4541') && dead.includes('#71313a'),
+      'death portrait displays all four cumulative injury thresholds');
   }
+  const respawned = render({ health: 100, dead: false, newWeapon: false, reaction: '', time: 2 });
+  assert.ok(!respawned.includes('#a84e48') && !respawned.includes('#9d4541') && !respawned.includes('#71313a'),
+    'the next living HUD redraw clears the terminal maximum-injury portrait after respawn');
 });

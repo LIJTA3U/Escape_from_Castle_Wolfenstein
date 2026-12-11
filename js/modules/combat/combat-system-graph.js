@@ -17,8 +17,10 @@ import { createEnvironmentDestructionSystem, PANZER_BLAST_RADIUS } from '../worl
 import { createTeslaGeneratorSystem } from '../weapons/tesla-generator-system.js';
 import { createRadioControlSystem } from './radio-control-system.js';
 import { createSecretArchiveSystem } from '../progression/secret-archive-system.js';
+import { createMG42DestructionSystem } from '../world/mg42-destruction-system.js';
 import { classifyEnemyHit } from './combat-hitboxes.js';
 import { getBuildingFloorY } from '../world/building-geometry.js';
+import { applyLooperCounterWindowDamage } from './looper-counter-window.js';
 import { applyAmmoPickup, collectWeaponPickup } from '../weapons/weapon-inventory.js';
 import {
   canRailPenetrateWorldImpact, filterRailHitsBeforeImpact, getRailEnemyHits,
@@ -41,12 +43,13 @@ export function createCombatSystemGraph({
   getBuildingFloorY: floorY = getBuildingFloorY,
   addParticles = () => {}, tone = () => {}, sweepTone = () => {},
   sfxGold = () => {}, sfxHeadshot = () => {}, sfxLauncher = () => {},
-  sfxRocketImpact = () => {}, sfxExplosion = () => {}, sfxTesla = () => {}, sfxGeist = () => {},
+  sfxRocketImpact = () => {}, sfxExplosion = () => {}, sfxTesla = () => {}, sfxGeist = () => {}, sfxMetalImpact = () => {},
   dogPerceptionSystem, perceptionEventBus, emitPerceptionNoise = () => {},
   eventJournal, getActiveSeed = () => null,
   getGameLifecycle = () => null, showOverlay = () => {}, updateHud = () => {},
   setNotice = (message) => { game.notice = message; },
   onAchievementUnlocked = null,
+  tryCheckpointRespawn = () => false,
   worldGraph
 } = {}) {
   if (!game || !worldGraph || typeof worldGraph.segmentBlockedByWorld !== 'function') {
@@ -64,7 +67,7 @@ export function createCombatSystemGraph({
   const recordSystem = createRecordSystem();
   let explosionSystem = null;
   const playerDamageController = createPlayerDamageController({ game, noDamageKillStreak, recordSystem,
-    getGameLifecycle, showOverlay, addParticles, tone, updateHud, setNotice });
+    getGameLifecycle, showOverlay, addParticles, tone, updateHud, setNotice, tryCheckpointRespawn });
   const hurt = (damage = 1, cause = 'weapon') => playerDamageController.hurt(damage, cause);
   function trackAchievement(action) {
     const unlockedAchievement = progressionSystem.recordAction(action);
@@ -92,6 +95,7 @@ export function createCombatSystemGraph({
     },
     onEnemyKilled: enemy => {
       if (enemy.type === 8 && enemy.deathSource === 'knife') trackAchievement('ss_knife_kill');
+      if (enemy.deathSource === 'thrown_weapon') trackAchievement('thrown_weapon_kill');
       if (enemy.type === 12) trackAchievement('shield_kill');
       if (enemy.type === 13) trackAchievement('sniffer_kill');
       else if (enemy.type === 11) trackAchievement('uber_kill');
@@ -102,9 +106,21 @@ export function createCombatSystemGraph({
     }
   });
   const enemyDeathSystem = createEnemyDeathSystem({ awardDeathRewards: enemyRewardSystem.awardDeathRewards,
+    onEnemyKilled: () => {
+      game.runKills = Math.max(0, Math.floor(Number(game.runKills) || 0)) + 1;
+      progressionSystem?.recordKill?.(1);
+      if (game.runKills === 100) trackAchievement('run_100_kills');
+    },
     onEvent: (type, data) => eventJournal?.record(type, { seed: getActiveSeed(), ...data }) });
   const killEnemy = enemyDeathSystem.killEnemy;
-  const damageEnemy = enemyDeathSystem.damageEnemy;
+  const applyEnemyDamage = enemyDeathSystem.damageEnemy;
+  const damageEnemy = (enemy, amount, source = 'weapon') => applyLooperCounterWindowDamage(
+    enemy, amount, (target, dealt) => applyEnemyDamage(target, dealt, source), target => {
+      game.visualFx.push({ kind: 'looperCounterHit', x: target.x + target.w * .5,
+        y: (target.floorY ?? GROUND) - 38, life: .42, max: .42 });
+      setNotice('КОНТРАТАКА ПО ЛОПЕРУ · УРОН ×1,5');
+    }
+  );
 
   explosionSystem = createExplosionSystem({ getEnemies: () => game.enemies, damageEnemy, addParticles });
   const applyBlast = explosionSystem.applyBlast;
@@ -125,6 +141,7 @@ export function createCombatSystemGraph({
     getPlayerBox: playerBox,
     getPlayerFloor: () => getCombatPlayerFloor(getPlayer(), GROUND, floorY),
     rectHit, advanceProjectile: advanceEnemyProjectile, segmentBlockedByWorld: worldGraph.segmentBlockedByWorld,
+    traceWorldImpact: worldGraph.traceWorldImpact, damageEnemy,
     segmentBlockedByCover, segmentBlockedByClosedDoor: worldGraph.segmentBlockedByClosedDoor,
     hurt, addParticles, tone, applyBlast, visualRandom: visualRand, damageCover, damageCoversInBlast,
     damageTeslaGeneratorsInBlast,
@@ -134,10 +151,13 @@ export function createCombatSystemGraph({
 
   const secretArchiveSystem = createSecretArchiveSystem({ game, addParticles, tone, emitNoise: emitPerceptionNoise });
   const damageSecretWall = secretArchiveSystem.damageSecretWall;
+  const mg42DestructionSystem = createMG42DestructionSystem({ game, ground: GROUND, addParticles, tone,
+    trackAchievement, emitNoise: emitPerceptionNoise });
+  const damageMG42Nest = mg42DestructionSystem.damageMG42Nest;
   const playerProjectileImpactSystem = createPlayerProjectileImpactSystem({ game, ground: GROUND,
     detonatePanzerRocket, detonateBarrel, addParticles, tone, damageTeslaGenerator,
     damageExteriorWindow: worldGraph.damageExteriorWindow, damageRadioControlCenter, damageSecretWall,
-    damageCover, damageCoversInBlast });
+    damageMG42Nest, emitNoise: emitPerceptionNoise, damageCover, damageCoversInBlast, sfxMetalImpact });
   const resolvePlayerProjectileImpact = playerProjectileImpactSystem.resolveWorldImpact;
   const playerProjectileSystem = createPlayerProjectileSystem({ game, ground: GROUND, width: W, height: H,
     advanceProjectile: advancePlayerProjectile, sweptRect, traceWorldImpact: worldGraph.traceWorldImpact,
@@ -161,7 +181,7 @@ export function createCombatSystemGraph({
     playerDamageController, hurt, trackAchievement,
     enemyRewardSystem, enemyDeathSystem, killEnemy, damageEnemy,
     explosionSystem, applyBlast, environmentDestructionSystem, detonatePanzerRocket, detonateBarrel, destroyObstacle,
-    teslaGeneratorSystem, damageTeslaGenerator, radioControlSystem, damageRadioControlCenter,
+    teslaGeneratorSystem, damageTeslaGenerator, radioControlSystem, damageRadioControlCenter, mg42DestructionSystem, damageMG42Nest,
     enemyProjectileSystem, secretArchiveSystem, damageSecretWall, playerProjectileImpactSystem,
     resolvePlayerProjectileImpact, playerProjectileSystem, effectsUpdateSystem
   });

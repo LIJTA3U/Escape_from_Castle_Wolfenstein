@@ -43,6 +43,8 @@ export function createPlayerTraversalSystem({
   }
 
   function beginLadderTravel(player, building, targetFloor, notice) {
+    // Starting a deliberate vertical route cancels any stale outside-window drop.
+    player.windowExitTransit = null;
     player.x = Math.max(16, Math.min(width - player.w - 16,
       building.x + building.ladderOffset - player.w * 0.5));
     player.climbTargetY = building.floorYs[targetFloor];
@@ -85,6 +87,7 @@ export function createPlayerTraversalSystem({
         game.notice = 'ЛЕСТНИЦА ЗА ПРЕДЕЛАМИ ЭКРАНА · ИСПОЛЬЗУЙТЕ СЛУЖЕБНУЮ ЛЕСТНИЦУ';
         return;
       }
+      player.windowExitTransit = null;
       player.x = travel.fromX;
       player.stairBuildingId = building.id;
       player.stairTravel = travel;
@@ -135,6 +138,7 @@ export function createPlayerTraversalSystem({
         game.notice = 'ЛЕСТНИЦА ЗА ПРЕДЕЛАМИ ЭКРАНА · ИСПОЛЬЗУЙТЕ СЛУЖЕБНУЮ ЛЕСТНИЦУ';
         return;
       }
+      player.windowExitTransit = null;
       player.x = travel.fromX;
       player.stairBuildingId = building.id;
       player.stairTravel = travel;

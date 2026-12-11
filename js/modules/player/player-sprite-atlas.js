@@ -7,9 +7,9 @@ export const BLAZKOWICZ_SPRITE_LAYOUT = Object.freeze({
   frameCount: 42,
   animations: Object.freeze({
     idle: Object.freeze({ frames: 3, indices: Object.freeze([0, 1, 2]), fps: 3, groundAnchors: Object.freeze([108, 108, 108]) }),
-    walk: Object.freeze({ frames: 3, indices: Object.freeze([3, 4, 5]), fps: 8, groundAnchors: Object.freeze([108, 108, 108]) }),
+    walk: Object.freeze({ frames: 4, indices: Object.freeze([3, 4, 5, 4]), fps: 7.5, groundAnchors: Object.freeze([108, 108, 108, 108]) }),
     run: Object.freeze({ frames: 6, indices: Object.freeze([6, 7, 8, 9, 10, 11]), fps: 11, groundAnchors: Object.freeze([108, 108, 108, 108, 108, 108]) }),
-    crouch: Object.freeze({ frames: 4, indices: Object.freeze([18, 19, 20, 23]), fps: 3, groundAnchors: Object.freeze([108, 108, 108, 108]) }),
+    crouch: Object.freeze({ frames: 4, indices: Object.freeze([18, 19, 18, 19]), fps: 3, groundAnchors: Object.freeze([108, 108, 108, 108]) }),
     crouchWalk: Object.freeze({ frames: 6, indices: Object.freeze([12, 13, 14, 15, 16, 17]), fps: 7, groundAnchors: Object.freeze([108, 108, 108, 108, 108, 108]) })
   })
 });
@@ -26,21 +26,20 @@ export function selectBlazkowiczArmedSpriteFrame(options = {}) {
 export const BLAZKOWICZ_ACTION_SPRITE_LAYOUT = Object.freeze({
   columns: 6, rows: 7, rowOffset: 0, frameWidth: 128, frameHeight: 112,
   animations: Object.freeze({
-    jumpUp: Object.freeze({ frame: 20, groundAnchorY: 108 }),
-    jumpApex: Object.freeze({ frame: 21, groundAnchorY: 108 }),
-    jumpDown: Object.freeze({ frame: 22, groundAnchorY: 108 }),
-    landing: Object.freeze({ frame: 23, groundAnchorY: 108 }),
-    crouchJump: Object.freeze({ frames: Object.freeze([21, 22]), fps: 7, groundAnchorY: 108 }),
+    jumpUp: Object.freeze({ frame: 0, groundAnchorY: 108 }),
+    jumpApex: Object.freeze({ frame: 1, groundAnchorY: 108 }),
+    jumpDown: Object.freeze({ frame: 2, groundAnchorY: 108 }),
+    landing: Object.freeze({ frame: 3, groundAnchorY: 108 }),
+    crouchJump: Object.freeze({ frames: Object.freeze([1, 2]), fps: 7, groundAnchorY: 108 }),
     fire: Object.freeze({ frames: Object.freeze([24, 25, 26]), fps: 14, groundAnchorY: 108 }),
     hit: Object.freeze({ frames: Object.freeze([36, 37]), fps: 8, groundAnchorY: 108 }),
     reload: Object.freeze({ frames: Object.freeze([27, 28, 29]), fps: 5, groundAnchorY: 108 }),
     aim: Object.freeze({ frame: 25, groundAnchorY: 108 }),
-    punchReady: Object.freeze({ frame: 30, groundAnchorY: 108 }),
-    punchStrike: Object.freeze({ frame: 31, groundAnchorY: 108 }),
-    knifeReady: Object.freeze({ frame: 32, groundAnchorY: 108 }),
-    knifeStrike: Object.freeze({ frame: 33, groundAnchorY: 108 }),
-    grenadeReady: Object.freeze({ frame: 34, groundAnchorY: 108 }),
-    grenadeRelease: Object.freeze({ frame: 35, groundAnchorY: 108 }),
+    punch: Object.freeze({ frames: Object.freeze([30, 31, 30]), fps: 11, groundAnchorY: 108 }),
+    knife: Object.freeze({ frames: Object.freeze([32, 33, 32]), fps: 11, groundAnchorY: 108 }),
+    bayonet: Object.freeze({ frames: Object.freeze([30, 31, 32, 33, 34, 35]), fps: 18, groundAnchorY: 108 }),
+    grenade: Object.freeze({ frames: Object.freeze([34, 35]), fps: 5, groundAnchorY: 108 }),
+    pickup: Object.freeze({ frames: Object.freeze([18, 19]), fps: 6, groundAnchorY: 108 }),
     hurt: Object.freeze({ frame: 36, groundAnchorY: 108 }),
     climb: Object.freeze({ frames: Object.freeze([39, 38, 40]), fps: 7, groundAnchorY: 108 }),
     death: Object.freeze({ frame: 41, groundAnchorY: 108 })
@@ -136,7 +135,7 @@ function makeAtlasFrame(index, animation, frame, groundAnchorY = 108) {
 }
 
 /** Full-body weapon-ready pose from the canonical 6x7 atlas (frame 24).
- * It shares the same proportions, palette and foot anchor as locomotion frames.
+ * It is a weapon-neutral two-hand holding pose: firearm geometry is never baked into the body atlas.
  */
 export const BLAZKOWICZ_WEAPON_READY_FRAME = Object.freeze({
   animation: 'weaponReady', frame: 0, atlasFrame: 24, groundAnchorY: 108,
@@ -188,6 +187,13 @@ export function selectBlazkowiczActionSpriteFrame({ player = {}, gameClock = 0, 
     if (!descriptor) return null;
     const frames = descriptor.frames || [descriptor.frame];
     const pick = frames[Math.max(0, Math.min(frames.length - 1, Math.trunc(index)))];
+    const fallbackIndex = ({ jumpUp: 20, jumpApex: 21, jumpDown: 22, landing: 23 })[animation];
+    if (['jumpUp', 'jumpApex', 'jumpDown', 'landing'].includes(animation) || animation === 'crouchJump') {
+      const safe = Math.max(0, Math.min(15, pick));
+      const fallback = makeAtlasFrame(fallbackIndex ?? (safe === 1 ? 21 : 22), animation, safe, descriptor.groundAnchorY ?? 108);
+      return Object.freeze({ ...fallback, atlas: 'action', actionSx: (safe % 4) * 128,
+        actionSy: Math.floor(safe / 4) * 112, actionSw: 128, actionSh: 112 });
+    }
     return makeAtlasFrame(pick, animation, pick, descriptor.groundAnchorY ?? 108);
   };
 
@@ -201,8 +207,7 @@ export function selectBlazkowiczActionSpriteFrame({ player = {}, gameClock = 0, 
     return getFrame('death');
   }
 
-  // Grounded crouch is a low stance, not an overrideable animation layer.
-  if (player.crouch && player.onGround !== false) return null;
+  // An airborne crouch without the authored low-hop state keeps the crouch silhouette.
   if (player.crouch && player.onGround === false && player.crouchJump !== true) return null;
 
   const meleeTime = Math.max(0, Number(player.meleeAnim) || 0);
@@ -223,26 +228,42 @@ export function selectBlazkowiczActionSpriteFrame({ player = {}, gameClock = 0, 
     return getFrame('hit', Math.floor(clock * 8) % 2);
   }
   if (meleeTime > 0) {
-    const progress = 1 - Math.min(1, meleeTime / .34);
-    const strike = progress >= .24;
-    if (player.meleeAnimKind === 'knife') return getFrame(strike ? 'knifeStrike' : 'knifeReady');
-    return getFrame(strike ? 'punchStrike' : 'punchReady');
+    const progress = Math.max(0, Math.min(1, 1 - meleeTime / .34));
+    const animation = player.meleeAnimKind === 'bayonet' ? 'bayonet'
+      : player.meleeAnimKind === 'knife' ? 'knife' : 'punch';
+    const frames = BLAZKOWICZ_ACTION_SPRITE_LAYOUT.animations[animation].frames;
+    const frameIndex = Math.min(frames.length - 1, Math.floor(progress * frames.length));
+    const pose = getFrame(animation, frameIndex);
+    if (animation === 'knife') return Object.freeze({ ...pose, animation: progress < .38 ? 'knifeReady' : 'knifeStrike' });
+    if (animation === 'punch') return Object.freeze({ ...pose, animation: progress < .38 ? 'punchReady' : 'punchStrike' });
+    return pose;
   }
   if (throwTime > 0 || stoneTime > 0 || weaponThrowTime > 0) {
-    const elapsed = Math.max(0, 1 - Math.max(throwTime, stoneTime, weaponThrowTime) / .48);
-    return getFrame(elapsed < .42 ? 'grenadeReady' : 'grenadeRelease');
+    const elapsed = Math.max(0, Math.min(1, 1 - Math.max(throwTime, stoneTime, weaponThrowTime) / .48));
+    const release = elapsed >= .42;
+    return Object.freeze({ ...getFrame('grenade', release ? 1 : 0), animation: release ? 'grenadeRelease' : 'grenadeReady' });
   }
-  // Aim, fire and reload stay on the shared weapon-neutral upper-body pose.
-  // The weapon atlas supplies firearm geometry, while the renderer restores
-  // the original wrist/hand patch above it at the exact same attachment transform.
-  if (reloadTime > 0 || panzerLoadTime > 0 || fireTime > 0) return null;
+  const pickupTime = Math.max(0, Number(player.pickupAnim) || 0);
+  if (pickupTime > 0) {
+    const elapsed = Math.max(0, Math.min(1, 1 - pickupTime / .42));
+    return getFrame('pickup', Math.min(1, Math.floor(elapsed * 2)));
+  }
+  if (player.crouch && player.onGround !== false) return null;
+  // Fire, aim and reload are animated by the selected weapon atlas. Keeping the
+  // body on its weapon-neutral grip pose prevents a second generic rifle/arms
+  // silhouette from appearing over the exact equipped weapon.
+  if (fireTime > 0 || reloadTime > 0 || panzerLoadTime > 0 || aiming || player.peekState?.active) return null;
+  // Movement and airborne states remain selected below using the same atlas
+  // and a shared floor anchor; weapon-specific action layers never alter body scale.
   if (Number(player.landAnim) > 0) return getFrame('landing');
   if (!player.onGround) {
     const vy = Number(player.vy) || 0;
     if (player.crouch && player.crouchJump === true) return getFrame('crouchJump', vy > 2.5 ? 1 : 0);
     if (player.windowExitTransit) return null;
-    return getFrame(vy < -2.5 ? 'jumpUp' : vy > 2.5 ? 'jumpDown' : 'jumpApex');
+    const phase = player.jumpAnimPhase || (vy < -2.5 ? 'up' : vy > 2.5 ? 'down' : 'apex');
+    return getFrame(phase === 'up' ? 'jumpUp' : phase === 'down' ? 'jumpDown' : 'jumpApex');
   }
+  if (reloadTime > 0 || panzerLoadTime > 0 || fireTime > 0) return null;
   if (player.peekState?.active || aiming) return null;
   return null;
 }
@@ -256,8 +277,10 @@ export function selectBlazkowiczActionSpriteFrame({ player = {}, gameClock = 0, 
  */
 
 /** Loads the local atlas once and draws a selected frame when it is ready. */
-export function createPlayerSpriteAtlas({ documentRef = globalThis.document, consoleRef = globalThis.console, src = new URL('../../../assets/sprites/blazkowicz/blazkowicz-full-atlas.png?v=4.17.0', import.meta.url).href } = {}) {
+export function createPlayerSpriteAtlas({ documentRef = globalThis.document, consoleRef = globalThis.console, src = new URL('../../../assets/sprites/blazkowicz/blazkowicz-full-atlas.png?v=4.55.0', import.meta.url).href, actionSrc = new URL('../../../assets/sprites/blazkowicz/blazkowicz-action-atlas.png?v=4.55.0', import.meta.url).href } = {}) {
   let image = null;
+  let actionImage = null;
+  let actionReady = false;
   let ready = false;
   let failed = false;
   const listeners = new Set();
@@ -269,6 +292,11 @@ export function createPlayerSpriteAtlas({ documentRef = globalThis.document, con
   };
 
   if (documentRef?.createElement) {
+    actionImage = documentRef.createElement('img');
+    actionImage.decoding = 'async';
+    actionImage.onload = () => { actionReady = true; notify(); };
+    actionImage.onerror = () => { actionReady = false; consoleRef?.warn?.(`[Blazkowicz sprites] action atlas fallback: ${actionSrc}`); notify(); };
+    actionImage.src = actionSrc;
     image = documentRef.createElement('img');
     image.decoding = 'async';
     image.onload = () => { ready = true; failed = false; notify(); };
@@ -295,6 +323,10 @@ export function createPlayerSpriteAtlas({ documentRef = globalThis.document, con
     },
     draw(ctx, frame, dx, dy, dw = BLAZKOWICZ_SPRITE_LAYOUT.frameWidth, dh = BLAZKOWICZ_SPRITE_LAYOUT.frameHeight) {
       if (!ready || !image || !ctx?.drawImage || !frame) return false;
+      if (frame.atlas === 'action' && actionReady && actionImage) {
+        ctx.drawImage(actionImage, frame.actionSx, frame.actionSy, frame.actionSw, frame.actionSh, dx, dy, dw, dh);
+        return true;
+      }
       ctx.drawImage(image, frame.sx, frame.sy, frame.sw, frame.sh, dx, dy, dw, dh);
       return true;
     }

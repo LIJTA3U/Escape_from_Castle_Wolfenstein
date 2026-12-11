@@ -4,7 +4,7 @@ const HUD_MODE_KEY = 'escape-from-castle-wolfenstein.hud-mode.v1';
 
 
 /** Pixel-art BJ portrait with live health expression and periodic blinking. */
-export function drawRetroBlazkowiczFace(canvas, { health = 100, time = 0, hurt = false, newWeapon = false, reaction = '', dead = false } = {}) {
+export function drawRetroBlazkowiczFace(canvas, { health = 100, time = 0, hurt = false, newWeapon = false, reaction = '', reactionVariant = 0, reactionProgress = 0, dead = false } = {}) {
   const ctx = canvas?.getContext?.('2d');
   if (!ctx) return false;
   const w = canvas.width || 48, h = canvas.height || 48;
@@ -60,14 +60,25 @@ export function drawRetroBlazkowiczFace(canvas, { health = 100, time = 0, hurt =
   pixel(14, 13, 8, 1, low ? '#3d302b' : '#51392e');
   pixel(25, 13, 8, 1, low ? '#3d302b' : '#51392e');
   const pickupGrin = !!newWeapon && !painBlink;
-  if (reaction === 'radio' || reaction === 'tesla' || reaction === 'grenade') {
+  if (['radio', 'tesla', 'grenade', 'fire', 'reload', 'melee', 'lowAmmo', 'pickup', 'jump', 'impact', 'metal', 'bayonet', 'heal', 'medallion', 'weaponChange', 'dogBite', 'electric', 'explosion', 'damage', 'kill', 'headshot', 'nearMiss', 'spotted', 'secret', 'grenadeThrow', 'stoneThrow'].includes(reaction)) {
     pixel(15, 17, 7, 4, '#e8d9bf'); pixel(26, 17, 7, 4, '#e8d9bf');
     pixel(17, 17, 3, 4, irisBlue); pixel(28, 17, 3, 4, irisBlue);
     pixel(18, 18, 2, 3, pupil); pixel(29, 18, 2, 3, pupil);
     pixel(18, 31, 13, 4, '#402327');
     if (reaction === 'grenade') { pixel(20, 31, 9, 2, '#f1ddbd'); pixel(31, 18, 2, 2, '#c58a43'); }
+    if (reaction === 'fire') { pixel(17, 30, 13, 4, '#321e21'); pixel(21, 31, 7, 2, '#e8d4b8'); pixel(35, 18, 3, 2, '#ffd27a'); }
+    if (reaction === 'reload') { pixel(17, 31, 13, 2, '#57372f'); pixel(20, 33, 7, 2, '#b78c6b'); pixel(35, 25, 3, 3, '#c6a567'); }
+    if (reaction === 'melee' || reaction === 'bayonet') { pixel(14, 14, 8, 2, '#31231f'); pixel(25, 14, 8, 2, '#31231f'); pixel(18, 31, 13, 4, '#372024'); if(reaction === 'bayonet') pixel(35, 27, 4, 2, '#d7e5df'); }
+    if (reaction === 'lowAmmo') { pixel(15, 16, 7, 3, '#ede0c5'); pixel(26, 16, 7, 3, '#ede0c5'); pixel(18, 31, 12, 4, '#2e2022'); pixel(20, 32, 8, 2, '#d0b095'); }
+    if (reaction === 'jump') { pixel(15, 16, 7, 3, '#e8d9bf'); pixel(26, 16, 7, 3, '#e8d9bf'); pixel(21, 31, 7, 2, '#9a624e'); }
+    if (reaction === 'metal' || reaction === 'impact') { pixel(15, 16, 7, 3, '#e8d9bf'); pixel(26, 16, 7, 3, '#e8d9bf'); pixel(18, 31, 12, 3, '#4b2929'); }
+    if (reaction === 'heal' || reaction === 'medallion') { pixel(15, 17, 7, 4, '#e8d9bf'); pixel(26, 17, 7, 4, '#e8d9bf'); pixel(18, 31, 12, 2, '#75473d'); pixel(21, 33, 7, 2, '#e0b08b'); if(reaction==='medallion'){pixel(36,29,3,3,'#c7d7de');pixel(37,25,2,4,'#e5e9d8');} }
     if (reaction === 'tesla') { pixel(34, 25, 3, 3, '#8cecff'); pixel(37, 21, 2, 3, '#d6ffff'); pixel(20, 30, 8, 5, '#402327'); }
     if (reaction === 'radio') { pixel(22, 30, 7, 5, '#402327'); pixel(24, 31, 3, 2, '#f0d9b8'); }
+    if (reaction === 'weaponChange') { pixel(13, 14, 9, 2, '#30231f'); pixel(26, 14, 9, 2, '#30231f'); pixel(35, 26, 4, 4, '#aeb8a6'); }
+    if (reaction === 'dogBite') { pixel(14, 13, 8, 3, '#30231f'); pixel(25, 13, 8, 3, '#30231f'); pixel(16, 29, 15, 5, '#5d2222'); pixel(20, 32, 7, 2, '#ede0c5'); }
+    if (reaction === 'electric') { pixel(35, 22, 3, 3, '#8cecff'); pixel(38, 18, 2, 4, '#d6ffff'); pixel(15, 18, 7, 3, '#e8ffff'); pixel(26, 18, 7, 3, '#e8ffff'); }
+    if (reaction === 'explosion') { pixel(12, 12, 10, 4, '#e8d9bf'); pixel(25, 12, 10, 4, '#e8d9bf'); pixel(15, 30, 15, 5, '#321e21'); pixel(36, 16, 4, 4, '#ffd27a'); }
   } else if (pickupGrin) {
     // Reaction only: keep the original portrait art, but make a weapon pickup
     // read as a brief predatory grin rather than only an eye colour change.
@@ -124,23 +135,24 @@ export function drawRetroBlazkowiczFace(canvas, { health = 100, time = 0, hurt =
     pixel(13, 18, 9, 3, '#68453b'); pixel(25, 18, 9, 3, '#68453b');
     pixel(18, 30, 13, 4, '#211c23'); pixel(21, 31, 7, 2, '#744c48');
   }
-  // Fresh, health-scaled combat wounds (not permanent scars). Their size and
-  // density rise as health falls, echoing the readable Doom status-face states.
-  const showHealthDamage = faceState !== 'dead' && health > 0;
-  if (showHealthDamage && health <= 80) {
+  // Cumulative damage is retained on the death portrait at its maximum tier.
+  // A fresh HUD redraw after respawn starts clean from the restored health value.
+  const showHealthDamage = health > 0 || faceState === 'dead';
+  const damageHealth = faceState === 'dead' ? 0 : health;
+  if (showHealthDamage && damageHealth <= 80) {
     pixel(12, 24, 3, 3, '#a84e48'); pixel(13, 27, 2, 2, '#85373a');
   }
-  if (showHealthDamage && health <= 60) {
+  if (showHealthDamage && damageHealth <= 60) {
     pixel(10, 24, 4, 4, '#9d4541'); pixel(12, 28, 3, 3, '#7d3036');
     pixel(13, 31, 2, 3, '#692c34'); pixel(14, 23, 2, 2, '#c16a59');
   }
-  if (showHealthDamage && health <= 40) {
+  if (showHealthDamage && damageHealth <= 40) {
     pixel(31, 22, 4, 4, '#b44340'); pixel(33, 26, 3, 5, '#853036');
     pixel(32, 31, 2, 3, '#692b34'); pixel(9, 23, 4, 5, '#8e373a');
     pixel(12, 27, 3, 5, '#a34743'); pixel(15, 31, 2, 3, '#702b33');
     pixel(22, 27, 3, 3, '#a84440');
   }
-  if (showHealthDamage && health <= 20) {
+  if (showHealthDamage && damageHealth <= 20) {
     pixel(8, 22, 5, 6, '#71313a'); pixel(10, 28, 4, 5, '#96373d');
     pixel(13, 32, 3, 4, '#672630'); pixel(31, 21, 5, 6, '#71313a');
     pixel(33, 27, 4, 6, '#96373d'); pixel(32, 33, 3, 4, '#672630');
@@ -159,14 +171,86 @@ export function drawRetroBlazkowiczFace(canvas, { health = 100, time = 0, hurt =
     pixel(20, 31, 8, 2, '#f1ddbd'); pixel(21, 33, 7, 1, '#e8d0a9');
     pixel(19, 35, 10, 1, '#6d4038');
   }
-  // Death is a terminal expression, not a damage tier. It always wins over
-  // transient radio/Tesla/pickup reactions and deliberately adds no fresh
-  // injury pixels to a previously undamaged portrait.
+  // New reactions have distinct silhouettes instead of sharing one generic
+  // open-mouth frame. Variant selection is deterministic and cycles on repeats.
+  const variant = Math.abs(Math.floor(Number(reactionVariant) || 0)) % 3;
+  const progress = Math.max(0, Math.min(1, Number(reactionProgress) || 0));
+  if (reaction && faceState !== 'dead') {
+    if (reaction === 'kill' || reaction === 'headshot' || reaction === 'secret') {
+      pixel(14, 14, 8, 2, '#30231f'); pixel(25, 14, 8, 2, '#30231f');
+      pixel(18, 31, 13, 3, '#4b2929'); pixel(20, 31, 9, 2, '#f1ddbd');
+      if (reaction === 'headshot') { pixel(35, 18, 3, 3, '#e7c68b'); pixel(12, 18, 3, 3, '#e7c68b'); }
+      if (reaction === 'secret') { pixel(20, 29, 9, 3, '#402327'); pixel(22, 30, 5, 1, '#f1ddbd'); }
+    } else if (reaction === 'nearMiss' || reaction === 'spotted') {
+      pixel(14, 13, 8, 2, '#30231f'); pixel(25, 13, 8, 2, '#30231f');
+      pixel(14, 17, 8, 6, '#f0e2c6'); pixel(26, 17, 8, 6, '#f0e2c6');
+      pixel(17, 18, 3, 4, irisBlue); pixel(29, 18, 3, 4, irisBlue);
+      pixel(18, 19, 2, 3, pupil); pixel(30, 19, 2, 3, pupil);
+      pixel(21, 31, 8, 5, '#321e21');
+      if (reaction === 'nearMiss') pixel(36, 22, 2, 5, '#91c7d6');
+      else pixel(11, 28, 3, 2, '#a56f56');
+    } else if (reaction === 'grenadeThrow' || reaction === 'stoneThrow') {
+      pixel(15, 16, 7, 5, '#eee2cd'); pixel(26, 16, 7, 5, '#eee2cd');
+      pixel(17, 17, 3, 4, irisBlue); pixel(28, 17, 3, 4, irisBlue);
+      pixel(19, 30, 10, 5, '#2b2023'); pixel(22, 31, 5, 2, '#bc7e67');
+    }
+    if (variant === 1) {
+      pixel(13, 14, 10, 2, '#30231f'); pixel(25, 15, 9, 1, '#51392e');
+      pixel(17, 19, 3, 2, '#1f2833'); pixel(29, 18, 2, 3, '#1f2833');
+      pixel(19, 33, 11, 2, reaction === 'kill' || reaction === 'secret' ? '#e8d0a9' : '#3a2024');
+    } else if (variant === 2) {
+      pixel(14, 12, 8, 2, '#30231f'); pixel(26, 14, 8, 2, '#30231f');
+      pixel(16, 17, 7, 5, '#f0e2c6'); pixel(27, 17, 7, 5, '#f0e2c6');
+      pixel(18, 18, 2, 4, pupil); pixel(29, 18, 2, 4, pupil);
+      pixel(21, 30, 8, 5, '#321e21');
+      if (progress < .38) { pixel(21, 32, 8, 1, '#e8d9bf'); }
+    }
+  }
+  // Death is the terminal expression and wins over transient reactions. The
+  // maximal damage overlay above remains visible, including for a fresh fatal hit.
   if (faceState === 'dead') {
     pixel(14, 18, 8, 3, '#68453b'); pixel(25, 18, 8, 3, '#68453b');
     pixel(16, 20, 5, 1, '#3a2927'); pixel(27, 20, 5, 1, '#3a2927');
     pixel(18, 30, 13, 4, '#211c23'); pixel(21, 31, 7, 2, '#744c48');
     pixel(20, 35, 9, 1, '#5e3b39');
+  }
+
+  // Final, coherent eye/brow pass. The earlier reaction layers provide the
+  // pixel-art texture; this pass keeps both eyes anatomically aligned and
+  // interpolates blinks/squints smoothly instead of stacking conflicting bars.
+  const blinkCycle = ((time % 4.8) + 4.8) % 4.8;
+  const blinkPulse = blinkCycle > 4.48 && blinkCycle < 4.72
+    ? Math.sin(((blinkCycle - 4.48) / .24) * Math.PI) : 0;
+  const eyeClose = faceState === 'dead' ? 1
+    : faceState === 'critical' ? .34
+      : hurt ? .46 : blinkPulse * .92;
+  const eyeOpen = Math.max(.08, 1 - eyeClose);
+  // Repaint a clean skin strip first so older reaction variants cannot leave
+  // duplicated eyebrows or mismatched eye whites behind.
+  pixel(13, 12, 22, 12, '#d6a17b');
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const browY = faceState === 'dead' ? 17 : faceState === 'critical' ? 13.5 : faceState === 'hurt' ? 13 : 12.5;
+  ctx.strokeStyle = faceState === 'dead' ? '#68453b' : '#51392e';
+  ctx.lineWidth = faceState === 'dead' ? 2.2 : 1.8;
+  ctx.beginPath(); ctx.moveTo(14.5, browY + (faceState === 'dead' ? 1 : 0));
+  ctx.quadraticCurveTo(18.5, browY - (faceState === 'dead' ? 1 : 1.8), 22, browY + .2);
+  ctx.moveTo(26, browY + .2); ctx.quadraticCurveTo(29.5, browY - (faceState === 'dead' ? 1 : 1.8), 33.5, browY + (faceState === 'dead' ? 1 : 0));
+  ctx.stroke();
+  if (faceState !== 'dead') {
+    for (const eyeX of [18.5, 29.5]) {
+      ctx.save(); ctx.translate(eyeX, 19.2); ctx.scale(1, eyeOpen); ctx.translate(-eyeX, -19.2);
+      ctx.fillStyle = '#eee1c9'; ctx.beginPath(); ctx.ellipse(eyeX, 19.2, 3.65, 2.35, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = irisBlue; ctx.beginPath(); ctx.ellipse(eyeX + (gaze ? .7 : 0), 19.3, 1.55, 2.0, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = pupil; ctx.beginPath(); ctx.ellipse(eyeX + (gaze ? .7 : 0), 19.3, .72, 1.45, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(eyeX - .65, 18.3, .7, .7);
+      ctx.restore();
+    }
+  } else {
+    ctx.strokeStyle = '#51392e'; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.moveTo(15, 19); ctx.quadraticCurveTo(18.5, 21, 22, 19);
+    ctx.moveTo(26, 19); ctx.quadraticCurveTo(29.5, 21, 33, 19); ctx.stroke();
+    pixel(12, 22, 4, 4, '#8e373a'); pixel(31, 23, 3, 4, '#96373d');
+    pixel(19, 30, 12, 5, '#211c23'); pixel(21, 32, 7, 2, '#5e3b39');
   }
   ctx.restore();
   return true;
@@ -276,7 +360,7 @@ export function createWolfensteinHudController({ game, documentRef = globalThis.
   try { const saved = persistence?.getItem(HUD_MODE_KEY); if (saved === 'classic' || saved === 'field') mode = saved; } catch { /* storage can be disabled */ }
 
   const elements = {
-    score: byId('retroScore'), armor: byId('retroArmor'),
+    score: byId('retroScore'), kills: byId('retroKills'), armor: byId('retroArmor'),
     health: byId('retroHealth'), healthFill: byId('retroHealthFill'), ammo: byId('retroAmmo'),
     grenades: byId('retroGrenades'), clips: byId('retroClips'), noise: byId('retroNoise'),
     visibility: byId('retroVisibility'), noiseFill: byId('retroNoiseFill'), visibilityFill: byId('retroVisibilityFill'),
@@ -308,6 +392,7 @@ export function createWolfensteinHudController({ game, documentRef = globalThis.
     const ammo = weapon.ammo === Infinity ? '∞' : Math.max(0, Math.floor(Number(weapon.ammo) || 0));
     const distance = Math.max(0, Math.floor(Number(game.distance) || 0));
     if (elements.score) elements.score.textContent = Math.floor(Math.max(0, game.score || 0)).toString().padStart(6, '0');
+    if (elements.kills) elements.kills.textContent = Math.floor(Math.max(0, Number(game.runKills) || 0)).toString().padStart(3, '0');
     if (elements.armor) elements.armor.textContent = Math.floor(Math.max(0, player.armor || 0)).toString().padStart(2, '0');
     if (elements.health) elements.health.textContent = `${health}%`;
     if (elements.healthFill) elements.healthFill.style.width = `${health}%`;
@@ -328,10 +413,14 @@ export function createWolfensteinHudController({ game, documentRef = globalThis.
     if (elements.sprint) elements.sprint.textContent = player.exhausted > 0 ? 'REST' : `${sprintPercent}%`;
     if (elements.sprintFill) elements.sprintFill.style.width = `${sprintPercent}%`;
     const portrait = byId('classicHudFace');
-    const reaction = (Number(player.portraitReactionTimer) || 0) > 0 ? (player.portraitReaction || '') : '';
+    const reactionTimer = Math.max(0, Number(player.portraitReactionTimer) || 0);
+    const reaction = reactionTimer > 0 ? (player.portraitReaction || '') : '';
+    const reactionDuration = Math.max(.001, Number(player.portraitReactionDuration) || reactionTimer || .001);
     drawRetroBlazkowiczFace(portrait, { health, time: Number(game.gameClock) || 0,
       hurt: (Number(game.flash) || 0) > .12, newWeapon: (Number(player.weaponPickupGlareTimer) || 0) > 0,
-      reaction, dead: hp <= 0 || player.alive === false || !!player.deathPose || !!game.deathSequence });
+      reaction, reactionVariant: player.portraitReactionVariant,
+      reactionProgress: Math.max(0, Math.min(1, 1 - reactionTimer / reactionDuration)),
+      dead: hp <= 0 || player.alive === false || !!player.deathPose || !!game.deathSequence });
     drawRetroWeaponIcon(byId('classicWeaponIcon'), weapon.name || 'Luger P08');
     if (panel) { panel.dataset.health = health <= 25 ? 'critical' : health <= 50 ? 'low' : 'normal';
       panel.dataset.noise = noise >= 70 ? 'high' : noise >= 35 ? 'medium' : 'low';

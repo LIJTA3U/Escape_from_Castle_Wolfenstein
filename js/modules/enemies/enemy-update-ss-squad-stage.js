@@ -1,5 +1,5 @@
 import { findPlayerCover, isCoveredFromEnemy } from '../world/cover-system.js';
-import { getSSFlankTargetX } from './ss-squad-system.js';
+import { getSSFlankTargetX, getSSRouteBlockTargetX } from './ss-squad-system.js';
 import { getEnemyMovementScale } from './enemy-status-system.js';
 
 /** SS squad coordination stage: alert propagation, role behavior and cover pressure. */
@@ -97,7 +97,23 @@ export function createEnemySSSquadBehaviorStage({ ground = 590, enemyTypes = [],
 
     // A second fighter peels toward the near edge of the player's cover while
     // the commander-suppressor maintains pressure with a faster firing cadence.
-    enemy.ssSuppressing = enemy.ssRole !== 'flanker' && visible && Math.abs(dx) > 125;
+    enemy.ssSuppressing = !['flanker', 'route-blocker'].includes(enemy.ssRole) && visible && Math.abs(dx) > 125;
+    if (allowSquadMovement && enemy.ssRole === 'route-blocker' && enemy.ssSquadAlerted && enemy.stun <= 0) {
+      enemy.ssBlockTargetX = getSSRouteBlockTargetX(enemy, player);
+      enemy.ssHoldingRoute = false;
+      if (!enemy.buildingId && sameLevel && !enemy.attackPending) {
+        const delta = enemy.ssBlockTargetX - enemyCenter;
+        if (Math.abs(delta) > 20) {
+          enemy.x += Math.sign(delta) * Math.min(Math.abs(delta), 64 * getEnemyMovementScale(enemy) * dt);
+          enemy.runPhase = (enemy.runPhase || 0) + dt * 4.7;
+          enemy.walkBlend = Math.min(1, (enemy.walkBlend || 0) + dt * 2.2);
+        } else {
+          enemy.ssHoldingRoute = true;
+          enemy.walkBlend = Math.max(0, (enemy.walkBlend || 0) - dt * 3);
+        }
+      }
+    }
+
     if (allowSquadMovement && enemy.ssRole === 'flanker' && enemy.ssSquadAlerted && enemy.stun <= 0) {
       const coverTarget = playerCover && behindCover ? playerCover : null;
       enemy.ssFlankTargetX = getSSFlankTargetX(enemy, player, coverTarget);

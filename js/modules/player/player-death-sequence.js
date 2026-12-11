@@ -1,3 +1,5 @@
+export const PLAYER_DEATH_PRESENTATION_DURATION = 3.5;
+
 /**
  * Continue the player's vertical physics after a fatal airborne hit. The normal
  * world motion loop is intentionally paused during the death tableau, so this
@@ -33,7 +35,7 @@ export function updateDeadPlayerFall(game, dt, { ground = 590 } = {}) {
   }
 
   for (const obstacle of game.obstacles || []) {
-    if (!obstacle || !['bonus_platform', 'gothic_step', 'vertical_platform', 'fortress_lift',
+    if (!obstacle || obstacle.active === false || !['bonus_platform', 'gothic_step', 'vertical_platform', 'fortress_lift',
       'clockwork_lift', 'bypass_route'].includes(obstacle.type)) continue;
     if (!Number.isFinite(obstacle.platformY) || right <= obstacle.x + 8 || left >= obstacle.x + obstacle.w - 8) continue;
     const platformY = obstacle.platformY;

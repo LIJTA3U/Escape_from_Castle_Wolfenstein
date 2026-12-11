@@ -1,10 +1,6 @@
+import { INTERIOR_LIGHT_PROFILES, getInteriorLightWorldPosition } from './interior-light-fixtures.js';
+
 const clamp = (value, min = 0, max = 1) => Math.max(min, Math.min(max, Number(value) || 0));
-const FIXTURE_GLOW = Object.freeze({
-  wall_torch: { radius: 150, color: [255, 157, 72] },
-  candelabra: { radius: 132, color: [255, 181, 104] },
-  chandelier: { radius: 205, color: [255, 190, 116] },
-  signal_lamp: { radius: 185, color: [91, 220, 230] }
-});
 
 /** Canvas presentation for the same illumination state used by stealth perception. */
 export function createStealthLightingRenderer({ ctx, game, getLightingState = () => null } = {}) {
@@ -47,37 +43,37 @@ export function createStealthLightingRenderer({ ctx, game, getLightingState = ()
       const height = Math.max(1, floorY - y - 5);
       const exposure = clamp((lighting.exposure ?? 38) / 100, 0, 1) * 100;
       const darkness = clamp((43 - exposure) / 185, 0, .23);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x, y, width, height);
+      ctx.clip();
       if (darkness > .004) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(x, y, width, height);
-        ctx.clip();
         ctx.fillStyle = `rgba(4,8,14,${darkness})`;
         ctx.fillRect(x, y, width, height);
+      }
+      if (building.powerDisabled !== true) {
         ctx.globalCompositeOperation = 'screen';
         for (const decor of building.interiorLayout?.decor || []) {
-          if (decor.floor !== floorIndex) continue;
-          const fixture = FIXTURE_GLOW[decor.kind];
-          if (!fixture) continue;
-          const worldX = building.x + decor.center;
-          const worldY = decor.kind === 'candelabra'
-            ? floorY - 44
-            : (building.floorYs?.[floorIndex + 1] != null
-              ? building.floorYs[floorIndex + 1] + 57 : (building.top ?? floorY - 160) + 69);
-          const flicker = .93 + Math.sin((game.gameClock || 0) * 7.1 + decor.index * 1.7) * .07;
-          glow(worldX, worldY, fixture.radius, fixture.color, flicker);
+          if (decor.floor !== floorIndex || decor.active === false || decor.broken === true) continue;
+          const fixture = INTERIOR_LIGHT_PROFILES[decor.kind];
+          const anchor = getInteriorLightWorldPosition(building, decor);
+          if (!fixture || !anchor) continue;
+          const flicker = decor.kind === 'wall_torch'
+            ? .93 + Math.sin((game.gameClock || 0) * 7.1 + decor.index * 1.7) * .07
+            : .98 + Math.sin((game.gameClock || 0) * 2.2 + decor.index * 1.3) * .015;
+          glow(anchor.x, anchor.y, fixture.radius, fixture.color, flicker);
         }
-        for (const obstacle of game.obstacles || []) {
-          if (!obstacle || obstacle.dead || !obstacle.active || !['flame', 'electric'].includes(obstacle.type)) continue;
-          const obstacleFloor = obstacle.floorY ?? floorY;
-          if (Math.abs(obstacleFloor - floorY) > 48) continue;
-          const radius = obstacle.type === 'flame' ? 170 : 126;
-          glow(obstacle.x + obstacle.w * .5, obstacleFloor - obstacle.h * .65, radius,
-            obstacle.type === 'flame' ? [255, 130, 61] : [98, 202, 255], .8);
-        }
-        ctx.restore();
-        rendered = true;
       }
+      for (const obstacle of game.obstacles || []) {
+        if (!obstacle || obstacle.dead || !obstacle.active || !['flame', 'electric'].includes(obstacle.type)) continue;
+        const obstacleFloor = obstacle.floorY ?? floorY;
+        if (Math.abs(obstacleFloor - floorY) > 48) continue;
+        const radius = obstacle.type === 'flame' ? 170 : 126;
+        glow(obstacle.x + obstacle.w * .5, obstacleFloor - obstacle.h * .65, radius,
+          obstacle.type === 'flame' ? [255, 130, 61] : [98, 202, 255], .8);
+      }
+      ctx.restore();
+      rendered = true;
     } else if (lighting.inShadow) {
       // A local low-contrast shadow pool communicates concealment without dimming the outdoor level.
       const gradient = ctx.createRadialGradient(px, py, 12, px, py, 165);

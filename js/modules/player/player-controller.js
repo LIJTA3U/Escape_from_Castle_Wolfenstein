@@ -140,7 +140,7 @@ export function getPlayerRenderPose(player, groundY = 590) {
     x: Number.isFinite(x) ? x : 0,
     y: Number.isFinite(y) ? Math.max(0, Math.min(groundY, y)) : groundY,
     visible: player.visible !== false && player.alive !== false,
-    traversing: !!player.stairBuildingId || player.climbTargetY != null,
+    traversing: !!player.stairBuildingId || !!player.stairTravel || !!player.climbBuildingId || player.climbTargetY != null,
     floorIndex: Number.isInteger(player.floorIndex) ? Math.max(0, player.floorIndex) : 0
   };
 }

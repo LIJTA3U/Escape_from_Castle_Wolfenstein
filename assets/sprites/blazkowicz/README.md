@@ -1,25 +1,29 @@
-# Бласковиц — единый полноанимационный атлас
+# Бласковиц — R37 weapon-neutral sprite rig
 
-`blazkowicz-full-atlas.png` — единственная полнотелая модель, которую загружает Sprite-рендерер: RGBA 768×784 px, сетка 6×7, кадр 128×112 px, 42 кадра. Подошва выровнена по `groundAnchorY=108`.
+`blazkowicz-full-atlas.png` — основная полнотелая модель Sprite Mode: PNG RGBA 768×784, 6×7 кадров по 128×112, 42 кадра. Каждый кадр имеет прозрачный фон и стабильную линию пола `groundAnchorY=108`. Все кадры очищены от встроенного оружия и элементов окружения (лестниц, стен, ступеней и декораций).
 
-## Кадры
+## Карта кадров
 
-| Кадры | Анимации |
+| Кадры | Назначение |
 |---|---|
-| 0–2 | idle |
-| 3–5 | walk |
-| 6–11 | run |
-| 12–17 | crouch-walk |
-| 18–23 | crouch, jump, landing |
-| 24–26 | aim/fire body pose |
-| 27–29 | reload/interact |
-| 30–35 | punch, knife, grenade |
-| 36–37 | hit / death transition |
-| 38–40 | climb |
-| 41 | final prone death pose |
+| 0–2 | Idle |
+| 3–5 | Walk |
+| 6–11 | Run |
+| 12–17 | Crouch-walk |
+| 18–19 | Crouch stance |
+| 20–23 | Jump up / apex / down / landing (weapon-neutral reference frames) |
+| 24–29 | Weapon-neutral upper-body hold / aim / fire / reload |
+| 30–35 | Punch, knife and grenade gestures |
+| 36–37 | Damage reactions |
+| 38–40 | Climb poses; no ladder is baked into the cells |
+| 41 | Prone death pose |
 
-Полная карта находится в `sprite-atlas.json`. Атлас создаётся из проверенного контакт-листа `blazkowicz-full-atlas-preview.jpg` скриптом `scripts/generate-player-full-atlas.py`.
+`blazkowicz-action-atlas.png` — отдельный чистый 4×4 action atlas, собранный из этих же weapon-neutral кадров. `source/blazkowicz/` хранит два прозрачных исходных контакт-листа R37: основной лист персонажа и четыре jump reference кадра.
 
-`blazkowicz-action-atlas.png` — сохранённый пользовательский 4×4 референс; текущий runtime его не загружает. Вооружённая поза берётся из frame 24 основного 6×7 атласа. `player-sprite-compositor.js` объединяет верх оружейной позы frame 24 с нижней частью актуального idle/walk/run/crouch-кадра на линии пояса y=72. Верх frame 24 восстановлен из weapon-neutral grip pose (frame 7) пользовательского `blazkowicz-action-atlas.png` над сохранённым швом y=72: это возвращает предплечье и кисть, которые раньше случайно вырезались вместе с запечённым оружием. Оружейный атлас содержит только сами модели оружия, которые накладываются на исходную точку хвата; дополнительные ладони и рукава не создаются. `blazkowicz-atlas-armed.png` и `blazkowicz-unified-atlas.png` — старые художественные варианты; текущий runtime их не загружает.
+## Weapon attachment
 
-Портрет Wolfenstein 3D не хранится в этом каталоге: HUD рисует отдельное анфас-лицо через Canvas-примитивы и обновляет его по текущему здоровью/реакции игрока.
+Frame 24 — нейтральная двухручная поза без ствола/оружия. `player-sprite-compositor.js` использует верхнюю часть frame 24 и нижнюю часть текущего idle/walk/run/crouch/jump кадра. Отдельный `weapons-atlas.png` содержит только модели семи видов оружия. В `weapon-sprite-atlas.js` для каждого вида измерены alpha bounds и рассчитаны отдельные X/Y масштабы относительно Canvas-модели. primary and support grip переводятся в две точки кистей frame 24. Компоузер рисует отдельное оружие, затем возвращает поверх него основную кисть и, для двуручного оружия, поддерживающую кисть/манжету из того же weapon-neutral body frame; кисти вращаются вместе с углом оружия при прицеливании. Для пистолета поддерживающая кисть не накладывается на корпус, чтобы не создавать вторую парящую руку.
+
+## Генерация и QA
+
+Запуск: `python3 scripts/generate-player-full-atlas.py`. Скрипт использует `source/blazkowicz-r37-clean-atlas-source.png` и `source/blazkowicz-r37-jump-reference.png`, проверяет их размер и создаёт `sprite-atlas.json`, `sprite-atlas-actions.json` и per-frame metadata. Статические проверки проверяют 6×7 / 4×4 размеры, RGBA, alpha bounds и anchor y=108. Ручная проверка контакт-листов подтверждает отсутствие оружия и окружения в теле. Реальный браузерный QA всех поз, углов прицеливания и швов остаётся отдельной приёмкой.

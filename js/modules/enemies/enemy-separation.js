@@ -8,6 +8,8 @@ const FLOOR_TOLERANCE = 42;
 const PLAYER_CLEARANCE = 6;
 const DOG_MIN_GAP = 7;
 const DOG_FLOOR_TOLERANCE = 44;
+const HEAVY_ACTOR_TYPES = new Set([5, 6, 11]);
+const HEAVY_ACTOR_CLEARANCE = 14;
 
 function center(enemy) { return enemy.x + enemy.w * .5; }
 function floorOf(enemy, ground) { return Number.isFinite(enemy.floorY) ? enemy.floorY : ground; }
@@ -97,6 +99,61 @@ export function resolveDogSeparation(enemies, {
   return corrections;
 }
 
+
+function bodyVerticalOverlap(a, b) {
+  const aBottom = Number.isFinite(a.floorY) ? a.floorY : Number(a.y) || 0;
+  const bBottom = Number.isFinite(b.floorY) ? b.floorY : Number(b.y) || 0;
+  const aTop = aBottom - (Number(a.h) || 64);
+  const bTop = bBottom - (Number(b.h) || 64);
+  return aTop < bBottom && bTop < aBottom;
+}
+
+/**
+ * Large machinery and the Ubermutant keep their own movement/attack solvers,
+ * so the ordinary pair solver must not move them. Instead, move only a normal
+ * grounded combatant out of a heavy silhouette when a free side exists.
+ */
+function resolveHeavyActorClearance(enemies, { ground, player, isWorldBlocked }) {
+  const anchors = enemies.filter(enemy => enemy && !enemy.dead && HEAVY_ACTOR_TYPES.has(enemy.type));
+  if (!anchors.length) return 0;
+  const movable = enemies.filter(enemy => enemy && !enemy.dead && SEPARATION_TYPES.has(enemy.type) &&
+    !enemy.buildingNavTransition && enemy.flankPlan?.phase !== 'cross' && !enemy.flankPlan?.active && !enemy.flankHoldCover);
+  let corrections = 0;
+  for (const anchor of anchors) {
+    const anchorFloor = floorOf(anchor, ground);
+    for (const actor of movable) {
+      if (actor === anchor || actor.buildingId !== anchor.buildingId) continue;
+      if (Math.abs(floorOf(actor, ground) - anchorFloor) > FLOOR_TOLERANCE || !bodyVerticalOverlap(actor, anchor)) continue;
+      if (!bodyOverlap(actor, anchor)) continue;
+      const actorCenter = center(actor);
+      const anchorCenter = center(anchor);
+      const gap = Math.abs(actorCenter - anchorCenter);
+      const wanted = (actor.w + anchor.w) * .5 + HEAVY_ACTOR_CLEARANCE;
+      if (gap >= wanted) continue;
+      const left = { x: anchor.x - actor.w - HEAVY_ACTOR_CLEARANCE, y: actor.y, w: actor.w, h: actor.h, floorY: floorOf(actor, ground) };
+      const right = { x: anchor.x + anchor.w + HEAVY_ACTOR_CLEARANCE, y: actor.y, w: actor.w, h: actor.h, floorY: floorOf(actor, ground) };
+      const preferred = actorCenter <= anchorCenter ? [left, right] : [right, left];
+      let target = null;
+      for (const candidate of preferred) {
+        if (playerOverlap(candidate, player)) continue;
+        const from = center(actor), to = candidate.x + candidate.w * .5;
+        if (Math.abs(to - from) > .01 && isWorldBlocked(from, actor.y - actor.h * .5, to,
+          actor.y - actor.h * .5, floorOf(actor, ground), null, null, actor.w * .5, actor.h * .45)) continue;
+        if (enemies.some(other => other !== actor && other !== anchor && !other.dead &&
+          other.buildingId === actor.buildingId && Math.abs(floorOf(other, ground) - anchorFloor) <= FLOOR_TOLERANCE &&
+          bodyOverlap(candidate, other) && bodyVerticalOverlap(candidate, other))) continue;
+        target = candidate;
+        break;
+      }
+      if (!target) continue;
+      actor.x = target.x;
+      actor.separationImpulse = Math.min(.12, (actor.separationImpulse || 0) + .03);
+      corrections += 1;
+    }
+  }
+  return corrections;
+}
+
 /**
  * Resolve small horizontal overlaps between grounded combatants after their
  * individual AI decisions. A sorted sweep tests only neighbours in the same
@@ -110,6 +167,7 @@ export function resolveEnemySeparation(enemies, {
 } = {}) {
   if (!Array.isArray(enemies)) return 0;
   let corrections = resolveDogSeparation(enemies, { ground, isWorldBlocked });
+  corrections += resolveHeavyActorClearance(enemies, { ground, player, isWorldBlocked });
   for (let iteration = 0; iteration < Math.max(1, maxIterations); iteration += 1) {
     const candidates = enemies.filter(enemy => enemy && !enemy.dead && SEPARATION_TYPES.has(enemy.type) &&
       !enemy.buildingNavTransition && enemy.flankPlan?.phase !== 'cross')

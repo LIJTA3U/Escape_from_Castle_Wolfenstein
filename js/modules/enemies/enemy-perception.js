@@ -1,4 +1,5 @@
 import { getPlayerLogicalFloorY } from '../player/player-floor-utils.js';
+import { calculateAcousticTransmission, calculateAmbientMasking } from '../core/acoustic-propagation.js';
 /** Player detection and last-known-position acquisition for every enemy archetype. */
 const INVESTIGATORS = new Set([0, 1, 2, 3, 4, 8, 9, 10, 11, 12, 13]);
 // Regular guards have a forward-facing field of view. Mutants, beasts, turrets
@@ -135,7 +136,7 @@ export function reportNearbyEnemyNearMiss(enemies, witness, player, options = {}
 
 /** Generic hearing response. Sound creates an investigation target, never visual confirmation. */
 export function reportEnemiesToNoise(enemies, event, {
-  ground = 590, isWorldBlocked = () => false, floorTolerance = 150
+  ground = 590, isWorldBlocked = () => false, floorTolerance = 150, maskingSources = [], maskingBuildings = []
 } = {}) {
   if (!Array.isArray(enemies) || !event || !Number.isFinite(event.x) ||
       !Number.isFinite(event.y) || !Number.isFinite(event.radius) || event.radius <= 0) return 0;
@@ -143,16 +144,20 @@ export function reportEnemiesToNoise(enemies, event, {
   const duration = Math.max(1.2, Math.min(6.5, (Number(event.life) || 2.2) * 1.25));
   let listeners = 0;
   for (const enemy of enemies) {
-    if (!enemy || enemy.dead || enemy.type === 7 || enemy.buildingId && enemy.buildingId === event.buildingId) continue;
+    if (!enemy || enemy.dead || enemy.type === 7) continue;
     const floorY = Number.isFinite(enemy.floorY) ? enemy.floorY : ground;
     if (Math.abs(floorY - sourceFloor) > floorTolerance) continue;
-    const x = enemy.x + enemy.w * .5;
-    const y = enemy.y - enemy.h * .5;
+    const x = enemy.x + (Number(enemy.w) || 0) * .5;
+    const y = enemy.y - (Number(enemy.h) || 54) * .5;
     const distance = Math.hypot(x - event.x, (y - event.y) * .55);
     const blocked = isWorldBlocked(x, y, event.x, event.y, floorY);
-    const radius = event.radius * (blocked ? .62 : 1);
-    if (distance > radius) continue;
-    const strength = Math.max(0, 1 - distance / radius);
+    const listener = { ...enemy, floorY };
+    const masking = calculateAmbientMasking(event, listener, maskingSources, { isWorldBlocked, buildings: maskingBuildings, floorY: ground });
+    const acoustic = calculateAcousticTransmission(event, listener, { blocked, floorY: ground, maskingFactor: masking.factor });
+    const radius = acoustic.radius;
+    if (radius <= 0 || distance > radius) continue;
+    const strength = Math.max(0, 1 - distance / radius) * acoustic.transmission;
+    if (strength < (Number(event.minimumHearingStrength) || 0.035)) continue;
     // Hearing identifies a sector, not the exact emitter coordinates. Low-strength
     // or occluded sounds deliberately create a wider search ellipse.
     const uncertainty = Math.min(220, Math.max(34, 42 + (1 - strength) * 154 + (blocked ? 34 : 0)));
@@ -160,16 +165,19 @@ export function reportEnemiesToNoise(enemies, event, {
     const searchX = event.x + seed * uncertainty;
     const searchY = event.y + Math.cos(event.sequence * .71 + x * .01) * uncertainty * .18;
     enemy.heardNoise = { x: searchX, y: searchY, floorY: sourceFloor, radius: uncertainty,
-      kind: event.kind || 'noise', source: event.source || 'environment', strength };
+      kind: event.kind || 'noise', source: event.source || 'environment', strength,
+      transmission: acoustic.transmission, occluded: acoustic.blocked, floorSteps: acoustic.floorSteps,
+      masked: masking.amount > 0.04, masking: masking.amount, maskedBy: masking.sourceId };
     enemy.investigateX = searchX;
     enemy.investigateY = searchY;
     enemy.investigateFloorY = sourceFloor;
     enemy.lastKnownStimulus = { ...enemy.heardNoise, time: 0 };
-    enemy.investigateTimer = Math.max(enemy.investigateTimer || 0, duration * (.55 + strength * .55));
+    enemy.investigateTimer = Math.max(enemy.investigateTimer || 0, duration * (.42 + strength * .72));
     enemy.facingPlayer = searchX < x;
     orientGuardToward(enemy, searchX);
-    if (!enemy.alerted) enemy.awarenessState = 'search';
-    enemy.aim = enemy.alerted ? Math.max(enemy.aim || 0, strength * .12) : 0;
+    if (!enemy.alerted) enemy.awarenessState = strength > .42 ? 'search' : 'suspicion';
+    enemy.soundSuspicion = Math.max(enemy.soundSuspicion || 0, strength);
+    enemy.aim = enemy.alerted ? Math.max(enemy.aim || 0, strength * .12) : Math.max(enemy.aim || 0, strength * .035);
     listeners++;
   }
   return listeners;
@@ -201,7 +209,7 @@ export function reportGeistPresence(enemies, event, { ground = 590, floorToleran
 
 export function evaluateEnemyAwareness(enemy, {
   sameLevel, hidden, dx, range = 760, playerX, playerY, enemyEyeY,
-  investigateDuration = 2.8, dt = null
+  investigateDuration = 2.8, dt = null, detectionRate = 1
 }) {
   const inVisionCone = isInsideGuardVisionCone(enemy, { playerX, playerY, enemyEyeY, dx });
   const rawVisible = !!sameLevel && !hidden && inVisionCone && Math.abs(dx) > 38 && Math.abs(dx) < range;
@@ -225,7 +233,7 @@ export function evaluateEnemyAwareness(enemy, {
       if (dt == null) { enemy.awarenessState = 'alert'; enemy.alerted = true; enemy.suspicionTime = 0; }
       else {
         enemy.awarenessState = 'suspicion';
-        enemy.suspicionTime = Math.max(0, enemy.suspicionTime || 0) + Math.max(0, dt);
+        enemy.suspicionTime = Math.max(0, enemy.suspicionTime || 0) + Math.max(0, dt) * Math.max(.35, Math.min(1.65, Number(detectionRate) || 1));
       }
       if (Number.isFinite(playerX)) {
         enemy.investigateX = playerX;

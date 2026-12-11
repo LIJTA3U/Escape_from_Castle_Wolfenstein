@@ -24,6 +24,21 @@ export function applyAmmoPickup(weapon, fraction = 0.45) {
   return { added: weapon.ammo - previous, ammo: weapon.ammo, reloads: weapon.reloads ?? 0, reserve: false };
 }
 
+
+/** Drop any unlocked weapon and preserve its loaded/reserve ammunition in the world pickup. */
+export function dropWeapon({ weapon, weaponIndex, unlocked, player, allowDrop = true } = {}) {
+  if (!allowDrop || !weapon || !Array.isArray(unlocked) || !player ||
+      !Number.isInteger(weaponIndex) || weaponIndex < 0 || weaponIndex >= unlocked.length ||
+      !unlocked[weaponIndex] || player.throwAnim > 0 || player.weaponThrown) return false;
+  const payload = { ammo: Math.max(0, Math.floor(Number(weapon.ammo) || 0)),
+    reloads: Math.max(0, Math.floor(Number(weapon.reloads) || 0)) };
+  weapon.ammo = 0;
+  weapon.reloads = 0;
+  unlocked[weaponIndex] = false;
+  player.weaponThrown = true;
+  return payload;
+}
+
 /** Drop an empty selected weapon. Rail Cannon remains intentionally non-droppable. */
 export function dropEmptyWeapon({ weapon, weaponIndex, unlocked, player, allowDrop = true } = {}) {
   if (!allowDrop || !weapon || weapon.ammo > 0 || !Array.isArray(unlocked) || !player
@@ -45,11 +60,17 @@ export function findNextUnlockedWeapon(currentIndex, direction, unlocked) {
   return -1;
 }
 
-export function collectWeaponPickup({ weaponIndex, weapons, unlocked, player } = {}) {
+export function collectWeaponPickup({ weaponIndex, weapons, unlocked, player, ammo, reloads } = {}) {
   const weapon = weapons?.[weaponIndex];
   if (!weapon || !Array.isArray(unlocked) || unlocked[weaponIndex]) return false;
   unlocked[weaponIndex] = true;
-  weapon.ammo = Math.min(weapon.mag, Number.isFinite(weapon.maxAmmo) ? Math.max(0, weapon.maxAmmo) : weapon.mag);
+  const ammoCap = Number.isFinite(weapon.maxAmmo) ? Math.max(0, weapon.maxAmmo) : (weapon.kind === 'rail' ? 2 : weapon.mag);
+  const pickupAmmo = weapon.kind === 'rail' ? 2 : weapon.mag;
+  weapon.ammo = Math.min(ammoCap, Number.isFinite(ammo) ? Math.max(0, Math.floor(ammo)) : pickupAmmo);
+  if (Number.isFinite(reloads) && Number.isFinite(weapon.reloads)) {
+    const reserveCap = Number.isFinite(weapon.maxReserve) ? weapon.maxReserve : Infinity;
+    weapon.reloads = Math.min(reserveCap, Math.max(0, Math.floor(reloads)));
+  }
   player && (player.weaponThrown = false);
   if (player) {
     player.reloadTimer = 0;

@@ -1,8 +1,10 @@
 /** Searchlight geometry shared by detection and rendering. */
 export function getSearchlightPose(o, clock, ground) {
-  const angle = Math.sin(clock * 0.62 + o.phase) * 0.52 - 0.18;
+  const sweepRate = o.storySearchMode ? 1.08 : 0.62;
+  const sweepArc = o.storySearchMode ? 0.78 : 0.52;
+  const angle = Math.sin(clock * sweepRate + o.phase) * sweepArc - 0.18;
   return { x: o.x + o.w * 0.5, y: ground - o.h + 28, angle,
-    secondaryAngle: angle + Math.sin(clock * .47 + o.phase + 1.4) * .44 + .58 };
+    secondaryAngle: angle + Math.sin(clock * (o.storySearchMode ? .86 : .47) + o.phase + 1.4) * (o.storySearchMode ? .62 : .44) + .58 };
 }
 
 /**

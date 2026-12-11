@@ -1,13 +1,16 @@
 {
   "name": "escape-from-castle-wolfenstein",
-  "version": "4.17.0",
+  "version": "4.55.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "node scripts/check-imports.mjs && node scripts/check-syntax.mjs && npm test",
+    "check": "node scripts/check-imports.mjs && node scripts/check-syntax.mjs && node scripts/check-assets.mjs && npm test && npm run assets:verify && npm run atlases:verify",
     "test": "node --test",
     "sprites:weapons": "node scripts/generate-weapon-sprite-atlas.mjs",
     "sprites:player": "python3 scripts/generate-player-full-atlas.py",
-    "sprites:all": "npm run sprites:player && npm run sprites:weapons"
+    "sprites:all": "npm run sprites:player && npm run sprites:weapons",
+    "assets:manifest": "node scripts/build-asset-manifest.mjs",
+    "assets:verify": "node scripts/validate-asset-manifest.mjs",
+    "atlases:verify": "python3 scripts/validate-animation-atlases.py"
   }
 }

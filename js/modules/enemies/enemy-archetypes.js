@@ -13,7 +13,8 @@ const ARCHETYPES = Object.freeze({
   10: Object.freeze({ family: 'supernatural', subtype: 'geist', role: 'blink-hunter' }),
   11: Object.freeze({ family: 'boss', subtype: 'ubermutant', role: 'boss' }),
   12: Object.freeze({ family: 'soldier', subtype: 'shield-bearer', role: 'shield' }),
-  13: Object.freeze({ family: 'mutant', subtype: 'sniffer', role: 'stalker' })
+  13: Object.freeze({ family: 'mutant', subtype: 'sniffer', role: 'stalker' }),
+  14: Object.freeze({ family: 'boss', subtype: 'scribe', role: 'veil-caster', unique: true })
 });
 
 export const ENEMY_FAMILIES = Object.freeze(['soldier', 'mutant', 'boss', 'turret', 'supernatural', 'beast']);

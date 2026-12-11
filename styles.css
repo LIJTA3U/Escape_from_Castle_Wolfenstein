@@ -204,7 +204,7 @@ canvas{display:block;width:100%;height:100%;image-rendering:auto;outline:none;to
 .gameoverPanel:before{background:linear-gradient(90deg,#65777a,#cfaa60 30%,#f2d89a 50%,#9c7b43 72%,#556c6c);height:4px;}
 .gameoverPanel:after{content:'AFTER ACTION REVIEW / TOP SECRET';letter-spacing:1.6px;}
 .gameoverPanel .logo{font-size:clamp(39px,6.2vw,68px);letter-spacing:-1px;margin-bottom:12px;}
-.gameoverPanel .recordSummary{margin:18px 0 13px;grid-template-columns:repeat(2,minmax(0,1fr));}
+.gameoverPanel .recordSummary{margin:18px 0 13px;grid-template-columns:repeat(3,minmax(0,1fr));}
 .gameoverPanel .recordSummary>div{background:linear-gradient(145deg,#26343b,#101a21);border-color:#a88b5666;box-shadow:inset 0 1px #fff1,0 7px 18px #0005;}
 .gameoverPanel .recordSummary b{font-size:clamp(22px,3.8vw,34px);}
 .recordBestLine{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 12px;margin:12px 0 18px;background:#0a141bd9;border:1px solid #71858c44;color:#95a8a9;font-size:8px;letter-spacing:1px;}
@@ -213,7 +213,7 @@ canvas{display:block;width:100%;height:100%;image-rendering:auto;outline:none;to
 .gameoverRecords .recordRow{min-height:48px;}
 .gameoverRecords .recordRow.currentRun{border-color:#ddbd70;border-left-width:5px;background:linear-gradient(90deg,#574725b8,#263139 58%,#101920);box-shadow:inset 0 0 18px #d6b66b22,0 0 15px #d7b76b17;}
 .gameoverRecords .currentRun .recordMain>span{color:#f0d99d;font-weight:bold;}
-@media(max-width:650px){.gameoverPanel{width:calc(100% - 12px);max-height:96dvh;padding:14px;}.gameoverPanel .recordSummary{grid-template-columns:repeat(2,minmax(0,1fr));}.gameoverPanel .recordSummary b{font-size:17px;}.gameoverPanel .recordSummary small{font-size:7px;}.recordBestLine{gap:6px;padding:7px;font-size:7px;}.recordBestLine i{margin:0 2px;}}
+@media(max-width:650px){.gameoverPanel{width:calc(100% - 12px);max-height:96dvh;padding:14px;}.gameoverPanel .recordSummary{grid-template-columns:repeat(3,minmax(0,1fr));}.gameoverPanel .recordSummary b{font-size:17px;}.gameoverPanel .recordSummary small{font-size:7px;}.recordBestLine{gap:6px;padding:7px;font-size:7px;}.recordBestLine i{margin:0 2px;}}
 
 /* On touch layouts the controls hint is hidden; keep the signature panel above the left movement stick instead. */
 @media (pointer:coarse){#signaturePanel{left:10px;bottom:176px;max-width:min(440px,calc(100% - 20px));}}
@@ -222,7 +222,7 @@ canvas{display:block;width:100%;height:100%;image-rendering:auto;outline:none;to
    not a screenshot: every field and the pixel portrait are rendered from game state. */
 #topbar .rightHudStack{display:flex;flex-direction:column;align-items:flex-end;gap:6px;pointer-events:auto}#hudModeToggle{pointer-events:auto;align-self:flex-end;margin-left:0;padding:8px 10px;min-width:105px;background:linear-gradient(180deg,#263f9c,#14276f);border:2px solid #6c8fe0;color:#e5eaff;border-radius:0;font:900 10px Consolas,monospace;letter-spacing:1px;text-shadow:0 1px #080f3c;box-shadow:inset 1px 1px #b4c6ff55,0 2px 6px #0008;white-space:nowrap}
 #hudModeToggle:hover{filter:brightness(1.2)}
-#classicHud{position:absolute;left:0;right:0;bottom:0;z-index:6;min-height:104px;padding:7px 8px calc(7px + env(safe-area-inset-bottom));display:grid;grid-template-columns:minmax(72px,.72fr) minmax(90px,.9fr) minmax(48px,.48fr) 80px minmax(88px,.9fr) minmax(52px,.52fr) minmax(52px,.52fr) minmax(46px,.46fr) minmax(62px,.64fr) minmax(82px,.82fr) minmax(132px,1.25fr) minmax(62px,.62fr);gap:3px;align-items:stretch;color:#f1f3ff;background:linear-gradient(180deg,#304bb1 0%,#1d328f 18%,#13236f 100%);border-top:4px solid #8aacf4;box-shadow:0 -4px 0 #07113c,0 -10px 24px #0009,inset 0 2px #d2e0ff66,inset 0 -5px #08134e;image-rendering:pixelated}
+#classicHud{position:absolute;left:0;right:0;bottom:0;z-index:6;min-height:104px;padding:7px 8px calc(7px + env(safe-area-inset-bottom));display:grid;grid-template-columns:minmax(72px,.72fr) minmax(90px,.9fr) minmax(48px,.48fr) 80px 64px minmax(52px,.52fr) minmax(52px,.52fr) minmax(46px,.46fr) minmax(62px,.64fr) minmax(82px,.82fr) minmax(132px,1.25fr) minmax(62px,.62fr) minmax(54px,.56fr);gap:3px;align-items:stretch;color:#f1f3ff;background:linear-gradient(180deg,#304bb1 0%,#1d328f 18%,#13236f 100%);border-top:4px solid #8aacf4;box-shadow:0 -4px 0 #07113c,0 -10px 24px #0009,inset 0 2px #d2e0ff66,inset 0 -5px #08134e;image-rendering:pixelated}
 #classicHud[hidden]{display:none}
 .retroHudCell,.retroFaceCell,.retroWeaponCell{min-width:0;position:relative;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;background:linear-gradient(180deg,#243d9d,#162775);border:2px solid #6688df;box-shadow:inset 1px 1px #a4bcff44,inset -2px -2px #08144f88;text-shadow:2px 2px #09144e,-1px -1px #09144e;overflow:hidden}
 .retroHudCell:before,.retroFaceCell:before,.retroWeaponCell:before{content:'';position:absolute;left:3px;right:3px;top:3px;height:2px;background:#a5bbff55;pointer-events:none}
@@ -259,15 +259,15 @@ body.classic-hud-active #topbar{justify-content:flex-end;z-index:7}body.classic-
 body.classic-hud-active #signaturePanel,body.classic-hud-active #bottomHint{display:none!important}
 body.classic-hud-active #actionPad{bottom:calc(105px + env(safe-area-inset-bottom))}
 body.classic-hud-active #status{bottom:105px}
-@media(max-width:900px){#classicHud{min-height:94px;padding:5px 5px calc(5px + env(safe-area-inset-bottom));grid-template-columns:minmax(56px,.7fr) minmax(68px,.85fr) minmax(50px,.5fr) 64px minmax(65px,.8fr) minmax(46px,.5fr) minmax(46px,.5fr) minmax(48px,.5fr) minmax(58px,.62fr) minmax(68px,.72fr) minmax(92px,1.05fr) minmax(54px,.56fr);gap:2px}.retroHudCell small,.retroWeaponCell small{font-size:7px;letter-spacing:1px}.retroHudCell b{font-size:15px}.retroFaceCell canvas{width:100%;height:100%}.retroWeaponCell{gap:3px;padding:3px}.retroWeaponCell canvas{width:54px;height:34px}.retroWeaponCell b{font-size:8px}}
-@media(max-width:620px){#classicHud{min-height:86px;grid-template-columns:minmax(0,.8fr) 44px minmax(0,.9fr) minmax(0,.65fr) minmax(0,.65fr) minmax(0,.75fr) minmax(0,.75fr) minmax(0,.8fr) minmax(0,1.1fr) minmax(0,.6fr);gap:2px;padding:4px 3px calc(4px + env(safe-area-inset-bottom))}.retroFloor,.retroArmor{display:none}.retroHudCell{padding:2px}.retroHudCell small,.retroWeaponCell small{font-size:6px;letter-spacing:.45px}.retroSignal b{font-size:10px!important}.retroSignalTrack{width:88%;height:4px;margin-top:1px}.retroHudCell b{font-size:13px;margin-top:2px}.retroFaceCell canvas{width:100%;height:100%}.retroFaceCell span{font-size:6px}.retroWeaponCell{flex-direction:column;gap:0;padding:1px}.retroWeaponCell canvas{width:42px;height:23px}.retroWeaponCell b{font-size:7px;max-width:100%;text-align:center}.retroHealthTrack{margin-top:2px;height:4px}body.classic-hud-active #actionPad{bottom:calc(96px + env(safe-area-inset-bottom))}body.classic-hud-active #status{bottom:96px}}
+@media(max-width:900px){#classicHud{min-height:94px;padding:5px 5px calc(5px + env(safe-area-inset-bottom));grid-template-columns:minmax(56px,.7fr) minmax(68px,.85fr) minmax(50px,.5fr) 64px 64px minmax(46px,.5fr) minmax(46px,.5fr) minmax(48px,.5fr) minmax(58px,.62fr) minmax(68px,.72fr) minmax(92px,1.05fr) minmax(54px,.56fr) minmax(48px,.5fr);gap:2px}.retroHudCell small,.retroWeaponCell small{font-size:7px;letter-spacing:1px}.retroHudCell b{font-size:15px}.retroFaceCell canvas{width:100%;height:100%}.retroWeaponCell{gap:3px;padding:3px}.retroWeaponCell canvas{width:54px;height:34px}.retroWeaponCell b{font-size:8px}}
+@media(max-width:620px){#classicHud{min-height:86px;grid-template-columns:minmax(0,.8fr) 44px minmax(0,.9fr) minmax(0,.65fr) minmax(0,.65fr) minmax(0,.75fr) minmax(0,.75fr) minmax(0,.8fr) minmax(0,1.1fr) minmax(0,.6fr) minmax(0,.58fr);gap:2px;padding:4px 3px calc(4px + env(safe-area-inset-bottom))}.retroFloor,.retroArmor{display:none}.retroHudCell{padding:2px}.retroHudCell small,.retroWeaponCell small{font-size:6px;letter-spacing:.45px}.retroSignal b{font-size:10px!important}.retroSignalTrack{width:88%;height:4px;margin-top:1px}.retroHudCell b{font-size:13px;margin-top:2px}.retroFaceCell canvas{width:100%;height:100%}.retroFaceCell span{font-size:6px}.retroWeaponCell{flex-direction:column;gap:0;padding:1px}.retroWeaponCell canvas{width:42px;height:23px}.retroWeaponCell b{font-size:7px;max-width:100%;text-align:center}.retroHealthTrack{margin-top:2px;height:4px}body.classic-hud-active #actionPad{bottom:calc(96px + env(safe-area-inset-bottom))}body.classic-hud-active #status{bottom:96px}}
 @media(max-width:370px){.retroHudCell small{font-size:5px}.retroHudCell b{font-size:11px}.retroWeaponCell canvas{width:32px}.retroWeaponCell b{font-size:6px}}
 @media(pointer:coarse){body.classic-hud-active #touchStick,body.classic-hud-active #touchAim{bottom:calc(96px + env(safe-area-inset-bottom))}body.classic-hud-active #touchActions{bottom:calc(96px + env(safe-area-inset-bottom))}}
 
 /* P4 HUD polish: slightly larger portrait area, slightly shorter grenade cell. */
-.retroFaceCell{min-width:88px}.retroFaceCell canvas{width:100%;height:100%}.retroFaceCell span{font-size:7px}
-@media(max-width:900px){.retroFaceCell{min-width:76px}.retroFaceCell canvas{width:100%;height:100%}}
-@media(max-width:620px){.retroFaceCell{min-width:52px}.retroFaceCell canvas{width:100%;height:100%}}
+.retroFaceCell{width:64px;min-width:64px;justify-self:center}.retroFaceCell canvas{width:100%;height:100%}.retroFaceCell span{font-size:7px}
+@media(max-width:900px){.retroFaceCell{width:64px;min-width:64px}.retroFaceCell canvas{width:100%;height:100%}}
+@media(max-width:620px){.retroFaceCell{width:44px;min-width:44px}.retroFaceCell canvas{width:100%;height:100%}}
 
 /* Safe player-renderer toggle; independent from HUD and gameplay input. */
 #playerRenderToggle{pointer-events:auto;align-self:flex-end;margin-left:0;padding:8px 10px;min-width:135px;background:linear-gradient(180deg,#263f58,#14283a);border:2px solid #6c91aa;color:#e5f4ff;border-radius:0;font:900 10px Consolas,monospace;letter-spacing:.8px;text-shadow:0 1px #080f3c;box-shadow:inset 1px 1px #b4c6ff33,0 2px 6px #0008;white-space:nowrap;cursor:pointer}
@@ -399,25 +399,802 @@ body.classic-hud-active #topbar #hudModeToggle,body.classic-hud-active #topbar #
 }
 
 
-/* Chapter 1 objective plate: lightweight overlay, independent of the legacy HUD. */
-.storyMissionPanel {
-  position: fixed; z-index: 7; top: max(86px, env(safe-area-inset-top, 0px) + 72px); left: 16px;
-  width: min(390px, calc(100vw - 32px)); padding: 11px 14px 12px;
-  color: #e7e5d7; background: linear-gradient(110deg, rgba(10,18,23,.94), rgba(22,34,40,.88));
-  border: 1px solid rgba(164,181,173,.48); border-left: 3px solid #c09b5f;
-  box-shadow: 0 8px 26px rgba(0,0,0,.42), inset 0 1px rgba(255,255,255,.07);
-  pointer-events: none; backdrop-filter: blur(5px);
-}
-.storyMissionPanel[hidden], .storySabotageMeter[hidden] { display: none; }
-.storyMissionEyebrow { color: #c9a76b; font: 800 9px/1.3 Consolas, monospace; letter-spacing: .16em; }
-.storyMissionText { margin-top: 5px; font: 800 13px/1.35 Consolas, monospace; letter-spacing: .035em; text-shadow: 0 1px 3px #000; }
-.storySabotageMeter { height: 7px; margin-top: 9px; overflow: hidden; border: 1px solid #81908d; background: #10191d; }
-.storySabotageMeter i { display: block; width: 0; height: 100%; background: linear-gradient(90deg, #c18a44, #e5d08e); box-shadow: 0 0 9px rgba(223,177,96,.55); transition: width .08s linear; }
 .modeActions { gap: 10px; }
 .storyModeButton { min-width: 250px; border-color: #9eb4bb; background: linear-gradient(180deg,#526c76,#293e49); color: #f0f3e8; text-shadow: 0 1px #172127; }
 .storyModeButton:hover { background: linear-gradient(180deg,#66838c,#344e59); }
-@media (max-width: 600px) {
- .storyMissionPanel { top: max(70px, env(safe-area-inset-top, 0px) + 58px); left: 8px; width: min(340px, calc(100vw - 16px)); padding: 8px 10px; }
- .storyMissionText { font-size: 11px; }
- .modeActions button { width: 100%; min-width: 0!important; }
+@media (max-width: 600px) { .modeActions button { width: 100%; min-width: 0!important; } }
+
+/* R35 in-world Kessler finale: Canvas keeps rendering the shared world beneath these subtitles. */
+.kesslerSceneUI {
+  position: fixed; inset: 0; z-index: 24; display: none; flex-direction: column; justify-content: space-between;
+  padding: max(20px, env(safe-area-inset-top)) max(22px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(22px, env(safe-area-inset-left));
+  color: #eef0e9; pointer-events: none; background: linear-gradient(180deg, rgba(5,9,12,.44), transparent 25%, transparent 58%, rgba(3,7,10,.78));
 }
+.kesslerSceneUI.is-active { display: flex; }
+.kesslerSceneTopline { align-self: flex-start; padding: 8px 12px; color: #d7c6a0; border-left: 2px solid #c09b5f; background: rgba(8,13,16,.68); font: 800 10px/1.2 Consolas, monospace; letter-spacing: .18em; text-shadow: 0 2px 3px #000; }
+.kesslerSceneDialogue { width: min(880px, 100%); margin: auto auto 12px; padding: 14px 20px 16px; background: linear-gradient(100deg, rgba(7,12,16,.94), rgba(15,22,25,.86)); border: 1px solid rgba(198,180,143,.55); border-left: 3px solid #c09b5f; box-shadow: 0 12px 38px #0009; text-shadow: 0 1px 3px #000; }
+.kesslerSceneSpeaker { display: block; min-height: 15px; color: #d4b77d; font: 800 11px/1.3 Consolas, monospace; letter-spacing: .1em; text-transform: uppercase; }
+.kesslerSceneSubtitle { min-height: 28px; margin: 7px 0 0; color: #f0eee4; font: 500 clamp(14px, 1.65vw, 19px)/1.48 Arial, sans-serif; }
+.kesslerSceneControls { width: min(880px, 100%); margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; color: #aab4b4; font: 700 9px/1.2 Consolas, monospace; letter-spacing: .12em; }
+.kesslerSceneSkip { pointer-events: auto; min-height: 38px; padding: 8px 14px; border: 1px solid #92968a; border-radius: 2px; color: #ede8d9; background: rgba(15,22,25,.92); font: 800 10px Consolas, monospace; letter-spacing: .08em; cursor: pointer; }
+.kesslerSceneSkip:hover, .kesslerSceneSkip:focus-visible { background: #39464a; border-color: #d1bd8e; outline: 2px solid #e8dfc7; outline-offset: 2px; }
+body.kesslerSceneActive #topbar, body.kesslerSceneActive #bottomHint, body.kesslerSceneActive .storyMissionPanel { opacity: .14; transition: opacity .25s ease; }
+.chapterResultSection { margin-top: 16px; }
+.chapterResultList { display: grid; gap: 6px; }
+.chapterResultRow { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 10px; border: 1px solid #34434a; background: rgba(7,13,18,.5); color: #a8b7b7; font: 11px Consolas, monospace; }
+.chapterResultRow b { color: #b7a995; font-size: 9px; white-space: nowrap; }
+.chapterResultRow.is-complete { border-color: #647568; color: #e0e6dc; }
+.chapterResultRow.is-complete b { color: #b7d1b3; }
+.chapterResultCheckpoint { padding: 10px 12px; color: #e3d3ad; border-left: 2px solid #ba965b; background: rgba(8,14,18,.6); font: 12px Consolas, monospace; }
+.chapterResultAchievements { display: grid; gap: 7px; }
+.chapterResultAchievement { padding: 8px 10px; display: grid; gap: 4px; background: rgba(11,19,25,.7); border: 1px solid #536775; }
+.chapterResultAchievement b { color: #e9d8aa; font: 800 11px Consolas, monospace; }
+.chapterResultAchievement span { color: #aab9bd; font: 11px Arial, sans-serif; }
+.chapterNextNotice { margin-top: 18px; }
+.chapterCompleteActions button:disabled { opacity: .45; cursor: not-allowed; filter: grayscale(.7); }
+@media (max-width: 640px) {
+  .kesslerSceneUI { padding: max(12px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom)); }
+  .kesslerSceneDialogue { padding: 11px 12px 12px; }
+  .kesslerSceneSubtitle { font-size: 14px; }
+  .kesslerSceneControls { font-size: 8px; }
+  .kesslerSceneSkip { min-height: 40px; padding: 7px 9px; font-size: 9px; }
+  .chapterResultRow { font-size: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.kesslerSceneActive #topbar, body.kesslerSceneActive #bottomHint, body.kesslerSceneActive .storyMissionPanel { transition: none; }
+}
+
+/* R39: Story mission journal shares the right-hand HUD switch dock. */
+#topbar .rightHudStack { width: min(330px, calc(100vw - 20px)); }
+
+.storySaveBadge {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 28px;
+  padding: 5px 9px; border: 1px solid #718477; border-left: 3px solid #c5a36b;
+  color: #d7ddcb; background: linear-gradient(180deg,#26362f,#121e1c);
+  font: 800 8px/1.2 Consolas,monospace; letter-spacing: .1em;
+  box-shadow: inset 0 1px #ffffff12, 0 3px 12px #0007;
+}
+.storySaveBadge[hidden] { display: none !important; }
+.storySaveBadge .savepointIcon { width:19px; height:19px; flex:0 0 19px; image-rendering:pixelated; filter:drop-shadow(0 1px 2px #090d0d); }
+
+.storyMissionToggle {
+  display: inline-flex; align-items: center; justify-content: space-between; gap: 18px;
+  width: 100%; min-height: 34px; padding: 7px 10px; cursor: pointer;
+  border: 1px solid #8e9b91; border-left: 3px solid #c69a5e; border-radius: 2px;
+  color: #e8e4d7; background: linear-gradient(180deg, #26343a, #111b20);
+  font: 800 10px/1 Consolas, monospace; letter-spacing: .13em; text-align: left;
+  box-shadow: inset 0 1px #ffffff12, 0 3px 12px #0008;
+}
+.storyMissionToggle[hidden] { display: none !important; }
+.storyMissionToggle:hover, .storyMissionToggle:focus-visible { border-color: #e0c58f; outline: 2px solid #d4b87b55; outline-offset: 2px; }
+.storyMissionToggle span { color: #d7b574; font-size: 15px; line-height: .8; }
+.storyMissionPanel {
+  position: static; width: 100%; max-height: min(58vh, 500px); overflow: auto; pointer-events: auto;
+  padding: 10px 12px 11px; border: 1px solid #687779; border-left: 3px solid #c09b5f;
+  border-radius: 2px; color: #e7e5d7;
+  background: linear-gradient(135deg, rgba(7,14,18,.97), rgba(20,31,37,.96));
+  box-shadow: 0 12px 34px #0009, inset 0 1px #ffffff0a; backdrop-filter: blur(7px);
+}
+.storyMissionPanel[hidden], .storyMissionDetails[hidden] { display: none; }
+.storyMissionHeader { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.storyMissionEyebrow { color: #d8b779; font: 800 8px/1.35 Consolas, monospace; letter-spacing: .13em; }
+.storyMissionLive { color: #9cbe9d; font: 700 7px/1 Consolas, monospace; letter-spacing: .12em; }
+.storyMissionText { margin-top: 7px; color: #f0eadc; font: 900 12px/1.35 Consolas, monospace; letter-spacing: .025em; text-shadow: 0 1px 3px #000; }
+.storySabotageMeter { height: 6px; margin-top: 9px; overflow: hidden; border: 1px solid #81908d; background: #10191d; }
+.storySabotageMeter i { display: block; width: 0; height: 100%; background: linear-gradient(90deg, #b37d3c, #e5d08e); box-shadow: 0 0 9px #dfb16088; transition: width .08s linear; }
+.storyMissionDetails { margin-top: 10px; padding-top: 9px; border-top: 1px solid #71817d55; }
+.storyMissionListHeading { margin-bottom: 6px; color: #8da1a2; font: 800 8px/1.3 Consolas, monospace; letter-spacing: .15em; }
+.storyMissionChecklist { list-style: none; display: grid; gap: 4px; padding: 0; margin: 0; }
+.storyMissionChecklist li { display: grid; grid-template-columns: 16px minmax(0,1fr) auto; align-items: center; gap: 6px; padding: 5px 6px; color: #bdc9c4; border: 1px solid #48595744; background: #0c151988; font: 9px/1.3 Consolas, monospace; }
+.storyMissionChecklist li.is-complete { color: #8eb69b; border-color: #587b6544; background: #18302444; }
+.storyMissionChecklist li.is-optional { color: #c4b38d; }
+.storyMissionChecklist li small { color: #927d57; font: 700 6px/1.2 Consolas, monospace; letter-spacing: .08em; white-space: nowrap; }
+.missionCheck { display: inline-grid; place-items: center; width: 13px; height: 13px; border: 1px solid #879391; color: #8fc19c; }
+@media (max-width: 700px) {
+  #topbar .rightHudStack { width: min(260px, 52vw); right: 6px; top: 6px; gap: 4px; }
+  .storyMissionToggle { min-height: 30px; padding: 6px 8px; font-size: 8px; }
+  .storyMissionPanel { max-height: 45vh; padding: 8px 9px; }
+  .storyMissionEyebrow { font-size: 7px; }
+  .storyMissionText { font-size: 10px; }
+  .storyMissionChecklist li { font-size: 8px; }
+}
+
+/* R39: standalone PC-style main menu. */
+#overlay.pcMenuOverlay { display: flex; align-items: stretch; justify-content: stretch; padding: 0; overflow: auto; background: #080e14; backdrop-filter: none; }
+#overlay.pcMenuOverlay::before { content: ''; position: fixed; inset: 0; pointer-events: none; opacity: .8; background: radial-gradient(ellipse at 68% 32%, #283b4566, transparent 52%), linear-gradient(115deg,#070d12 0%,#101b22 48%,#070d12 100%); }
+.pcMainMenu { position: relative; z-index: 1; width: 100%; max-width: none; max-height: none; min-height: 100dvh; overflow: auto; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; display: grid; grid-template-columns: minmax(220px, 270px) minmax(0,1fr); }
+.pcMainMenu::before, .pcMainMenu::after { display: none; }
+.pcMenuRail { display: flex; flex-direction: column; min-height: 100%; padding: 30px 22px 24px; border-right: 1px solid #8d9d9930; background: linear-gradient(180deg,#0d171dF5,#091117F7); box-shadow: 14px 0 44px #0005; }
+.pcMenuLogo { display: block; width: 100%; height: auto; margin: 4px 0 26px; filter: drop-shadow(0 8px 18px #0009); }
+.pcMenuBuild { color: #839294; font: 700 8px/1.5 Consolas, monospace; letter-spacing: .15em; padding-bottom: 15px; border-bottom: 1px solid #71817d35; }
+.pcMenuNav { display: grid; gap: 8px; margin-top: 22px; }
+.pcMenuNav button { position: relative; min-height: 52px; width: 100%; display: flex; align-items: center; gap: 12px; padding: 11px 12px; text-align: left; color: #c8d0cc; border: 1px solid #6c7d7a55; border-left: 3px solid #71837f; border-radius: 1px; background: linear-gradient(90deg,#1d2b31cc,#10191fdd); font: 800 10px/1.35 Consolas, monospace; letter-spacing: .08em; }
+.pcMenuNav button:hover, .pcMenuNav button:focus-visible { color: #fff3d3; border-color: #c8ab72; border-left-color: #e4c384; background: linear-gradient(90deg,#3a4541,#1c292f); outline: none; }
+.pcMenuNav button:disabled { opacity: .42; cursor: not-allowed; filter: grayscale(.7); }
+.pcMenuNav button .menuNavIcon { width: 18px; color: #d3b578; font-size: 15px; text-align: center; }
+.pcMenuRailFooter { margin-top: auto; padding-top: 20px; color: #75858a; font: 8px/1.7 Consolas, monospace; letter-spacing: .07em; }
+.pcMenuRailFooter button { margin-top: 12px; width: 100%; }
+.pcMenuMain { min-width: 0; padding: clamp(22px,4vw,54px) clamp(22px,5vw,70px) 28px; display: flex; flex-direction: column; }
+.pcMenuTopline { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid #92a09a44; color: #91a2a3; font: 800 8px/1.4 Consolas, monospace; letter-spacing: .18em; }
+.pcMenuTopline b { color: #c6a66f; }
+.pcMenuHero { position: relative; min-height: 270px; margin: 28px 0 22px; padding: clamp(22px,4vw,46px); display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; border: 1px solid #8d9b9455; background: linear-gradient(90deg,#09131beF 0%,#0d1921c9 52%,#131f24aa 100%), radial-gradient(ellipse at 82% 25%,#bd9c5a44,transparent 42%), linear-gradient(135deg,#283941,#101b20); box-shadow: inset 0 1px #ffffff14, 0 18px 60px #0008; }
+.pcMenuHero::before { content: ''; position: absolute; inset: 0; opacity: .55; background: repeating-linear-gradient(90deg,transparent 0 72px,#b6c4bd0a 73px 74px), linear-gradient(180deg,transparent 65%,#050b10aa); pointer-events: none; }
+.pcMenuHero::after { content: ''; position: absolute; right: 7%; bottom: -34%; width: min(35vw,380px); aspect-ratio: 1; border: 16px solid #aeb8ac18; border-radius: 50%; box-shadow: 0 0 0 28px #aeb8ac0a,0 0 0 70px #aeb8ac08; pointer-events: none; }
+.pcMenuKicker { position: relative; z-index: 1; margin: 0 0 10px; color: #d4b777; font: 800 9px/1.4 Consolas, monospace; letter-spacing: .2em; }
+.pcMenuHero h1 { position: relative; z-index: 1; margin: 0; max-width: 820px; color: #f0eee4; font: 900 clamp(34px,6.2vw,72px)/.95 Georgia,serif; letter-spacing: .035em; text-shadow: 0 4px 0 #070c10,0 14px 34px #000b; text-transform: uppercase; }
+.pcMenuHero h1 em { color: #d6b879; font-style: normal; }
+.pcMenuHero p { position: relative; z-index: 1; max-width: 690px; margin: 16px 0 0; color: #c1ccca; font: 13px/1.65 Arial,sans-serif; }
+.pcMenuHeroTag { position: absolute; z-index: 1; top: 22px; right: 22px; padding: 8px 10px; color: #d5c18f; border: 1px solid #b49b6a77; background: #081218b8; font: 800 8px Consolas,monospace; letter-spacing: .12em; }
+.pcMenuColumns { display: grid; grid-template-columns: minmax(0,1.35fr) minmax(220px,.8fr); gap: 18px; }
+.pcMenuBrief, .pcMenuFeatures { padding: 17px 18px; border: 1px solid #76898540; background: #0c171dbb; }
+.pcSectionLabel { margin-bottom: 10px; color: #d0b578; font: 800 9px Consolas,monospace; letter-spacing: .16em; }
+.pcMenuBrief p { margin: 0; color: #b7c3c0; font: 12px/1.72 Arial,sans-serif; }
+.pcMenuBrief strong { color: #e5dcc3; }
+.pcMenuFeatures { display: grid; gap: 10px; }
+.pcFeatureRow { display: grid; grid-template-columns: 26px minmax(0,1fr); gap: 8px; color: #bec9c5; font: 10px/1.45 Consolas,monospace; }
+.pcFeatureRow b { display: block; margin-bottom: 2px; color: #e1d3b0; font-size: 10px; }
+.pcFeatureIcon { color: #d2ae6c; font-size: 18px; text-align: center; }
+.pcMenuControls { margin-top: 18px; border-top: 1px solid #8e9a9340; border-bottom: 1px solid #8e9a9340; }
+.pcMenuControls summary { padding: 11px 2px; color: #9eada9; cursor: pointer; list-style: none; font: 800 9px Consolas,monospace; letter-spacing: .15em; }
+.pcMenuControls summary::-webkit-details-marker { display:none; }
+.pcMenuControls .controls { padding: 0 0 14px; }
+.pcMenuFooter { display: flex; justify-content: space-between; gap: 12px; margin-top: auto; padding-top: 18px; color: #7d8e91; font: 8px/1.5 Consolas,monospace; letter-spacing: .1em; }
+.pcMainMenu .note { color: #8ea0a0; }
+@media (max-width: 820px) {
+ .pcMainMenu { grid-template-columns: 1fr; }
+ .pcMenuRail { min-height: auto; padding: 12px 16px; border-right: 0; border-bottom: 1px solid #8d9d9930; display: grid; grid-template-columns: 112px minmax(0,1fr); align-items: center; gap: 12px; }
+ .pcMenuLogo { width: 112px; margin: 0; }
+ .pcMenuBuild { display: none; }
+ .pcMenuNav { grid-column: 2; grid-row: 1; display: flex; flex-wrap: wrap; margin: 0; gap: 5px; }
+ .pcMenuNav button { flex: 1 1 130px; min-height: 38px; padding: 6px 8px; font-size: 8px; }
+ .pcMenuRailFooter { display: none; }
+ .pcMenuMain { padding: 18px 16px 20px; }
+ .pcMenuHero { min-height: 220px; margin: 16px 0; }
+ .pcMenuColumns { grid-template-columns: 1fr; }
+}
+@media (max-width: 520px) {
+ .pcMenuRail { grid-template-columns: 1fr; }
+ .pcMenuLogo { width: min(70vw,260px); margin: 0 auto 8px; }
+ .pcMenuNav { grid-column: 1; grid-row: auto; }
+ .pcMenuNav button { flex-basis: calc(50% - 5px); }
+ .pcMenuTopline { font-size: 7px; letter-spacing: .08em; }
+ .pcMenuHero { min-height: 230px; padding: 18px; }
+ .pcMenuHero h1 { font-size: clamp(30px,10vw,46px); }
+ .pcMenuHero p { font-size: 11px; }
+ .pcMenuHeroTag { top: 12px; right: 12px; font-size: 6px; }
+}
+
+
+/* R39: cinematic dialogue pacing and visible actor/scene cues. */
+.kesslerSceneUI { background: linear-gradient(180deg,rgba(4,8,11,.2),transparent 16%,transparent 55%,rgba(3,7,10,.88)); }
+.kesslerSceneTopline { display:flex; align-items:center; gap:20px; min-width:min(420px,100%); }
+.kesslerSceneState { color:#9fb0ad; margin-left:auto; font-size:8px; }
+.kesslerSceneProgress { width:min(880px,100%); height:3px; margin:9px auto 0; background:#37434a; border:1px solid #6b7774; box-shadow:0 2px 12px #0008; }
+.kesslerSceneProgressFill { display:block; width:0; height:100%; background:linear-gradient(90deg,#9b7447,#efd59b); box-shadow:0 0 8px #d5b37599; transition:width .1s linear; }
+.kesslerSceneDialogue { margin-bottom:12px; padding:16px 22px 18px; border-left-width:4px; background:linear-gradient(100deg,rgba(5,11,15,.97),rgba(17,26,30,.94)); box-shadow:0 18px 56px #000b,inset 0 1px #fff1; }
+.kesslerSceneActors { display:flex; gap:8px; margin-bottom:10px; }
+.kesslerActorTag { padding:5px 8px; color:#c8d0ca; border:1px solid #61716c; background:#1b282d; font:800 8px Consolas,monospace; letter-spacing:.12em; }
+.kesslerActorTag.is-kessler { color:#e4c78c; border-color:#9c8058; }
+.kesslerSceneSpeaker { min-height:17px; font-size:12px; }
+.kesslerSceneSubtitle { min-height:58px; margin-top:9px; font-size:clamp(16px,1.8vw,22px); line-height:1.55; }
+.kesslerSceneAction { margin-top:8px; color:#a0aaa4; font:800 8px Consolas,monospace; letter-spacing:.15em; }
+.kesslerSceneControls { pointer-events:auto; }
+.kesslerSceneContinue,.kesslerSceneSkip { min-height:40px; padding:8px 16px; border:1px solid #ad9366; border-radius:2px; color:#f0e5cb; background:linear-gradient(180deg,#394449,#151f24); font:800 9px Consolas,monospace; letter-spacing:.1em; cursor:pointer; }
+.kesslerSceneContinue { margin-left:auto; border-color:#c3a36a; background:linear-gradient(180deg,#665336,#34281c); }
+.kesslerSceneContinue:hover,.kesslerSceneSkip:hover { filter:brightness(1.2); }
+@media(max-width:640px){
+ .kesslerSceneTopline { min-width:0; width:100%; font-size:8px; }
+ .kesslerSceneDialogue { width:100%; padding:11px 12px 13px; }
+ .kesslerSceneSubtitle { min-height:68px; font-size:15px; }
+ .kesslerSceneControls { width:100%; flex-wrap:wrap; }
+ .kesslerSceneHint { flex-basis:100%; font-size:7px; }
+ .kesslerSceneContinue,.kesslerSceneSkip { min-height:42px; flex:1; padding:7px 8px; }
+ .kesslerSceneActors { flex-wrap:wrap; }
+}
+
+.storyMissionChecklist li.is-active { color:#f1ddac; border-color:#c49c5d; background:linear-gradient(90deg,#4c3b2455,#1e282b66); box-shadow:inset 2px 0 #d9b36f; }
+.storyMissionChecklist li.is-active .missionCheck { border-color:#d6b574; color:#f2d69a; }
+.storyMissionChecklist li.is-active small { color:#e4c78c; }
+
+
+/* Keep the mission toggle beside the compact switch row in both HUD modes. */
+body.classic-hud-active #topbar .rightHudStack {
+  top: 12px; right: 232px; width: min(420px, calc(100vw - 250px));
+}
+body.classic-hud-active #topbar .rightHudStack .storyMissionToggle {
+  min-height: 27px; padding: 5px 8px; font-size: 8px; letter-spacing: .06em;
+}
+@media (max-width: 700px) {
+  body.classic-hud-active #topbar .rightHudStack {
+    top: 6px; right: 184px; width: min(210px, calc(100vw - 196px));
+  }
+  body.classic-hud-active #topbar .rightHudStack .storyMissionToggle {
+    min-height: 23px; padding: 4px 6px; font-size: 7px; gap: 5px; letter-spacing: 0;
+  }
+}
+@media (max-width: 370px) {
+  body.classic-hud-active #topbar .rightHudStack { right: 166px; width: min(190px, calc(100vw - 174px)); }
+  body.classic-hud-active #topbar .rightHudStack .storyMissionToggle { font-size: 6px; }
+}
+
+
+/* R42: touch-first achievement archive and pause-to-archive navigation. */
+.achievementCollectionHeader{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-top:8px}
+.achievementFilters{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.achievementFilters button{min-height:44px;padding:8px 13px;border:1px solid #6b7d80;background:#13212a;color:#c4cfcc;font:700 9px/1.1 Consolas,monospace;letter-spacing:.7px;cursor:pointer;touch-action:manipulation}
+.achievementFilters button.is-active{border-color:#d0ad67;background:linear-gradient(180deg,#56462a,#26251f);color:#f3d795;box-shadow:inset 0 0 0 1px #e2c47a22}
+.achievementFilters button:focus-visible,.recordsTopAction button:focus-visible,.actions button:focus-visible{outline:2px solid #e8c77e;outline-offset:3px}
+.achievementList{align-items:stretch}
+.recordsPanel{width:min(980px,calc(100vw - 24px));max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overscroll-behavior:contain;scrollbar-gutter:stable}
+#overlay{padding: max(10px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bottom));}
+button{touch-action:manipulation}
+@media(max-width:700px){
+ .achievementCollectionHeader{display:grid;grid-template-columns:1fr;gap:8px}
+ .achievementFilters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;width:100%}
+ .achievementFilters button{min-width:0;min-height:46px;padding:7px 4px;font-size:8px;letter-spacing:.25px}
+ .recordsPanel{width:calc(100vw - 12px);max-width:calc(100vw - 12px);max-height:calc(100dvh - 12px - env(safe-area-inset-top) - env(safe-area-inset-bottom));padding:clamp(12px,3.8vw,20px);border-radius:8px}
+ .recordsPanel .logo{font-size:clamp(26px,8vw,42px);line-height:1.04}
+ .recordsPanel .subtitle{font-size:11px;line-height:1.45}
+ .recordSummary{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:10px 0}
+ .recordSummary>div{min-width:0;padding:8px 5px}
+ .recordSummary small{font-size:6px;line-height:1.2;letter-spacing:.2px}
+ .recordSummary b{font-size:clamp(15px,4.7vw,21px)}
+ .recordSummary span{font-size:7px}
+ .recordRow{grid-template-columns:minmax(0,1fr) 64px;min-height:48px;gap:5px;padding:7px;font-size:8px}
+ .recordMain b{font-size:12px}
+ .recordMain>span{font-size:8px}
+ .recordDistance{font-size:8px}
+ .achievementList{grid-template-columns:1fr;gap:5px}
+ .achievementRow{grid-template-columns:30px minmax(0,1fr);min-height:58px;padding:8px;gap:8px}
+ .achievementIcon{width:28px;height:28px}
+ .achievementCopy b{font-size:9px}
+ .achievementCopy span{font-size:9px;line-height:1.35}
+ .achievementCopy small{font-size:7px}
+ .recordsPanel .actions{position:sticky;bottom:0;padding:8px 0 max(4px,env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr 1fr;gap:6px}
+ .recordsPanel .actions button,.recordsTopAction button{min-height:44px;font-size:9px;padding:8px}
+ .pcMenuOverlay .panel{width:calc(100vw - 12px);max-height:calc(100dvh - 12px - env(safe-area-inset-top) - env(safe-area-inset-bottom));padding:clamp(12px,4vw,20px);overflow-y:auto}
+ .pcMenuOverlay .actions{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+ .pcMenuOverlay .actions button{min-height:46px;font-size:10px}
+ .pcMenuLogo{max-width:min(90%,420px);height:auto}
+}
+@media(max-width:390px){
+ .achievementFilters button{font-size:7px;letter-spacing:0}
+ .recordSummary small{font-size:5px}
+ .recordsPanel .logo{font-size:25px}
+ .recordsPanel .actions{grid-template-columns:1fr}
+}
+@media(orientation:landscape) and (pointer:coarse) and (max-height:500px){
+ .recordsPanel{max-height:calc(100dvh - 8px);padding:10px 14px}
+ .recordsPanel .recordSummary{margin:6px 0}
+ .recordsPanel .achievementHeading{margin-top:8px!important}
+ .achievementList{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .achievementRow{min-height:48px;padding:6px}
+ .recordsPanel .actions{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+
+
+/* R43 — standalone operator archive: a dedicated full-viewport application section. */
+.campaignSaveStatus {
+  display:flex;
+  align-items:center;
+  gap:9px;
+  margin:16px 0 0;
+  padding-top:12px;
+  border-top:1px solid #87938d36;
+  color:#d5bd85;
+  font:700 9px/1.45 Consolas,monospace;
+  letter-spacing:.12em;
+  text-transform:uppercase;
+}
+.campaignSaveStatus:before { content:""; width:7px; height:7px; flex:0 0 7px; border-radius:50%; background:#a88b58; box-shadow:0 0 10px #b58c4c66; }
+#overlay.archiveOverlay {
+  position:fixed;
+  inset:0;
+  z-index:100;
+  display:block;
+  overflow:hidden;
+  padding:0;
+  background:#070d12;
+  backdrop-filter:none;
+  -webkit-backdrop-filter:none;
+}
+#overlay.archiveOverlay .archiveScreen {
+  position:relative;
+  display:grid;
+  grid-template-rows:auto minmax(0,1fr);
+  width:100%;
+  height:100%;
+  max-width:none;
+  max-height:100%;
+  min-width:0;
+  min-height:0;
+  overflow:hidden;
+  padding:0;
+  border:0;
+  border-radius:0;
+  background:
+    radial-gradient(ellipse at 75% 0%,#26343b88 0,transparent 48%),
+    linear-gradient(135deg,#0b141a 0%,#101a20 52%,#090f14 100%);
+  box-shadow:none;
+}
+#overlay.archiveOverlay .archiveScreen:before,
+#overlay.archiveOverlay .archiveScreen:after { display:none; }
+.archiveTopbar {
+  position:relative;
+  z-index:2;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:18px;
+  min-height:70px;
+  padding:10px clamp(16px,3vw,42px);
+  border-bottom:1px solid #84939138;
+  background:linear-gradient(180deg,#131e25f5,#0b141bee);
+  box-shadow:0 8px 26px #0005;
+}
+.archiveBrand { display:flex; align-items:center; gap:12px; min-width:0; }
+.archiveBrandEmblem {
+  display:grid;
+  place-items:center;
+  width:38px;
+  height:38px;
+  flex:0 0 38px;
+  border:1px solid #b3925b88;
+  background:linear-gradient(145deg,#29363b,#111b21);
+  color:#d9bd81;
+  font:900 23px/1 Georgia,serif;
+  box-shadow:inset 0 0 0 3px #070d1288,0 3px 12px #0008;
+}
+.archiveBrand div { display:grid; gap:4px; min-width:0; }
+.archiveBrand small { color:#71858a; font:700 8px/1.2 Consolas,monospace; letter-spacing:.18em; }
+.archiveBrand strong { color:#e1e2d9; font:800 13px/1.2 Consolas,monospace; letter-spacing:.13em; }
+.archiveTopStatus { display:flex; align-items:center; gap:8px; color:#7f9695; font:700 8px/1.3 Consolas,monospace; letter-spacing:.13em; }
+.archiveTopStatus i { width:6px; height:6px; border-radius:50%; background:#b59a68; box-shadow:0 0 12px #d0a85a77; }
+.archiveTopActions { display:flex; align-items:center; gap:8px; flex:0 0 auto; }
+.archiveActionButton { min-height:44px; padding:10px 16px; font-size:10px; letter-spacing:.09em; }
+.archiveContinueButton {
+  min-height:44px;
+  padding:10px 18px;
+  border:1px solid #c0a36d;
+  background:linear-gradient(180deg,#78603a,#473823);
+  color:#fff0c8;
+  font:800 10px/1.2 Consolas,monospace;
+  letter-spacing:.09em;
+  box-shadow:inset 0 1px #ffefc333,0 3px 10px #0007;
+}
+.archiveContinueButton:hover { background:linear-gradient(180deg,#92754a,#5c4728); }
+.archiveLayout {
+  display:grid;
+  grid-template-columns:minmax(230px,285px) minmax(0,1fr);
+  min-width:0;
+  min-height:0;
+  height:100%;
+}
+.archiveSidebar {
+  display:flex;
+  flex-direction:column;
+  gap:18px;
+  min-width:0;
+  min-height:0;
+  overflow:auto;
+  padding:25px 20px max(20px,env(safe-area-inset-bottom));
+  border-right:1px solid #8a9a9633;
+  background:linear-gradient(180deg,#111c22f8,#0b1319fb);
+  overscroll-behavior:contain;
+}
+.archiveProfileCard { display:flex; align-items:center; gap:12px; min-width:0; }
+.archiveProfileEmblem {
+  position:relative;
+  display:grid;
+  place-items:center;
+  width:62px;
+  height:72px;
+  flex:0 0 62px;
+  clip-path:polygon(50% 0,92% 16%,86% 76%,50% 100%,14% 76%,8% 16%);
+  background:linear-gradient(145deg,#ba9b63,#403626 52%,#111b20);
+  box-shadow:0 6px 16px #0009;
+}
+.archiveProfileEmblem:before { content:""; position:absolute; inset:3px; clip-path:inherit; border:1px solid #f4db9d88; background:linear-gradient(145deg,#3b4744,#111a20); }
+.archiveProfileEmblem span { position:relative; z-index:1; color:#d8bf87; font:900 30px/1 Georgia,serif; text-shadow:0 2px 6px #000; }
+.archiveProfileEmblem i { position:absolute; z-index:1; bottom:10px; left:50%; width:18px; height:2px; transform:translateX(-50%); background:#c5a36a; }
+.archiveProfileName { display:grid; gap:5px; min-width:0; }
+.archiveProfileName small { color:#9b8054; font:700 8px/1.2 Consolas,monospace; letter-spacing:.15em; }
+.archiveProfileName strong { color:#e4e6df; font:800 11px/1.35 Consolas,monospace; letter-spacing:.07em; overflow-wrap:anywhere; }
+.archiveProfileName span { color:#74878a; font:700 7px/1.3 Consolas,monospace; letter-spacing:.1em; }
+.archiveProfileStats { display:grid; gap:0; border-top:1px solid #84918a2e; border-bottom:1px solid #84918a2e; }
+.archiveProfileStats > div { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:3px 8px; padding:12px 0; border-bottom:1px solid #84918a24; }
+.archiveProfileStats > div:last-child { border-bottom:0; }
+.archiveProfileStats small { grid-column:1/-1; color:#7e9292; font:700 8px/1.2 Consolas,monospace; letter-spacing:.1em; }
+.archiveProfileStats strong { color:#e2d7bd; font:800 21px/1.1 Consolas,monospace; font-variant-numeric:tabular-nums; }
+.archiveProfileStats strong span { color:#9b9d91; font-size:11px; }
+.archiveProfileStats > div > span { color:#8b9b97; font:700 7px/1.2 Consolas,monospace; letter-spacing:.1em; text-align:right; }
+.archiveProgressTrack { height:4px; margin-top:-13px; overflow:hidden; background:#344146; }
+.archiveProgressTrack i { display:block; height:100%; min-width:0; background:linear-gradient(90deg,#80623a,#d6b77c); box-shadow:0 0 12px #d1a85b66; }
+.archiveSectionNav { display:grid; gap:7px; }
+.archiveSectionNav button {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  min-height:48px;
+  width:100%;
+  padding:10px 12px;
+  border:1px solid #65757245;
+  border-left:3px solid transparent;
+  background:#172229aa;
+  color:#aab8b3;
+  text-align:left;
+  font:800 9px/1.25 Consolas,monospace;
+  letter-spacing:.08em;
+}
+.archiveSectionNav button > span { width:18px; color:#b79a65; font-size:15px; text-align:center; }
+.archiveSectionNav button b { margin-left:auto; color:#d5c294; font-size:9px; font-variant-numeric:tabular-nums; }
+.archiveSectionNav button:hover,
+.archiveSectionNav button.is-active { border-color:#a88b5d77; border-left-color:#d0ad70; background:linear-gradient(90deg,#3b4039aa,#1b292e); color:#f0e5c9; }
+.archiveSidebarFooter { display:grid; gap:5px; margin-top:auto; padding-top:16px; border-top:1px solid #85948b28; font:700 7px/1.4 Consolas,monospace; letter-spacing:.12em; }
+.archiveSidebarFooter span { color:#6f8284; }
+.archiveSidebarFooter b { color:#9d9b85; }
+.archiveMain {
+  display:grid;
+  grid-template-rows:auto auto minmax(0,1fr) auto;
+  min-width:0;
+  min-height:0;
+  overflow:hidden;
+  padding:clamp(20px,3vw,38px) clamp(18px,3.8vw,52px) max(13px,env(safe-area-inset-bottom));
+}
+.archiveMainHeading { display:flex; align-items:flex-end; justify-content:space-between; gap:20px; min-width:0; padding-bottom:22px; }
+.archiveMainHeading > div:first-child { min-width:0; }
+.archiveEyebrow { color:#9e8254; font:700 8px/1.2 Consolas,monospace; letter-spacing:.2em; }
+.archiveMainHeading h1 { margin:8px 0 8px; color:#e5e2d6; font:900 clamp(24px,3.2vw,40px)/1.02 Consolas,monospace; letter-spacing:.015em; overflow-wrap:anywhere; }
+.archiveMainHeading p { max-width:760px; margin:0; color:#8d9f9e; font:12px/1.55 system-ui,sans-serif; }
+.archiveHeadingCount { display:grid; justify-items:end; flex:0 0 auto; padding-left:20px; border-left:1px solid #87978b38; }
+.archiveHeadingCount strong { color:#d7b87e; font:800 29px/1 Consolas,monospace; font-variant-numeric:tabular-nums; }
+.archiveHeadingCount span { margin-top:6px; color:#718487; font:700 7px/1.2 Consolas,monospace; letter-spacing:.14em; }
+.archiveSectionToolbar { display:flex; align-items:center; justify-content:space-between; gap:14px; min-height:54px; margin-bottom:13px; padding:8px 0; border-top:1px solid #71817e38; border-bottom:1px solid #71817e38; }
+.archiveFilterLabel { color:#72888a; font:700 8px/1.2 Consolas,monospace; letter-spacing:.13em; }
+.achievementFilters { display:flex; flex-wrap:wrap; gap:5px; }
+.achievementFilters button {
+  min-height:40px;
+  padding:8px 13px;
+  border:1px solid #64757366;
+  background:#111c22;
+  color:#9baaa5;
+  font:800 8px/1.2 Consolas,monospace;
+  letter-spacing:.08em;
+}
+.achievementFilters button:hover,
+.achievementFilters button.is-active { border-color:#b19565; background:linear-gradient(180deg,#4a4537,#222b2c); color:#f0dbad; }
+.archiveContentPane { min-width:0; min-height:0; overflow:auto; overscroll-behavior:contain; scrollbar-color:#766849 #10191e; scrollbar-width:thin; }
+.archiveContentPane[hidden],.archiveSectionToolbar[hidden] { display:none !important; }
+.archiveAchievementGrid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; align-content:start; padding:2px 4px 20px 0; }
+.archiveAchievementCard {
+  position:relative;
+  display:grid;
+  grid-template-columns:52px minmax(0,1fr) 20px;
+  align-items:start;
+  gap:12px;
+  min-width:0;
+  min-height:124px;
+  padding:16px 14px;
+  border:1px solid #71807a47;
+  background:linear-gradient(145deg,#1b292fdd,#111a20ee);
+  box-shadow:inset 0 1px #d5e0dc0c,0 4px 12px #0003;
+}
+.archiveAchievementCard.is-unlocked { border-color:#a88b5a72; background:linear-gradient(145deg,#2c3029e8,#151d20ee); }
+.archiveAchievementGlyph {
+  display:grid;
+  place-items:center;
+  width:50px;
+  height:50px;
+  border:1px solid #76817b7a;
+  background:linear-gradient(145deg,#26343a,#11191e);
+  color:#879392;
+  font:700 25px/1 Georgia,serif;
+  text-shadow:0 2px 5px #000;
+}
+.archiveAchievementCard.is-unlocked .archiveAchievementGlyph { border-color:#bd9d65; background:linear-gradient(145deg,#665333,#27251d); color:#efd293; box-shadow:inset 0 0 0 3px #10181c88,0 0 15px #b48b4b1f; }
+.archiveAchievementCopy { min-width:0; }
+.archiveAchievementState { margin:0 0 7px; color:#758789; font:700 7px/1.2 Consolas,monospace; letter-spacing:.13em; }
+.archiveAchievementCard.is-unlocked .archiveAchievementState { color:#c1a06a; }
+.archiveAchievementCopy h3 { margin:0 0 7px; color:#d5d9d3; font:800 11px/1.35 Consolas,monospace; letter-spacing:.045em; overflow-wrap:anywhere; }
+.archiveAchievementCopy p { margin:0; color:#97a5a0; font:11px/1.45 system-ui,sans-serif; overflow-wrap:anywhere; }
+.archiveAchievementCopy small { display:block; margin-top:10px; color:#708184; font:700 7px/1.3 Consolas,monospace; letter-spacing:.08em; overflow-wrap:anywhere; }
+.archiveAchievementCard.is-unlocked .archiveAchievementCopy small { color:#c0a16b; }
+.archiveAchievementStamp { color:#7d8882; font:800 14px/1 Consolas,monospace; text-align:center; }
+.archiveAchievementCard.is-unlocked .archiveAchievementStamp { color:#d9b778; }
+.archiveRecordsPane { display:grid; grid-template-rows:auto minmax(0,1fr); gap:12px; }
+.archiveRecordsIntro { padding:8px 0 14px; border-bottom:1px solid #75868138; }
+.archiveRecordsIntro span { color:#c2a16b; font:700 8px/1.2 Consolas,monospace; letter-spacing:.15em; }
+.archiveRecordsIntro p { margin:8px 0 0; color:#899a97; font:11px/1.5 system-ui,sans-serif; }
+.archiveRecordList { display:grid; gap:8px; align-content:start; padding:3px 4px 20px 0; }
+.archiveRecordCard { display:grid; grid-template-columns:46px minmax(0,1fr) minmax(80px,130px); align-items:center; gap:14px; min-width:0; padding:15px; border:1px solid #74827c40; background:linear-gradient(100deg,#1a282f,#111a20); }
+.archiveRecordRank { display:grid; place-items:center; width:42px; height:42px; border:1px solid #9a845b6c; color:#c8aa73; font:800 14px/1 Consolas,monospace; }
+.archiveRecordMain { display:grid; gap:4px; min-width:0; }
+.archiveRecordMain > span { color:#75898a; font:700 7px/1.2 Consolas,monospace; letter-spacing:.13em; }
+.archiveRecordMain strong { color:#e1d7bc; font:800 20px/1.1 Consolas,monospace; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.archiveRecordMain strong small { color:#9c9b8b; font-size:8px; }
+.archiveRecordMain > small { color:#8a9a97; font:700 8px/1.3 Consolas,monospace; letter-spacing:.05em; }
+.archiveRecordDistance { display:grid; justify-items:end; gap:4px; padding-left:12px; border-left:1px solid #75868135; }
+.archiveRecordDistance b { color:#e5e4d8; font:800 21px/1 Consolas,monospace; font-variant-numeric:tabular-nums; }
+.archiveRecordDistance span { color:#7e918f; font:700 7px/1.2 Consolas,monospace; letter-spacing:.12em; }
+.archiveEmptyState { display:grid; place-items:center; min-height:140px; padding:24px; border:1px dashed #76837a64; color:#82918c; text-align:center; font:700 9px/1.6 Consolas,monospace; letter-spacing:.08em; }
+.archiveFooter { display:flex; justify-content:space-between; gap:12px; min-width:0; padding-top:12px; border-top:1px solid #7788832e; color:#66797d; font:700 7px/1.25 Consolas,monospace; letter-spacing:.1em; }
+.archiveFooter span { overflow-wrap:anywhere; }
+.startupFailurePanel { width:min(620px,94vw); text-align:center; }
+.startupFailureMark { display:grid; place-items:center; width:48px; height:48px; margin:0 auto 15px; border:1px solid #b87965; color:#e2a38d; font:900 30px/1 Consolas,monospace; }
+.startupFailureDetails { display:grid; gap:9px; margin:20px 0; padding:14px; border:1px solid #74827c55; background:#0c141b; text-align:left; }
+.startupFailureDetails div { display:grid; gap:5px; min-width:0; }
+.startupFailureDetails small { color:#8d9a95; font:700 8px/1.2 Consolas,monospace; letter-spacing:.12em; }
+.startupFailureDetails b { color:#e0d4b8; font:700 11px/1.4 Consolas,monospace; }
+.startupFailureDetails code { color:#c49c71; font:11px/1.45 Consolas,monospace; overflow-wrap:anywhere; white-space:pre-wrap; }
+.bootFailurePanel {
+  position:fixed;
+  inset:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+  z-index:100000;
+  display:grid;
+  align-content:center;
+  justify-items:center;
+  gap:13px;
+  overflow:auto;
+  padding:clamp(20px,5vw,46px);
+  border:1px solid #a34a3d;
+  background:radial-gradient(ellipse at 50% 10%,#2c3435,#101820 60%,#080d12);
+  color:#f2eee3;
+  text-align:center;
+  font:14px/1.5 system-ui,sans-serif;
+  box-shadow:0 20px 80px #000d;
+}
+.bootFailureEmblem { display:grid; place-items:center; width:48px; height:48px; border:1px solid #b87965; color:#e2a38d; font:900 30px/1 Consolas,monospace; }
+.bootFailurePanel h1 { margin:0; color:#eee5d2; font:900 clamp(20px,4vw,32px)/1.1 Consolas,monospace; }
+.bootFailurePanel p { max-width:620px; margin:0; color:#aab7b2; }
+.bootFailureStage { color:#d4b67b; font:700 9px/1.3 Consolas,monospace; letter-spacing:.12em; }
+.bootFailurePanel code { max-width:min(760px,100%); padding:12px; border:1px solid #697a754d; background:#080f14; color:#c9a477; font:11px/1.45 Consolas,monospace; overflow-wrap:anywhere; white-space:pre-wrap; }
+.bootFailureActions { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; }
+.bootFailureActions button { min-height:44px; }
+.bootFailurePanel > small { max-width:620px; color:#83928d; font-size:10px; }
+
+@media (max-width: 900px) {
+  .archiveTopStatus { display:none; }
+  .archiveLayout { grid-template-columns:minmax(205px,245px) minmax(0,1fr); }
+  .archiveSidebar { padding:18px 14px max(15px,env(safe-area-inset-bottom)); gap:13px; }
+  .archiveMain { padding:22px 18px max(12px,env(safe-area-inset-bottom)); }
+  .archiveAchievementGrid { grid-template-columns:1fr; }
+  .archiveAchievementCard { min-height:108px; }
+}
+@media (max-width: 820px) {
+  #overlay.archiveOverlay .archiveScreen { grid-template-rows:auto minmax(0,1fr); }
+  .archiveTopbar { min-height:62px; padding:8px max(12px,env(safe-area-inset-left)) 8px 12px; gap:8px; }
+  .archiveBrandEmblem { width:32px; height:32px; flex-basis:32px; font-size:19px; }
+  .archiveBrand small { font-size:7px; }
+  .archiveBrand strong { font-size:10px; }
+  .archiveActionButton { min-height:44px; padding:8px 10px; font-size:8px; }
+  .archiveContinueButton { min-height:44px; padding:8px 11px; font-size:8px; }
+  .archiveLayout { grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr); }
+  .archiveSidebar { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.35fr); grid-template-rows:auto auto; gap:8px 14px; min-height:0; overflow:visible; padding:9px 14px 10px; border-right:0; border-bottom:1px solid #85958f33; }
+  .archiveProfileCard { align-self:center; }
+  .archiveProfileEmblem { width:44px; height:50px; flex-basis:44px; }
+  .archiveProfileEmblem span { font-size:23px; }
+  .archiveProfileEmblem i { bottom:7px; width:14px; }
+  .archiveProfileName small { font-size:7px; }
+  .archiveProfileName strong { font-size:9px; }
+  .archiveProfileName span { font-size:6px; }
+  .archiveProfileStats { grid-column:2; grid-row:1; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); align-self:center; border:0; }
+  .archiveProfileStats > div { display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:3px; min-width:0; padding:2px 7px; border:0; border-left:1px solid #84918a2e; }
+  .archiveProfileStats small { font-size:6px; letter-spacing:.06em; overflow-wrap:anywhere; }
+  .archiveProfileStats strong { font-size:14px; }
+  .archiveProfileStats > div > span { font-size:6px; text-align:left; }
+  .archiveProgressTrack { grid-column:1/-1; grid-row:2; height:3px; margin:0; }
+  .archiveSectionNav { grid-column:1/-1; grid-row:3; display:flex; gap:7px; }
+  .archiveSectionNav button { min-height:44px; justify-content:center; padding:7px 10px; font-size:8px; }
+  .archiveSidebarFooter { display:none; }
+  .archiveMain { padding:15px 14px max(10px,env(safe-area-inset-bottom)); }
+  .archiveMainHeading { gap:10px; padding-bottom:13px; }
+  .archiveMainHeading h1 { font-size:clamp(22px,4.5vw,32px); }
+  .archiveMainHeading p { font-size:10px; }
+  .archiveHeadingCount { padding-left:10px; }
+  .archiveHeadingCount strong { font-size:22px; }
+  .archiveHeadingCount span { max-width:66px; font-size:6px; text-align:right; }
+  .archiveSectionToolbar { min-height:48px; margin-bottom:8px; }
+  .archiveFilterLabel { display:none; }
+  .achievementFilters { width:100%; }
+  .achievementFilters button { flex:1 1 0; min-height:44px; padding:7px 5px; font-size:7px; }
+  .archiveAchievementGrid { grid-template-columns:1fr; gap:7px; padding-bottom:12px; }
+  .archiveAchievementCard { grid-template-columns:44px minmax(0,1fr) 16px; gap:9px; min-height:0; padding:11px 10px; }
+  .archiveAchievementGlyph { width:42px; height:42px; font-size:21px; }
+  .archiveAchievementCopy h3 { font-size:10px; }
+  .archiveAchievementCopy p { font-size:10px; }
+  .archiveAchievementCopy small { margin-top:7px; }
+  .archiveFooter { padding-top:8px; font-size:6px; }
+}
+@media (max-width: 520px) {
+  .archiveTopbar { align-items:flex-start; flex-wrap:wrap; min-height:auto; padding:calc(7px + env(safe-area-inset-top)) 10px 8px; }
+  .archiveBrand { flex:1 1 100%; }
+  .archiveBrandEmblem { width:28px; height:28px; flex-basis:28px; }
+  .archiveTopActions { display:grid; grid-template-columns:repeat(auto-fit,minmax(110px,1fr)); width:100%; }
+  .archiveTopActions button { width:100%; }
+  .archiveSidebar { grid-template-columns:minmax(0,1fr); padding:8px 10px 9px; gap:7px; }
+  .archiveProfileCard { display:none; }
+  .archiveProfileStats { grid-column:1; grid-row:1; }
+  .archiveProfileStats > div { align-items:center; padding:3px 5px; border-left:0; text-align:center; }
+  .archiveProfileStats small { min-height:15px; font-size:6px; text-align:center; }
+  .archiveProfileStats strong { font-size:13px; }
+  .archiveProfileStats > div > span { font-size:6px; text-align:center; }
+  .archiveProgressTrack { grid-column:1; grid-row:2; }
+  .archiveSectionNav { grid-row:3; }
+  .archiveSectionNav button { min-height:44px; font-size:7px; gap:6px; }
+  .archiveSectionNav button > span { font-size:12px; }
+  .archiveMain { padding:12px 10px max(8px,env(safe-area-inset-bottom)); }
+  .archiveMainHeading { align-items:center; }
+  .archiveMainHeading h1 { font-size:clamp(19px,6vw,27px); }
+  .archiveMainHeading p { font-size:9px; line-height:1.35; }
+  .archiveEyebrow { font-size:6px; }
+  .archiveHeadingCount strong { font-size:18px; }
+  .archiveHeadingCount span { font-size:5px; }
+  .archiveRecordCard { grid-template-columns:34px minmax(0,1fr) 66px; gap:8px; padding:9px; }
+  .archiveRecordRank { width:32px; height:32px; font-size:11px; }
+  .archiveRecordMain strong { font-size:16px; }
+  .archiveRecordDistance b { font-size:16px; }
+  .archiveFooter { font-size:5px; letter-spacing:.04em; }
+  .bootFailureActions { width:100%; }
+  .bootFailureActions button { flex:1 1 180px; }
+}
+@media (max-height: 520px) and (orientation:landscape) {
+  .archiveTopbar { min-height:48px; padding-top:5px; padding-bottom:5px; }
+  .archiveBrandEmblem { width:28px; height:28px; flex-basis:28px; }
+  .archiveSidebar { gap:8px; padding-top:9px; padding-bottom:9px; }
+  .archiveProfileEmblem { width:40px; height:46px; flex-basis:40px; }
+  .archiveProfileStats > div { padding:6px 0; }
+  .archiveMain { padding-top:10px; padding-bottom:6px; }
+  .archiveMainHeading { padding-bottom:7px; }
+  .archiveSectionToolbar { min-height:40px; margin-bottom:5px; }
+  .archiveAchievementCard { min-height:80px; padding:8px; }
+  .archiveAchievementGlyph { width:36px; height:36px; font-size:18px; }
+  .archiveAchievementCopy h3 { margin-bottom:4px; font-size:9px; }
+  .archiveAchievementCopy p { font-size:8px; }
+  .archiveAchievementCopy small { margin-top:5px; font-size:6px; }
+  .archiveFooter { padding-top:5px; }
+}
+
+/* R43 touch corrections: keep every navigation target reachable on coarse pointers. */
+button { min-height:44px; }
+.achievementFilters button { min-height:44px; touch-action:manipulation; }
+.archiveSectionNav button,.archiveActionButton,.archiveContinueButton { min-height:44px; touch-action:manipulation; }
+@media (pointer:coarse) {
+  #actionPad button { min-height:44px; }
+  .pcMenuNav button { min-height:44px; }
+}
+@media (max-width:820px) {
+  .archiveTopbar {
+    padding:calc(8px + env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left));
+  }
+  .archiveSidebar {
+    padding-left:max(14px,env(safe-area-inset-left));
+    padding-right:max(14px,env(safe-area-inset-right));
+  }
+  .archiveMain {
+    padding-left:max(14px,env(safe-area-inset-left));
+    padding-right:max(14px,env(safe-area-inset-right));
+  }
+}
+@media (max-width:520px) {
+  .archiveTopbar {
+    padding:calc(7px + env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 8px max(10px,env(safe-area-inset-left));
+  }
+  .archiveSidebar {
+    grid-template-columns:minmax(0,1fr);
+    padding:8px max(10px,env(safe-area-inset-right)) 9px max(10px,env(safe-area-inset-left));
+    gap:7px;
+  }
+  .archiveProfileCard { display:flex; grid-column:1; grid-row:1; gap:9px; }
+  .archiveProfileEmblem { width:32px; height:36px; flex-basis:32px; }
+  .archiveProfileEmblem span { font-size:17px; }
+  .archiveProfileEmblem i { bottom:5px; width:12px; }
+  .archiveProfileName { gap:3px; }
+  .archiveProfileName small { font-size:6px; }
+  .archiveProfileName strong { font-size:8px; }
+  .archiveProfileName span { font-size:5px; }
+  .archiveProfileStats { grid-column:1; grid-row:2; }
+  .archiveProgressTrack { grid-column:1; grid-row:3; }
+  .archiveSectionNav { grid-row:4; }
+  .archiveMain {
+    padding-left:max(10px,env(safe-area-inset-left));
+    padding-right:max(10px,env(safe-area-inset-right));
+  }
+}
+
+
+/* R44: hidden overlay state must outrank mode-specific display rules. The old
+   #overlay.pcMenuOverlay declaration had equal specificity and appeared later,
+   leaving the menu visibly covering gameplay despite the hidden class. */
+#overlay.hidden,
+#overlay.pcMenuOverlay.hidden,
+#overlay.archiveOverlay.hidden {
+  display: none !important;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* R44: separate, full-size controls and field-manual actions. */
+.pcMenuTools { display:grid; gap:8px; margin-top:12px; }
+.pcMenuToolsActions { display:grid; grid-template-columns:minmax(0,1fr); gap:7px; }
+.pcMenuToolButton { min-width:0; min-height:48px; display:grid; grid-template-columns:24px minmax(0,1fr); grid-template-rows:auto auto; align-items:center; gap:2px 7px; padding:7px 9px; text-align:left; color:#e4e0d1; border:1px solid #9a8b695e; border-left:3px solid #c7a86c; border-radius:2px; background:linear-gradient(100deg,#202a2d,#10191f); box-shadow:inset 0 1px #ffffff10,0 5px 16px #0005; cursor:pointer; touch-action:manipulation; }
+.pcMenuToolButton:hover,.pcMenuToolButton:focus-visible,.pcMenuToolButton.is-expanded { color:#fff2cf; border-color:#d6b77d; background:linear-gradient(100deg,#333d3b,#1a262c); outline:none; }
+.pcMenuToolButton .pcMenuToolIcon { grid-row:1/3; display:grid; place-items:center; width:22px; height:22px; color:#d5b879; border:1px solid #b69b6b66; background:#0b141a; font-size:17px; }
+.pcMenuToolButton strong { overflow-wrap:anywhere; color:#f0e2bd; font:900 8px/1.25 Consolas,monospace; letter-spacing:.045em; }
+.pcMenuToolButton small { color:#9eadaa; font:8px/1.25 Arial,sans-serif; }
+.pcControlsPanel { padding:14px; border:1px solid #6f807955; background:#081116eF; }
+.pcControlsPanel[hidden],.pcHelpDialog[hidden] { display:none !important; }
+.pcControlsPanel .controls { gap:9px 18px; }
+.pcControlsPanel .controls > div { min-height:34px; padding:5px 7px; border-bottom:1px solid #75868020; }
+.pcHelpDialog { position:fixed; z-index:1000; inset:0; display:grid; place-items:center; padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left)); background:#02070bdc; backdrop-filter:blur(8px); }
+.pcHelpCard { width:min(820px,100%); max-height:100%; display:flex; flex-direction:column; border:1px solid #b49b6a88; background:linear-gradient(145deg,#17232a,#0a1218 70%); box-shadow:0 24px 80px #000d,inset 0 1px #ffffff12; }
+.pcHelpHeader { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:18px 22px; border-bottom:1px solid #9a8b6944; }
+.pcHelpHeader span { color:#c6a66f; font:800 8px Consolas,monospace; letter-spacing:.18em; }
+.pcHelpHeader h2 { margin:6px 0 0; color:#f0e6ce; font:900 clamp(18px,3vw,26px)/1.1 Georgia,serif; }
+.pcHelpHeader button { min-width:112px; min-height:44px; padding:10px 14px; border:1px solid #9f895e; background:#202c30; color:#eadcb8; font:900 10px Consolas,monospace; cursor:pointer; }
+.pcHelpBody { overflow:auto; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; padding:18px 22px 22px; overscroll-behavior:contain; }
+.pcHelpBody section { min-width:0; padding:14px; border:1px solid #75827d40; background:#09141a9c; }
+.pcHelpBody h3 { margin:0 0 8px; color:#d8b977; font:900 9px Consolas,monospace; letter-spacing:.13em; }
+.pcHelpBody p { margin:0; color:#c0cbc7; font:12px/1.55 Arial,sans-serif; }
+@media (max-width:820px) {
+  .pcMenuTools { grid-column:1/-1; grid-row:2; margin-top:0; }
+  .pcMenuToolsActions { grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; }
+  .pcMenuToolButton { min-height:58px; }
+  .pcHelpBody { grid-template-columns:1fr; }
+}
+@media (max-width:520px) {
+  .pcMenuTools { grid-column:1; grid-row:auto; margin-top:8px; }
+  .pcMenuToolsActions { grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+  .pcMenuToolButton--comic { grid-column:1/-1; }
+  .pcMenuToolButton { grid-template-columns:22px minmax(0,1fr); min-height:62px; padding:8px; gap:2px 7px; }
+  .pcMenuToolButton .pcMenuToolIcon { width:22px; height:22px; font-size:14px; }
+  .pcMenuToolButton strong { font-size:8px; letter-spacing:.04em; }
+  .pcMenuToolButton small { font-size:8px; }
+  .pcHelpDialog { padding:calc(8px + env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left)); }
+  .pcHelpHeader { align-items:flex-start; padding:12px; }
+  .pcHelpHeader button { min-width:84px; }
+  .pcHelpBody { padding:10px; gap:8px; }
+  .pcHelpBody section { padding:10px; }
+  .pcHelpBody p { font-size:11px; }
+}
+
+/* R44: mobile comic is read as a clean transcript below the art instead of
+   forcing long Russian paragraphs into tiny fixed speech balloons. */
+.comicIntroTranscript { display:none; }
+.comicIntroTranscript p { display:grid; grid-template-columns:28px minmax(0,1fr); gap:9px; margin:0; padding:10px 12px; border:1px solid #84785866; background:#111a20f2; color:#eee5d3; font:13px/1.45 Arial,sans-serif; }
+.comicIntroTranscriptNumber { color:#d2b579; font:900 11px/1.45 Consolas,monospace; }
+@media (max-width:700px) {
+  .comicIntro { align-items:center; padding:calc(8px + env(safe-area-inset-top)) 8px calc(8px + env(safe-area-inset-bottom)); }
+  .comicIntroPage { width:min(96vw,880px); min-width:0; max-width:100%; margin:0 auto; }
+  .comicIntroDialogue { display:none; }
+  .comicIntroTranscript { display:grid; grid-template-columns:1fr; gap:7px; width:min(96vw,880px); max-height:min(42vh,360px); overflow:auto; overscroll-behavior:contain; scrollbar-color:#9c8356 #10171d; }
+  .comicIntroTranscript p { font-size:13px; }
+  .comicIntroFooter { display:grid; grid-template-columns:minmax(0,1fr); justify-items:stretch; width:min(96vw,880px); min-width:0; gap:8px; font-size:8px; letter-spacing:.5px; }
+  .comicIntroFooter > span { overflow-wrap:anywhere; }
+  .comicIntroSkip { width:100%; min-width:0; min-height:48px; padding:10px 12px; font-size:10px; white-space:normal; overflow-wrap:anywhere; }
+}
+
+/* R44: keep the optional comic entry in the shared menu tools so it remains
+   reachable on compact layouts where the desktop rail footer is collapsed. */
+.pcMenuToolButton--comic { border-left-color:#8f9b86; }
+.pcMenuToolButton--comic .pcMenuToolIcon { color:#b9c5a5; }
+
+/* R46: save-point and objectives are a single compact horizontal runline. */
+.storyRunline { display:flex; flex-flow:row nowrap; align-items:center; justify-content:flex-end; gap:6px; width:100%; min-width:0; }
+.storyRunline[hidden] { display:none !important; }
+.storyRunline .storySaveBadge { flex:1 1 auto; min-width:0; max-width:100%; min-height:30px; white-space:nowrap; overflow:hidden; }
+.storyRunline .storySaveBadge b { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.storyRunline .storyMissionToggle { flex:0 0 auto; width:auto; min-width:72px; max-width:none; min-height:30px; padding:6px 9px; gap:8px; white-space:nowrap; }
+#storyMissionToggleText { display:block; white-space:nowrap; }
+.storyMissionText { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+@media (max-width:700px) {
+  .storyRunline { gap:4px; }
+  .storyRunline .storySaveBadge { min-height:27px; padding:4px 6px; gap:4px; font-size:6.5px; letter-spacing:.04em; }
+  .storyRunline .storySaveBadge .savepointIcon { width:15px; height:15px; flex-basis:15px; }
+  .storyRunline .storyMissionToggle { min-width:60px; max-width:none; min-height:27px; padding:4px 6px; font-size:7px; letter-spacing:.04em; gap:5px; }
+  #storyMissionToggleText { max-width:none; }
+  .storyMissionText { font-size:9px; }
+}
+
+/* R61: reclaim 10px from VISIBILITY for the classic face cell. */
+@media(min-width:901px){#classicHud{grid-template-columns:minmax(72px,.72fr) minmax(90px,.9fr) minmax(48px,.48fr) 80px 74px minmax(52px,.52fr) minmax(52px,.52fr) minmax(46px,.46fr) minmax(62px,.64fr) minmax(82px,.82fr) minmax(122px,1.15fr) minmax(62px,.62fr) minmax(54px,.56fr)}.retroFaceCell{width:74px;min-width:74px}}
+@media(max-width:900px) and (min-width:621px){#classicHud{grid-template-columns:minmax(56px,.7fr) minmax(68px,.85fr) minmax(50px,.5fr) 64px 74px minmax(46px,.5fr) minmax(46px,.5fr) minmax(48px,.5fr) minmax(58px,.62fr) minmax(68px,.72fr) minmax(82px,.95fr) minmax(54px,.56fr) minmax(48px,.5fr)}.retroFaceCell{width:74px;min-width:74px}}

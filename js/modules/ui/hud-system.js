@@ -4,6 +4,7 @@ import { formatRocketAmmo } from '../weapons/ammo-format.js';
 export function buildHudSnapshot({
   distance = 0,
   score = 0,
+  runKills = 0,
   player,
   weapon,
   weaponIndex = 0,
@@ -34,6 +35,7 @@ export function buildHudSnapshot({
   return {
     distance: `${Math.floor(distance).toString().padStart(4, '0')} m`,
     score: Math.floor(score).toString().padStart(6, '0'),
+    kills: Math.max(0, Math.floor(Number(runKills) || 0)).toString().padStart(3, '0'),
     grenades: `${player?.grenades || 0} / ${grenadeLimit}`,
     armor: String(Math.round(player?.armor || 0)),
     health: '♥'.repeat(currentHp) + '♡'.repeat(Math.max(0, maxHp - currentHp)),
@@ -55,7 +57,7 @@ export function buildHudSnapshot({
 /** Render a previously computed HUD snapshot. No gameplay calculations occur here. */
 export function renderHudSnapshot(snapshot, documentRef = document) {
   if (!snapshot || !documentRef?.getElementById) return false;
-  const fields = ['distance', 'score', 'grenades', 'armor', 'health', 'weapon', 'ammo', 'mode', 'status', 'noiseValue', 'visibilityValue', 'positionValue'];
+  const fields = ['distance', 'score', 'kills', 'grenades', 'armor', 'health', 'weapon', 'ammo', 'mode', 'status', 'noiseValue', 'visibilityValue', 'positionValue'];
   const elements = Object.fromEntries(fields.map(id => [id, documentRef.getElementById(id)]));
   for (const id of fields) if (elements[id]) elements[id].textContent = snapshot[id] ?? '';
   if (elements.weapon) elements.weapon.style.color = snapshot.weaponColor || '#fff';

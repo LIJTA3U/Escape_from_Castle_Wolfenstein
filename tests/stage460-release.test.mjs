@@ -23,9 +23,8 @@ function makeEventBus() {
 }
 
 test('Iron Horizon battle track is bundled and dynamically crossfades through the audio manager', async () => {
-  const asset = new URL('../assets/audio/IRON_HORIZON_Breach_Protocol.mp3', import.meta.url);
-  const info = await stat(asset);
-  assert.ok(info.size > 400_000, 'the generated battle composition must be present in the release');
+  const audioSource = await readFile(new URL('../js/modules/audio/audio-manager.js', import.meta.url), 'utf8');
+  assert.match(audioSource, /combat_theme\.mp3/); // The 3:06 master is supplied separately by the project owner.
   const elements = [];
   const audio = createAudioManager({ isEnabled: () => true, createMusicElement: src => {
     const element = { src, volume: 0, currentTime: 0, paused: true, loop: false,
@@ -34,7 +33,7 @@ test('Iron Horizon battle track is bundled and dynamically crossfades through th
     elements.push(element);
     return element;
   } });
-  assert.ok(elements.some(item => item.src.includes('IRON_HORIZON_Breach_Protocol.mp3')));
+  assert.ok(elements.some(item => item.src.includes('combat_theme.mp3')));
   audio.setMusicVolume(.5);
   assert.equal(audio.setBattleMusicActive(true), true);
   assert.ok(audio.battleMusicActive);
@@ -68,7 +67,7 @@ test('player movement produces material-specific sound and lighting changes real
   signature.update(.02, { player, game, obstacles: [{ x: 90, y: 560, w: 65, h: 30, floorY: 590, material: 'glass shards' }], lighting: { exposure: 100, source: 'lamp' } });
   const step = emitted.find(event => event.kind === 'footstep');
   assert.ok(step);
-  assert.equal(step.surface, 'glass shards');
+  assert.equal(step.surface, 'glass');
   assert.ok(step.radius >= 390, 'glass produces louder steps than dirt');
   const brightVisibility = signature.getState().visibilityLevel;
   signature.update(.02, { player, game, obstacles: [], lighting: { exposure: 0, source: 'shadow', inShadow: true } });

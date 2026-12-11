@@ -1,5 +1,6 @@
 import { isPickupPlacementClear } from './pickup-placement.js';
 import { ensureCoverDurability } from './cover-destruction.js';
+import { chooseWithReducedSpawnShare, rollReducedSpawnChance, DOG_SPAWN_CHANCE_REDUCTION } from '../core/encounter-balance.js';
 
 /** Minimum clear road distance between independent cover placements (pixels). */
 export const MIN_COVER_GAP = 240;
@@ -67,7 +68,8 @@ export function createEnvironmentSpawnSystem({
     let type = forcedType;
     if (!type) {
       const roll = random();
-      if (d > 1180 && roll < 0.028) type = 'clockwork_lift';
+      if (d > 680 && roll < 0.03) type = 'mg42_nest';
+      else if (d > 1180 && roll < 0.028) type = 'clockwork_lift';
       else if (d > 820 && roll < 0.035) type = 'fortress_lift';
       else if (d > 650 && roll < 0.045) type = 'gothic_step';
       // +0.5 percentage points over R26; higher-tier lift bands remain reserved above.
@@ -75,8 +77,8 @@ export function createEnvironmentSpawnSystem({
       else if (d > 430 && roll < 0.15) type = 'bonus_platform';
       else {
         const pool = d < 250
-          ? ['barrel', 'debris', 'shell_crater', 'barbed', 'mine', 'concrete', 'flame', 'overhang', 'sandbag']
-          : ['barrel', 'debris', 'shell_crater', 'barbed', 'mine', 'electric', 'concrete', 'flame', 'overhang', 'pillar',
+          ? ['barrel', 'debris', 'jump_barrier', 'low_stone_barricade', 'shell_crater', 'barbed', 'mine', 'concrete', 'flame', 'overhang', 'sandbag']
+          : ['barrel', 'debris', 'jump_barrier', 'low_stone_barricade', 'shell_crater', 'barbed', 'mine', 'electric', 'concrete', 'flame', 'overhang', 'pillar',
             'caltrops', 'searchlight', 'searchlight_arc', 'signal_mast', 'halftrack', 'sandbag', 'gothic_column', 'reliquary_arch'];
         type = pool[Math.floor(random() * pool.length)];
       }
@@ -125,13 +127,41 @@ export function createEnvironmentSpawnSystem({
     const verticalCover = createVerticalCover(type, spawnAt, [w, h], phase);
     if (verticalCover) { game.covers.push(ensureCoverDurability(verticalCover)); return true; }
     const isElevatedPlatform = ['bonus_platform', 'gothic_step', 'vertical_platform', 'fortress_lift', 'clockwork_lift'].includes(type);
-    const placedObstacle = { id: isElevatedPlatform ? `platform-${Math.floor(d)}-${game.obstacles.length}` : undefined,
+    const placedObstacle = { id: type === 'mg42_nest' ? `mg42-nest-${Math.floor(d)}-${game.obstacles.length}` : isElevatedPlatform ? `platform-${Math.floor(d)}-${game.obstacles.length}` : undefined,
       x: spawnAt, y: ground, w, h, type, platformY,
       platformBaseY: isLift ? platformBaseY : null,
       platformTravel: isLift ? platformTravel : 0,
       platformSpeed: isLift ? (type === 'clockwork_lift' ? 0.68 : type === 'fortress_lift' ? 0.56 : 0.82) : 0,
       phase, active: true, triggered: false,
-      hp: (type === 'searchlight' || type === 'searchlight_arc') ? 2 : undefined, dead: false };
+      hp: type === 'mg42_nest' ? 5 : (type === 'searchlight' || type === 'searchlight_arc') ? 2 : undefined,
+      maxHp: type === 'mg42_nest' ? 5 : undefined, dead: false };
+    if (type === 'mg42_nest') {
+      const operators = [0, 1, 2, 8]; // Recruitable Wehrmacht infantry / SS; shield bearer is excluded.
+      const operatorIndex = Math.min(operators.length - 1, Math.floor(random() * operators.length));
+      const operatorType = operators[operatorIndex];
+      Object.assign(placedObstacle, {
+        material: 'steel', kind: 'mg42-machine-gun-nest', mg42Nest: true,
+        operatorType, operatorFaction: operatorType === 8 ? 'ss' : 'wehrmacht',
+        fireTimer: 6, burstRemaining: 0, burstTimer: 0, shotsFired: 0,
+        aimFacing: -1, muzzleFlash: 0, blocksActors: true, blocksProjectiles: true,
+        blocksSight: true, deadTimer: 0, operator: null, operatorEverSpawned: false
+      });
+      // The gunner is a normal enemy actor: bullets, damage, death, score and
+      // kill tracking all use the regular enemy pipeline. Spawn it before the
+      // nest is inserted so its own emplacement does not reject the placement.
+      const operator = spawnEnemy(0, operatorType, {
+        x: spawnAt + 34, floorY: ground, allowVisibleSpawn: true, ignoreCap: true,
+        mg42NestId: placedObstacle.id, seatedMG42: true, guardLookDir: -1
+      });
+      if (operator) {
+        operator.mg42NestId = placedObstacle.id;
+        operator.seatedMG42 = true;
+        operator.crouch = true;
+        operator.walkBlend = 0;
+        placedObstacle.operator = operator;
+        placedObstacle.operatorEverSpawned = true;
+      }
+    }
     // Some upper steps connect to a sloped service gantry: it is an optional
     // bypass route that lets the player reach the same high deck without a leap.
     if (type === 'gothic_step' && random() < 0.34) {
@@ -170,14 +200,18 @@ export function createEnvironmentSpawnSystem({
 
   function spawnEncounter() {
     const difficulty = Math.min(1, game.distance / 2200);
-    const pattern = Math.floor(random() * (game.distance < 450 ? 4 : 7));
+    const patternCount = game.distance < 450 ? 4 : 7;
+    const pattern = chooseWithReducedSpawnShare(
+      Array.from({ length: patternCount }, (_, index) => index), 3, random, DOG_SPAWN_CHANCE_REDUCTION);
+    // Pattern 3 is the authored dog + mine encounter; its frequency is reduced
+    // by the same 0.5 percentage points as every other procedural dog roll.
     // Keep the established encounter compositions and timing, but vary each
     // actor/set-piece anchor within its safe lane so openings do not repeat at
     // identical coordinates even when the same encounter family is selected.
     let placed = false;
     const mark = result => { if (result != null && result !== false) placed = true; };
     if (pattern === 0) { mark(spawnEnemy(rand(48, 122))); if (random() < 0.45 + difficulty * 0.15) mark(spawnObstacle(rand(260, 370))); }
-    else if (pattern === 1) { const type = chooseEnemyType(); mark(spawnEnemy(rand(48, 112), type)); mark(spawnEnemy(rand(270, 392), random() < 0.22 ? 7 : chooseEnemyType())); }
+    else if (pattern === 1) { const type = chooseEnemyType(); mark(spawnEnemy(rand(48, 112), type)); mark(spawnEnemy(rand(270, 392), rollReducedSpawnChance(random, 0.22) ? 7 : chooseEnemyType())); }
     else if (pattern === 2) { mark(spawnObstacle(rand(35, 82))); mark(spawnObstacle(rand(205, 270), random() < 0.5 ? 'barbed' : 'debris')); if (random() < 0.35) mark(spawnEnemy(rand(390, 475))); }
     else if (pattern === 3) { mark(spawnEnemy(rand(55, 132), 7)); mark(spawnObstacle(rand(285, 370), 'mine')); }
     else if (pattern === 4) { mark(spawnEnemy(rand(48, 118), random() < 0.55 ? 8 : chooseEnemyType())); mark(spawnObstacle(rand(265, 355), random() < 0.5 ? 'electric' : 'barbed')); }

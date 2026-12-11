@@ -25,7 +25,7 @@ function createDirector(storage, achievements = []) {
 }
 
 test('rocket briefing and the three main objectives preserve the supplied mission intent', () => {
-  assert.match(CHAPTER_1_ROCKET_BRIEF.briefing, /Дэтсхед/);
+  assert.match(CHAPTER_1_ROCKET_BRIEF.briefing, /Мёртвая голова/);
   assert.match(CHAPTER_1_ROCKET_BRIEF.briefing, /Лондону/);
   assert.match(CHAPTER_1_ROCKET_BRIEF.briefing, /химическим боезарядом/);
   assert.match(CHAPTER_1_ROCKET_BRIEF.briefing, /переключателем самоуничтожения/);
@@ -55,7 +55,11 @@ test('control room, launch prevention and outer compound are three separately co
   assert.equal(afterDestruction.objectives.find(item => item.id === 'reach-outer-compound')?.complete, false);
   assert.deepEqual(achievements, ['rocket_system_destroyed']);
 
-  assert.equal(director.dispatch('base-evacuated'), true);
+  assert.equal(director.dispatch('base-evacuated'), false, 'a phase change alone cannot count as evacuation');
+  assert.equal(director.dispatch('base-evacuated', { physical: true, routeId: 'north-wall', source: 'test-exit' }), false, 'outer compound must be entered first');
+  assert.equal(director.dispatch('outer-compound-entered', { physical: true, source: 'test-entry' }), true);
+  assert.equal(director.dispatch('evacuation-route-selected', { routeId: 'north-wall' }), true);
+  assert.equal(director.dispatch('base-evacuated', { physical: true, routeId: 'north-wall', source: 'test-exit' }), true);
   assert.equal(director.getSnapshot().escape.outerCompoundReached, true);
   assert.equal(director.getSnapshot().objectives.find(item => item.id === 'reach-outer-compound')?.complete, true);
   assert.equal(save.getState().checkpointId, 'totenkopf-outer-compound');

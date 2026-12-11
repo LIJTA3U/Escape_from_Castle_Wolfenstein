@@ -186,15 +186,20 @@ test('every building archetype creates an interior layout with no overlapping pr
       assert.equal(validation.valid, true, validation.errors.join('; '));
       const layout = validateInteriorLayout(building);
       assert.equal(layout.valid, true, layout.errors.join('; '));
+      const mountedLights = new Set(['wall_torch', 'wall_lamp', 'ceiling_lamp', 'industrial_lamp', 'signal_lamp']);
       const entries = [
         ...(building.interiorLayout.windows || []).map(entry => ({ ...entry, kind: 'window' })),
         ...(building.interiorLayout.furniture || []).map(entry => ({ ...entry, kind: 'furniture' })),
-        ...(building.interiorLayout.decor || []).map(entry => ({ ...entry, kind: 'decor' }))
+        ...(building.interiorLayout.decor || []).map(entry => ({ ...entry, kind: 'decor', decorKind: entry.kind }))
       ];
       for (let left = 0; left < entries.length; left += 1) {
         for (let right = left + 1; right < entries.length; right += 1) {
           if (entries[left].floor !== entries[right].floor) continue;
           const a = entries[left], b = entries[right];
+          // Wall/ceiling fixtures occupy the upper wall/ceiling plane, not the
+          // floor footprint; their x-projection may overlap a bunk below.
+          if (a.kind === 'furniture' && b.kind === 'decor' && mountedLights.has(b.decorKind)) continue;
+          if (b.kind === 'furniture' && a.kind === 'decor' && mountedLights.has(a.decorKind)) continue;
           const aw = a.width ?? (a.kind === 'window' ? 58 : 60);
           const bw = b.width ?? (b.kind === 'window' ? 58 : 60);
           assert.ok(a.center + aw / 2 <= b.center - bw / 2 ||

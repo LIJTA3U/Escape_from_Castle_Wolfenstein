@@ -19,18 +19,18 @@ rm assets/audio/Black_Sun_Citadel_Siege_Overture.wav
 ```
 
 
-# Iron Horizon: Breach Protocol
+# Combat theme (developer-supplied)
 
-`IRON_HORIZON_Breach_Protocol.mp3` is the original high-intensity combat cue (approximately 48 seconds, 160 BPM). It uses a fast syncopated low-register industrial-metal riff, double-kick propulsion, clipped mechanical percussion, distorted bass and a short breakdown before the final surge. It is intentionally much more aggressive and rhythmically dense than the slower atmospheric exploration cue above. The attached reference informed only broad genre/energy traits; no samples, stems, riffs or melodies were copied or transcribed.
+The runtime expects the developer's locally supplied `combat_theme.mp3` at `assets/audio/combat_theme.mp3`. The source archive intentionally does not substitute another track or include a silent placeholder. Copy the working 3:06 master from the local development machine to this exact path before running the game. The file is not renamed or transcoded by the project.
 
 ## In-game trigger
 
 The battle music director starts this cue after more than five seconds with at least three engaged nearby enemies, or immediately when the Ubermutant fight begins. `audio-manager.js` crossfades the exploration music down and returns to it after combat.
 
-## Regeneration
 
-```bash
-python3 scripts/generate-iron-horizon.py
-ffmpeg -y -i assets/audio/IRON_HORIZON_Breach_Protocol.wav -codec:a libmp3lame -b:a 192k -metadata title="Iron Horizon: Breach Protocol" -metadata artist="Original Game Score" assets/audio/IRON_HORIZON_Breach_Protocol.mp3
-rm assets/audio/IRON_HORIZON_Breach_Protocol.wav
-```
+# Main menu theme
+
+`main_menu_theme.mp3` is the menu-theme file supplied in the current project archive. The audio manager loads this exact filename through a module-relative URL; do not rename the asset independently of `menuMusicUrl`. The previously referenced `Perimeter_Blackout_Menu_Theme.mp3` file was not present in the package, which caused the browser 404.
+
+
+The active battle-music URL is `assets/audio/combat_theme.mp3`. The audio master must be present at that exact path in the local project. If an archive is transferred without this user-supplied file, copy the existing master into `assets/audio/combat_theme.mp3` before launching.

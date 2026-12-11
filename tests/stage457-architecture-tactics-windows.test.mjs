@@ -45,10 +45,10 @@ test('enemy archetype taxonomy keeps SS unique inside soldiers and isolates each
   assert.equal(getEnemyArchetype(8).family, 'soldier');
   assert.equal(getEnemyArchetype(8).unique, true);
   assert.equal(getEnemyArchetype(8).subtype, 'ss-elite');
-  assert.deepEqual(getEnemyTypesByFamily('boss'), [11]);
+  assert.deepEqual(getEnemyTypesByFamily('boss'), [11, 14]);
   assert.deepEqual(getEnemyTypesByFamily('turret'), [5, 6]);
   assert.deepEqual(getEnemyTypesByFamily('supernatural'), [10]);
-  assert.equal(enemyTypes[11].hp, 37);
+  assert.equal(enemyTypes[11].hp, 40);
 });
 
 test('one enemy pressures the cover; a maximum of three unique attackers may take flank slots', () => {

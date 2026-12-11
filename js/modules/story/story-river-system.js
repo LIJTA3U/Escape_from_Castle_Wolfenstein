@@ -1,0 +1,336 @@
+
+const clamp01 = value => Math.max(0, Math.min(1, Number(value) || 0));
+const BRIDGE_LOWER_SECONDS = 6.2;
+
+/** Authored river set-piece using shared world obstacles, platform traversal and CampaignSave. */
+export function createStoryRiverSystem({
+  game,
+  storyRuntime,
+  width = 1280,
+  ground = 590,
+  getPlayerBox = () => ({ x: game.player?.x || 0, y: (game.player?.y || ground) - 70, w: game.player?.w || 42, h: 70 }),
+  rectHit = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y,
+  tone = () => {},
+  playWaterSound = () => {},
+  playWindSound = () => {},
+  playChainSound = () => {},
+  setNotice = message => { game.notice = message; },
+  documentRef = globalThis.document
+} = {}) {
+  if (!game || !storyRuntime?.debug?.getSnapshot || !storyRuntime.debug.dispatch) {
+    throw new TypeError('StoryRiverSystem requires game state and StoryRuntime');
+  }
+
+  let approachTrigger = null;
+  let water = null;
+  let riverGap = null;
+  let bridgePanel = null;
+  let bridgeDeck = null;
+  let alternateDeck = null;
+  let spawned = false;
+  let lowering = false;
+  let motorDisabledHandled = false;
+  let crossingStarted = false;
+  let crossingRoute = null;
+  let soundClock = 0;
+  let ambientSoundClock = 0;
+  let lastPanelHint = false;
+
+  const campaign = () => storyRuntime.getCampaignSave?.() || {};
+  const snapshot = () => storyRuntime.debug.getSnapshot();
+  const player = () => game.player || {};
+  const playerCenter = () => (Number(player().x) || 0) + (Number(player().w) || 0) * .5;
+  const floorIndex = () => Math.max(0, Number(player().floorIndex) || 0);
+  const sameGround = () => floorIndex() === 0 && Math.abs((Number(player().y) || ground) - ground) <= 52;
+  const playerBox = () => getPlayerBox();
+  const nearPanel = () => !!bridgePanel && !bridgePanel.dead && sameGround() &&
+    Math.abs(playerCenter() - (bridgePanel.x + bridgePanel.w * .5)) <= 116;
+
+  function updateHud(_state = snapshot(), showHint = false) {
+    // The shared StoryMissionPanel is the only writer of objective text.
+    if (showHint && bridgePanel) setNotice('ПАНЕЛЬ ПОДЪЁМНОГО МОСТА · E — ЗАПУСТИТЬ МЕХАНИЗМ', 1.8);
+  }
+
+  function removeAuthoredObjects() {
+    const owned = new Set([approachTrigger, water, riverGap, bridgePanel, bridgeDeck, alternateDeck].filter(Boolean));
+    if (owned.size) game.obstacles = (game.obstacles || []).filter(obstacle => !owned.has(obstacle));
+    approachTrigger = water = riverGap = bridgePanel = bridgeDeck = alternateDeck = null;
+    spawned = false;
+    lowering = false;
+    motorDisabledHandled = false;
+    crossingStarted = false;
+    crossingRoute = null;
+    soundClock = 0;
+    ambientSoundClock = 0;
+  }
+
+  function createApproachTrigger() {
+    if (approachTrigger || snapshot().escape?.riverApproachReached) return false;
+    approachTrigger = {
+      id: 'chapter1-river-approach-trigger', type: 'story_river_approach_trigger',
+      x: width + 210, y: ground - 126, w: 54, h: 126, floorY: ground,
+      storyRiver: true, decorative: true, keepInsideBuilding: true, dead: false
+    };
+    game.obstacles.push(approachTrigger);
+    return true;
+  }
+
+  function createRiver() {
+    if (spawned) return false;
+    const existing = new Map((game.obstacles || []).filter(item => typeof item?.id === 'string').map(item => [item.id, item]));
+    const savedGap = existing.get('chapter1-river-gap');
+    const savedWater = existing.get('chapter1-river-water');
+    const savedPanel = existing.get('chapter1-bridge-control-panel');
+    const savedBridge = existing.get('chapter1-bridge-deck');
+    const savedAlternate = existing.get('chapter1-river-maintenance-bypass');
+    if (savedGap && savedWater && savedPanel && savedBridge && savedAlternate) {
+      riverGap = savedGap; water = savedWater; bridgePanel = savedPanel; bridgeDeck = savedBridge; alternateDeck = savedAlternate;
+      const restoredProgress = clamp01(campaign().bridgeProgress ?? campaign().bridge?.deckProgress);
+      bridgeDeck.bridgeProgress = restoredProgress; bridgeDeck.active = restoredProgress >= 1 && campaign().bridge?.deckLowered === true;
+      alternateDeck.active = campaign().bridge?.motorAvailable === false;
+      game.storyRiverState = { gapId: riverGap.id, bridgeDeckId: bridgeDeck.id, alternateDeckId: alternateDeck.id,
+        bridgeProgress: restoredProgress, crossingAccess: bridgeDeck.active || alternateDeck.active, motorAvailable: campaign().bridge?.motorAvailable !== false };
+      spawned = true;
+      lowering = !!campaign().bridge?.mechanismActivated && restoredProgress < 1 && campaign().bridge?.motorAvailable !== false;
+      return true;
+    }
+    // Remove partial/older set-piece fragments before rebuilding a coherent bridge state.
+    game.obstacles = (game.obstacles || []).filter(item => !String(item?.id || '').startsWith('chapter1-river-') &&
+      item?.id !== 'chapter1-bridge-control-panel' && item?.id !== 'chapter1-bridge-deck');
+    const gapX = width + 250;
+    const gapWidth = 850;
+    const saved = campaign();
+    const progress = clamp01(saved.bridgeProgress ?? saved.bridge?.deckProgress);
+    water = {
+      id: 'chapter1-river-water', type: 'story_river_water',
+      x: gapX - 60, y: ground - 34, w: gapWidth + 120, h: 34,
+      floorY: ground, phase: .4, storyRiver: true, decorative: true,
+      keepInsideBuilding: true, dead: false
+    };
+    riverGap = {
+      id: 'chapter1-river-gap', type: 'story_river_gap',
+      x: gapX, y: ground - 170, w: gapWidth, h: 270,
+      storyRiver: true, decorative: true, keepInsideBuilding: true, dead: false
+    };
+    bridgePanel = {
+      id: 'chapter1-bridge-control-panel', type: 'story_bridge_panel',
+      x: gapX - 132, y: ground - 112, w: 54, h: 112, floorY: ground,
+      hp: 5, maxHp: 5, phase: 0, storyRiver: true, keepInsideBuilding: true,
+      dead: false, disabled: saved.bridge?.motorAvailable === false
+    };
+    bridgeDeck = {
+      id: 'chapter1-bridge-deck', type: 'bypass_route',
+      x: gapX - 12, y: ground - 100, w: gapWidth + 24, h: 245,
+      platformY: ground - 100, bridgeProgress: progress, phase: .2,
+      active: progress >= 1, storyBridgeDeck: true, storyRiver: true,
+      keepInsideBuilding: true, dead: false
+    };
+    alternateDeck = {
+      id: 'chapter1-river-maintenance-bypass', type: 'bypass_route',
+      x: gapX + 8, y: ground, w: gapWidth - 16, h: 118,
+      platformY: ground - 74, phase: 1.4,
+      active: saved.bridge?.motorAvailable === false, storyAlternateDeck: true,
+      storyRiver: true, keepInsideBuilding: true, dead: false
+    };
+    game.obstacles.push(water, riverGap, bridgeDeck, alternateDeck, bridgePanel);
+    game.storyRiverState = {
+      gapId: riverGap.id, bridgeDeckId: bridgeDeck.id, alternateDeckId: alternateDeck.id,
+      bridgeProgress: progress, crossingAccess: progress >= 1 || alternateDeck.active,
+      motorAvailable: saved.bridge?.motorAvailable !== false
+    };
+    spawned = true;
+    lowering = !!saved.bridge?.mechanismActivated && progress < 1 && saved.bridge?.motorAvailable !== false;
+    if (progress >= 1 || saved.bridge?.deckLowered) {
+      bridgeDeck.active = true;
+      bridgeDeck.platformY = ground - 100;
+      game.storyRiverState.bridgeProgress = 1;
+    }
+    if (alternateDeck.active) setNotice('ПРИВОД МОСТА НЕДОСТУПЕН · ИЩИТЕ ТЕХНИЧЕСКИЙ БЕРЕГОВОЙ ОБХОД', 4.5);
+    updateHud(snapshot());
+    return true;
+  }
+
+  function confirmApproach() {
+    if (!approachTrigger || snapshot().escape?.riverApproachReached) return false;
+    if (!rectHit(playerBox(), { x: approachTrigger.x, y: approachTrigger.y, w: approachTrigger.w, h: approachTrigger.h })) return false;
+    const confirmed = storyRuntime.debug.dispatch('river-approach-reached', {
+      physical: true, source: 'river-bank-approach-trigger', distance: game.distance,
+      floorIndex: floorIndex(), playerY: player().y
+    });
+    if (!confirmed) return false;
+    approachTrigger.dead = true;
+    game.obstacles = game.obstacles.filter(item => item !== approachTrigger);
+    approachTrigger = null;
+    createRiver();
+    setNotice('РЕКА ВПЕРЕДИ · ПОДЪЁМНЫЙ МОСТ ПОДНЯТ · НАЙДИТЕ СПОСОБ ПЕРЕПРАВЫ', 5);
+    return true;
+  }
+
+  function disableMotor(reason = 'mechanism-destroyed') {
+    if (!spawned || motorDisabledHandled || !bridgePanel) return false;
+    motorDisabledHandled = true;
+    bridgePanel.disabled = true;
+    bridgePanel.dead = true;
+    storyRuntime.debug.dispatch('bridge-motor-disabled', { physical: true, source: reason, objectId: bridgePanel.id });
+    alternateDeck.active = true;
+    if (bridgeDeck) bridgeDeck.active = false;
+    if (game.storyRiverState) {
+      game.storyRiverState.motorAvailable = false;
+      game.storyRiverState.crossingAccess = true;
+    }
+    setNotice('ПРИВОД МОСТА ПОВРЕЖДЁН · ИСПОЛЬЗУЙТЕ ТЕХНИЧЕСКИЙ БЕРЕГОВОЙ ОБХОД', 5);
+    return true;
+  }
+
+  function handleInteract() {
+    if (game.mode !== 'story' || !spawned || !nearPanel()) return false;
+    const state = snapshot();
+    if (bridgePanel.dead || bridgePanel.disabled || state.bridge?.motorAvailable === false) {
+      setNotice('ПРИВОД НЕИСПРАВЕН · ПЕРЕПРАВА ЧЕРЕЗ ТЕХНИЧЕСКИЙ БЕРЕГОВОЙ ОБХОД', 3.2);
+      return true;
+    }
+    if (state.bridgeProgress >= 1 || state.bridge?.deckLowered) {
+      setNotice('ПОДЪЁМНЫЙ МОСТ ЗАКРЕПЛЁН В НИЖНЕМ ПОЛОЖЕНИИ', 2.8);
+      return true;
+    }
+    if (!state.bridge?.mechanismActivated) {
+      const accepted = storyRuntime.debug.dispatch('bridge-motor-activated', {
+        physical: true, panelAccessible: true, source: 'bridge-control-panel',
+        floorIndex: floorIndex(), playerY: player().y
+      });
+      if (!accepted) return true;
+      lowering = true;
+      playChainSound(1);
+      setNotice('МЕХАНИЗМ ЗАПУЩЕН · НЕ ВЫХОДИТЕ НА НЕЗАФИКСИРОВАННЫЙ НАСТИЛ', 4);
+    }
+    return true;
+  }
+
+  function updateBridge(dt) {
+    const state = snapshot();
+    if (!spawned || !bridgeDeck || !bridgePanel) return;
+    if (!state.bridge?.motorAvailable || bridgePanel.dead || bridgePanel.hp <= 0) {
+      disableMotor(bridgePanel.dead || bridgePanel.hp <= 0 ? 'bridge-panel-destroyed' : 'saved-motor-unavailable');
+    }
+    const latest = snapshot();
+    if (latest.bridge?.mechanismActivated && !latest.bridge?.deckLowered && latest.bridge?.motorAvailable !== false) lowering = true;
+    if (lowering && latest.bridge?.motorAvailable !== false) {
+      const next = Math.min(1, clamp01(latest.bridgeProgress) + Math.max(0, dt) / BRIDGE_LOWER_SECONDS);
+      storyRuntime.debug.dispatch('bridge-progress', { progress: next, source: 'bridge-motor-animation' });
+      const current = clamp01(snapshot().bridgeProgress);
+      bridgeDeck.bridgeProgress = current;
+      bridgeDeck.platformY = ground - 100;
+      bridgeDeck.phase += Math.max(0, dt) * 1.5;
+      bridgeDeck.active = current >= 1;
+      if (current >= 1) {
+        bridgeDeck.platformY = ground - 100;
+        lowering = false;
+        setNotice('ПОДЪЁМНЫЙ МОСТ ОПУЩЕН · ПЕРЕПРАВА ОТКРЫТА', 4);
+      }
+      if (current < 1) {
+        soundClock += Math.max(0, dt);
+        if (soundClock >= .85) {
+          soundClock = 0;
+          const distance = Math.abs((bridgePanel.x + bridgePanel.w * .5) - playerCenter());
+          const gain = Math.max(0, 1 - distance / 1050);
+          if (gain > .02) {
+            tone(68 + current * 18, .16, 'sawtooth', .025 * gain);
+            playChainSound(gain);
+          }
+        }
+      }
+    }
+    if (alternateDeck) alternateDeck.active = latest.bridge?.motorAvailable === false;
+    if (game.storyRiverState) {
+      game.storyRiverState.bridgeProgress = clamp01(snapshot().bridgeProgress);
+      game.storyRiverState.crossingAccess = !!bridgeDeck.active || !!alternateDeck?.active;
+      game.storyRiverState.motorAvailable = snapshot().bridge?.motorAvailable !== false;
+    }
+  }
+
+  function updateCrossing() {
+    if (!spawned || !riverGap || snapshot().escape?.riverCrossed) return;
+    const box = playerBox();
+    const state = snapshot();
+    const onBridge = !!bridgeDeck?.active && player().bypassRouteId === bridgeDeck.id;
+    const onAlternate = !!alternateDeck?.active && player().bypassRouteId === alternateDeck.id;
+    if (!crossingStarted && rectHit(box, riverGap) && (onBridge || onAlternate)) {
+      crossingStarted = true;
+      crossingRoute = onAlternate ? 'alternate' : 'bridge';
+      if (onAlternate) storyRuntime.debug.dispatch('river-alternate-route-started', {
+        physical: true, source: 'maintenance-bank-catwalk', distance: game.distance,
+        floorIndex: floorIndex(), playerY: player().y
+      });
+    }
+    if (!crossingStarted) return;
+    if (riverGap.x + riverGap.w < (Number(player().x) || 0) - 4) {
+      const crossed = storyRuntime.debug.dispatch('river-crossed', {
+        physical: true, route: crossingRoute, source: crossingRoute === 'bridge' ? 'lowered-bridge-deck' : 'maintenance-bank-catwalk',
+        distance: game.distance, floorIndex: floorIndex(), playerY: player().y
+      });
+      if (crossed) {
+        setNotice('ПРОТИВОПОЛОЖНЫЙ БЕРЕГ ДОСТИГНУТ', 4.2);
+        updateHud(snapshot());
+      }
+    }
+  }
+
+  function update(dt = 0) {
+    if (game.mode !== 'story') {
+      if (spawned || approachTrigger) removeAuthoredObjects();
+      return;
+    }
+    const state = snapshot();
+    if (state.escape?.riverCrossed) {
+      const riverIds = new Set(['chapter1-river-water', 'chapter1-river-gap', 'chapter1-bridge-control-panel', 'chapter1-bridge-deck', 'chapter1-river-maintenance-bypass', 'chapter1-river-approach-trigger']);
+      game.obstacles = (game.obstacles || []).filter(item => !riverIds.has(item?.id));
+      removeAuthoredObjects();
+      game.storyRiverState = { bridgeProgress: clamp01(state.bridgeProgress), crossingAccess: false, riverCrossed: true };
+      return;
+    }
+    if (!state.escape?.outerCompoundReached) return;
+    if (!state.escape.riverApproachReached && !approachTrigger && game.distance >= 7000) createApproachTrigger();
+    confirmApproach();
+    if (state.escape.riverApproachReached && !spawned) createRiver();
+    if (!spawned) return;
+    const delta = Math.max(0, Number(dt) || 0);
+    updateBridge(delta);
+    ambientSoundClock += delta;
+    if (ambientSoundClock >= 4.6) {
+      ambientSoundClock = 0;
+      const waterX = water ? water.x + water.w * .5 : width;
+      const distance = Math.abs(waterX - playerCenter());
+      const gain = Math.max(0, 1 - distance / 980);
+      if (gain > .025) { playWaterSound(gain); playWindSound(gain * .72); }
+    }
+    if (nearPanel() && !lastPanelHint && !snapshot().bridge?.mechanismActivated && snapshot().bridge?.motorAvailable !== false) {
+      updateHud(snapshot(), true);
+      lastPanelHint = true;
+    } else if (!nearPanel()) lastPanelHint = false;
+    updateCrossing();
+    updateHud(snapshot());
+  }
+
+  return Object.freeze({
+    update,
+    handleInteract,
+    debugSpawn: () => { if (game.mode !== 'story') throw new Error('River debug spawn is Story Mode only'); createRiver(); return Object.freeze({ water, gap: riverGap, bridgePanel, bridgeDeck, alternateDeck }); },
+    getSnapshot: () => Object.freeze({ spawned, lowering, crossingStarted, crossingRoute,
+      bridgeProgress: clamp01(snapshot().bridgeProgress), motorAvailable: snapshot().bridge?.motorAvailable !== false,
+      riverCrossed: snapshot().escape?.riverCrossed === true }),
+    getBridgeScene: () => {
+      const state = snapshot();
+      const activeDeck = bridgeDeck?.active ? bridgeDeck : alternateDeck?.active ? alternateDeck : null;
+      return Object.freeze({
+        active: !!activeDeck,
+        riverCrossed: state.escape?.riverCrossed === true,
+        deck: activeDeck || bridgeDeck || alternateDeck || null,
+        platformY: activeDeck?.platformY ?? bridgeDeck?.platformY ?? ground - 100,
+        bridgeProgress: clamp01(state.bridgeProgress)
+      });
+    },
+    dispose: removeAuthoredObjects
+  });
+}
+
+export const STORY_RIVER_BRIDGE_LOWER_SECONDS = BRIDGE_LOWER_SECONDS;

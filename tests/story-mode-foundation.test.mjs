@@ -66,9 +66,16 @@ test('river encounter cannot bypass the Outer Compound objective', () => {
   director.dispatch('rocket-system-destroyed');
   assert.deepEqual(director.updateDistance(7100, 'story'), []);
   assert.equal(director.getSnapshot().phase, 'evacuation');
-  director.dispatch('base-evacuated');
-  assert.deepEqual(director.updateDistance(7100, 'story'), ['river-and-raised-bridge']);
+  assert.equal(director.dispatch('base-evacuated'), false, 'distance alone cannot confirm physical evacuation');
+  assert.equal(director.dispatch('base-evacuated', { physical: true, routeId: 'service-ditch', source: 'test-exit' }), false, 'outer compound must be entered first');
+  assert.equal(director.dispatch('outer-compound-entered', { physical: true, source: 'test-entry' }), true);
+  assert.equal(director.dispatch('evacuation-route-selected', { physical: true, routeId: 'service-ditch' }), true);
+  assert.equal(director.dispatch('base-evacuated', { physical: true, routeId: 'service-ditch', source: 'test-exit' }), true);
+  assert.deepEqual(director.updateDistance(7100, 'story'), []);
+  assert.equal(director.getSnapshot().phase, 'evacuation');
+  assert.equal(director.dispatch('river-approach-reached', { physical: true, distance: 7100 }), true);
   assert.equal(director.getSnapshot().phase, 'riverApproach');
+  assert.ok(director.getSnapshot().encounterFlags.includes('river-and-raised-bridge'));
 });
 
 test('objective tracker accepts only declared objectives and completes each one once', () => {
@@ -96,7 +103,9 @@ test('changing or reselecting Story Mode never erases a saved campaign', () => {
   firstRuntime.debug.dispatch('rocket-control-reached');
   firstRuntime.debug.dispatch('rocket-self-destruct-armed');
   firstRuntime.debug.dispatch('rocket-system-destroyed');
-  firstRuntime.debug.dispatch('base-evacuated');
+  firstRuntime.debug.dispatch('outer-compound-entered', { physical: true, source: 'test-entry' });
+  firstRuntime.debug.dispatch('evacuation-route-selected', { routeId: 'north-wall' });
+  firstRuntime.debug.dispatch('base-evacuated', { physical: true, routeId: 'north-wall', source: 'test-exit' });
   firstRuntime.dispose();
 
   const afterReload = { mode: 'endless', chapterId: null };
@@ -149,11 +158,16 @@ test('Chapter 1 director gates encounters by Story Mode and enforces the documen
   assert.equal(director.dispatch('radio-centre-destroyed'), true);
   assert.equal(director.getSnapshot().optional.teslaGeneratorDestroyed, true);
   assert.equal(director.getSnapshot().optional.radioCentreDestroyed, true);
-  assert.equal(director.dispatch('base-evacuated'), true);
+  assert.equal(director.dispatch('base-evacuated'), false, 'exit trigger must report physical contact');
+  assert.equal(director.dispatch('outer-compound-entered', { physical: true, source: 'test-entry' }), true);
+  assert.equal(director.dispatch('evacuation-route-selected', { routeId: 'north-wall' }), true);
+  assert.equal(director.dispatch('base-evacuated', { physical: true, routeId: 'north-wall', source: 'test-exit', distance: 6500 }), true);
 
-  assert.deepEqual(director.updateDistance(7100, 'story'), ['river-and-raised-bridge']);
+  assert.deepEqual(director.updateDistance(7100, 'story'), [], 'river approach cannot be completed by distance');
+  assert.equal(director.dispatch('river-approach-reached', { physical: true, distance: 7100 }), true);
   assert.equal(director.getSnapshot().phase, 'riverApproach');
-  assert.equal(director.dispatch('bridge-motor-activated'), true);
+  assert.equal(director.dispatch('bridge-motor-activated'), false, 'panel must be physically reachable');
+  assert.equal(director.dispatch('bridge-motor-activated', { physical: true, panelAccessible: true }), true);
   assert.equal(director.dispatch('bridge-progress', { progress: .4 }), true);
   assert.equal(director.getSnapshot().bridge.deckLowered, false);
   assert.equal(director.dispatch('bridge-progress', { progress: 1 }), true);
@@ -161,20 +175,76 @@ test('Chapter 1 director gates encounters by Story Mode and enforces the documen
   assert.equal(director.getSnapshot().phase, 'bridgePassable');
   assert.equal(director.dispatch('bridge-progress', { progress: .5 }), false, 'bridge progress cannot move backwards');
 
-  assert.deepEqual(director.updateDistance(8500, 'story'), ['sawmill-and-kessler']);
+  assert.deepEqual(director.updateDistance(8500, 'story'), [], 'bridge lowered is not the same as crossing the river');
+  assert.equal(director.getSnapshot().phase, 'bridgePassable');
+  assert.equal(director.dispatch('river-crossed', { physical: true, route: 'bridge', distance: 8200 }), true);
+  assert.deepEqual(director.updateDistance(8500, 'story'), ['sawmill-approach']);
+  assert.equal(director.getSnapshot().phase, 'riverCrossed', 'distance only places the authored encounter');
+  assert.equal(director.dispatch('sawmill-zone-reached'), false, 'the sawmill must be physically entered');
+  assert.equal(director.dispatch('sawmill-zone-reached', { physical: true, source: 'yard-entry', distance: 8504 }), true);
   assert.equal(director.getSnapshot().phase, 'sawmillApproach');
-  assert.equal(director.dispatch('kessler-scene-started'), true);
-  assert.equal(director.dispatch('kessler-conversation-complete'), true);
-  assert.equal(director.dispatch('kessler-conversation-complete'), false, 'chapter completion is one-shot');
-  assert.equal(director.getSnapshot().phase, 'chapterComplete');
-  assert.equal(director.getSnapshot().ending.chapterComplete, true);
-  assert.deepEqual(achievements, ['rocket_system_destroyed', 'chapter1_complete']);
+  assert.equal(director.dispatch('kessler-scene-started'), false, 'R34 does not start the R35 blocking scene');
+  assert.equal(director.dispatch('kessler-conversation-complete'), false, 'R34 does not finish the chapter');
+  assert.equal(director.getSnapshot().phase, 'sawmillApproach');
+  assert.equal(director.getSnapshot().ending.chapterComplete, false);
+  assert.deepEqual(achievements, ['rocket_system_destroyed']);
 
   const restoredSave = createCampaignSaveSystem({ storage });
   const restoredDirector = createStoryChapterDirector({ campaignSave: restoredSave });
-  assert.equal(restoredDirector.getSnapshot().ending.chapterComplete, true);
+  assert.equal(restoredDirector.getSnapshot().ending.chapterComplete, false, 'R34 stops before the R35 Kessler cutscene and chapter finale');
   assert.equal(restoredDirector.getSnapshot().bridge.deckLowered, true);
   assert.deepEqual(restoredDirector.getSnapshot().encounterFlags,
-    ['totenkopf-complex', 'river-and-raised-bridge', 'sawmill-and-kessler']);
-  assert.deepEqual(encounters, ['totenkopf-complex', 'river-and-raised-bridge', 'sawmill-and-kessler']);
+    ['totenkopf-complex', 'river-and-raised-bridge', 'sawmill-approach']);
+  assert.deepEqual(encounters, ['totenkopf-complex', 'river-and-raised-bridge', 'sawmill-approach']);
+});
+
+
+test('technical river bypass remains available when the bridge motor fails after lowering starts', () => {
+  const save = createCampaignSaveSystem({ storage: createMemoryStorage() });
+  const director = createStoryChapterDirector({ campaignSave: save });
+  director.updateDistance(6000, 'story');
+  director.dispatch('rocket-control-reached');
+  director.dispatch('rocket-self-destruct-armed');
+  director.dispatch('rocket-system-destroyed');
+  director.dispatch('outer-compound-entered', { physical: true });
+  director.dispatch('evacuation-route-selected', { routeId: 'north-wall' });
+  director.dispatch('base-evacuated', { physical: true, routeId: 'north-wall' });
+  director.dispatch('river-approach-reached', { physical: true, distance: 7100 });
+  assert.equal(director.dispatch('bridge-motor-activated', { physical: true, panelAccessible: true }), true);
+  assert.equal(director.dispatch('bridge-progress', { progress: .35 }), true);
+  assert.equal(director.dispatch('bridge-motor-disabled', { reason: 'panel-destroyed' }), true);
+  assert.equal(director.dispatch('river-alternate-route-started', { physical: true, source: 'maintenance-bank-catwalk' }), true);
+  assert.equal(director.getSnapshot().escape.alternateRouteStarted, true);
+  assert.equal(director.dispatch('river-crossed', { physical: true, route: 'alternate' }), true);
+});
+
+
+test('rocket destruction alert callback is compatible with sealed game-state views', () => {
+  const storage = createMemoryStorage();
+  const sealedGameState = Object.seal({ mode: 'story', chapterId: null });
+  const observed = [];
+  const runtime = createStoryRuntime({
+    gameState: sealedGameState,
+    progressionSystem: null,
+    documentRef: null,
+    windowRef: null,
+    storage,
+    onAlertStateChanged: (state, previous) => observed.push([state, previous])
+  });
+  runtime.debug.updateDistance(6000, 'story');
+  assert.equal(runtime.debug.dispatch('rocket-control-reached'), true);
+  assert.equal(runtime.debug.dispatch('rocket-self-destruct-armed'), true);
+  assert.doesNotThrow(() => runtime.debug.dispatch('rocket-system-destroyed'));
+  assert.deepEqual(observed, [['FULL_ALERT', 'NORMAL'], ['EVACUATION', 'FULL_ALERT']]);
+  assert.equal(runtime.getCampaignSave().alertState, 'EVACUATION');
+  assert.equal(Object.hasOwn(sealedGameState, 'storyAlertState'), false);
+  runtime.dispose();
+});
+
+test('objective tracker reset returns the cleared completion ledger without unresolved global lookups', () => {
+  const tracker = createObjectiveTracker({ definitions: [{ id: 'rocket' }, { id: 'bridge' }], completed: ['rocket'] });
+  assert.deepEqual(tracker.reset(['bridge']), ['bridge']);
+  assert.deepEqual(tracker.getCompleted(), ['bridge']);
+  assert.equal(tracker.isComplete('rocket'), false);
+  assert.deepEqual(tracker.reset([]), []);
 });

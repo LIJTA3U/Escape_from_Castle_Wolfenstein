@@ -1,9 +1,12 @@
 import { isShieldFrontSource } from '../enemies/shield-soldier.js';
+import { triggerPlayerPortraitReaction } from './player-state.js';
 import { reportEnemyUnderFire } from '../enemies/enemy-perception.js';
 import { isMeleeTargetReachable } from '../combat/melee-targeting.js';
 import { getPlayerMuzzlePose, createPlayerProjectiles } from './player-combat.js';
 import { createEnemyAttackProjectiles } from '../enemies/enemy-attack-system.js';
-import { findNextUnlockedWeapon, dropEmptyWeapon } from '../weapons/weapon-inventory.js';
+import { findNextUnlockedWeapon, dropEmptyWeapon, dropWeapon as dropAnyWeapon } from '../weapons/weapon-inventory.js';
+import { calculateThrownWeaponDamage, calculateThrownWeaponVelocity } from '../weapons/thrown-weapon-physics.js';
+import { createConductiveNetwork } from '../world/conductive-network.js';
 import { enemyTypes as DEFAULT_ENEMY_TYPES } from '../core/game-config.js';
 
 /** Player combat and inventory commands. Dependencies are explicit; no game.js imports. */
@@ -33,7 +36,8 @@ export function createPlayerActions({
   isMeleeTargetReachable: canReachMeleeTarget = isMeleeTargetReachable,
   isShieldFrontSource: shieldFrontSource = isShieldFrontSource,
   findNextUnlockedWeapon: findNextWeapon = findNextUnlockedWeapon,
-  dropEmptyWeapon: dropWeapon = dropEmptyWeapon,
+  dropEmptyWeapon: dropEmptyWeaponLegacy = dropEmptyWeapon,
+  dropWeapon: dropWeaponFromInventory = dropAnyWeapon,
   segmentBlockedByWorld = () => false,
   damageEnemy = () => {},
   damageTeslaGenerator = () => false,
@@ -51,6 +55,8 @@ export function createPlayerActions({
   sfxKnifeDraw = () => {},
   sfxKnifeSwing = () => {},
   sfxKnifeHit = () => {},
+  sfxBayonetSwing = () => {},
+  sfxBayonetHit = () => {},
   tone = () => {},
   sweepTone = () => {},
   addParticles = () => {},
@@ -67,13 +73,23 @@ export function createPlayerActions({
   }
 
   const player = () => game.player;
+  const damageEnemyWithFeedback = (enemy, damage, cause) => {
+    const aliveBefore = !!enemy && !enemy.dead && !enemy.deathProcessed && Number(enemy.hp) > 0;
+    const result = damageEnemy(enemy, damage, cause);
+    if (aliveBefore && (enemy.dead || enemy.deathProcessed || Number(enemy.hp) <= 0)) {
+      triggerPlayerPortraitReaction(player(), 'kill', .72);
+    }
+    return result;
+  };
   const weapons = game.weapons;
   const markPlayerActivity = actor => {
     if (!actor) return;
     actor.idleTimer = 0; actor.idleGesture = null; actor.idleGestureTimer = 0; actor.idleGestureDuration = 0;
   };
   const publishPlayerNoise = event => {
-    const payload = { ...event, source: 'player' };
+    const actor = player();
+    const payload = { ...event, source: 'player', buildingId: event.buildingId ?? actor.buildingId ?? null,
+      floorIndex: event.floorIndex ?? actor.floorIndex ?? 0 };
     if (typeof emitNoise === 'function') emitNoise(payload);
     else dogPerceptionSystem?.emitNoise(payload);
   };
@@ -115,6 +131,8 @@ export function createPlayerActions({
   function fireTesla(originX, originY, angle) {
     const actor = player();
     const floor = getBuildingFloorY(ground, actor.floorIndex || 0);
+    const conductiveNetwork = createConductiveNetwork(game);
+    const sourceContext = { buildingId: actor.buildingId ?? null, floorIndex: actor.floorIndex || 0, floorY: floor };
     const candidates = game.enemies
       .filter(enemy => !enemy.dead && Math.abs((enemy.floorY ?? ground) - floor) < 65)
       .map(enemy => {
@@ -127,10 +145,15 @@ export function createPlayerActions({
         const diff = Math.atan2(Math.sin(targetAngle - angle), Math.cos(targetAngle - angle));
         const projection = dx * Math.cos(angle) + dy * Math.sin(angle);
         const perp = Math.abs(dx * Math.sin(angle) - dy * Math.cos(angle));
-        return { enemy, tx, ty, dist, projection, perp, diff };
+        const direct = !segmentBlockedByWorld(originX, originY, tx, ty, floor);
+        const conductivePath = direct ? null : conductiveNetwork.findPath(
+          { x: originX, y: originY }, { x: tx, y: ty },
+          { fromContext: sourceContext, toContext: { buildingId: enemy.buildingId ?? null,
+            floorIndex: enemy.floorIndex ?? actor.floorIndex ?? 0, floorY: enemy.floorY ?? floor } });
+        return { enemy, tx, ty, dist, projection, perp, diff, direct, conductivePath };
       })
       .filter(item => item.dist < 370 && item.projection > 10 && Math.abs(item.diff) < 0.62 &&
-        item.perp < 72 && !segmentBlockedByWorld(originX, originY, item.tx, item.ty, floor))
+        item.perp < 105 && (item.direct || item.conductivePath))
       .sort((a, b) => a.projection - b.projection);
 
     const generatorCandidates = (game.obstacles || [])
@@ -191,9 +214,19 @@ export function createPlayerActions({
     if (candidates.length) chain.push(candidates[0]);
     while (chain.length < 3 && chain.length < candidates.length) {
       const lastTarget = chain[chain.length - 1];
-      const next = candidates.find(item => !chain.some(existing => existing.enemy === item.enemy) &&
-        Math.hypot(item.tx - lastTarget.tx, item.ty - lastTarget.ty) < 156 &&
-        !segmentBlockedByWorld(lastTarget.tx, lastTarget.ty, item.tx, item.ty, floor));
+      const next = candidates.find(item => {
+        if (chain.some(existing => existing.enemy === item.enemy) ||
+            Math.hypot(item.tx - lastTarget.tx, item.ty - lastTarget.ty) >= 210) return false;
+        if (!segmentBlockedByWorld(lastTarget.tx, lastTarget.ty, item.tx, item.ty, floor)) return true;
+        const path = conductiveNetwork.findPath({ x: lastTarget.tx, y: lastTarget.ty }, { x: item.tx, y: item.ty }, {
+          fromContext: { buildingId: lastTarget.enemy.buildingId ?? null,
+            floorIndex: lastTarget.enemy.floorIndex ?? actor.floorIndex ?? 0, floorY: lastTarget.enemy.floorY ?? floor },
+          toContext: { buildingId: item.enemy.buildingId ?? null,
+            floorIndex: item.enemy.floorIndex ?? actor.floorIndex ?? 0, floorY: item.enemy.floorY ?? floor }
+        });
+        if (path) item.chainPath = path;
+        return !!path;
+      });
       if (!next) break;
       chain.push(next);
     }
@@ -205,20 +238,27 @@ export function createPlayerActions({
       addParticles(originX, originY, '#8deeff', 5);
     }
     chain.forEach((target, index) => {
+      const path = target.chainPath || (index === 0 ? target.conductivePath : null);
+      if (path?.length) {
+        for (const conductor of path) {
+          makeTeslaArc(from.x, from.y, conductor.x, conductor.y);
+          from = { x: conductor.x, y: conductor.y };
+        }
+      }
       makeTeslaArc(from.x, from.y, target.tx, target.ty);
       const enemy = target.enemy;
       if (enemy.type === 12 && shieldFrontSource(enemy, from.x)) {
         enemy.shieldFlash = 0.28;
         addParticles(target.tx, target.ty, '#fff0ad', 9);
         addParticles(target.tx, target.ty, '#9ba9a5', 5);
-        visualFx.push({ kind: 'shieldImpact', x: target.tx, y: target.ty - 28,
+        game.visualFx.push({ kind: 'shieldImpact', x: target.tx, y: target.ty - 28,
           returnedToPlayer: false, life: 0.28, max: 0.28 });
         tone(510, 0.075, 'square', 0.035);
         setNotice('ЭЛЕКТРИЧЕСТВО ОТСКОЧИЛО ОТ ЩИТА', 2);
       } else {
         const baseDamage = index === 0 ? weapons[6].damage : 1.1;
         reportEnemyUnderFire(enemy, game.player, { duration: 4.5 });
-        damageEnemy(enemy, baseDamage * getTeslaDamageMultiplier(enemy, enemyTypes), 'tesla');
+        damageEnemyWithFeedback(enemy, baseDamage * getTeslaDamageMultiplier(enemy, enemyTypes), 'tesla');
         enemy.hit = 0.14;
         // The beam must remain on the same enemy for 2.5 seconds before a
         // single stun is earned. All subsequent contacts apply a movement slow
@@ -271,6 +311,8 @@ export function createPlayerActions({
     weapon.ammo--;
     game.attackCooldown = weapon.rate;
     actor.fireAnim = 0.18;
+    actor.weaponRecoil = Math.max(Number(actor.weaponRecoil) || 0, [0.85, 1.05, 1.42, 1.2][weaponIndex] || 1.1);
+    triggerPlayerPortraitReaction(actor, weapon.ammo <= 1 ? 'lowAmmo' : 'fire', weapon.ammo <= 1 ? .42 : .18);
     const suppressedLuger = weaponIndex === 0 && weapon.suppressed === true;
     if (weaponIndex === 4) { sfxLauncher(); sfxRocketFlight(); }
     else if (weaponIndex === 5) sfxRailCannon();
@@ -304,10 +346,13 @@ export function createPlayerActions({
     game.muzzleFlashes.push({ x: originX, y: originY, angle, weapon: weaponIndex, suppressed: suppressedLuger, life: 0.13, max: 0.13 });
     if (![4, 5, 6].includes(weaponIndex) && game.visualFx.length < 90) {
       game.visualFx.push({
-        kind: 'casing', x: pivotX - actor.facing * 3, y: pivotY + 2,
-        vx: -actor.facing * visualRandomRange(1.1, 2.5),
-        vy: -visualRandomRange(2.5, 4.1), spin: visualRandomRange(8, 15),
-        rot: visualRandomRange(0, 6), life: 0.82, max: 0.82
+        kind: 'casing', weapon: weaponIndex,
+        x: pivotX - actor.facing * 3, y: pivotY + 2,
+        vx: -actor.facing * visualRandomRange(weaponIndex === 2 ? 2.1 : 1.1, weaponIndex === 2 ? 3.8 : 2.5),
+        vy: -visualRandomRange(2.5, weaponIndex === 2 ? 5.2 : 4.1), spin: visualRandomRange(8, 15),
+        rot: visualRandomRange(0, 6), life: 0.82, max: 0.82,
+        floorY: soundFloor, bounceCount: 0, casingScale: weaponIndex === 2 ? 1.35 : weaponIndex === 3 ? 1.15 : 1,
+        casingTint: weaponIndex === 3 ? '#c29a52' : weaponIndex === 2 ? '#c98e43' : '#e3bd62'
       });
     }
     if (weaponIndex === 6) {
@@ -358,9 +403,15 @@ export function createPlayerActions({
     const actor = player();
     if (game.state !== 'playing' || game.meleeCooldown > 0) return;
     markPlayerActivity(actor);
-    const knifeMode = actor.hasCombatKnife === true && actor.meleeMode === 'knife';
+    const bayonetMode = actor.hasMp43Bayonet === true && game.weaponIndex === 3 && !actor.weaponThrown;
+    const knifeMode = !bayonetMode && actor.hasCombatKnife === true && actor.meleeMode === 'knife';
+    const bladeMode = knifeMode || bayonetMode;
     let comboStep = 0;
-    if (knifeMode) {
+    if (bayonetMode) {
+      actor.knifeComboStep = 0; actor.knifeComboTimer = 0;
+      game.meleeCooldown = .58; actor.meleeAnimKind = 'bayonet'; actor.meleeComboStep = 0;
+      sfxBayonetSwing();
+    } else if (knifeMode) {
       comboStep = actor.knifeComboTimer > 0 ? (actor.knifeComboStep % 3) + 1 : 1;
       actor.knifeComboStep = comboStep;
       actor.knifeComboTimer = .82;
@@ -377,16 +428,17 @@ export function createPlayerActions({
       tone(125, 0.08, 'square', 0.035);
     }
     actor.meleeAnim = 0.34;
+    triggerPlayerPortraitReaction(actor, bladeMode ? 'bayonet' : 'melee', .34);
     actor.meleeCooldownAnim = 0.34;
     const meleeFloor = actor.onGround && Number.isFinite(actor.y) ? actor.y
       : getBuildingFloorY(ground, actor.floorIndex || 0);
-    const baseRadius = knifeMode ? 175 : 150;
+    const baseRadius = bayonetMode ? 210 : knifeMode ? 175 : 150;
     publishPlayerNoise({ x: actor.x + actor.w * .5, y: actor.y - 36, floorY: meleeFloor,
-      radius: baseRadius, kind: knifeMode ? 'knife-swing' : 'melee', level: knifeMode ? 31 : 26, life: .9 });
+      radius: baseRadius, kind: bladeMode ? (bayonetMode ? 'bayonet-swing' : 'knife-swing') : 'melee', level: bayonetMode ? 36 : knifeMode ? 31 : 26, life: .9 });
     publishPlayerVisual({ x: actor.x + actor.w * .5 + (actor.facing || 1) * (knifeMode ? 42 : 34),
-      y: actor.y - 44, floorY: meleeFloor, kind: knifeMode ? 'knife-swing' : 'melee-swing',
+      y: actor.y - 44, floorY: meleeFloor, kind: bladeMode ? (bayonetMode ? 'bayonet-swing' : 'knife-swing') : 'melee-swing',
       level: knifeMode ? 34 : 24, life: .32 });
-    const reachDistance = knifeMode ? (comboStep === 3 ? 140 : 124) : 105;
+    const reachDistance = bayonetMode ? 168 : knifeMode ? (comboStep === 3 ? 140 : 124) : 105;
     const reach = actor.facing === 1 ? actor.x + actor.w : actor.x - reachDistance;
     const playerFloor = getBuildingFloorY(ground, actor.floorIndex || 0);
     const light = game.obstacles.find(item => ['searchlight','searchlight_arc'].includes(item.type) && !item.dead &&
@@ -410,12 +462,12 @@ export function createPlayerActions({
     const generator = game.obstacles.find(item => item?.type === 'tesla_generator' && !item.dead &&
       Math.abs((item.floorY ?? ground) - playerFloor) < 62 &&
       (actor.facing === 1
-        ? item.x + item.w > actor.x + actor.w - 8 && item.x < actor.x + actor.w + (knifeMode ? 150 : 116)
-        : item.x < actor.x + 8 && item.x + item.w > actor.x - (knifeMode ? 150 : 116)) &&
+        ? item.x + item.w > actor.x + actor.w - 8 && item.x < actor.x + actor.w + (bladeMode ? 168 : 116)
+        : item.x < actor.x + 8 && item.x + item.w > actor.x - (bladeMode ? 168 : 116)) &&
       !segmentBlockedByWorld(actor.x + actor.w * .5, actor.y - 42,
         item.x + item.w * .5, (item.floorY ?? playerFloor) - item.h * .54, playerFloor, item));
     if (generator) {
-      damageTeslaGenerator(generator, { kind: 'melee', damage: knifeMode ? 1.8 : 1.25 });
+      damageTeslaGenerator(generator, { kind: 'melee', damage: bayonetMode ? 2.25 : knifeMode ? 1.8 : 1.25 });
       addParticles(generator.x + generator.w * .5,
         (generator.floorY ?? playerFloor) - generator.h * .54, '#8deeff', 8);
       tone(96, .12, 'sawtooth', .045);
@@ -424,24 +476,25 @@ export function createPlayerActions({
 
     const target = game.enemies.find(enemy => !enemy.dead &&
       (actor.facing === 1
-        ? enemy.x > actor.x + 12 && enemy.x < reach + (knifeMode ? 98 : 75)
-        : enemy.x < actor.x - 8 && enemy.x + enemy.w > reach - (knifeMode ? 30 : 20)) &&
+        ? enemy.x > actor.x + 12 && enemy.x < reach + (bladeMode ? (bayonetMode ? 126 : 98) : 75)
+        : enemy.x < actor.x - 8 && enemy.x + enemy.w > reach - (bladeMode ? (bayonetMode ? 48 : 30) : 20)) &&
       canReachMeleeTarget({ player: actor, enemy, playerFloor, facing: actor.facing, segmentBlockedByWorld }));
     if (!target) return;
 
-    const applyKnifeHit = () => {
-      damageEnemy(target, 2, 'knife');
+    const applyBladeHit = () => {
+      const bladeDamage = bayonetMode ? 3 : 2;
+      damageEnemyWithFeedback(target, bladeDamage, bayonetMode ? 'bayonet' : 'knife');
       target.hit = 0.24;
       if (target.type === 7) {
         target.dogState = 'recover'; target.dogRecover = .9; target.dogLatch = 0; target.dogWindup = 0;
         target.x += actor.facing * 66; target.y = target.floorY ?? ground;
       }
-      sfxKnifeHit();
+      if (bayonetMode) sfxBayonetHit(); else sfxKnifeHit();
       const targetX = target.x + target.w * .5;
       const targetY = target.y - (target.type === 11 ? 82 : 48);
       addParticles(targetX, targetY, '#d7e1d7', 9 + comboStep * 2);
-      game.visualFx.push({ kind: 'knifeHit', x: targetX, y: targetY, step: comboStep, life: .24, max: .24 });
-      setNotice(`БОЕВОЙ НОЖ · КОМБО ${comboStep}/3 · УРОН 2`);
+      game.visualFx.push({ kind: bayonetMode ? 'bayonetHit' : 'knifeHit', x: targetX, y: targetY, step: comboStep, life: .28, max: .28 });
+      setNotice(bayonetMode ? 'ШТЫК MP-43 · УРОН 3' : `БОЕВОЙ НОЖ · КОМБО ${comboStep}/3 · УРОН 2`);
     };
 
     if (target.type === 12) {
@@ -455,12 +508,12 @@ export function createPlayerActions({
           angle: facing > 0 ? 0 : Math.PI, returnedToPlayer: false, life: 0.3, max: 0.3 });
         addParticles(impactX, impactY, '#fff0ad', 9);
         addParticles(impactX, impactY, '#9ba9a5', 5);
-        if (knifeMode) sfxKnifeHit(); else tone(510, 0.075, 'square', 0.04);
+        if (bladeMode) { if (bayonetMode) sfxBayonetHit(); else sfxKnifeHit(); } else tone(510, 0.075, 'square', 0.04);
         setNotice('УДАР ОТСКОЧИЛ ОТ ЩИТА · ОБОЙДИТЕ СЗАДИ');
-      } else if (knifeMode) {
-        applyKnifeHit();
+      } else if (bladeMode) {
+        applyBladeHit();
       } else {
-        damageEnemy(target, 2, 'melee');
+        damageEnemyWithFeedback(target, 2, 'melee');
         target.hit = 0.22;
         target.stun = 0.28;
         addParticles(target.x + target.w * 0.5, target.y - 55, '#d6d8c7', 10);
@@ -469,14 +522,14 @@ export function createPlayerActions({
       }
       return;
     }
-    if (knifeMode) {
-      applyKnifeHit();
+    if (bladeMode) {
+      applyBladeHit();
       return;
     }
     if (target.type === 11) {
       const side = Math.sign((actor.x + actor.w * 0.5) - (target.x + target.w * 0.5)) || 1;
       const back = side !== Math.sign(target.lookDir || 1);
-      damageEnemy(target, back ? 2 : 1, 'melee');
+      damageEnemyWithFeedback(target, back ? 2 : 1, 'melee');
       target.hit = 0.22;
       target.stun = back ? 0 : 0.18;
       setNotice(back ? 'УДАР В СПИНУ UBERMUTANT · ДВОЙНОЙ УРОН' : 'УДАР ПО UBERMUTANT');
@@ -488,7 +541,7 @@ export function createPlayerActions({
     }
     if (target.type === 7) {
       const latched = target.dogState === 'latched';
-      damageEnemy(target, latched ? 2 : 1, 'melee');
+      damageEnemyWithFeedback(target, latched ? 2 : 1, 'melee');
       target.stun = latched ? 0.95 : 0.55;
       target.dogState = 'recover';
       target.dogRecover = 0.9;
@@ -504,7 +557,7 @@ export function createPlayerActions({
       return;
     }
     if (target.type === 5 || target.type === 6) {
-      damageEnemy(target, 1, 'melee');
+      damageEnemyWithFeedback(target, 1, 'melee');
       target.hit = 0.18;
       setNotice('УДАР ПО КОРПУСУ ТУРЕЛИ · ОГЛУШЕНИЯ НЕТ');
       addParticles(target.x + target.w * .5, target.y - 42, '#d1bd77', 7);
@@ -512,6 +565,7 @@ export function createPlayerActions({
     }
     if (target.type < 3) {
       killEnemy(target, 'melee');
+      triggerPlayerPortraitReaction(actor, 'kill', .72);
     } else {
       target.stun = 1.25;
       target.aim = 0;
@@ -538,6 +592,7 @@ export function createPlayerActions({
     }
     weapon.reloads--;
     actor.reloadAnim = 0.82;
+    triggerPlayerPortraitReaction(actor, 'reload', .5);
     actor.reloadTarget = game.weaponIndex;
     actor.reloadTimer = 0.82;
     sfxReloadStart(game.weaponIndex);
@@ -555,26 +610,41 @@ export function createPlayerActions({
     const actor = player();
     const weaponIndex = game.weaponIndex;
     const weapon = weapons[weaponIndex];
-    if (game.state !== 'playing' || weaponIndex === 5 || !dropWeapon({
-      weapon, weaponIndex, unlocked: game.unlocked, player: actor, allowDrop: weaponIndex !== 5
-    })) return;
+    if (game.state !== 'playing' || !weapon || typeof dropWeaponFromInventory !== 'function') return false;
+    const speed = Math.max(Math.abs(Number(game.worldSpeed) || 0), Math.abs(Number(actor.vx) || 0));
+    const ammo = Math.max(0, Math.floor(Number(weapon.ammo) || 0));
+    const reserve = Math.max(0, Math.floor(Number(weapon.reloads) || 0));
+    const payload = dropWeaponFromInventory({ weapon, weaponIndex, unlocked: game.unlocked, player: actor });
+    if (!payload) return false;
     markPlayerActivity(actor);
     actor.throwAnim = 0.32;
     const direction = actor.facing || 1;
-    game.bullets.push({
-      x: actor.x + 32, y: actor.y - 48, vx: direction * 18, vy: -1.4,
-      angle: direction === 1 ? 0 : Math.PI, w: 35, h: 12, damage: 0.5,
-      color: '#b6bfc0', life: 0.7, type: 0,
-      floorY: getBuildingFloorY(ground, actor.floorIndex || 0), thrown: true
-    });
-    setNotice('ОРУЖИЕ БРОШЕНО');
+    const velocity = calculateThrownWeaponVelocity(speed, direction);
     const floorY = actor.onGround && Number.isFinite(actor.y) ? actor.y
       : getBuildingFloorY(ground, actor.floorIndex || 0);
+    const dimensions = [[25,10],[34,11],[29,17],[38,12],[44,16],[47,7],[37,18]][weaponIndex] || [30,12];
+    game.bullets.push({
+      kind: 'thrownWeapon', weaponIndex, ammo: payload.ammo ?? ammo, reloads: payload.reloads ?? reserve,
+      x: actor.x + (direction > 0 ? actor.w + 4 : -4), y: actor.y - 46,
+      vx: velocity.vx, vy: velocity.vy, gravity: .14, spin: direction * (7.5 + velocity.speedRatio * 4.5),
+      angle: direction > 0 ? 0 : Math.PI, w: dimensions[0], h: dimensions[1],
+      damage: calculateThrownWeaponDamage(weaponIndex, speed), speedAtThrow: speed,
+      color: weapon.color || '#b6bfc0', life: 2.4, type: weaponIndex, floorY, thrown: true,
+      pickupCreated: false, buildingId: actor.buildingId ?? null, floorIndex: actor.floorIndex || 0
+    });
+    const nextWeapon = findNextWeapon(weaponIndex, 1, game.unlocked);
+    if (nextWeapon >= 0) {
+      game.weaponIndex = nextWeapon;
+      actor.weaponThrown = false;
+      triggerPlayerPortraitReaction(actor, 'weaponChange', .42);
+    }
+    setNotice(`БРОШЕНО: ${weapon.name} · УРОН ${calculateThrownWeaponDamage(weaponIndex, speed).toFixed(1)}`);
     publishPlayerNoise({ x: actor.x + actor.w * .5, y: actor.y - 42, floorY,
       radius: 310, kind: 'weapon-throw', level: 44, life: 1.4 });
     publishPlayerVisual({ x: actor.x + actor.w * .5 + direction * 34, y: actor.y - 48, floorY,
       kind: 'weapon-throw', level: 42, life: .42 });
     tone(180, 0.12, 'triangle', 0.05);
+    return true;
   }
 
   function throwStone() {
@@ -586,6 +656,7 @@ export function createPlayerActions({
     markPlayerActivity(actor);
     const direction = actor.facing || 1;
     actor.stoneThrowAnim = 0.42;
+    triggerPlayerPortraitReaction(actor, 'stoneThrow', .42);
     actor.stoneThrowFacing = direction;
     // The stone is attached to the palm during the wind-up. The projectile
     // system releases it only when the throwing arm reaches the forward snap.
@@ -632,6 +703,7 @@ export function createPlayerActions({
       vy: -10.4, gravity: 0.34, r: 8, life: 2.15, fuse: 1.72, bounces: 0,
       floorY, fallbackFloorY: supportPlatform ? ground : logicalFloorY, supportPlatformId, touchedGround: false
     });
+    triggerPlayerPortraitReaction(actor, 'grenadeThrow', .42);
     setNotice('ГРАНАТА БРОШЕНА · ВЗРЫВ ЧЕРЕЗ 1,7 С');
     publishPlayerNoise({ x: handX, y: handY, floorY, radius: 390, kind: 'grenade', level: 72, life: 1.8 });
     publishPlayerVisual({ x: handX, y: handY, floorY, kind: 'grenade-throw', level: 58, life: .8 });
@@ -647,6 +719,7 @@ export function createPlayerActions({
     }
     game.weaponIndex = index;
     player().weaponThrown = false;
+    triggerPlayerPortraitReaction(player(), 'weaponChange', .42);
     setNotice(weapons[index].name);
   }
 

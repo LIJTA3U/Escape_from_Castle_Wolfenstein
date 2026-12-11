@@ -14,10 +14,12 @@ export function createWorldSpawnSystem({ getState, random, rand, spawnEncounter,
     resetSpawning() { pickupTimer = rand(3.8, 5.2); },
     updateSpawning(dt) {
       const s = getState();
-      const inStoryFacilityBand = s.mode === 'story' && s.distance >= 5850 && s.distance <= 6550;
-      if (inStoryFacilityBand) {
-        // Authored Totenkopf facilities own this interval; don't layer random
-        // encounters, cover, pickups or buildings through their corridors.
+      const inStorySetPieceBand = s.mode === 'story' && (
+        (s.distance >= 5850 && s.distance <= 6550) || (s.distance >= 7000 && s.distance <= 8000) || (s.distance >= 8400 && s.distance <= 9900)
+      );
+      if (inStorySetPieceBand) {
+        // Authored Totenkopf, river and Story-only sawmill set pieces own these
+        // intervals (the sawmill band covers the entire 8500 m authored scene); don't layer random encounters, cover, pickups or buildings.
         s.spawnTimer = Math.max(s.spawnTimer || 0, .8);
         s.coverTimer = Math.max(s.coverTimer || 0, .8);
         pickupTimer = Math.max(pickupTimer, 1.2);
@@ -47,7 +49,11 @@ export function createWorldSpawnSystem({ getState, random, rand, spawnEncounter,
       // health was spawned. Add a separate, spaced roadside supply cadence.
       pickupTimer -= dt;
       if (pickupTimer <= 0) {
-        const placed = succeeded(spawnPickup());
+        // The MP-43 bayonet is a rare optional attachment: one 1% roll per
+        // ordinary roadside supply opportunity, never a guaranteed timed drop.
+        const bayonetEligible = s.unlocked?.[3] && s.player?.hasMp43Bayonet !== true;
+        const pickupKind = bayonetEligible && random() < .01 ? 'mp43_bayonet' : undefined;
+        const placed = succeeded(spawnPickup(pickupKind));
         pickupTimer = placed ? rand(6.2, 8.6) : rand(.7, 1.15);
       }
       if (s.distance >= s.nextBuildingDistance) {

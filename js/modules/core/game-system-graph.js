@@ -22,11 +22,12 @@ export function createGameSystemGraph({
   sfxPanzerLoad = () => {}, sfxRocketFlight = () => {}, sfxRocketImpact = () => {},
   sfxExplosion = () => {}, sfxTesla = () => {}, sfxGeist = () => {},
   sfxDogBark = () => {}, sfxDogGrowl = () => {}, sfxDogBite = () => {},
-  sfxMagazineSwap = () => {}, dogPerceptionSystem, perceptionEventBus,
-  emitPerceptionNoise = () => {}, eventJournal, getActiveSeed = () => null,
+  sfxMagazineSwap = () => {}, sfxMetalImpact = () => {}, dogPerceptionSystem, perceptionEventBus,
+  emitPerceptionNoise = () => {}, emitPerceptionAlarm = () => {}, eventJournal, getActiveSeed = () => null,
   getGameLifecycle = () => null, showOverlay = () => {}, updateHud = () => {},
   setNotice: setNoticeFn = (message) => { gameState.notice = message; },
   onAchievementUnlocked = null,
+  tryCheckpointRespawn = () => false,
   segmentBlockedByWorldOverride = null
 } = {}) {
   if (!gameState || typeof playerBox !== 'function' || typeof rectHit !== 'function') {
@@ -57,10 +58,10 @@ export function createGameSystemGraph({
     random, rand, visualRand, rectHit, playerBox, sweptRect,
     getPlayer, getDamageCooldown, getBuildingFloorY: floorY,
     addParticles, tone, sweepTone, sfxGold, sfxHeadshot, sfxLauncher,
-    sfxRocketImpact, sfxExplosion, sfxTesla, sfxGeist,
+    sfxRocketImpact, sfxExplosion, sfxTesla, sfxGeist, sfxMetalImpact,
     dogPerceptionSystem, perceptionEventBus, emitPerceptionNoise,
     eventJournal, getActiveSeed, getGameLifecycle, showOverlay, updateHud, setNotice,
-    onAchievementUnlocked, worldGraph
+    onAchievementUnlocked, tryCheckpointRespawn, worldGraph
   });
   achievementBridge.current = combatGraph.trackAchievement;
 
@@ -69,8 +70,10 @@ export function createGameSystemGraph({
   const aiGraph = createAISystemGraph({
     game, width: W, ground: GROUND, enemyTypes, random, rand, playerBox, rectHit, getPlayer,
     dogPerceptionSystem, segmentBlockedByCover,
-    hurt: combatGraph.hurt, damageCover: combatGraph.damageCover,
+    hurt: combatGraph.hurt, damageEnemy: combatGraph.damageEnemy, damageCover: combatGraph.damageCover,
     isWorldBlocked: worldGraph.segmentBlockedByWorld,
+    isPerceptionBlocked: worldGraph.segmentBlockedByPerception,
+    emitPerceptionAlarm,
     segmentBlockedByClosedDoor: worldGraph.segmentBlockedByClosedDoor,
     destroyObstacle: combatGraph.destroyObstacle,
     addParticles, tone, sweepTone, sfxLauncher, sfxGeist, sfxTesla,

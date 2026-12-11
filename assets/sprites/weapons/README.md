@@ -7,3 +7,10 @@
 Состояния `fire`/`reload` изменяют только само оружие; дополнительные ладони и отдельные руки во время перезарядки не создаются. Поворот оружия происходит вокруг точки хвата по фактическому углу прицеливания.
 
 Для пересборки: `npm run sprites:weapons`.
+
+
+## Imported classic weapon sprites
+
+The Luger P08 and MP40 rows now use the corresponding transparent illustrations from the accompanying user-provided `guns.zip`. The combat knife renderer uses `source/knife_1.png`. The originals are preserved under `source/` with their supplied filenames; only the Luger and MP40 are cropped to visible alpha bounds and resampled into the existing five-state weapon atlas. The calibrated rig keeps their final screen bounds close to the previous weapon sizes.
+
+The supplied archive did not include a license file or attribution terms. Verify the source pack's license before redistributing this project commercially.

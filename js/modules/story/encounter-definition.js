@@ -19,6 +19,6 @@ export function createEncounterDefinition({ id, minDistance = 0, maxDistance = I
 
 export const CHAPTER_1_ENCOUNTERS = Object.freeze([
   createEncounterDefinition({ id: 'totenkopf-complex', minDistance: 6000, maxDistance: Infinity, requiresPhase: 'baseEntered' }),
-  createEncounterDefinition({ id: 'river-and-raised-bridge', minDistance: 7000, maxDistance: 8000, requiresPhase: 'evacuation' }),
-  createEncounterDefinition({ id: 'sawmill-and-kessler', minDistance: 8500, maxDistance: Infinity, requiresPhase: 'bridgePassable' })
+  createEncounterDefinition({ id: 'river-and-raised-bridge', minDistance: 7000, maxDistance: 8000, requiresPhase: 'riverApproach' }),
+  createEncounterDefinition({ id: 'sawmill-approach', minDistance: 8500, maxDistance: Infinity, requiresPhase: 'riverCrossed' })
 ]);

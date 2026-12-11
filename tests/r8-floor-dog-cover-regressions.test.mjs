@@ -155,8 +155,11 @@ test('Grenadier renderer has prominent layered armour shells on both shoulders',
  test('R8 documentation records the floor, dog and cover regression fixes', async () => {
   const readme = await readFile(new URL('../README.md', import.meta.url), 'utf8');
   const changelog = await readFile(new URL('../CHANGELOG.md', import.meta.url), 'utf8');
-  const qa = await readFile(new URL('../QA_REPORT.md', import.meta.url), 'utf8');
-  assert.match(readme, /4\.9\.1/);
-  assert.match(changelog, /R8/);
-  assert.match(qa, /R8/);
+  const qa = await readFile(new URL('../QA_REPORT_R61.md', import.meta.url), 'utf8');
+  assert.match(readme, /## Основные механики/);
+  assert.match(readme, /## Документация/);
+  assert.doesNotMatch(readme, /## Управление/);
+  assert.match(changelog, /R61/);
+  assert.doesNotMatch(changelog, /## Управление/);
+  assert.match(qa, /R61/);
 });

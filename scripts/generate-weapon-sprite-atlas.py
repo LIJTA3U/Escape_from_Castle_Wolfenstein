@@ -11,6 +11,7 @@ from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'assets' / 'sprites' / 'weapons' / 'weapons-atlas.png'
+SOURCE = ROOT / 'assets' / 'sprites' / 'weapons' / 'source'
 W, H = 192, 96
 S = 3
 
@@ -348,12 +349,31 @@ def add_surface_wear(d, weapon_index, state):
         rect(d, (118, 78, 121, 80), C['hi'])
 
 
+def draw_supplied_sprite(image, filename, box):
+    """Place a transparent, user-supplied weapon sprite without distorting it."""
+    source = Image.open(SOURCE / filename).convert('RGBA')
+    bounds = source.getbbox()
+    if not bounds:
+        raise ValueError(f'Weapon source has no visible pixels: {filename}')
+    source = source.crop(bounds)
+    x, y, width, height = box
+    target = source.resize((round(width*S), round(height*S)), Image.Resampling.LANCZOS)
+    image.alpha_composite(target, (round(x*S), round(y*S)))
+
+
 def render_cell(weapon_index, state):
     image = Image.new('RGBA', (W*S, H*S), (0, 0, 0, 0))
     d = ImageDraw.Draw(image)
-    DRAWERS[weapon_index](d, state)
-    add_historical_mechanical_detail(d, weapon_index, state)
-    add_surface_wear(d, weapon_index, state)
+    if weapon_index == 0:
+        # Crop ratio 222:148 = 1.5. Final player rig scales this to 54x32 px.
+        draw_supplied_sprite(image, 'luger.png', (100, 23, 68, 45.33))
+    elif weapon_index == 1:
+        # Crop ratio 526:250 = 2.104. Final player rig scales this to 62x32 px.
+        draw_supplied_sprite(image, 'mp40.png', (42.6, 14.4, 118, 56.1))
+    else:
+        DRAWERS[weapon_index](d, state)
+        add_historical_mechanical_detail(d, weapon_index, state)
+        add_surface_wear(d, weapon_index, state)
     if state == 'aim':
         # A small local sight highlight; the weapon axis itself does not rotate.
         rect(d, (151,31,154,37), C['shine'])

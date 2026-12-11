@@ -1,4 +1,6 @@
 import { DOG_AI_CONFIG } from './dog-ai.js';
+import { canDogPerceiveAcrossFloors } from './dog-perception.js';
+import { getEnemyMovementScale as getDogMovementScale } from './enemy-status-system.js';
 
 /** Dedicated dog perception/decision/attack stage. Smell and hearing remain independent of sight. */
 export function createEnemyDogUpdateStage({
@@ -14,14 +16,40 @@ export function createEnemyDogUpdateStage({
     const { dt = 0, scroll = 0, enemyWorldScroll = scroll, player = game.player,
       buildings = game.buildings, covers = game.covers, obstacles = game.obstacles, pb, hiddenByEnemy = () => false,
       dogRoles = new Map(), damageCooldown = game.damageCooldown, state = { notice: game.notice } } = context;
-    if (!enemy || enemy.type !== 7 || enemy.flankPlan?.active || enemy.worldOccludedByBuildingId) return null;
+    if (!enemy || enemy.type !== 7) return null;
+
+    const geist = enemy.hostileGeistTarget && !enemy.hostileGeistTarget.dead ? enemy.hostileGeistTarget : null;
+    if (geist) {
+      enemy.dogRetreatTimer = Math.max(Number(enemy.dogRetreatTimer) || 0, 1.9);
+      enemy.dogRetreatFromX = geist.x + (geist.w || 0) * .5;
+      enemy.dogTargetSource = 'geist-fear';
+    }
+    if ((enemy.dogRetreatTimer || 0) > 0) {
+      enemy.dogRetreatTimer = Math.max(0, enemy.dogRetreatTimer - dt);
+      const floorY = enemy.floorY ?? ground;
+      const centerX = enemy.x + enemy.w * .5;
+      const away = Math.sign(centerX - (Number(enemy.dogRetreatFromX) || centerX - 1)) || 1;
+      const step = Math.min(154 * Math.max(.25, getDogMovementScale(enemy)), 154) * dt;
+      const candidate = enemy.x + away * step;
+      const blocked = isWorldBlocked(centerX, floorY - (enemy.h || 62) * .48,
+        candidate + enemy.w * .5, floorY - (enemy.h || 62) * .48, floorY, null, null,
+        Math.max(8, enemy.w * .43), Math.max(9, enemy.h * .42));
+      if (!blocked) enemy.x = candidate;
+      enemy.facing = -away; enemy.lookDir = -away; enemy.y = floorY; enemy.walkBlend = blocked ? 0 : .78;
+      enemy.runPhase = (enemy.runPhase || 0) + dt * 7.2;
+      enemy.dogState = 'retreat'; enemy.dogAlerted = true; enemy.dogWindup = 0; enemy.dogLeap = 0;
+      enemy.dogLatch = 0; enemy.dogObstacleHop = null; enemy.dogLeapTargetX = null; enemy.aim = 0;
+      if (enemy.dogRetreatTimer <= 0) { enemy.dogTargetSource = null; enemy.dogState = 'search'; enemy.dogSearchTimer = Math.max(enemy.dogSearchTimer || 0, .8); }
+      return { ai: aiSystem.update(enemy, { dt, player, playerBox: pb, buildings, hidden: true }), handled: true, retreating: true };
+    }
+    if (enemy.flankPlan?.active || enemy.worldOccludedByBuildingId) return null;
 
     enemy.dogSfxCooldown = Math.max(0, (enemy.dogSfxCooldown || 0) - dt);
     clampToBuilding(enemy, buildings, ground);
     const dogMovementStartX = enemy.x;
     const dogMovementFloor = enemy.floorY ?? ground;
     const ai = aiSystem.update(enemy, { dt, player, playerBox: pb, buildings,
-      hidden: hiddenByEnemy(enemy), sightRangeScale: context.sightRangeScale ?? 1 });
+      hidden: hiddenByEnemy(enemy), sightRangeScale: context.sightRangeScale ?? 1, detectionRate: context.detectionRate ?? 1 });
     const visibleToDog = ai.sameLevel && !ai.hidden && Math.abs(ai.dx) < DOG_AI_CONFIG.sightRange;
     // Patrol bounds stay anchored to the scrolling world even while the dog is stunned.
     const scrollDelta = enemy.buildingId ? scroll : enemyWorldScroll;
@@ -30,7 +58,8 @@ export function createEnemyDogUpdateStage({
       minX: dogRoom.x + 34,
       maxX: dogRoom.x + dogRoom.w - enemy.w - 34
     } : null;
-    const senses = dogPerceptionSystem?.sense(enemy, { isWorldBlocked }) || { heard: null, scent: null };
+    const senses = dogPerceptionSystem?.sense(enemy, { isWorldBlocked, maskingSources: obstacles, maskingBuildings: buildings,
+      canSenseAcrossFloors: (dog, event) => canDogPerceiveAcrossFloors(dog, event, buildings) }) || { heard: null, scent: null };
     const packRole = dogRoles.get(enemy) || { role: 'solo', targetX: null, canAttack: true };
     const dogStateBeforeDecision = enemy.dogState;
     const blockedCooldown = (enemy.dogBlockedDoorCooldown || 0) > 0;

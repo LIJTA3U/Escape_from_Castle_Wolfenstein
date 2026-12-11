@@ -1,12 +1,44 @@
+import { triggerPlayerPortraitReaction } from '../player/player-state.js';
+import { createConductiveNetwork } from '../world/conductive-network.js';
+
+const NEAR_MISS_EXCLUDED_TYPES = new Set(['grenade', 'grenadierGrenade', 'ssATGrenade']);
 /**
  * Hostile projectile, player grenade, Tesla pulse and persistent hazard updates.
  * The game coordinator retains frame ordering and supplies collision/damage callbacks.
  */
+function segmentRectEntryT(x1, y1, x2, y2, rect) {
+  const dx = x2 - x1, dy = y2 - y1;
+  let tMin = 0, tMax = 1;
+  const clip = (p, q) => {
+    if (Math.abs(p) < 1e-9) return q >= 0;
+    const r = q / p;
+    if (p < 0) { if (r > tMax) return false; if (r > tMin) tMin = r; }
+    else { if (r < tMin) return false; if (r < tMax) tMax = r; }
+    return true;
+  };
+  if (!clip(-dx, x1 - rect.left) || !clip(dx, rect.right - x1) ||
+      !clip(-dy, y1 - rect.top) || !clip(dy, rect.bottom - y1)) return null;
+  return tMin >= 0 && tMin <= 1 ? tMin : null;
+}
+
+function segmentParameter(x1, y1, x2, y2, x, y) {
+  const dx = x2 - x1, dy = y2 - y1;
+  const denom = dx * dx + dy * dy;
+  return denom > 1e-9 ? Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / denom)) : 0;
+}
+
+function actorBounds(actor) {
+  const floorY = Number.isFinite(actor?.floorY) ? actor.floorY : Number.isFinite(actor?.y) ? actor.y : 590;
+  const height = Math.max(24, Number(actor?.h) || 54);
+  return { left: Number(actor?.x) || 0, right: (Number(actor?.x) || 0) + Math.max(18, Number(actor?.w) || 42),
+    top: floorY - height, bottom: floorY + 2, floorY };
+}
+
 export function createEnemyProjectileSystem({
   game, ground = 590, width = 1600, height = 900,
   getPlayerBox, getPlayerFloor, rectHit, advanceProjectile,
-  segmentBlockedByWorld, segmentBlockedByCover, segmentBlockedByClosedDoor,
-  hurt, addParticles, tone, applyBlast, visualRandom = Math.random, onExplosion = () => {},
+  segmentBlockedByWorld, traceWorldImpact = null, segmentBlockedByCover, segmentBlockedByClosedDoor,
+  hurt, damageEnemy = () => ({ applied: 0 }), addParticles, tone, applyBlast, visualRandom = Math.random, onExplosion = () => {},
   damageCover = () => ({ damaged: false, destroyed: false }),
   damageCoversInBlast = () => [], damageTeslaGeneratorsInBlast = () => 0,
   findCoverOnSegment = null, destroyCover = () => false
@@ -23,21 +55,33 @@ export function createEnemyProjectileSystem({
     const covers = game.covers;
     const traversing = player.climbTargetY != null || !!player.stairBuildingId;
     const floorTolerance = traversing ? 100 : 55;
+    let conductiveNetwork = null;
     for (const b of game.enemyBullets) {
       if (b.type === 'teslaPulse') {
         b.age += dt; b.life -= dt;
+        const actorTarget = b.targetActorRef && !b.targetActorRef.dead ? b.targetActorRef : null;
         const box = getPlayerBox();
-        const targetX = box.x + box.w * .5;
-        const targetY = player.y - (player.crouch ? 34 : 54);
+        const targetX = actorTarget ? actorTarget.x + (actorTarget.w || 0) * .5 : box.x + box.w * .5;
+        const targetY = actorTarget ? (actorTarget.floorY ?? actorTarget.y ?? ground) - (actorTarget.h || 54) * .5
+          : player.y - (player.crouch ? 34 : 54);
+        const targetFloor = actorTarget ? (actorTarget.floorY ?? actorTarget.y ?? ground) : getPlayerFloor();
         const radius = 170 * Math.min(1, b.age / b.maxLife);
         const gap = Math.abs(targetX - b.x);
-        const sameFloor = Math.abs(getPlayerFloor() - (b.floorY ?? ground)) < floorTolerance;
+        const sameFloor = Math.abs(targetFloor - (b.floorY ?? ground)) < floorTolerance;
         const blocked = segmentBlockedByWorld(b.x, b.y, targetX, targetY, b.floorY ?? ground) ||
           segmentBlockedByCover(b.x, b.y, targetX, targetY, covers,
             { groundY: ground, floorY: b.floorY ?? ground, halfWidth: 8, halfHeight: 8 });
-        if (!b.hit && sameFloor && !blocked && gap < radius && gap > radius - 34 &&
-            player.y > (b.floorY ?? ground) - 42 && game.damageCooldown <= 0) {
-          hurt(); b.hit = true;
+        if (blocked && !conductiveNetwork) conductiveNetwork = createConductiveNetwork(game);
+        const conductiveHit = blocked && conductiveNetwork?.hasPath(
+          { x: b.x, y: b.floorY ?? b.y }, { x: targetX, y: targetY }, {
+            fromContext: { buildingId: b.buildingId ?? null, floorIndex: b.floorIndex ?? player.floorIndex ?? 0, floorY: b.floorY ?? ground },
+            toContext: { buildingId: player.buildingId ?? null, floorIndex: player.floorIndex ?? 0, floorY: getPlayerFloor() }
+          });
+        const targetAboveFloor = actorTarget ? targetY < (b.floorY ?? ground) - 18 : player.y > (b.floorY ?? ground) - 42;
+        if (!b.hit && sameFloor && (!blocked || conductiveHit) && gap < radius && gap > radius - 34 && targetAboveFloor) {
+          if (actorTarget) damageEnemy(actorTarget, 1, 'mutant-friendly-fire');
+          else if (game.damageCooldown <= 0) hurt(1, conductiveHit ? 'electric-conduction' : 'electric');
+          b.hit = true;
         }
         if (b.life <= 0) b.dead = true;
         continue;
@@ -177,8 +221,7 @@ export function createEnemyProjectileSystem({
               // Only a confirmed player-grenade kill triggers the celebratory
               // Wolfenstein-style face; ordinary hits keep the combat focus.
               if (enemy.dead || enemy.deathProcessed || Number(enemy.hp) <= 0) {
-                player.portraitReaction = 'grenade';
-                player.portraitReactionTimer = Math.max(player.portraitReactionTimer || 0, 2.0);
+                triggerPlayerPortraitReaction(player, 'grenade', 2.0);
               }
             }
           };
@@ -195,12 +238,100 @@ export function createEnemyProjectileSystem({
 
       const previous = { x: b.x, y: b.y };
       advanceProjectile(b, dt);
+      const projectileRadius = b.r || 5;
+      const targetActor = b.targetActorRef && !b.targetActorRef.dead ? b.targetActorRef : null;
+      let targetHitT = null;
+      let targetBounds = null;
+      if (targetActor && Math.abs((targetActor.floorY ?? targetActor.y ?? ground) - impactFloor) < floorTolerance) {
+        const raw = actorBounds(targetActor);
+        targetBounds = { left: raw.left - projectileRadius, right: raw.right + projectileRadius,
+          top: raw.top - projectileRadius, bottom: raw.bottom + projectileRadius };
+        targetHitT = segmentRectEntryT(previous.x, previous.y, b.x, b.y, targetBounds);
+      }
+      const playerHitT = player.invuln <= 0 && Math.abs(getPlayerFloor() - impactFloor) < floorTolerance
+        ? segmentRectEntryT(previous.x, previous.y, b.x, b.y, {
+          left: playerBox.x - projectileRadius, right: playerBox.x + playerBox.w + projectileRadius,
+          top: playerBox.y - projectileRadius, bottom: playerBox.y + playerBox.h + projectileRadius
+        }) : null;
+      const sweptWorldImpact = typeof traceWorldImpact === 'function'
+        ? traceWorldImpact(previous.x, previous.y, b.x, b.y, impactFloor, projectileRadius, projectileRadius)
+        : null;
+      const worldHitT = sweptWorldImpact ? segmentParameter(previous.x, previous.y, b.x, b.y,
+        sweptWorldImpact.x, sweptWorldImpact.y) : Infinity;
+      const nearestActorHitT = targetHitT == null ? Infinity : targetHitT;
+      const nearestPlayerHitT = playerHitT == null ? Infinity : playerHitT;
+      if (!b.playerNearMissed && player.invuln <= 0 && playerHitT == null && !NEAR_MISS_EXCLUDED_TYPES.has(b.type) &&
+          Math.abs(getPlayerFloor() - impactFloor) < floorTolerance) {
+        const margin = 16;
+        const nearMissT = segmentRectEntryT(previous.x, previous.y, b.x, b.y, {
+          left: playerBox.x - projectileRadius - margin,
+          right: playerBox.x + playerBox.w + projectileRadius + margin,
+          top: playerBox.y - projectileRadius - margin,
+          bottom: playerBox.y + playerBox.h + projectileRadius + margin
+        });
+        if (nearMissT != null && nearMissT < worldHitT - 1e-6) {
+          b.playerNearMissed = true;
+          triggerPlayerPortraitReaction(player, 'nearMiss', .52);
+        }
+      }
+      if (targetHitT != null && targetHitT <= Math.min(worldHitT, nearestPlayerHitT) + 1e-6) {
+        const hitX = previous.x + (b.x - previous.x) * targetHitT;
+        const hitY = previous.y + (b.y - previous.y) * targetHitT;
+        damageEnemy(targetActor, Number.isFinite(b.damage) ? b.damage : 1, 'mutant-friendly-fire');
+        b.dead = true;
+        addParticles(hitX, hitY, b.type === 'acid' ? '#a6d56d' : '#b9e8e4', 7);
+        game.visualFx.push({ kind: 'friendlyFireHit', x: hitX, y: hitY, life: .22, max: .22, radius: 16 });
+        continue;
+      }
+      if (sweptWorldImpact && sweptWorldImpact.kind !== 'cover' &&
+          worldHitT < Math.min(nearestActorHitT, nearestPlayerHitT) - 1e-6) {
+        const hitX = sweptWorldImpact.x;
+        const hitY = sweptWorldImpact.y;
+        if (sweptWorldImpact.kind === 'obstacle' && sweptWorldImpact.object?.type === 'interior_light') {
+          const fixture = sweptWorldImpact.object;
+          fixture.active = false; fixture.broken = true;
+          game.visualFx.push({ kind: 'interiorLightBreak', x: hitX, y: hitY, life: .34, max: .34, radius: 28 });
+        }
+        if (b.type === 'grenade') {
+          b.x = hitX; b.y = hitY; b.dead = true;
+          addParticles(hitX, hitY, '#f08b42', 16);
+          addParticles(hitX, hitY, '#a99a7c', 10);
+          game.visualFx.push({ kind: 'blast', x: hitX, y: hitY, life: .42, max: .42, radius: 90 });
+          game.shake = Math.max(game.shake, 3);
+          damageTeslaGeneratorsInBlast({ x: hitX, y: hitY }, { radius: 90, floorY: impactFloor, damage: 2.2, source: 'grenade-wall-impact' });
+          if (targetActor && Math.abs((targetActor.floorY ?? targetActor.y ?? ground) - impactFloor) < floorTolerance &&
+              Math.hypot((targetActor.x + (targetActor.w || 0) * .5) - hitX, (targetActor.y - (targetActor.h || 54) * .5) - hitY) < 90) {
+            damageEnemy(targetActor, 1.5, 'mutant-friendly-fire');
+          }
+          const playerCenterX = player.x + player.w * .5;
+          const playerCenterY = player.y - (player.crouch ? 28 : 42);
+          if (Math.abs(getPlayerFloor() - impactFloor) < floorTolerance &&
+              Math.hypot(playerCenterX - hitX, playerCenterY - hitY) < 82 &&
+              game.damageCooldown <= 0 && player.invuln <= 0) hurt(1, 'explosion');
+        } else if (b.type === 'acid' || b.type === 'scribeShadowTrail') {
+          // Acid/shadow projectiles splatter at the obstruction and leave a
+          // floor hazard at that x-coordinate instead of continuing through it.
+          game.hazards.push({ type: b.type === 'scribeShadowTrail' ? 'shadow' : 'acid',
+            x: hitX - 22, y: impactFloor - 9, w: 48, h: 10,
+            life: b.type === 'scribeShadowTrail' ? 5 : 2.4, tick: 0, floorY: impactFloor, damage: 1 });
+          b.dead = true;
+          addParticles(hitX, hitY, b.type === 'scribeShadowTrail' ? '#9276ef' : '#a6d56d', 9);
+        } else {
+          b.dead = true;
+          addParticles(hitX, hitY, '#c3a46c', 4);
+        }
+        continue;
+      }
       if (b.type === 'grenade' && b.launched && visualRandom(0, 1) < .7) {
         addParticles(b.x, b.y, '#b5a18a', 2);
         game.visualFx.push({ kind: 'muzzleSmoke', x: b.x, y: b.y, life: .22, max: .22 });
       }
       if (b.type === 'grenade' && b.y >= impactFloor - 12) {
         b.dead = true; addParticles(b.x, impactFloor - 10, '#f08b42', 16);
+        if (targetActor && Math.abs((targetActor.floorY ?? targetActor.y ?? ground) - impactFloor) < floorTolerance &&
+            Math.abs((targetActor.x + (targetActor.w || 0) * .5) - b.x) < 90) {
+          damageEnemy(targetActor, 1.5, 'mutant-friendly-fire');
+        }
         damageTeslaGeneratorsInBlast({ x: b.x, y: impactFloor - 10 }, {
           radius: 90, floorY: impactFloor, damage: 2.2, source: 'grenade'
         });
@@ -208,11 +339,6 @@ export function createEnemyProjectileSystem({
         game.shake = Math.max(game.shake, 3);
         if (Math.abs((player.x + player.w / 2) - b.x) < 82 && Math.abs(player.y - impactFloor) < (traversing ? 100 : 70)) hurt(1, 'explosion');
         continue;
-      }
-      if (b.type === 'acid' && b.y >= impactFloor - 20) {
-        game.hazards.push({ type: 'acid', x: b.x - 22, y: impactFloor - 9, w: 48, h: 10,
-          life: 2.4, tick: 0, floorY: impactFloor });
-        b.dead = true; addParticles(b.x, impactFloor - 11, '#a6d56d', 7); continue;
       }
       const r = b.r || 5;
       const box = { x: b.x - r, y: b.y - r, w: r * 2, h: r * 2 };
@@ -228,14 +354,29 @@ export function createEnemyProjectileSystem({
         }
         b.dead = true; addParticles(b.x, b.y, '#c3a46c', 3); continue;
       }
-      if (segmentBlockedByClosedDoor(b.x - b.vx * f, b.y - b.vy * f, b.x, b.y, impactFloor)) {
+      if (segmentBlockedByClosedDoor(previous.x, previous.y, b.x, b.y, impactFloor)) {
         b.dead = true; addParticles(b.x, b.y, '#b7a98b', 4); continue;
       }
-      if (player.invuln <= 0 && Math.abs(getPlayerFloor() - impactFloor) < floorTolerance && rectHit(box, playerBox)) {
-        b.dead = true; hurt(Number.isFinite(b.damage) ? b.damage : b.type === 'beam' ? 2 : 1);
+      if (playerHitT != null && playerHitT <= worldHitT + 1e-6) {
+        const hitX = previous.x + (b.x - previous.x) * playerHitT;
+        const hitY = previous.y + (b.y - previous.y) * playerHitT;
+        b.dead = true;
+        const impactDamage = Number.isFinite(b.damage) ? b.damage : b.type === 'beam' ? 2 : 1;
+        hurt(impactDamage, b.type === 'scribeShadow' ? 'shadow' : 'weapon');
+        if (b.type === 'scribeShadow') {
+          addParticles(hitX, hitY, '#67caff', 12);
+          game.visualFx.push({ kind: 'scribeShadowImpact', x: hitX, y: hitY, life: .34, max: .34, radius: 34 });
+        }
         if (b.type === 'shieldRicochet' && b.returnedToPlayer) game.notice = 'РИКОШЕТ ОТ ЩИТА ПОПАЛ В ВАС';
-        if (b.type === 'acid') game.hazards.push({ type: 'acid', x: b.x - 20, y: impactFloor - 8,
+        if (b.type === 'acid') game.hazards.push({ type: 'acid', x: hitX - 20, y: impactFloor - 8,
           w: 44, h: 9, life: 1.7, tick: 0, floorY: impactFloor });
+        continue;
+      }
+      if ((b.type === 'acid' || b.type === 'scribeShadowTrail') && b.y >= impactFloor - 20) {
+        game.hazards.push({ type: b.type === 'scribeShadowTrail' ? 'shadow' : 'acid',
+          x: b.x - 22, y: impactFloor - 9, w: 48, h: 10,
+          life: b.type === 'scribeShadowTrail' ? 5 : 2.4, tick: 0, floorY: impactFloor, damage: 1 });
+        b.dead = true; addParticles(b.x, impactFloor - 11, b.type === 'scribeShadowTrail' ? '#9276ef' : '#a6d56d', 9); continue;
       }
     }
 

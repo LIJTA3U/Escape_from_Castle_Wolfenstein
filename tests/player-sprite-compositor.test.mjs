@@ -2,20 +2,19 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { drawPlayerSpriteComposition, PLAYER_SPRITE_CELL } from '../js/modules/player/rendering/player-sprite-compositor.js';
 
-test('armed player composition uses one atlas, a belt-height seam, and draws one weapon after both body parts', () => {
+test('armed player composition draws one whole-body cell before its weapon and hands overlays', () => {
   const calls = [];
   const atlas = { draw: (_ctx, frame, x, y, w, h) => calls.push({ frame, x, y, w, h }) };
   const frame = { animation: 'run', sx: 384, sy: 0, sw: 128, sh: 112, groundAnchorY: 108 };
-  const weaponReadyFrame = { animation: 'weaponReady', sx: 0, sy: 448, sw: 128, sh: 112, groundAnchorY: 108 };
   let weaponDraws = 0;
-  assert.equal(PLAYER_SPRITE_CELL.armedSeamY, 72);
+  assert.deepEqual(PLAYER_SPRITE_CELL, { width: 128, height: 112 });
   assert.equal(drawPlayerSpriteComposition({
-    ctx: {}, atlas, frame, weaponReadyFrame, armed: true, x: 167, top: 482,
+    ctx: {}, atlas, frame, armed: true, x: 167, top: 482,
     drawWeapon: () => { weaponDraws += 1; }
   }), true);
-  assert.equal(calls.length, 2);
-  assert.deepEqual(calls.map(call => [call.frame.sy, call.frame.sh, call.y, call.h]), [
-    [72, 40, 554, 40], [448, 72, 482, 72]
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls.map(call => [call.frame.sy, call.frame.sh, call.y, call.h, call.w]), [
+    [0, 112, 482, 112, 128]
   ]);
   assert.equal(weaponDraws, 1);
 });

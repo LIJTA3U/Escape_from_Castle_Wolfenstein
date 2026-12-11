@@ -1,3 +1,5 @@
+import { resolveSurfaceMaterial } from './surface-materials.js';
+
 /** Material durability for field cover. Ordinary timber always takes at least five bullets. */
 export const COVER_MATERIALS = Object.freeze({
   wood: Object.freeze({ hp: 7, debris: '#a98558', label: 'ДЕРЕВО' }),
@@ -84,14 +86,16 @@ export function createCoverDestructionSystem({
     cover.dead = true;
     const x = cover.x + cover.w * 0.5;
     const y = (cover.floorY ?? ground) - cover.h * 0.48;
-    const profile = COVER_MATERIALS[cover.material];
+    const material = resolveSurfaceMaterial(cover.material);
+    const coverProfile = COVER_MATERIALS[cover.material];
+    const profile = { ...material, label: coverProfile?.label || material.id.toUpperCase() };
     removeCover(cover);
     if (!silent) {
-      addParticles(x, y, profile.debris, cover.material === 'steel' ? 22 : 16);
-      addParticles(x, y + 8, '#b7aa91', 9);
+      addParticles(x, y, profile.debrisColor, profile.debrisCount);
+      addParticles(x, y + 8, profile.impactColor, Math.max(6, Math.round(profile.debrisCount * .45)));
       game.visualFx?.push({ kind: 'coverDebris', x, y, life: .72, max: .72, radius: Math.max(38, cover.w * .42), material: cover.material });
-      game.shake = Math.max(Number(game.shake) || 0, cover.material === 'steel' ? 4 : 2.4);
-      tone(cover.material === 'steel' ? 62 : 88, .16, 'sawtooth', .045);
+      game.shake = Math.max(Number(game.shake) || 0, cover.material === 'steel' ? 4 : profile.hardness > 1 ? 2.8 : 2.1);
+      tone(cover.material === 'steel' ? 62 : profile.hardness > 1 ? 82 : 104, .16, 'sawtooth', .045);
     }
     game.notice = `${profile.label} · УКРЫТИЕ УНИЧТОЖЕНО`;
     onDestroyed(cover, source);

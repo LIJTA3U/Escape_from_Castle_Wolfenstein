@@ -147,3 +147,50 @@ test('WolfGame console supports grouped enemy waves and explicit cover variants'
     { name: 'MP40', ammo: 20, reloads: 2 });
   assert.throws(() => api.setPlayerVitals({ hp: 6 }), /hp must be between/);
 });
+
+
+test('WolfGame exposes authored Totenkopf facility and chapter debug spawns only in Story Mode', () => {
+  const game = { mode: 'story', player: { x: 210, w: 42 }, enemies: [], obstacles: [], covers: [], pickups: [], buildings: [] };
+  const facilities = [
+    { id: 1, storyRole: 'industrial-approach' },
+    { id: 2, storyRole: 'rocket-command' },
+    { id: 3, storyRole: 'tesla-laboratory' },
+    { id: 4, storyRole: 'radio-bunker' }
+  ];
+  const calls = [];
+  let objectiveEvents = 0;
+  const debug = {
+    spawnTotenkopf() { calls.push('base'); return facilities; },
+    spawnRocketSilo() { calls.push('rocket'); return facilities[1]; },
+    spawnRiver() { calls.push('river'); return { id: 'river' }; },
+    spawnSawmill() { calls.push('sawmill'); return { id: 'sawmill' }; },
+    spawnKessler() { calls.push('kessler'); return { id: 'kessler' }; },
+    getStatus() { return { phase: 'approach' }; },
+    dispatch() { objectiveEvents += 1; return true; }
+  };
+  const api = createDeveloperConsole({
+    windowRef: {}, game, enemyTypes, weapons: weapons.map(item => ({ ...item })), documentRef: null,
+    spawnEnemy: () => null, spawnCover: () => true,
+    buildingPopulation: { spawnBuilding: () => null }, storyGameplay: { debug }
+  });
+  assert.deepEqual(api.spawnTotenkopfBase(), facilities);
+  assert.equal(api.spawnTotenkopfFacility('industrial'), facilities[0]);
+  assert.equal(api.spawnTotenkopfFacility('rocket-hall'), facilities[1]);
+  assert.equal(api.spawnTotenkopfFacility('tesla-laboratory'), facilities[2]);
+  assert.equal(api.spawnTotenkopfFacility('radio'), facilities[3]);
+  assert.equal(api.spawnTotenkopfRocketHall(), facilities[1]);
+  assert.deepEqual(api.spawnStoryRiver(), { id: 'river' });
+  assert.deepEqual(api.spawnSawmill(), { id: 'sawmill' });
+  assert.deepEqual(api.spawnKessler(), { id: 'kessler' });
+  assert.deepEqual(api.getStoryStatus(), { phase: 'approach' });
+  assert.deepEqual(calls, ['base', 'base', 'base', 'base', 'base', 'rocket', 'river', 'sawmill', 'kessler']);
+  assert.equal(objectiveEvents, 0, 'developer placement never dispatches completion events');
+  assert.match(api.help().storySpawns, /spawnTotenkopfBase/);
+  assert.match(api.help().storySpawns, /spawnTotenkopfIndustrialApproach/);
+  assert.match(api.help().storySpawns, /spawnRocketSilo/);
+  assert.ok(api.list().buildings.includes('totenkopf_v2_silo'));
+
+  game.mode = 'endless';
+  assert.throws(() => api.spawnTotenkopfBase(), /require Story Mode/);
+  assert.throws(() => api.spawnStoryRiver(), /require Story Mode/);
+});

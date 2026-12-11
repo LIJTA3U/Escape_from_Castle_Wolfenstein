@@ -6,6 +6,23 @@ export function createAudioSystem(isEnabled = () => true) {
   let enabledOverride = null;
   let masterVolume = 1;
   let effectsVolume = 0.9;
+  const maxVoices = 32;
+  const activeVoices = new Set();
+  function reserveVoice(node, priority = 0) {
+    if (activeVoices.size >= maxVoices) {
+      let weakest = null;
+      for (const voice of activeVoices) if (!weakest || voice.priority < weakest.priority ||
+        (voice.priority === weakest.priority && voice.startedAt < weakest.startedAt)) weakest = voice;
+      if (!weakest || weakest.priority > priority) return false;
+      try { weakest.node.stop(); } catch {}
+      activeVoices.delete(weakest);
+    }
+    const voice = { node, priority: Number(priority) || 0, startedAt: context?.currentTime || 0 };
+    activeVoices.add(voice);
+    node.addEventListener?.('ended', () => activeVoices.delete(voice), { once: true });
+    if (!node.addEventListener) node.onended = () => activeVoices.delete(voice);
+    return true;
+  }
 
   const enabled = () => enabledOverride == null ? !!isEnabled() : enabledOverride;
   const setParam = (param, value, ctx) => {
@@ -38,7 +55,7 @@ export function createAudioSystem(isEnabled = () => true) {
     return context;
   }
 
-  function tone(frequency = 220, duration = .08, type = 'square', volume = .035) {
+  function tone(frequency = 220, duration = .08, type = 'square', volume = .035, priority = 0) {
     if (!enabled()) return;
     const ctx = ensure();
     if (!ctx || !Number.isFinite(duration) || duration <= 0) return;
@@ -52,11 +69,12 @@ export function createAudioSystem(isEnabled = () => true) {
     gain.gain.setValueAtTime(peak, now);
     gain.gain.exponentialRampToValueAtTime(.0001, now + duration);
     oscillator.connect(gain).connect(effectsBus);
+    if (!reserveVoice(oscillator, priority)) return;
     oscillator.start(now);
     oscillator.stop(now + duration + .01);
   }
 
-  function noise(duration = .22, volume = .014, cutoff = 1450) {
+  function noise(duration = .22, volume = .014, cutoff = 1450, priority = 0) {
     if (!enabled()) return;
     const ctx = ensure();
     if (!ctx || !Number.isFinite(duration) || duration <= 0 || typeof ctx.createBuffer !== 'function') return;
@@ -80,11 +98,12 @@ export function createAudioSystem(isEnabled = () => true) {
     gain.gain.exponentialRampToValueAtTime(.0001, ctx.currentTime + safeDuration);
     source.buffer = buffer;
     source.connect(filter).connect(gain).connect(effectsBus);
+    if (!reserveVoice(source, priority)) return;
     source.start(ctx.currentTime);
     source.stop(ctx.currentTime + safeDuration + .01);
   }
 
-  function sweep(from, to, duration, type = 'sawtooth', volume = .025, delay = 0) {
+  function sweep(from, to, duration, type = 'sawtooth', volume = .025, delay = 0, priority = 0) {
     if (!enabled()) return;
     const ctx = ensure();
     if (!ctx || !Number.isFinite(duration) || duration <= 0) return;
@@ -99,6 +118,7 @@ export function createAudioSystem(isEnabled = () => true) {
     gain.gain.setValueAtTime(peak, now);
     gain.gain.exponentialRampToValueAtTime(.0001, now + duration);
     oscillator.connect(gain).connect(effectsBus);
+    if (!reserveVoice(oscillator, priority)) return;
     oscillator.start(now);
     oscillator.stop(now + duration + .01);
   }
@@ -118,6 +138,20 @@ export function createAudioSystem(isEnabled = () => true) {
     if (context) setParam(masterBus?.gain, masterVolume, context);
   }
 
+  function suspend() {
+    if (!context || context.state !== 'running' || typeof context.suspend !== 'function') return false;
+    const pending = context.suspend();
+    pending?.catch?.(() => {});
+    return true;
+  }
+
+  function resume() {
+    if (!context || context.state !== 'suspended' || typeof context.resume !== 'function') return false;
+    const pending = context.resume();
+    pending?.catch?.(() => {});
+    return true;
+  }
+
   function dispose() {
     const current = context;
     context = null;
@@ -129,5 +163,5 @@ export function createAudioSystem(isEnabled = () => true) {
     }
   }
 
-  return Object.freeze({ ensure, tone, sweep, noise, setEnabled, setEffectsVolume, setMasterVolume, dispose });
+  return Object.freeze({ ensure, tone, sweep, noise, setEnabled, setEffectsVolume, setMasterVolume, suspend, resume, dispose });
 }

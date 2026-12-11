@@ -1,36 +1,19 @@
 /**
- * Pure presentation helper for the Blazkowicz Sprite renderer.
- *
- * The equipped-weapon pose and locomotion cells share the canonical atlas and
- * the same 128x112 coordinate system. The upper portion is replaced at the
- * belt seam, then the selected weapon is drawn at the authored grip. Keeping
- * this composition out of player-renderer.js makes the rig independently
- * testable and prevents Canvas model code from sharing Sprite-specific state.
+ * Whole-cell presentation helper for the Blazkowicz Sprite renderer.
+ * Body, hips and legs always come from one atlas cell with one 128x112 scale;
+ * the equipped weapon and same-pose hand patches are independent overlays.
  */
-export const PLAYER_SPRITE_CELL = Object.freeze({ width: 128, height: 112, armedSeamY: 72 });
+export const PLAYER_SPRITE_CELL = Object.freeze({ width: 128, height: 112 });
 
 export function drawPlayerSpriteComposition({
-  ctx,
-  atlas,
-  frame,
-  weaponReadyFrame,
-  armed = false,
-  drawWeapon = null,
-  x,
-  top
+  ctx, atlas, frame, armed = false, drawWeapon = null, drawHands = null, x, top
 } = {}) {
   if (!ctx || !atlas || !frame || !Number.isFinite(x) || !Number.isFinite(top)) return false;
-
-  const { width, height, armedSeamY } = PLAYER_SPRITE_CELL;
-  if (armed && weaponReadyFrame) {
-    const lowerFrame = { ...frame, sy: frame.sy + armedSeamY, sh: height - armedSeamY };
-    const upperFrame = { ...weaponReadyFrame, sh: armedSeamY };
-    atlas.draw(ctx, lowerFrame, x, top + armedSeamY, width, height - armedSeamY);
-    atlas.draw(ctx, upperFrame, x, top, width, armedSeamY);
-    if (typeof drawWeapon === 'function') drawWeapon();
-    return true;
-  }
-
+  const { width, height } = PLAYER_SPRITE_CELL;
   atlas.draw(ctx, frame, x, top, width, height);
+  if (armed) {
+    const weaponPose = typeof drawWeapon === 'function' ? drawWeapon() : null;
+    if (typeof drawHands === 'function') drawHands({ x, top, frame, weaponPose });
+  }
   return true;
 }

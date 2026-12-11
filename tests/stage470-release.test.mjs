@@ -18,9 +18,10 @@ const quiet = () => {};
 
 test('broken exterior window render uses the exact original pane rectangle without extending into doorways', async () => {
   const source = await readFile(new URL('../js/modules/world/building-renderer.js', import.meta.url), 'utf8');
-  assert.match(source, /Render a real jagged hole/);
-  assert.match(source, /rgba\(5,9,12,\.54\)/);
+  assert.match(source, /The cut-out is applied to an offscreen building bitmap/);
+  assert.match(source, /globalCompositeOperation = 'destination-out'/, 'the wall bitmap is punched through to true transparency');
   assert.match(source, /fragment|shard/i);
+  assert.doesNotMatch(source, /rgba\(5,9,12,\.54\)/, 'a dark painted polygon is not a real opening');
   assert.doesNotMatch(source, /strokeRect\(x\+\.5/);
 });
 
@@ -200,13 +201,12 @@ test('Blazkowicz keeps the earlier organic field-soldier silhouette with a short
 });
 
 test('new Iron Horizon combat cue is bundled separately from the slower exploration score', async () => {
-  const battlePath = new URL('../assets/audio/IRON_HORIZON_Breach_Protocol.mp3', import.meta.url);
   const explorationPath = new URL('../assets/audio/Black_Sun_Citadel_Siege_Overture.mp3', import.meta.url);
-  const [battle, exploration] = await Promise.all([stat(battlePath), stat(explorationPath)]);
-  assert.ok(battle.size > 800_000);
-  assert.ok(exploration.size > battle.size);
+  const exploration = await stat(explorationPath);
+  assert.ok(exploration.size > 800_000);
   const audioSource = await readFile(new URL('../js/modules/audio/audio-manager.js', import.meta.url), 'utf8');
-  assert.match(audioSource, /IRON_HORIZON_Breach_Protocol\.mp3/);
+  assert.match(audioSource, /combat_theme\.mp3/);
+  assert.doesNotMatch(audioSource, /IRON_HORIZON_Breach_Protocol\.mp3/);
 });
 
 

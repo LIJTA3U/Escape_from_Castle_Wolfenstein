@@ -15,6 +15,7 @@ export function createHudController({
     const snapshot = buildSnapshot({
       distance: game.distance,
       score: game.score,
+      runKills: game.runKills,
       player: game.player,
       weapon: game.weapons[game.weaponIndex],
       weaponIndex: game.weaponIndex,

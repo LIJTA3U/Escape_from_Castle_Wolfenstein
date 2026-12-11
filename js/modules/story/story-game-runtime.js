@@ -1,0 +1,256 @@
+import { createStoryRuntime } from './story-runtime.js';
+import { createTotenkopfBaseRuntime } from './totenkopf-base-system.js';
+import { createStoryRiverSystem } from './story-river-system.js';
+import { createStorySawmillSystem } from './story-sawmill-system.js';
+import { createReinforcementWaveDirector } from './reinforcement-wave-director.js';
+import { createKesslerFinalSceneSystem } from './kessler-final-scene.js';
+import { createScribeBridgeBossSystem } from './scribe-bridge-boss.js';
+import { captureCampaignWorldSnapshot, isValidCampaignWorldSnapshot, restoreCampaignWorldSnapshot } from './checkpoint-world-snapshot.js';
+
+
+/** Resolve only known legacy checkpoint IDs; a fresh campaign has no checkpoint. */
+export function getLegacyCheckpointRestorePlan(save = {}) {
+  const id = save?.checkpointId;
+  if (!id || typeof id !== 'string' || id === 'perimeter-approach') return null;
+  const savedDistance = Number(save.checkpointState?.distance) || 0;
+  if (id.startsWith('totenkopf-')) return { id, distance: Math.max(6000, Math.min(6500, savedDistance || 6000)) };
+  if (id === 'river-approach') return { id, distance: Math.max(7000, Math.min(7999, savedDistance || 7100)) };
+  if (id === 'river-opposite-bank') return { id, distance: Math.max(7800, Math.min(8499, savedDistance || 8000)) };
+  if (id === 'sawmill-arrival') return { id, distance: Math.max(8500, Math.min(9200, savedDistance || 8550)) };
+  return null;
+}
+
+/** Story-specific composition stays separate from the browser/runtime coordinator. */
+export function createStoryGameplayRuntime({
+  game, progressionSystem, eventJournal, documentRef, windowRef,
+  width, ground, spawnBuilding, spawnEnemy, perceptionEventBus,
+  playerBox, rectHit, createPlayerState, getSeed, setSeed,
+  addParticles = () => {}, tone = () => {}, playExplosion = () => {}, setNotice = () => {},
+  playWaterSound = () => {}, playWindSound = () => {}, playChainSound = () => {},
+  playSawmillWood = () => {}, playSawmillMechanism = () => {},
+  playAchievementSound = () => {}, playScribeVoice = () => {}, setInputLock = () => {}, setSceneMix = () => {},
+  pauseGame = () => {}, onChapterResults = () => {}, isPositionSafe = () => true,
+  hasLineOfSight = () => true
+} = {}) {
+  let waves = null;
+  let alertTonePlayed = false;
+  const doorKey = (building, door) => `totenkopf:${building.storyRole}:${door.floor}:${Math.round(door.x)}`;
+  function restoreLockdownDoors() {
+    const records = new Map((storyRuntime?.getCampaignSave?.().lockdown?.doors || []).map(item => [item.id, item]));
+    for (const building of game.buildings || []) {
+      if (building.storyFacilityId !== 'totenkopf') continue;
+      for (const door of building.doors || []) {
+        const record = records.get(doorKey(building, door));
+        if (!record) continue;
+        door.open = record.open;
+        door.storyLocked = record.locked;
+        door.storyLockdownManaged = true;
+      }
+    }
+  }
+  function applyFullAlertLockdown() {
+    const saved = storyRuntime?.getCampaignSave?.();
+    if (!saved) return;
+    if (saved.lockdown?.doors?.length) {
+      restoreLockdownDoors();
+    } else {
+      const records = [];
+      const roleDoors = role => (game.buildings || []).find(building =>
+        building.storyFacilityId === 'totenkopf' && building.storyRole === role)?.doors || [];
+      const industrial = roleDoors('industrial-approach');
+      const tesla = roleDoors('tesla-laboratory');
+      const command = roleDoors('rocket-command');
+      const setDoor = (role, door, changes = {}) => {
+        if (!door) return;
+        const open = changes.open ?? door.open;
+        const locked = changes.locked ?? false;
+        const building = (game.buildings || []).find(item => item.storyFacilityId === 'totenkopf' && item.storyRole === role);
+        if (!building) return;
+        door.open = open;
+        door.storyLocked = locked;
+        door.storyLockdownManaged = true;
+        records.push({ id: doorKey(building, door), open: door.open === true, closed: !door.open, locked: door.storyLocked === true });
+      };
+      // Lock a pair of interior doors, but leave another door in each block usable.
+      setDoor('industrial-approach', industrial.find(door => !door.outer && door.floor === 0), { open: false, locked: true });
+      const teslaInterior = tesla.filter(door => !door.outer && door.floor === 0);
+      setDoor('tesla-laboratory', teslaInterior[0], { open: false, locked: true });
+      if (teslaInterior[1]) setDoor('tesla-laboratory', teslaInterior[1], { open: true, locked: false });
+      // Two real exterior openings remain usable as distinct exits from the complex.
+      setDoor('industrial-approach', industrial.find(door => door.outer && door.x < 100), { open: true, locked: false });
+      setDoor('rocket-command', command.find(door => door.outer && door.x > 500), { open: true, locked: false });
+      storyRuntime.debug.setLockdownState({ doors: records, searchlightsActive: true, emergencyLighting: true });
+      restoreLockdownDoors();
+    }
+    for (const obstacle of game.obstacles || []) {
+      if (obstacle.storyFacilityId === 'totenkopf' && ['searchlight', 'searchlight_arc'].includes(obstacle.type)) {
+        obstacle.storySearchMode = true;
+      }
+    }
+    const beaconSpecs = [
+      ['totenkopf-command-alert-beacon', 'rocket-command', 115],
+      ['totenkopf-radio-alert-beacon', 'radio-bunker', 148]
+    ];
+    for (const [id, role, offset] of beaconSpecs) {
+      if ((game.obstacles || []).some(item => item.id === id)) continue;
+      const building = (game.buildings || []).find(item => item.storyFacilityId === 'totenkopf' && item.storyRole === role);
+      if (!building) continue;
+      game.obstacles.push({ id, type: 'story_alarm_beacon', x: building.x + offset,
+        y: (building.top ?? 270) - 24, w: 42, h: 24, storyFacilityId: 'totenkopf',
+        decorative: true, keepInsideBuilding: true, dead: false, phase: offset * .01 });
+    }
+  }
+  const storyRuntime = createStoryRuntime({
+    gameState: game, progressionSystem, eventJournal, documentRef, windowRef, playAchievementSound,
+    onCheckpointActivated: () => captureCampaignWorldSnapshot(game, { width, seed: getSeed?.() ?? null }),
+    onAutosaveActivated: () => captureCampaignWorldSnapshot(game, { width, seed: getSeed?.() ?? null }),
+    onAutosaveSaved: milestone => {
+      setNotice(`АВТОСОХРАНЕНИЕ · ${milestone} М`, 1.8);
+    },
+    onAlertStateChanged: (alertState, previous, context) => {
+      const emergencyLightingActive = ['FULL_ALERT', 'EVACUATION'].includes(alertState);
+      if (emergencyLightingActive) {
+        applyFullAlertLockdown();
+        if (alertState === 'FULL_ALERT' && !alertTonePlayed) {
+          alertTonePlayed = true;
+          tone(212, .42, 'sawtooth', .035);
+          tone(148, .28, 'sawtooth', .025);
+        }
+        waves?.update?.();
+      }
+      eventJournal?.record?.('totenkopf-full-alert-response', { alertState, previous, context });
+    }
+  });
+  const ledger = {
+    getState: () => storyRuntime.getCampaignSave(),
+    markWaveLaunched: id => storyRuntime.debug.markWaveLaunched(id),
+    markWaveCompleted: id => storyRuntime.debug.markWaveCompleted(id),
+    markWaveCancelled: id => storyRuntime.debug.markWaveCancelled(id)
+  };
+  waves = createReinforcementWaveDirector({
+    campaignSave: ledger, spawnEnemy, getGame: () => game, width, ground,
+    onWave: (id, status, count) => eventJournal?.record?.('story-reinforcement-wave', { id, status, count })
+  });
+  const base = createTotenkopfBaseRuntime({
+    game, spawnBuilding, spawnEnemy, storyRuntime, perceptionEventBus, ground, documentRef,
+    addParticles, tone, playExplosion, setNotice
+  });
+  const river = createStoryRiverSystem({ game, storyRuntime, width, ground, getPlayerBox: playerBox, rectHit, tone,
+    playWaterSound, playWindSound, playChainSound, documentRef, setNotice });
+  let sawmill = null;
+  const finalScene = createKesslerFinalSceneSystem({
+    game, storyRuntime, getKessler: () => sawmill?.getKessler?.() || null,
+    getPlayerBox: playerBox, isPositionSafe, hasLineOfSight, setInputLock, setSceneMix,
+    pauseGame, onChapterResults, onNotice: setNotice, documentRef, width, ground
+  });
+  sawmill = createStorySawmillSystem({ game, storyRuntime, width, ground, getPlayerBox: playerBox, rectHit,
+    playWoodSound: playSawmillWood, playMechanismSound: playSawmillMechanism, documentRef, setNotice,
+    onStartKesslerScene: () => finalScene.start() });
+  const scribeBoss = createScribeBridgeBossSystem({ game, storyRuntime, river, spawnEnemy, playerBox, rectHit,
+    addParticles, tone, setNotice, ground, progressionSystem, playVoice: playScribeVoice,
+    onAchievementUnlocked: achievement => storyRuntime.notifyAchievement(achievement) });
+
+  function update(dt = 0) {
+    if (finalScene.active) { finalScene.update(dt); return; }
+    base.update(dt);
+    river.update(dt);
+    scribeBoss.update(dt);
+    sawmill.update(dt);
+    waves.update();
+  }
+  function updateCinematic(dt = 0) { finalScene.update(dt); }
+  function restoreCheckpoint() {
+    let save = storyRuntime.getCampaignSave();
+    let checkpointSnapshot = save.checkpointState?.worldSnapshot;
+    let autosaveSnapshot = save.autosaveState?.worldSnapshot;
+    if (autosaveSnapshot && !isValidCampaignWorldSnapshot(autosaveSnapshot)) {
+      storyRuntime.debug.clearAutosaveSnapshot?.();
+      save = storyRuntime.getCampaignSave();
+      autosaveSnapshot = null;
+    }
+    if (checkpointSnapshot && !isValidCampaignWorldSnapshot(checkpointSnapshot)) {
+      // A structurally corrupt v1 snapshot is discarded before any game state mutates.
+      storyRuntime.debug.clearCheckpointSnapshot?.();
+      save = storyRuntime.getCampaignSave();
+      checkpointSnapshot = null;
+    }
+    const checkpointDistance = Number(save.checkpointState?.distance) || 0;
+    const autosaveDistance = Number(save.autosaveState?.distance) || 0;
+    const useAutosave = !!autosaveSnapshot && autosaveDistance > checkpointDistance;
+    let snapshot = useAutosave ? autosaveSnapshot : checkpointSnapshot;
+    if (!snapshot) {
+      // A new campaign intentionally has no checkpoint. Do not call startsWith
+      // on a null checkpoint ID: this path runs immediately after the menu's
+      // New Campaign action as well as when restoring legacy saves.
+      const plan = getLegacyCheckpointRestorePlan(save);
+      if (!plan) return false;
+      // R30–R32 stored campaign facts/checkpoint IDs but not a serialized world.
+      // Rebuild the nearest authored band once, then upgrade it with a snapshot.
+      game.distance = plan.distance;
+      const id = plan.id;
+      game.worldSpeed = 0;
+      if (game.player) {
+        game.player.hp = Math.max(1, Number(game.player.maxHp) || 100);
+        game.player.onGround = true;
+        game.player.vy = 0;
+        game.player.floorIndex = 0;
+      }
+      base.update(0);
+      river.update(0);
+      sawmill.update(0);
+      const emergencyLightingActive = ['FULL_ALERT', 'EVACUATION'].includes(save.alertState);
+      if (emergencyLightingActive) applyFullAlertLockdown();
+      storyRuntime.debug.activateCheckpoint(id, {
+        distance: game.distance, floorIndex: game.player?.floorIndex || 0,
+        playerY: game.player?.y ?? ground
+      });
+      save = storyRuntime.getCampaignSave();
+      snapshot = save.checkpointState?.worldSnapshot;
+    }
+    const restored = restoreCampaignWorldSnapshot(game, snapshot, {
+      createPlayerState, setSeed, campaign: save
+    });
+    if (!restored) return false;
+    // Older/partial snapshots may omit authored facilities. Rebuild the
+    // deterministic Totenkopf set-piece from campaign facts before re-adopting.
+    if (!base.adoptRestoredWorld()) {
+      base.update(0);
+      base.adoptRestoredWorld();
+    }
+    river.update(0);
+    sawmill.adoptRestoredWorld();
+    sawmill.update(0);
+    waves.update();
+    const emergencyLightingActive = ['FULL_ALERT', 'EVACUATION'].includes(save.alertState);
+    if (emergencyLightingActive) applyFullAlertLockdown();
+    return true;
+  }
+  return Object.freeze({
+    storyRuntime,
+    debug: Object.freeze({
+      spawnTotenkopf: () => base.debugSpawn(),
+      spawnRocketSilo: () => { const buildings = base.debugSpawn(); return buildings.find(item => item.storyRole === 'rocket-command') || null; },
+      spawnRiver: () => river.debugSpawn(),
+      spawnSawmill: () => sawmill.debugSpawn(),
+      spawnKessler: () => sawmill.debugSpawn({ includeKessler: true }).kessler,
+      spawnScribeEndless: () => scribeBoss.debugSpawnEndless(),
+      getScribeStatus: () => scribeBoss.getSnapshot(),
+      getStatus: () => Object.freeze({ campaign: storyRuntime.getCampaignSave(), base: base.getSnapshot(), river: river.getSnapshot(), sawmill: sawmill.getSnapshot() })
+    }),
+    base,
+    river,
+    sawmill,
+    waves,
+    finalScene,
+    update,
+    updateCinematic,
+    restoreCheckpoint,
+    handleInteract: () => base.handleInteract() || river.handleInteract() || scribeBoss.handleInteract() || sawmill.handleInteract(),
+    skipScene: () => finalScene.skip(),
+    isCinematicActive: () => finalScene.active,
+    getSceneSnapshot: () => finalScene.getSnapshot(),
+    scribeBoss,
+    resetForRun: () => scribeBoss.resetForRun(),
+    dispose: () => { finalScene.dispose(); scribeBoss.dispose(); base.dispose(); river.dispose(); sawmill.dispose(); storyRuntime.dispose(); }
+  });
+}

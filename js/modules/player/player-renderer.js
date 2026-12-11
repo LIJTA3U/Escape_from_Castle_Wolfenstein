@@ -6,6 +6,21 @@ import { createPlayerSpriteAtlas, isBlazkowiczSpritePreviewEnabled,
   selectBlazkowiczSpriteFrame, selectBlazkowiczActionSpriteFrame,
   BLAZKOWICZ_WEAPON_READY_FRAME } from './player-sprite-atlas.js';
 import { PLAYER_WEAPON_HAND_RIG } from '../weapons/weapon-sprite-atlas.js';
+/**
+ * Resolves the Canvas locomotion pose from the actual horizontal speed.
+ * A stationary actor always returns both boots to the shared floor baseline;
+ * phase may remain frozen after releasing movement without freezing a lifted foot.
+ */
+export function resolveCanvasGaitPose(walkPhase = 0, horizontalSpeed = 0) {
+ const strength = Math.max(0, Math.min(1, Math.abs(Number(horizontalSpeed) || 0) / 13.2));
+ const phase = (Number(walkPhase) || 0) * 1.25;
+ const swing = Math.sin(phase) * 9 * strength;
+ const leftLift = Math.max(0, Math.cos(phase)) * 4 * strength;
+ const rightLift = Math.max(0, -Math.cos(phase)) * 4 * strength;
+ return Object.freeze({ strength, leftSwing: swing, rightSwing: swing === 0 ? 0 : -swing,
+  leftLift, rightLift, torsoBob: Math.abs(Math.sin(phase * 2)) * 1.4 * strength });
+}
+
 /** Smooth Canvas corpse collapse; the sprite atlas owns its own authored death frames. */
 export function resolveCanvasDeathPose(elapsed = 0) {
  const t = Math.max(0, Math.min(1, ((Number(elapsed) || 0) - .08) / .92));
@@ -133,6 +148,41 @@ function drawStoneThrowArm(x,y,t){
  ctx.restore();
 }
 
+
+function drawKnifeBladeOverlay(x,y,progress,step=1){
+ const wave=Math.sin(progress*Math.PI);
+ let hand;
+ if(step===1) hand={x:x+19+32*progress,y:y-47-10*wave};
+ else if(step===2) hand={x:x+17+29*progress,y:y-43+16*progress-14*wave};
+ else hand={x:x+18+26*progress,y:y-42-24*progress-12*wave};
+ const angle=step===1?-.22+progress*.18:step===2?-.92+progress*1.35:-1.45+progress*.76;
+ drawCombatKnife(ctx,{x:hand.x+4,y:hand.y-2,angle,useSprite:playerRenderMode==='sprite'});
+ ctx.save();ctx.globalAlpha=Math.sin(progress*Math.PI)*.82;ctx.strokeStyle='#e7eee8';ctx.lineWidth=2.2;
+ ctx.beginPath();ctx.moveTo(hand.x+4,hand.y-6);ctx.lineTo(hand.x+20,hand.y-24-5*wave);ctx.stroke();ctx.restore();
+}
+
+function drawBayonetOverlay(x,y,progress=0) {
+ // Four readable beats: brace, drive, brief contact, then recoil. The previous
+ // monotonic sine stopped at full extension and made every frame look alike.
+ const t=Math.max(0,Math.min(1,progress));
+ const ease=value=>value*value*(3-2*value);
+ let thrust;
+ if(t<.2) thrust=-.22*ease(t/.2);                 // pull the shoulder back
+ else if(t<.68) thrust=-.22+1.22*ease((t-.2)/.48); // sharp forward drive
+ else if(t<.78) thrust=1;                         // readable contact frame
+ else thrust=1-.78*ease((t-.78)/.22);             // recover without snapping
+ const handX=x+48+thrust*25, handY=y-51-4*thrust;
+ ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
+ // The body/weapon rig already renders both arms and the MP-43 grip. Drawing
+ // another forearm here created a visible third arm in Canvas and Sprite modes.
+ // Keep this overlay strictly to the bayonet blade attached to the existing muzzle.
+ const baseX=handX+15, baseY=handY-8, tipX=baseX+28, tipY=baseY-2;
+ ctx.fillStyle='#26312f';ctx.fillRect(baseX-5,baseY-3,7,6);
+ ctx.fillStyle='#aebbb2';ctx.beginPath();ctx.moveTo(baseX,baseY-2);ctx.lineTo(tipX-4,baseY-2);ctx.lineTo(tipX,tipY);ctx.lineTo(tipX-4,baseY+2);ctx.lineTo(baseX,baseY+2);ctx.closePath();ctx.fill();
+ ctx.strokeStyle='#edf5e9';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(baseX+2,baseY-1);ctx.lineTo(tipX-4,tipY);ctx.stroke();
+ if(t>.36&&t<.84){ctx.globalAlpha=Math.sin(((t-.36)/.48)*Math.PI)*.68;ctx.strokeStyle='#dbe8df';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(baseX+3,baseY-7);ctx.lineTo(tipX+9,tipY-6);ctx.stroke();}
+ ctx.restore();
+}
 
 function drawKnifeArm(x,y,t,step=1){
  const progress=Math.max(0,Math.min(1,t));
@@ -320,56 +370,103 @@ function drawWeaponArms(x,y,crouched=false,facing=player.facing||1,aimAngle=getA
 
 function drawExperimentalSpritePlayer(x,y){
  // Canvas is a real procedural model, not an alias for the PNG atlas. Sprite
- // mode stays opt-in and temporarily falls back to Canvas while its atlas loads.
+ // mode stays opt-in and requests weapon PNGs only after the user selects it.
  if(playerRenderMode!=='sprite')return false;
+ weaponRenderer.loadWeaponSpriteAtlas?.();
  if(!playerSpriteAtlas.ready)return false;
- const elapsedDeath=Math.max(0,Number(deathSequence?.elapsed)||0);
- if(deathSequence?.explosive&&elapsedDeath>=.82)return true;
+ if (deathSequence?.explosive) return true;
  const meleeActive=player.meleeAnim>0;
  const aimAngle=getAimAngle();
- const actionFrame=selectBlazkowiczActionSpriteFrame({player,gameClock,aiming:Math.abs(aimAngle)>.08||!!player.peekState?.active,deathSequence});
- const frame=actionFrame||selectBlazkowiczSpriteFrame({player,worldSpeed,gameClock});
+ const explicitAim = !!(game.keys?.aimUp || game.keys?.aimDown || game.keys?.aimUpDiag || game.keys?.aimDownDiag || game.mouseAimActive);
+ const actionFrame=selectBlazkowiczActionSpriteFrame({player,gameClock,aiming:explicitAim||!!player.peekState?.active,deathSequence});
+ const selectedFrame=actionFrame||selectBlazkowiczSpriteFrame({player,worldSpeed,gameClock});
  const throwing=player.grenadeThrowAnim>0||player.stoneThrowAnim>0||player.throwAnim>0;
  const climbing=player.climbTargetY!=null;
  const weaponAtlasReady=weaponRenderer.getWeaponSpriteStatus?.()==='ready';
- const crouchedSprite=!!player.crouch;
- const showHeldWeapon=weaponAtlasReady&&!deathSequence&&!meleeActive&&!throwing&&!climbing&&!player.weaponThrown&&!actionFrame&&!crouchedSprite;
+ const weaponCompatibleAction = actionFrame && ['jumpUp','jumpApex','jumpDown','landing','crouchJump','fire','reload','aim'].includes(actionFrame.animation);
+ const bayonetAttack = meleeActive && player.meleeAnimKind === 'bayonet' && weaponIndex === 3 && player.hasMp43Bayonet;
+ const showHeldWeapon=weaponAtlasReady&&!deathSequence&&(!meleeActive||bayonetAttack)&&!throwing&&!climbing&&!player.weaponThrown&&!player.cinematicUnarmed&&(!actionFrame||weaponCompatibleAction||bayonetAttack);
+ // Stationary armed actors use the complete authored ready pose. The old
+ // idle frame splice cut across the hips just like the moving gait splice.
+ const frame=!actionFrame&&selectedFrame.animation==='idle'&&showHeldWeapon
+   ? { ...BLAZKOWICZ_WEAPON_READY_FRAME, animation:'idle' } : selectedFrame;
  const facing=facingFromAim(aimAngle,player.facing||1);
  const dx=x-43;
  const spriteTop=y-(frame.groundAnchorY??frame.sh);
  ctx.save();
+ // R61 increases the complete R60 player rig by 10%; hands and weapons share this transform.
+ ctx.translate(x, y); ctx.scale(0.9075, 0.9075); ctx.translate(-x, -y);
  ctx.imageSmoothingEnabled=false;
  if(player.invuln>0&&Math.floor(performance.now()/90)%2)ctx.globalAlpha=.45;
- if(deathSequence?.explosive&&elapsedDeath>.55)ctx.globalAlpha*=Math.max(0,1-(elapsedDeath-.55)/.27);
  ctx.translate(x+21,y);ctx.scale(facing,1);ctx.translate(-(x+21),-y);
  if(player.peekState?.active&&!deathSequence){ctx.translate(x+21,y-26);ctx.rotate(-player.peekState.side*.14);ctx.translate(-(x+21),-(y-26));}
 
- drawPlayerSpriteComposition({
+ const fullBodyLocomotion = ['walk','run','jumpUp','jumpApex','jumpDown','landing','crouchJump','crouch','crouchWalk'].includes(frame.animation);
+ const motionRig = fullBodyLocomotion ? Object.freeze({
+   ...(PLAYER_WEAPON_HAND_RIG.weapons[Number.isInteger(weaponIndex) ? weaponIndex : 0] || PLAYER_WEAPON_HAND_RIG.pistol),
+   // The full-body gait frames keep both arms and legs from one source frame.
+   // Their forward hand sits lower than the neutral standing hand.
+   pivot: Object.freeze(['walk','crouchWalk'].includes(frame.animation) ? { x: 90, y: 64 }
+     : ['jumpUp','jumpApex','jumpDown','landing','crouchJump'].includes(frame.animation) ? { x: 103, y: 57 }
+       : frame.animation === 'crouch' ? { x: 94, y: 70 } : { x: 104, y: 43 }),
+   showSupportHandOverlay: false
+ }) : null;
+ const drawMotionWeapon = () => drawHeldWeapon(x,y,0,{spriteAtlas:true,facing,aimAngle,rigOverride:motionRig});
+ if (fullBodyLocomotion) {
+   // Never splice a still upper body onto a different gait's thighs/shins.
+   // This is the source of the visible horizontal tear in the previous rig.
+   playerSpriteAtlas.draw(ctx, frame, dx, spriteTop, 128, 112);
+   if (showHeldWeapon) drawMotionWeapon();
+   if (bayonetAttack) {
+     const progress = Math.max(0, Math.min(1, 1 - player.meleeAnim / .34));
+     drawBayonetOverlay(x, y, progress);
+   }
+   if (meleeActive && player.meleeAnimKind === 'knife') {
+     const progress = Math.max(0, Math.min(1, 1 - player.meleeAnim / .34));
+     drawKnifeBladeOverlay(x, y, progress, player.meleeComboStep || 1);
+   }
+ } else drawPlayerSpriteComposition({
   ctx, atlas: playerSpriteAtlas, frame,
-  weaponReadyFrame: BLAZKOWICZ_WEAPON_READY_FRAME,
   armed: showHeldWeapon,
   x: dx, top: spriteTop,
-  drawWeapon: () => drawHeldWeapon(x,y,0,{spriteAtlas:true,facing,aimAngle})
+  drawWeapon: () => drawHeldWeapon(x,y,0,{spriteAtlas:true,facing,aimAngle}),
+  drawHands: ({ x: handX, top: handTop, weaponPose }) => {
+    const hands = PLAYER_WEAPON_HAND_RIG.handOverlay;
+    const bodyFrame = frame;
+    ctx.save();
+    if (weaponPose && Number.isFinite(weaponPose.pivotX) && Number.isFinite(weaponPose.pivotY)) {
+      ctx.translate(weaponPose.pivotX, weaponPose.pivotY);
+      ctx.rotate(Number(weaponPose.rotation) || 0);
+      ctx.translate(-weaponPose.pivotX, -weaponPose.pivotY);
+    }
+    const drawPatch = patch => playerSpriteAtlas.draw(ctx, { ...bodyFrame, sx: bodyFrame.sx + patch.sx, sy: bodyFrame.sy + patch.sy, sw: patch.sw, sh: patch.sh },
+      handX + patch.sx, handTop + patch.sy, patch.sw, patch.sh);
+    drawPatch(hands.primary);
+    if (weaponPose?.showSupportHandOverlay !== false) drawPatch(hands.support);
+    ctx.restore();
+  }
  });
- // A crouched atlas frame is already a complete low silhouette. Never paste
- // the standing armed torso over it: that old seam made the waist/legs appear
- // detached and put the firearm at standing height. Attach the weapon lower.
- if(crouchedSprite&&weaponAtlasReady&&!deathSequence&&!meleeActive&&!throwing&&!climbing&&!player.weaponThrown){
-  drawHeldWeapon(x,y,7,{spriteAtlas:true,facing,aimAngle});
+ if (bayonetAttack && !fullBodyLocomotion) {
+   const progress = Math.max(0, Math.min(1, 1 - player.meleeAnim / .34));
+   drawBayonetOverlay(x, y, progress);
+ }
+ if (meleeActive && player.meleeAnimKind === 'knife' && !fullBodyLocomotion) {
+   const progress = Math.max(0, Math.min(1, 1 - player.meleeAnim / .34));
+   drawKnifeBladeOverlay(x, y, progress, player.meleeComboStep || 1);
  }
  ctx.restore();
  return true;
 }
 
 function drawPlayer(){
+ if (game.deathSequence?.explosive) return;
  const pose=getPlayerRenderPose(player,GROUND);
  const showDeath=!!player.deathPose || player.hp<=0 || player.alive===false;
  if(!pose.visible&&!showDeath)return;
  const x=pose.visible?pose.x:player.x, y=pose.visible?pose.y:player.y;
  if(drawExperimentalSpritePlayer(x,y))return;
- // Canvas and sprite modes share the same explosion-to-ash transition. The
- // ash pile is painted by the effects layer once the brief blast recoil ends.
- if(deathSequence?.explosive && Math.max(0,Number(deathSequence.elapsed)||0)>=.82)return;
+ // Canvas and Sprite modes share the same immediate explosion-to-ash transition.
+ if (deathSequence?.explosive) return;
  const aimAngle=getAimAngle();
  const facing=facingFromAim(aimAngle,player.facing||1);
  const deathPose = showDeath ? resolveCanvasDeathPose(deathSequence?.elapsed ?? 0) : null;
@@ -377,6 +474,8 @@ function drawPlayer(){
  if(deathPose){ctx.translate(x+25,y-26+deathPose.offsetY);ctx.rotate(deathPose.rotation);ctx.translate(-(x+25),-(y-26));}
  if(!showDeath&&player.invuln>0&&Math.floor(performance.now()/90)%2)ctx.globalAlpha=.45;
  ctx.translate(x+34,0);ctx.scale(facing,1);ctx.translate(-(x+34),0);
+ // Keep the 0.9075x body scale anchored at the boot baseline; weapon, hands and knife follow the same rig.
+ ctx.translate(x, y); ctx.scale(0.9075, 0.9075); ctx.translate(-x, -y);
  if(player.peekState?.active){ctx.translate(x+34,y-26);ctx.rotate(-player.peekState.side*.14);ctx.translate(-(x+34),-(y-26));}
  const crouched=!!player.crouch,meleeActive=player.meleeAnim>0;
  drawBackpack(x,y,crouched);
@@ -393,23 +492,43 @@ function drawPlayer(){
   ctx.fillStyle='#a64c43';for(let yy=0;yy<7;yy+=2)ctx.fillRect(x+6,y-34+yy,11,1);
   ctx.fillStyle='#54708a';ctx.fillRect(x+6,y-34,4,3);
   drawBlazkowiczClothDetails(x,y,true);
-  if(!showDeath&&!meleeActive){if(!player.weaponThrown)drawWeaponArms(x,y,true,facing,aimAngle);drawHeldWeapon(x,y,12,{facing,aimAngle});}
+  if(!showDeath&&!meleeActive&&!player.cinematicUnarmed){if(!player.weaponThrown)drawWeaponArms(x,y,true,facing,aimAngle);drawHeldWeapon(x,y,12,{facing,aimAngle});}
  }else{
-  const phase=player.walk*1.25,gait=Math.sin(phase),lift=Math.max(0,Math.cos(phase))*4;
-  // Natural trouser legs, stitched knee seams and worn leather boots.
-  ctx.strokeStyle='#4c5945';ctx.lineWidth=11;ctx.lineCap='round';ctx.beginPath();
-  ctx.moveTo(x+12,y-28);ctx.lineTo(x+12+gait*9,y-13-lift);ctx.lineTo(x+12+gait*13,y-4-lift);
-  ctx.moveTo(x+32,y-28);ctx.lineTo(x+32-gait*9,y-13+lift);ctx.lineTo(x+32-gait*13,y-4+lift);ctx.stroke();
-  ctx.fillStyle='#292d2c';ctx.fillRect(x+2+gait*13,y-7-lift,19,7);ctx.fillRect(x+23-gait*13,y-7+lift,20,7);
-  ctx.strokeStyle='#73775c';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x+6+gait*13,y-16-lift);ctx.lineTo(x+17+gait*13,y-14-lift);ctx.moveTo(x+27-gait*13,y-16+lift);ctx.lineTo(x+38-gait*13,y-14+lift);ctx.stroke();
-  // Plain olive field jacket with rounded shoulders; no metallic chest plates.
+  const gait=resolveCanvasGaitPose(player.walk,worldSpeed);
+  const leftKneeX=x+12+gait.leftSwing,leftFootX=x+12+gait.leftSwing*1.42;
+  const rightKneeX=x+32+gait.rightSwing,rightFootX=x+32+gait.rightSwing*1.42;
+  const bodyBob=gait.torsoBob;
+  // Anatomical trouser silhouette: hip-to-knee-to-boot chains use one speed-scaled
+  // phase. At rest both boots are planted exactly on player.y, never hovering.
+  ctx.strokeStyle='#39483c';ctx.lineWidth=14;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();
+  ctx.moveTo(x+12,y-29+bodyBob);ctx.lineTo(leftKneeX,y-14-gait.leftLift);ctx.lineTo(leftFootX,y-4-gait.leftLift);
+  ctx.moveTo(x+32,y-29+bodyBob);ctx.lineTo(rightKneeX,y-14-gait.rightLift);ctx.lineTo(rightFootX,y-4-gait.rightLift);ctx.stroke();
+  ctx.strokeStyle='#617052';ctx.lineWidth=5;ctx.beginPath();
+  ctx.moveTo(x+9,y-27+bodyBob);ctx.lineTo(leftKneeX-1,y-15-gait.leftLift);ctx.lineTo(leftFootX-1,y-5-gait.leftLift);
+  ctx.moveTo(x+29,y-27+bodyBob);ctx.lineTo(rightKneeX-1,y-15-gait.rightLift);ctx.lineTo(rightFootX-1,y-5-gait.rightLift);ctx.stroke();
+  // Reinforced knee panels and double seams make both legs readable at gameplay scale.
+  ctx.fillStyle='#4c5945';ctx.fillRect(leftKneeX-5,y-20-gait.leftLift,10,8);ctx.fillRect(rightKneeX-5,y-20-gait.rightLift,10,8);
+  ctx.strokeStyle='#87916b';ctx.lineWidth=1;ctx.beginPath();
+  ctx.moveTo(leftKneeX-4,y-18-gait.leftLift);ctx.lineTo(leftKneeX+4,y-18-gait.leftLift);
+  ctx.moveTo(rightKneeX-4,y-18-gait.rightLift);ctx.lineTo(rightKneeX+4,y-18-gait.rightLift);ctx.stroke();
+  // Leather boots have a toe cap, instep highlight and continuous sole at the floor baseline.
+  const drawBoot=(bx,by)=>{
+   ctx.fillStyle='#202725';ctx.beginPath();ctx.moveTo(bx-9,by-6);ctx.lineTo(bx+7,by-6);ctx.lineTo(bx+10,by-2);ctx.lineTo(bx+9,by);ctx.lineTo(bx-11,by);ctx.lineTo(bx-12,by-3);ctx.closePath();ctx.fill();
+   ctx.fillStyle='#3b4138';ctx.fillRect(bx-7,by-6,13,3);ctx.fillStyle='#7d765d';ctx.fillRect(bx-5,by-5,8,1);
+   ctx.fillStyle='#12191a';ctx.fillRect(bx-11,by-1,21,2);
+   ctx.strokeStyle='#9b8c68';ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(bx-2,by-6);ctx.lineTo(bx+3,by-3);ctx.moveTo(bx-1,by-4);ctx.lineTo(bx+4,by-2);ctx.stroke();
+  };
+  drawBoot(leftFootX,y-gait.leftLift);drawBoot(rightFootX,y-gait.rightLift);
+  // Plain olive field jacket with rounded shoulders; the body follows a small
+  // gait bob while the foot anchors remain tied to the floor.
+  ctx.save();ctx.translate(0,-bodyBob);
   ctx.fillStyle='#303e3b';ctx.fillRect(x-2,y-62,10,34);
   ctx.fillStyle='#53664b';ctx.beginPath();ctx.moveTo(x+7,y-65);ctx.lineTo(x+15,y-72);ctx.lineTo(x+36,y-72);ctx.lineTo(x+44,y-63);ctx.lineTo(x+41,y-27);ctx.lineTo(x+7,y-27);ctx.closePath();ctx.fill();
   ctx.fillStyle='#69775a';ctx.fillRect(x+15,y-62,5,25);ctx.fillRect(x+32,y-62,5,25);
   ctx.strokeStyle='#303d31';ctx.lineWidth=1.5;ctx.strokeRect(x+10,y-58,10,11);ctx.strokeRect(x+31,y-58,10,11);
   // Both sleeves now terminate at the rotated weapon-hand anchors; the rifle
   // forearm is supported along the fore-end instead of floating beside it.
-  if(!showDeath&&!meleeActive&&!player.weaponThrown)drawWeaponArms(x,y,false,facing,aimAngle);
+  if(!showDeath&&(!meleeActive||player.meleeAnimKind==='bayonet')&&!player.weaponThrown)drawWeaponArms(x,y,false,facing,aimAngle);
   const look = player.idleGesture === 'lookAround' && player.idleGestureTimer > 0
     ? Math.sin((1-player.idleGestureTimer/Math.max(.1,player.idleGestureDuration))*Math.PI*2)*.10 : 0;
   ctx.save();ctx.translate(x+31,y-78);ctx.rotate(look);drawBlazkowiczFace(0,0,1);drawBJHair(1,0,1);ctx.restore();
@@ -417,12 +536,13 @@ function drawPlayer(){
   ctx.fillStyle='#dedbd0';ctx.fillRect(x+7,y-57,12,8);ctx.fillStyle='#a94e45';for(let yy=0;yy<8;yy+=2)ctx.fillRect(x+7,y-57+yy,12,1);
   ctx.fillStyle='#536f91';ctx.fillRect(x+7,y-57,5,4);ctx.fillStyle='#c6b58c';ctx.fillRect(x+24,y-54,2,8);ctx.fillRect(x+27,y-49,3,4);
   drawBlazkowiczClothDetails(x,y,false);
-  if(!showDeath&&!meleeActive&&player.reloadAnim>0){ctx.save();ctx.translate(x+40,y-48);ctx.rotate(-.9*player.reloadAnim);ctx.fillStyle='#5b684f';ctx.fillRect(-4,-4,12,30);ctx.fillStyle='#c99f7b';ctx.fillRect(1,14,10,8);ctx.restore();}
-  if(!showDeath)drawHeldWeapon(x,y,0,{facing,aimAngle});
+  if(!showDeath&&(!meleeActive||player.meleeAnimKind==='bayonet')&&player.reloadAnim>0){ctx.save();ctx.translate(x+40,y-48);ctx.rotate(-.9*player.reloadAnim);ctx.fillStyle='#5b684f';ctx.fillRect(-4,-4,12,30);ctx.fillStyle='#c99f7b';ctx.fillRect(1,14,10,8);ctx.restore();}
+  if(!showDeath&&!player.cinematicUnarmed&&(!meleeActive||player.meleeAnimKind==='bayonet'))drawHeldWeapon(x,y,0,{facing,aimAngle});
+  ctx.restore();
  }
  if(!showDeath)drawIdleGesture(x,y,crouched);
  if(!showDeath&&(player.stoneThrowAnim||0)>0){const t=1-(player.stoneThrowAnim/.42);drawStoneThrowArm(x,y,t);}
- if(!showDeath&&meleeActive){const t=Math.min(1,1-player.meleeAnim/.34);if(player.meleeAnimKind==='knife')drawKnifeArm(x,y,t,player.meleeComboStep||1);else drawPunchArm(x,y,t);}
+ if(!showDeath&&meleeActive){const t=Math.min(1,1-player.meleeAnim/.34);if(player.meleeAnimKind==='bayonet')drawBayonetOverlay(x,y,t);else if(player.meleeAnimKind==='knife')drawKnifeArm(x,y,t,player.meleeComboStep||1);else drawPunchArm(x,y,t);}
  ctx.restore();
 }
   return Object.freeze({

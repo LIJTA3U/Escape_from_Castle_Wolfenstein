@@ -15,11 +15,17 @@ export function createEnemyUpdatePreparationStage({
     const obstacles = game.obstacles;
     const enemyBullets = game.enemyBullets;
     const visualFx = game.visualFx;
-    const state = { meleeCooldown: game.meleeCooldown, notice: game.notice };
+    const state = { meleeCooldown: game.meleeCooldown, notice: game.notice, visualFx: game.visualFx };
     const damageCooldown = game.damageCooldown;
     const visibilityLevel = Number.isFinite(signature?.visibilityLevel)
       ? Math.max(4, Math.min(100, signature.visibilityLevel)) : null;
     const sightRangeScale = visibilityLevel == null ? 1 : .72 + (visibilityLevel - 4) / 96 * .68;
+    // Lighting, stance, cover and exposure combine into how quickly a guard
+    // progresses from suspicion to confirmed visual contact. Darkness slows
+    // acquisition but never makes an exposed player literally invisible.
+    const detectionRate = Number.isFinite(signature?.detectionRate)
+      ? Math.max(.35, Math.min(1.65, signature.detectionRate))
+      : Math.max(.35, Math.min(1.65, .35 + (visibilityLevel ?? 38) / 100 * 1.3));
     // Ground enemies, dogs, covers and buildings share one world-space scroll delta.
     const enemyWorldScroll = scroll;
     const hiddenCache = new Map();
@@ -28,7 +34,8 @@ export function createEnemyUpdatePreparationStage({
       return hiddenCache.get(enemy);
     };
     const playerFloorY = getPlayerLogicalFloorY(player, ground);
-    dogPerceptionSystem?.update(dt, player, { scroll, floorY: playerFloorY });
+    dogPerceptionSystem?.update(dt, player, { scroll, floorY: playerFloorY,
+      buildingId: player.buildingId ?? null, floorIndex: player.floorIndex || 0 });
     const ssRoles = assignSSSquadRoles(enemies);
     enemyTacticalSurround.coordinate({ enemies, player, covers, ssRoles });
     const dogRoles = dogPackSystem.coordinate(enemies, player, {
@@ -38,7 +45,7 @@ export function createEnemyUpdatePreparationStage({
         !hiddenByEnemy(enemy)
     });
     return { player, enemies, buildings, covers, obstacles, enemyBullets, visualFx, state,
-      damageCooldown, sightRangeScale, enemyWorldScroll, hiddenCache, hiddenByEnemy,
+      damageCooldown, sightRangeScale, detectionRate, enemyWorldScroll, hiddenCache, hiddenByEnemy,
       playerFloorY, ssRoles, dogRoles, pb, dt, scroll };
   };
 }

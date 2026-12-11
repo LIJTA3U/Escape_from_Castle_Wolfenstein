@@ -4,7 +4,9 @@ import { drawMutantModel, drawSnifferModel, drawLooperModel } from './enemy-rend
 import { drawMachineModel, drawUberMutantModel } from './enemy-renderer-machines.js';
 import { drawShieldSoldierModel, drawWehrmachtWeaponModel, drawSoldierModel, drawSoldierCoreModel } from './enemy-renderer-humanoids.js';
 import { drawWarDogModel, drawGeistModel } from './enemy-renderer-beasts.js';
+import { drawScribeModel } from './enemy-renderer-bosses.js';
 import { createGeistSpriteAtlas } from '../geist-sprite-atlas.js';
+import { createScribeSpriteAtlas } from '../scribe-sprite-atlas.js';
 
 export const GEIST_BASE_RENDER_SCALE = 0.25;
 export const GEIST_RENDER_SCALE = GEIST_BASE_RENDER_SCALE * 1.5;
@@ -21,6 +23,7 @@ export function createEnemyRenderer({ ctx: canvasContext, game, enemyTypes, widt
   if (!game || !Array.isArray(enemyTypes)) throw new TypeError('enemy renderer requires game state and enemy types');
   let ctx = canvasContext;
   const geistSpriteAtlas = createGeistSpriteAtlas({ documentRef, consoleRef: globalThis.console });
+  const scribeSpriteAtlas = createScribeSpriteAtlas({ documentRef });
   const W = width, H = height, GROUND = ground, PLAYER_X = playerX;
   const document = documentRef;
   let player;
@@ -128,7 +131,9 @@ function drawAttackIndicator(e){
  const ssKnifeTell=e.type===8&&!ssGrenadeTell&&(e.knifeWindup||0)>0;
  const hasDogTell=e.type===7&&['windup','leap','latched'].includes(e.dogState);
  const hasSnifferTell=e.type===13&&(e.sniffWindup||0)>0;
- if(e.dead||e.stun>0||(!ssGrenadeTell&&!grenadierGrenadeTell&&!ssKnifeTell&&!e.attackPending&&e.aim<=.04&&!e.charging&&!hasDogTell&&!hasSnifferTell))return;
+ const hasMeleeTell=(Number(e.meleeWindup)||0)>0||(Number(e.hunterWindup)||0)>0;
+ const hasLooperTell=e.type===9&&((Number(e.leapTellTimer)||0)>0||e.charging||e.leaping);
+ if(e.dead||e.stun>0||(!ssGrenadeTell&&!grenadierGrenadeTell&&!ssKnifeTell&&!e.attackPending&&e.aim<=.04&&!e.charging&&!hasDogTell&&!hasSnifferTell&&!hasMeleeTell&&!hasLooperTell))return;
  const snifferTotal=e.sniffVariant==='lungeClaw'?SNIFFER_ATTACK_WINDUP.lungeClaw:SNIFFER_ATTACK_WINDUP.rake;
  const total=ssGrenadeTell?SS_ATTACK_WINDUP.coverGrenade:grenadierGrenadeTell?1.35:ssKnifeTell?SS_ATTACK_WINDUP.knife:e.type===7?.34:e.type===11?3.5:e.type===12?1.05:e.type===10?1.9:e.type===8?getSSRangedWindup(e):e.type===13?snifferTotal:(e.type===6||e.type===3)?1.7:e.type===9?.62:e.type===1?1:3.0;
  const progress=ssGrenadeTell?Math.max(0,Math.min(1,1-e.ssCoverGrenadeTimer/SS_ATTACK_WINDUP.coverGrenade))
@@ -138,6 +143,9 @@ function drawAttackIndicator(e){
   :e.type===7?Math.max(0,Math.min(1,e.dogState==='windup'?1-e.dogWindup/.34:e.dogState==='leap'?1:e.dogState==='latched'?1:0))
   :e.type===4&&e.meleeWindup>0?Math.max(0,Math.min(1,1-e.meleeWindup/.34))
   :e.charging?Math.max(0,Math.min(1,1-e.chargeTimer/.62))
+  :e.type===9&&e.leapTellTimer>0?Math.max(0,Math.min(1,1-e.leapTellTimer/.42))
+  :e.type===9&&e.leaping?1
+  :hasMeleeTell?Math.max(0,Math.min(1,1-(e.meleeWindup||e.hunterWindup||0)/.34))
   :(e.attackPending?1:Math.max(0,Math.min(1,e.aim/total)));
  const x=e.x+e.w*.5-24,y=e.y-e.h-(e.type===11?72:e.type===13?27:19);
  ctx.save();ctx.fillStyle='#171d20';ctx.fillRect(x,y,48,7);
@@ -196,15 +204,16 @@ function drawLooper(...args) { return drawLooperModel(...args, getEnemyModelScop
 function drawWarDog(...args) { return drawWarDogModel(...args, getEnemyModelScope()); }
 
 function drawGeist(...args) { return drawGeistModel(...args, getEnemyModelScope()); }
+function drawScribe(...args) { return drawScribeModel(...args, getEnemyModelScope()); }
   function getEnemyModelScope() {
     return {
       ctx, W, H, GROUND, PLAYER_X, document, rand, getAimAngle, getSearchlightPose, isHidden, drawUberMutantSprite, enemyTypes,
       player, enemies, covers, obstacles, pickups, bullets, enemyBullets, hazards, particles, muzzleFlashes, visualFx, drops, buildings,
       unlocked, weapons, weaponIndex, gameClock, distance, score, worldSpeed, worldOffset, runCharge, spawnTimer, coverTimer, healthNext, flash, LOPER_PALETTE, geistSpriteAtlas,
       shake, notice, state, mouseAim, mouseAimActive, HUNTER_VISUAL_PALETTE, GEIST_RENDER_SCALE, SNIFFER_ATTACK_WINDUP,
-      drawDynamicGroundShadow, drawAttackIndicator, drawStunBadge, drawAwarenessIndicator,
+      drawDynamicGroundShadow, drawAttackIndicator, drawStunBadge, drawAwarenessIndicator, scribeSpriteAtlas,
       drawMutant, drawMachine, drawUberMutant, drawShieldSoldier, drawWehrmachtWeapon, drawSniffer, drawSoldier, drawSoldierCore,
-      drawLooper, drawWarDog, drawGeist
+      drawLooper, drawWarDog, drawGeist, drawScribe
     };
   }
 
@@ -216,5 +225,6 @@ function drawGeist(...args) { return drawGeistModel(...args, getEnemyModelScope(
     drawSoldier( ...args ) { sync(); return drawSoldier(...args); },
     drawLooper( ...args ) { sync(); return drawLooper(...args); },
     drawWarDog( ...args ) { sync(); return drawWarDog(...args); },
-    drawGeist( ...args ) { sync(); return drawGeist(...args); } });
+    drawGeist( ...args ) { sync(); return drawGeist(...args); },
+    drawScribe( ...args ) { sync(); return drawScribe(...args); } });
 }

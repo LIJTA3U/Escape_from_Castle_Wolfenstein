@@ -101,3 +101,34 @@ test('cover generation probability is 45 percent with an exact threshold', () =>
   high.system.updateSpawning(.01);
   assert.ok(!high.calls.includes('cover'));
 });
+
+
+test('Story Mode suppresses random world spawns inside the authored river band', () => {
+  const f = fixture();
+  Object.assign(f.state, { mode: 'story', spawnTimer: 0, coverTimer: 0,
+    healthNext: 7000, nextBuildingDistance: 7000, distance: 7420 });
+  f.system.updateSpawning(1);
+  assert.deepEqual(f.calls, []);
+  assert.ok(f.state.spawnTimer >= .8);
+  assert.ok(f.state.coverTimer >= .8);
+  assert.ok(f.state.healthNext >= 7840);
+  assert.ok(f.state.nextBuildingDistance >= 7940);
+});
+
+
+test('sawmill authored band suppresses random spawns only in Story Mode through the full set piece', () => {
+  const story = fixture();
+  story.state.mode = 'story';
+  for (const distance of [8400, 8500, 9150, 9800, 9900]) {
+    story.state.distance = distance;
+    story.state.spawnTimer = 0; story.state.coverTimer = 0;
+    story.system.updateSpawning(.1);
+  }
+  assert.deepEqual(story.calls, []);
+  const endless = fixture();
+  endless.state.mode = 'endless';
+  endless.state.distance = 8800;
+  endless.state.spawnTimer = 0; endless.state.coverTimer = 0;
+  endless.system.updateSpawning(.1);
+  assert.deepEqual(endless.calls, ['encounter', 'pickup:health', 'building']);
+});

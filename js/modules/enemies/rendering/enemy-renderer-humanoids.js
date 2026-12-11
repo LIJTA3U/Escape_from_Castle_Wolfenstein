@@ -120,10 +120,11 @@ export function drawSoldierModel(e, scope = {}){
 }
 
 export function drawSoldierCoreModel(e, scope = {}){
-  const { drawSniffer, drawAttackIndicator, drawStunBadge, drawShieldSoldier, drawUberMutant, drawGeist, drawWarDog, drawLooper, enemyTypes, drawMutant, drawMachine, drawDynamicGroundShadow, ctx, drawWehrmachtWeapon } = scope;
+  const { drawSniffer, drawAttackIndicator, drawStunBadge, drawShieldSoldier, drawUberMutant, drawGeist, drawScribe, drawWarDog, drawLooper, enemyTypes, drawMutant, drawMachine, drawDynamicGroundShadow, ctx, drawWehrmachtWeapon } = scope;
 
  const archetype=getEnemyArchetype(e.type);
  if(archetype.subtype==='sniffer'){drawSniffer(e);drawAttackIndicator(e);drawStunBadge(e);return;}
+ if(archetype.subtype==='scribe'){drawScribe(e);drawAttackIndicator(e);drawStunBadge(e);return;}
  if(archetype.subtype==='shield-bearer'){drawShieldSoldier(e);drawAttackIndicator(e);drawStunBadge(e);return;}
  if(archetype.family==='boss'){drawUberMutant(e);drawAttackIndicator(e);drawStunBadge(e);return;}
  if(archetype.family==='supernatural'){drawGeist(e);drawAttackIndicator(e);drawStunBadge(e);return;}
@@ -142,7 +143,9 @@ export function drawSoldierCoreModel(e, scope = {}){
  const skin=ss?'#c9a18b':'#d0aa8d',coat=ss?'#171c20':scout?'#77745c':assault?'#485849':'#56645e',dark=ss?'#0c1115':'#303a37',pants=ss?'#252a2d':'#4a5149';
  const facingDir=Math.sign(e.guardLookDir ?? (e.facingPlayer ? -1 : 1))||1;
  ctx.save();ctx.translate(x+(e.w||76)*.5,0);ctx.scale(facingDir,1);ctx.translate(-(x+(e.w||76)*.5),0);
- ctx.translate(x,y);ctx.scale(ss?.8316:.74844,.6666);ctx.translate(-x,-y);ctx.translate(combatLean,idleSway);
+ ctx.translate(x,y);ctx.scale(ss?.8316:.74844,.6666);ctx.translate(-x,-y);
+ if(e.seatedMG42){ctx.translate(x,y);ctx.scale(1,.74);ctx.translate(-x,-y);}
+ ctx.translate(combatLean,idleSway);
  // Boots, trousers and articulated knees.
  ctx.fillStyle=pants;ctx.beginPath();ctx.moveTo(x+14,y-47);ctx.lineTo(x+34,y-45);ctx.lineTo(x+32+step,y-9);ctx.lineTo(x+19+step,y-7);ctx.closePath();ctx.fill();
  ctx.beginPath();ctx.moveTo(x+37,y-45);ctx.lineTo(x+53,y-47);ctx.lineTo(x+57-step,y-8);ctx.lineTo(x+43-step,y-7);ctx.closePath();ctx.fill();

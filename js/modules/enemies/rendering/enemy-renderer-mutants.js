@@ -405,16 +405,16 @@ export function drawLooperModel(e, scope = {}){
   const { GROUND, ctx, rand, LOPER_PALETTE } = scope;
 
  const x=e.x,y=e.y,phase=e.attackPhase||0,jump=Math.max(0,(e.floorY??GROUND)-e.y),pulse=.5+.5*Math.sin(phase*8);
- const gait=e.runPhase||0,walk=Math.max(0,Math.min(1,e.walkBlend||0));
+ const gait=e.runPhase||0,walk=Math.max(0,Math.min(1,e.walkBlend||0)),leapPose=e.leaping?Math.sin(Math.min(1,(e.leapTime||0)/.78)*Math.PI):0;
  // A low, uneven hover-shuffle: the torso lurches and the long arms pendulum
  // out of phase, evoking RtCW's Looper movement without changing its bounds.
  const lurch=Math.sin(gait*2.15)*2.4*walk;
- const leftReach=Math.sin(phase*11)*3+Math.sin(gait*2.05)*4.5*walk;
- const rightReach=Math.sin(phase*11)*3-Math.sin(gait*2.05+0.75)*5.5*walk;
+ const leftReach=Math.sin(phase*11)*3+Math.sin(gait*2.05)*4.5*walk-leapPose*8;
+ const rightReach=Math.sin(phase*11)*3-Math.sin(gait*2.05+0.75)*5.5*walk-leapPose*8;
  ctx.save();ctx.translate(x+e.w*.5,0);ctx.scale(-1,1);ctx.translate(-(x+e.w*.5),0);
  // RtCW-inspired necroborg: desaturated grey-olive tissue, cold blue-steel armour and the original Tesla disc.
  // The animation changes gait only; the model's width/height and Tesla plate remain unchanged.
- const crouch=e.charging?13:0,bodyY=y-46-jump+crouch+lurch;
+ const crouch=e.charging?13:0,bodyY=y-46-jump+crouch+lurch-(e.leaping?leapPose*4:0);
  ctx.fillStyle=LOPER_PALETTE.bodyShadow;ctx.beginPath();ctx.moveTo(x+12,bodyY-22);ctx.quadraticCurveTo(x+20,bodyY-51,x+48,bodyY-48);ctx.quadraticCurveTo(x+76,bodyY-42,x+76,bodyY-9);ctx.lineTo(x+62,bodyY+7);ctx.lineTo(x+24,bodyY+6);ctx.closePath();ctx.fill();
  ctx.fillStyle=LOPER_PALETTE.flesh;ctx.beginPath();ctx.moveTo(x+20,bodyY-22);ctx.quadraticCurveTo(x+27,bodyY-49,x+49,bodyY-43);ctx.lineTo(x+64,bodyY-19);ctx.lineTo(x+58,bodyY+2);ctx.lineTo(x+26,bodyY+1);ctx.closePath();ctx.fill();
  // Mottled tissue, dark bruising, ribs and stitched seams add texture without widening the torso.
@@ -468,11 +468,11 @@ export function drawLooperModel(e, scope = {}){
  ctx.strokeStyle=LOPER_PALETTE.discRim;ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(x+47,discY+10,20,7,0,0,Math.PI*2);ctx.stroke();
  ctx.strokeStyle=LOPER_PALETTE.coil;ctx.lineWidth=1.6;for(let coil=0;coil<4;coil++){const cx=x+32+coil*10;ctx.beginPath();ctx.ellipse(cx,discY+10,3,5,0,0,Math.PI*2);ctx.stroke();}
  ctx.strokeStyle='#bdd0cc';ctx.lineWidth=.8;ctx.globalAlpha=.52;ctx.beginPath();ctx.ellipse(x+47,discY+10,14,4,0,0,Math.PI*2);ctx.moveTo(x+36,discY+10);ctx.lineTo(x+40,discY+6);ctx.moveTo(x+54,discY+14);ctx.lineTo(x+59,discY+10);ctx.stroke();ctx.globalAlpha=1;
- ctx.fillStyle=LOPER_PALETTE.electric;ctx.globalAlpha=.5+.42*pulse;ctx.beginPath();ctx.arc(x+47,discY+10,8+2*pulse,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;
+ ctx.fillStyle=LOPER_PALETTE.electric;ctx.globalAlpha=.5+.42*pulse+((e.charging ? .22 : 0));ctx.beginPath();ctx.arc(x+47,discY+10,8+2*pulse+(e.charging?4:0),0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;
  ctx.fillStyle=LOPER_PALETTE.fastener;for(let i=0;i<8;i++){const a=i*Math.PI/4;ctx.beginPath();ctx.arc(x+47+Math.cos(a)*25,discY+10+Math.sin(a)*10,2.3,0,Math.PI*2);ctx.fill();}
  // Small wear marks on the face and armour add definition without expanding the silhouette.
  ctx.strokeStyle='#c0c0ac';ctx.lineWidth=.8;ctx.globalAlpha=.55;ctx.beginPath();ctx.moveTo(x+28,bodyY-25);ctx.lineTo(x+34,bodyY-22);ctx.moveTo(x+59,bodyY-25);ctx.lineTo(x+65,bodyY-28);ctx.stroke();ctx.globalAlpha=1;
- // Charge telegraph: electric filaments crawl over the plate before ground discharge.
- if(e.charging){ctx.strokeStyle='#c3faff';ctx.lineWidth=2;ctx.globalAlpha=.7+.3*pulse;for(let i=0;i<5;i++){const sx=x+25+i*11;ctx.beginPath();ctx.moveTo(sx,discY+8);ctx.lineTo(sx+rand(-7,7),discY+20+rand(3,12));ctx.lineTo(sx+rand(-12,12),GROUND-2);ctx.stroke();}ctx.globalAlpha=1;}
+ // Charge telegraph: stable, short Tesla filaments stay attached to the generator instead of spanning the full scene.
+ if(e.charging){ctx.save();ctx.globalAlpha=.55+.35*pulse;ctx.strokeStyle='#b9f8ff';ctx.shadowColor='#69eaff';ctx.shadowBlur=8;ctx.lineWidth=1.6;for(let i=0;i<4;i++){const a=phase*2.4+i*Math.PI*.5;const sx=x+47+Math.cos(a)*12,sy=discY+10+Math.sin(a)*5;ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(sx+Math.cos(a+.55)*8,sy+Math.sin(a+.55)*7);ctx.lineTo(sx+Math.cos(a-.25)*13,sy+Math.sin(a-.25)*11);ctx.stroke();}ctx.restore();}
  ctx.restore();
 }

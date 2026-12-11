@@ -70,7 +70,7 @@ test('battle music retries browser-blocked playback while combat remains active'
   let battleAttempts = 0;
   let battlePaused = true;
   const audio = createAudioManager({ isEnabled: () => true, createMusicElement: src => {
-    const isBattle = src.includes('IRON_HORIZON_Breach_Protocol.mp3');
+    const isBattle = src.includes('combat_theme.mp3');
     return {
       src, volume: 0, currentTime: 0, loop: false, muted: false, dataset: {},
       get paused() { return isBattle ? battlePaused : false; },

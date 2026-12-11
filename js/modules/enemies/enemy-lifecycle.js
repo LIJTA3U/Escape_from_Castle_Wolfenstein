@@ -8,11 +8,12 @@ export function isPlayerInsideEnemyBuilding(enemy, player, playerBox, buildings 
   if (player.stairBuildingId === building.id || player.climbBuildingId === building.id) return true;
 
   const box = playerBox || { x: player.x || 0, w: player.w || 0 };
-  const centerX = box.x + box.w * 0.5;
-  if (centerX < building.x + 18 || centerX > building.x + building.w - 18) return false;
-  // Keep the whole garrison alive while the player is in the building. A guard
-  // on another floor must not be culled merely because the player changed levels.
-  return true;
+  const leftBoundary = building.x - 24;
+  const rightBoundary = building.x + building.w + 24;
+  // Retain the complete garrison until the player's entire collision body has
+  // cleared the facade plus its exterior threshold. Centre-point checks culled
+  // guards while the player was still halfway through a window/door.
+  return box.x + box.w > leftBoundary && box.x < rightBoundary;
 }
 
 /** Returns true when an enemy has remained outside its retention area long enough to cull. */

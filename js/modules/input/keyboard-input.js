@@ -17,7 +17,13 @@ export function bindKeyboardInput({ commands, getState = () => 'playing', window
   const onKeyDown = event => {
     const key = (event.key || '').toLowerCase();
     const code = event.code || key;
-    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(code)) event.preventDefault();
+    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter'].includes(code)) event.preventDefault();
+    if (commands.isLocked?.()) {
+      // A focused cinematic owns Enter/Space for line reveal/advance. Escape
+      // remains the global skip fallback when a scene has no local key handler.
+      if (!event.repeat && code === 'Escape') commands.trigger('cinematicSkip');
+      return;
+    }
     if (['ArrowRight', 'KeyD'].includes(code)) held(code, 'forward');
     if (['ArrowLeft', 'KeyA'].includes(code)) held(code, 'backward');
     if (['ShiftLeft', 'ShiftRight'].includes(code)) held(code, 'shift');

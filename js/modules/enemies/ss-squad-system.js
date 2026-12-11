@@ -32,7 +32,7 @@ export function assignSSSquadRoles(enemies, { linkRange = 520 } = {}) {
   const roles = new Map();
   for (const group of groups) {
     group.forEach((enemy, index) => {
-      const role = index === 0 ? 'commander-suppressor' : index === 1 ? 'flanker' : 'support';
+      const role = index === 0 ? 'commander-suppressor' : index === 1 ? 'flanker' : index === 2 ? 'route-blocker' : 'support';
       roles.set(enemy, { role, commander: group[0], members: group });
     });
   }
@@ -50,4 +50,13 @@ export function getSSFlankTargetX(enemy, player, cover = null) {
       : cover.x - enemy.w * .5 - 24;
   }
   return playerCenter + side * 118;
+}
+
+/** Place the designated third fighter on the player's likely retreat vector. */
+export function getSSRouteBlockTargetX(enemy, player, offset = 142) {
+  const playerCenter = player.x + player.w * .5;
+  const retreatDirection = Math.sign(player.facing || 1);
+  const enemyCenter = enemy.x + enemy.w * .5;
+  // Avoid crossing the player's body: the blocker occupies the forward escape lane.
+  return playerCenter + retreatDirection * offset + Math.sign(enemyCenter - playerCenter || 1) * 12;
 }

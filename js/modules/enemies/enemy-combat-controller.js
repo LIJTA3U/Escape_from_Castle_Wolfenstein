@@ -18,19 +18,36 @@ export function createEnemyCombatController({
 
   function launchEnemyAttack(enemy) {
     const rememberedTurretTarget = (enemy.type === 5 || enemy.type === 6) && enemy.turretAttackTarget;
+    const geistTarget = !(enemy.type === 5 || enemy.type === 6) && enemy.hostileGeistTarget && !enemy.hostileGeistTarget.dead
+      ? enemy.hostileGeistTarget : null;
     const targetBox = rememberedTurretTarget
       ? { x: rememberedTurretTarget.x - 0.5, y: rememberedTurretTarget.y - 0.5, w: 1, h: 1 }
-      : getPlayerBox();
+      : geistTarget ? { x: geistTarget.x, y: (geistTarget.floorY ?? geistTarget.y) - (geistTarget.h || 54),
+        w: geistTarget.w || 42, h: geistTarget.h || 54 } : getPlayerBox();
     const attack = createProjectiles(
-      enemy,
-      targetBox.x + targetBox.w * .5,
-      ground,
-      randomRange,
-      targetBox.y + targetBox.h * .5
+      enemy, targetBox.x + targetBox.w * .5, ground, randomRange, targetBox.y + targetBox.h * .5
     );
+    if (geistTarget) {
+      // Direct-fire archetypes aim at the supernatural target instead of
+      // continuing to fire at the player's previous coordinates. Gravity is
+      // included for grenade/acid trajectories in frame-based units.
+      for (const projectile of attack.projectiles) {
+        projectile.targetActorRef = geistTarget;
+        const dx = (targetBox.x + targetBox.w * .5) - projectile.x;
+        const dy = (targetBox.y + targetBox.h * .5) - projectile.y;
+        const speedX = Math.max(1, Math.abs(projectile.vx || 0));
+        const frames = Math.max(1, Math.abs(dx) / speedX);
+        if (Number.isFinite(projectile.gravity) && projectile.gravity !== 0) {
+          projectile.vy = (dy - .5 * projectile.gravity * frames * frames) / frames;
+        } else if (Math.abs(dx) > 1) {
+          projectile.vy = dy / frames;
+        }
+      }
+    }
     const direction = attack.dir;
     enemy.lookDir = direction;
     game.enemyBullets.push(...attack.projectiles.map(projectile => ({ ...projectile, ownerType: enemy.type, ownerId: enemy.id ?? null })));
+    if (geistTarget) enemy.hostileGeistTarget = geistTarget;
 
     if (enemy.type === 12) {
       const mx = direction < 0 ? enemy.x - 12 : enemy.x + enemy.w + 12;

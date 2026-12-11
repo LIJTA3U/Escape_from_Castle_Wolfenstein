@@ -1,4 +1,5 @@
 import { BUILDING_FLOOR_SPACING } from '../world/building-geometry.js';
+import { triggerPlayerPortraitReaction } from '../player/player-state.js';
 /** Destructible Tesla-lab power generators with shared radial damage and progression. */
 export function createTeslaGeneratorSystem({
   game,
@@ -30,7 +31,7 @@ export function createTeslaGeneratorSystem({
     }
 
     generator.dead = true;
-    if (game.player) { game.player.portraitReaction = 'tesla'; game.player.portraitReactionTimer = 2.25; }
+    if (game.player) triggerPlayerPortraitReaction(game.player, 'tesla', 2.25);
     game.score += 300;
     game.notice = 'ГЕНЕРАТОР ТЕСЛА УНИЧТОЖЕН · +300';
     trackAchievement('tesla_generator');

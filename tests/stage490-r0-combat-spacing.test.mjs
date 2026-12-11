@@ -42,3 +42,32 @@ test('R0: enemy separation does not disturb committed flank crossings', () => {
   resolveEnemySeparation(enemies, { ground: GROUND, isWorldBlocked: () => false });
   assert.equal(enemies[0].x, 500);
 });
+
+
+test('R39: ordinary enemies keep a readable silhouette gap around Ubermutant and heavy turrets', () => {
+  const boss = { type: 11, x: 530, y: GROUND, floorY: GROUND, w: 112, h: 154 };
+  const soldier = { type: 0, x: 500, y: GROUND, floorY: GROUND, w: 60, h: 96 };
+  const turret = { type: 6, x: 860, y: GROUND, floorY: GROUND, w: 118, h: 110 };
+  const secondSoldier = { type: 1, x: 900, y: GROUND, floorY: GROUND, w: 60, h: 96 };
+  const enemies = [boss, soldier, turret, secondSoldier];
+  const corrections = resolveEnemySeparation(enemies, {
+    ground: GROUND, player: { x: 1100, y: GROUND, w: 42, h: 86 }, isWorldBlocked: () => false
+  });
+  assert.ok(corrections >= 2);
+  assert.ok(soldier.x + soldier.w <= boss.x - 14 || soldier.x >= boss.x + boss.w + 14,
+    'ordinary soldier is displaced from the Ubermutant silhouette');
+  assert.ok(secondSoldier.x + secondSoldier.w <= turret.x - 14 || secondSoldier.x >= turret.x + turret.w + 14,
+    'ordinary soldier is displaced from the heavy turret silhouette');
+  assert.equal(boss.x, 530, 'boss movement remains with its own controller');
+  assert.equal(turret.x, 860, 'turret is never moved by the crowding solver');
+});
+
+test('R39: heavy actor clearance respects walls and the player safe box', () => {
+  const boss = { type: 11, x: 530, y: GROUND, floorY: GROUND, w: 112, h: 154 };
+  const soldier = { type: 0, x: 500, y: GROUND, floorY: GROUND, w: 60, h: 96 };
+  const original = soldier.x;
+  resolveEnemySeparation([boss, soldier], {
+    ground: GROUND, player: { x: 450, y: GROUND, w: 42, h: 86 }, isWorldBlocked: () => true
+  });
+  assert.equal(soldier.x, original, 'blocked separation does not push an actor through a wall or into the player');
+});

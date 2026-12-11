@@ -1,4 +1,5 @@
 import { formatRocketAmmo } from '../weapons/ammo-format.js';
+import { triggerPlayerPortraitReaction } from '../player/player-state.js';
 
 /** Item motion, overlap detection and collection effects. Rewards are unchanged. */
 export function createPickupSystem({
@@ -40,7 +41,7 @@ export function createPickupSystem({
     const weapons = game.weapons;
     const unlocked = game.unlocked;
     for (const pickup of game.pickups) {
-      if (!pickup.stayOnSurface) pickup.bob += dt * 4;
+      if (!pickup.stayOnSurface) pickup.bob = (Number(pickup.bob) || 0) + dt * 4;
       const pickupBox = {
         x: pickup.x,
         y: pickup.y + (pickup.stayOnSurface ? 0 : Math.sin(pickup.bob) * 5),
@@ -59,7 +60,7 @@ export function createPickupSystem({
         }
       } else if (pickup.kind === 'health') {
         if (player.hp < player.maxHp) {
-          player.hp = Math.min(player.maxHp, player.hp + 1);
+          player.hp = Math.min(player.maxHp, player.hp + 1); triggerPlayerPortraitReaction(player, 'heal', .75);
           game.notice = 'ЗАПАС ЗДОРОВЬЯ +1';
           tone(690, .2, 'sine', .06);
           collected = true;
@@ -67,14 +68,21 @@ export function createPickupSystem({
       } else if (pickup.kind === 'armor') {
         if (player.armor < player.maxArmor) {
           const added = Math.min(35, player.maxArmor - player.armor);
-          player.armor += added;
+          player.armor += added; triggerPlayerPortraitReaction(player, 'pickup', .6);
           game.notice = 'БРОНЕЖИЛЕТ +' + Math.round(added);
           tone(760, .16, 'triangle', .05);
           collected = true;
         }
+      } else if (pickup.kind === 'thulian_medallion') {
+        player.hasThulianMedallion = true;
+        game.notice = 'БЛАСКОВИЦ: «Что это за медальон?.. Кристаллов нет. Кесслер должен знать, что это такое.»';
+        tone(410, .28, 'triangle', .05);
+        addParticles(pickup.x + pickup.w * .5, pickup.y + pickup.h * .5, '#a7b6c8', 22);
+        collected = true;
       } else if (pickup.kind === 'knife') {
         if (!player.hasCombatKnife) {
           player.hasCombatKnife = true;
+          triggerPlayerPortraitReaction(player, 'pickup', .85);
           player.meleeMode = 'knife';
           player.knifeComboStep = 0;
           player.knifeComboTimer = 0;
@@ -86,10 +94,27 @@ export function createPickupSystem({
           tone(430, .055, 'sine', .02);
         }
         collected = true;
+      } else if (pickup.kind === 'mp43_bayonet') {
+        if (!game.unlocked?.[3]) {
+          game.notice = 'ШТЫК НЕ ПОДХОДИТ · ТРЕБУЕТСЯ MP-43';
+          tone(320, .08, 'sine', .02);
+          continue;
+        }
+        if (!player.hasMp43Bayonet) {
+          player.hasMp43Bayonet = true;
+          triggerPlayerPortraitReaction(player, 'bayonet', .9);
+          game.notice = 'ШТЫК УСТАНОВЛЕН НА MP-43 · БЛИЖНИЙ БОЙ';
+          tone(610, .1, 'metal', .04);
+          addParticles(pickup.x + pickup.w * .5, pickup.y + pickup.h * .5, '#d6e0d9', 14);
+        } else {
+          game.notice = 'ШТЫК MP-43 УЖЕ УСТАНОВЛЕН';
+          tone(360, .05, 'sine', .018);
+        }
+        collected = true;
       } else if (pickup.kind === 'luger_suppressor') {
         const luger = weapons[0];
         if (luger && !luger.suppressed) {
-          luger.suppressed = true;
+          luger.suppressed = true; triggerPlayerPortraitReaction(player, 'pickup', .85);
           game.notice = 'ГЛУШИТЕЛЬ УСТАНОВЛЕН · LUGER P08';
           tone(620, .12, 'triangle', .045);
           addParticles(pickup.x + pickup.w * .5, pickup.y + pickup.h * .5, '#aeb8ad', 9);
@@ -102,9 +127,9 @@ export function createPickupSystem({
           // A world drop can have been created before another source granted
           // this unique weapon. Remove the stale duplicate without granting it.
           collected = true;
-        } else if (collectWeaponPickup({ weaponIndex: pickup.weapon, weapons, unlocked, player })) {
+        } else if (collectWeaponPickup({ weaponIndex: pickup.weapon, weapons, unlocked, player, ammo: pickup.ammo, reloads: pickup.reloads })) {
           game.weaponIndex = pickup.weapon;
-          player.weaponPickupGlareTimer = 3.5;
+          player.weaponPickupGlareTimer = 3.5; triggerPlayerPortraitReaction(player, 'pickup', .85);
           game.notice = 'ОРУЖИЕ: ' + weapons[game.weaponIndex].name;
           tone(560, .12, 'square', .05);
           collected = true;
@@ -115,6 +140,7 @@ export function createPickupSystem({
           if (archive?.secretRoom) archive.secretRoom.documentsCollected = true;
         }
         game.score += pickup.value || 200;
+        if (pickup.kind === 'secret_documents') triggerPlayerPortraitReaction(player, 'secret', .95);
         game.notice = (pickup.kind === 'gold_idol' ? 'ЗОЛОТОЙ ИДОЛ'
           : pickup.kind === 'gold_watch' ? 'ЗОЛОТЫЕ ЧАСЫ'
             : pickup.kind === 'gold_reliquary' ? 'ЗОЛОТАЯ РЕЛИКВИЯ'

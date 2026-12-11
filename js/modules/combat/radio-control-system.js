@@ -1,3 +1,5 @@
+import { triggerPlayerPortraitReaction } from '../player/player-state.js';
+
 /** Destructible rooftop radio command centre with score and unique achievement. */
 export function createRadioControlSystem({
   game,
@@ -26,7 +28,7 @@ export function createRadioControlSystem({
 
     center.dead = true;
     center.deadTimer = 4.5;
-    if (game.player) { game.player.portraitReaction = 'radio'; game.player.portraitReactionTimer = 2.15; }
+    if (game.player) triggerPlayerPortraitReaction(game.player, 'radio', 2.15);
     game.score += 500;
     game.notice = 'ЦЕНТР РАДИОУПРАВЛЕНИЯ УНИЧТОЖЕН · +500';
     trackAchievement('radio_control_center');

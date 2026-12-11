@@ -142,5 +142,6 @@ test('spawned regular infantry carry a persistent direction that the renderer ca
   const renderer = await readFile(new URL('../js/modules/enemies/rendering/enemy-renderer-humanoids.js', import.meta.url), 'utf8');
   assert.match(renderer, /ctx\.scale\(facingDir,1\)/);
   const graphSource = await readFile(new URL('../js/modules/enemies/ai-system-graph.js', import.meta.url), 'utf8');
-  assert.match(graphSource, /isWorldBlocked:\s*enemy\.type\s*===\s*10\s*\?\s*null\s*:\s*isWorldBlocked/);
+  assert.match(graphSource, /isWorldBlocked:\s*enemy\.type\s*===\s*10\s*\?\s*null\s*:\s*isPerceptionBlocked/);
+  assert.match(graphSource, /isPerceptionBlocked, emitPerceptionAlarm/);
 });

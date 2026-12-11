@@ -11,25 +11,26 @@ import { createRandomSystem } from '../js/modules/core/random-system.js';
 
 const mutantTypes = [3, 4, 9, 13];
 
-test('Sprite mode does not paste the standing armed torso over a crouched full-body pose', async () => {
+test('Sprite mode composites the weapon-neutral grip upper torso over crouch legs and restores hands over the weapon', async () => {
   const source = await readFile(new URL('../js/modules/player/player-renderer.js', import.meta.url), 'utf8');
-  assert.match(source, /const crouchedSprite=!!player\.crouch;/);
-  assert.match(source, /!actionFrame&&!crouchedSprite/);
-  assert.match(source, /if\(crouchedSprite&&weaponAtlasReady[\s\S]*?drawHeldWeapon\(x,y,7,\{spriteAtlas:true/);
-  assert.match(source, /const spriteTop=y-\(frame\.groundAnchorY/);
+  assert.match(source, /const weaponCompatibleAction/);
+  assert.match(source, /drawHands: \(\{ x: handX, top: handTop, weaponPose \}\)/);
+  assert.match(source, /ctx\.rotate\(Number\(weaponPose\.rotation\)/);
+  assert.doesNotMatch(source, /drawHeldWeapon\(x,y,7,\{spriteAtlas:true/);
   const generator = await readFile(new URL('../scripts/generate-player-full-atlas.py', import.meta.url), 'utf8');
-  assert.match(generator, /generic baked firearm/);
-  assert.match(generator, /armed_y \+ yy/);
+  assert.match(generator, /weapon-neutral/);
+  assert.match(generator, /weaponEmbedded': False/);
+  assert.match(generator, /environmentEmbedded': False/);
 });
 
 test('weapon-specific sprites use calibrated in-hand scales and preserve the canonical grip pivot', () => {
-  assert.equal(PLAYER_WEAPON_HAND_RIG.longGun.scale, 0.37);
-  assert.equal(PLAYER_WEAPON_HAND_RIG.pistol.scale, 0.48);
-  assert.deepEqual(PLAYER_WEAPON_HAND_RIG.longGun.pivot, { x: 86, y: 43 });
-  assert.deepEqual(PLAYER_WEAPON_HAND_RIG.longGun.grip, { x: 109, y: 62 });
+  assert.ok(PLAYER_WEAPON_HAND_RIG.longGun.scaleX > .51 && PLAYER_WEAPON_HAND_RIG.longGun.scaleX < .53);
+  assert.ok(PLAYER_WEAPON_HAND_RIG.pistol.scaleX > .78 && PLAYER_WEAPON_HAND_RIG.pistol.scaleX < .8);
+  assert.deepEqual(PLAYER_WEAPON_HAND_RIG.longGun.pivot, { x: 95, y: 33 });
+  assert.deepEqual(PLAYER_WEAPON_HAND_RIG.longGun.grip, { x: 57, y: 49 });
 });
 
-test('armed torso atlas is a shipped full-resolution RGBA asset for the revised weapon compositor', async () => {
+test('weapon-neutral body atlas is a shipped full-resolution RGBA asset for the revised weapon compositor', async () => {
   const atlas = await readFile(new URL('../assets/sprites/blazkowicz/blazkowicz-full-atlas.png', import.meta.url));
   assert.equal(atlas.readUInt32BE(16), 768);
   assert.equal(atlas.readUInt32BE(20), 784);
@@ -120,11 +121,11 @@ test('already-open archive rooms restore missing documents but do not respawn co
   assert.equal(game.pickups.length, 0, 'collected documents do not respawn');
 });
 
-test('comic dialogue has clearer first-person mission continuity without revealing the Kessler meeting', async () => {
+test('comic dialogue preserves the new Wesley, Kessler and sawmill mission continuity', async () => {
   const source = await readFile(new URL('../js/modules/ui/comic-intro.js', import.meta.url), 'utf8');
-  assert.match(source, /Ричард Уэсли/);
-  assert.match(source, /Агент Один/);
-  assert.match(source, /Кесслер получит папку/);
-  assert.match(source, /За рекой — лесопилка/);
+  assert.match(source, /Уэсли\.\.\. Я не смог спасти тебя/);
+  assert.match(source, /связного Кесслера у лесопилки/);
+  assert.match(source, /передай ему папку/);
+  assert.match(source, /За мостом река — лесопилка/);
   assert.doesNotMatch(source, /я встретил Кесслера|Кесслер подошёл ко мне/i);
 });

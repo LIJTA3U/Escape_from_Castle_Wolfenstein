@@ -66,6 +66,13 @@ test('Story Mode spawns one authored four-building Totenkopf facility at 6000 m,
   ]);
   assert.equal(game.obstacles.filter(item => item.type === 'rocket_control_console').length, 1);
   assert.equal(game.obstacles.filter(item => item.type === 'totenkopf_v2').length, 1);
+  const command = game.buildings.find(item => item.storyRole === 'rocket-command');
+  const missile = game.obstacles.find(item => item.type === 'totenkopf_v2');
+  assert.ok(command.storyRocketSilo, 'rocket command must own its authored missile shaft');
+  assert.ok(command.storyRocketSilo.topY < command.top, 'silo rises above the ordinary roofline');
+  assert.equal(missile.renderedInBuilding, true, 'missile is rendered as part of the launch hall, not in the service yard');
+  assert.equal(missile.buildingId, command.id);
+  assert.ok(missile.x >= command.x && missile.x + missile.w <= command.x + command.w);
   assert.equal(game.obstacles.filter(item => item.type === 'totenkopf_outer_exit').length, 1);
   base.dispose();
 });
@@ -102,6 +109,7 @@ test('Main Control Room is discovered by proximity; V2 sabotage can be interrupt
   assert.equal(director.getSnapshot().phase, 'evacuation');
   assert.equal(director.getSnapshot().main.rocketLaunchPrevented, true);
   assert.equal(game.obstacles.find(item => item.type === 'totenkopf_v2').destroyed, true);
+  assert.equal(game.buildings.find(item => item.storyRole === 'rocket-command').storyRocketSilo.rocketDestroyed, true);
   assert.equal(alarms.length, 1);
   assert.deepEqual(unlocked, ['rocket_system_destroyed']);
   base.dispose();
@@ -118,11 +126,23 @@ test('outer compound objective is confirmed only after V2 is destroyed and only 
   game.player.y = consoleObject.floorY; game.player.floorIndex = 1;
   base.update(.016);
   base.handleInteract(); base.update(4.5);
-  const exit = game.obstacles.find(item => item.type === 'totenkopf_outer_exit');
-  game.player.x = exit.x + exit.w * .5 - game.player.w * .5;
+  const entry = game.obstacles.find(item => item.type === 'totenkopf_outer_exit');
+  game.player.x = entry.x + entry.w * .5 - game.player.w * .5;
   game.player.y = 590; game.player.floorIndex = 0;
   base.update(.016);
+  assert.equal(director.getSnapshot().escape.outerCompoundEntered, true);
+  assert.equal(director.getSnapshot().escape.outerCompoundReached, false, 'entering is not the final perimeter exit');
+  const routes = game.obstacles.filter(item => item.storyEvacuationRoute === true);
+  assert.deepEqual(routes.map(route => route.storyEvacRouteId).sort(), ['north-wall', 'service-ditch']);
+  assert.ok(game.obstacles.some(item => item.type === 'story_outer_wall'));
+  assert.ok(game.obstacles.some(item => item.type === 'story_outer_tower'));
+  const gate = game.obstacles.find(item => item.type === 'story_outer_compound_gate');
+  game.player.x = gate.x + gate.w * .5 - game.player.w * .5;
+  game.player.y = 590; game.player.floorIndex = 0;
+  game.player.storyEvacRouteId = 'service-ditch';
+  base.update(.016);
   assert.equal(director.getSnapshot().escape.outerCompoundReached, true);
+  assert.equal(director.getSnapshot().escape.routeId, 'service-ditch');
   assert.ok(director.getSnapshot().completedObjectives.includes('reach-outer-compound'));
   base.update(.016);
   assert.equal(director.getSnapshot().completedObjectives.filter(id => id === 'reach-outer-compound').length, 1);
@@ -202,7 +222,9 @@ test('restored Totenkopf destruction reinstates full alert, radio disruption and
   saved.main.rocketLaunchPrevented = true;
   saved.optional.teslaGeneratorDestroyed = true;
   saved.optional.radioCentreDestroyed = true;
+  saved.escape.outerCompoundEntered = true;
   saved.escape.outerCompoundReached = true;
+  saved.escape.routeId = 'service-ditch';
   const store = { value: JSON.stringify(saved), getItem() { return this.value; }, setItem(_key, value) { this.value = value; } };
   const campaign = createCampaignSaveSystem({ storage: store });
   const director = createStoryChapterDirector({ campaignSave: campaign });
@@ -223,6 +245,8 @@ test('restored Totenkopf destruction reinstates full alert, radio disruption and
   base.update(.016);
   assert.equal(base.getSnapshot().rocketDestroyed, true);
   assert.equal(game.obstacles.find(item => item.type === 'totenkopf_v2').destroyed, true);
+  assert.equal(game.buildings.find(item => item.storyRole === 'rocket-command').storyRocketSilo.rocketDestroyed, true,
+    'reloaded campaign keeps the V2 shaft in its destroyed state');
   assert.equal(game.obstacles.find(item => item.type === 'rocket_control_console').dead, true);
   assert.ok(game.obstacles.filter(item => item.storyPoweredDevice).every(item => item.disabledPermanently));
   assert.equal(game.obstacles.find(item => item.type === 'radio_control_center').dead, true);
@@ -245,4 +269,26 @@ test('random spawns are suppressed inside the authored Totenkopf distance band',
   state.distance = 6700;
   system.updateSpawning(.1);
   assert.ok(calls.length > 0);
+});
+
+
+test('R37 yard-positioned V2 world snapshots migrate into the R38 command-building shaft', () => {
+  const { game, spawnBuilding } = createTestWorld();
+  const { runtime } = createStoryHarness();
+  const base = createTotenkopfBaseRuntime({ game, spawnBuilding, storyRuntime: runtime, ground: 590, documentRef: null });
+  game.distance = 6000;
+  base.update(.016);
+  const command = game.buildings.find(item => item.storyRole === 'rocket-command');
+  const rocket = game.obstacles.find(item => item.type === 'totenkopf_v2');
+  assert.ok(command && rocket);
+  delete command.storyRocketSilo;
+  rocket.x = command.x + command.w + 72;
+  rocket.y = 344;
+  rocket.renderedInBuilding = false;
+  assert.equal(base.adoptRestoredWorld(), true);
+  assert.equal(rocket.renderedInBuilding, true);
+  assert.equal(rocket.buildingId, command.id);
+  assert.equal(rocket.x + rocket.w * .5, command.x + command.w * .565);
+  assert.equal(command.storyRocketSilo.rocketDestroyed, false);
+  base.dispose();
 });

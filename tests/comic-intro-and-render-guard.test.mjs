@@ -18,22 +18,25 @@ function fakeDom() {
   return { windowRef, documentRef, storage, body, listeners };
 }
 
-test('comic intro appears once per profile and exposes a presenter for the existing WolfGame API', async () => {
+test('comic intro does not cover the main menu on boot and opens through the existing WolfGame API', async () => {
   const dom = fakeDom();
   const api = createComicIntro({ ...dom, imageUrl: '/comic.webp' });
+  assert.equal(api.visible, false, 'the first click on the menu must reach its start action');
+  assert.equal(dom.body.children.length, 0);
+  assert.equal(api.show(), true, 'the intro remains available as an explicit menu action');
   assert.equal(api.visible, true);
   const root = dom.body.children[0];
   assert.equal(root.attrs['aria-modal'], 'true');
   assert.equal(root.children[0].children[0].src, '/comic.webp');
   assert.equal(root.children[0].children.filter(item => item.className.startsWith('comicIntroDialogue')).length, 6);
-  assert.match(root.children[0].children[3].textContent, /Агент Один/);
-  assert.match(root.children[0].children[2].textContent, /Nachtsonne/);
+  assert.match(root.children[0].children[2].textContent, /Нахтзонне/);
   assert.match(root.children[0].children[2].textContent, /Хельги фон Шаббс/);
-  assert.match(root.children[0].children[2].textContent, /операция «Воскрешение»/);
-  assert.match(root.children[0].children[2].textContent, /RTCW/);
+  assert.match(root.children[0].children[2].textContent, /операции «Воскрешение»/);
+  assert.match(root.children[0].children[2].textContent, /Оружие мести/);
   assert.equal(root.children[0].children[2].lang, 'ru');
   assert.equal(root.children[0].children[2].attrs['aria-label'], root.children[0].children[2].textContent);
-  root.children[1].children[1].listeners.click();
+  assert.equal(root.children[1].children.length, 6, 'mobile transcript contains all six lines');
+  root.children[2].children[1].listeners.click();
   assert.equal(api.visible, false);
   assert.equal(dom.storage.getItem('ecw.comic-intro.seen.v1'), '1');
   assert.equal(dom.windowRef.Wolf, undefined, 'the presentation module does not create a parallel global namespace');
@@ -100,35 +103,27 @@ test('comic fitting respects mobile CSS font size and can regrow after viewport 
   assert.equal(bubble.style.fontSize, '12.00px', 'a desktop resize restores the larger CSS font size');
 });
 
-test('long dossier text fits a narrow-device balloon without reducing the page to illegible microtext', async () => {
-  const textContent = COMIC_DIALOGUE_LINES[1];
-  const bubble = { style: {}, clientWidth: 116, clientHeight: 33, textContent };
-  Object.defineProperties(bubble, {
-    scrollWidth: { get() { return this.clientWidth; } },
-    scrollHeight: { get() {
-      const font = Number.parseFloat(this.style.fontSize) || 7;
-      const charsPerLine = Math.max(1, Math.floor(this.clientWidth / (font * .55)));
-      return Math.ceil(this.textContent.length / charsPerLine) * font * 1.1;
-    } }
-  });
-  const [size] = fitComicDialogueBubbles([bubble], { getComputedStyleRef: () => ({ fontSize: '7px' }) });
-  assert.ok(size >= 5.2 && size < 7);
-  assert.ok(bubble.scrollHeight <= bubble.clientHeight + 1);
+test('long dossier text remains readable on narrow screens through a dedicated scrollable transcript', async () => {
+  assert.ok(COMIC_DIALOGUE_LINES[1].length > 240, 'the complete requested document line is retained');
+  const source = await readFile(new URL('../js/modules/ui/comic-intro.js', import.meta.url), 'utf8');
   const css = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
-  assert.match(css, /min-width:540px/);
-  assert.match(css, /overflow:auto/);
+  assert.match(source, /comicIntroTranscript/);
+  assert.match(css, /\.comicIntroTranscript[\s\S]*?overflow:auto/);
+  assert.match(css, /@media[^{]*max-width:\s*700px/);
+  assert.match(css, /comicIntroDialogue\s*\{[^}]*display:none/s);
 });
 
-test('comic names the three RTCW Operation Resurrection parts and keeps other research threads distinct', () => {
-  const dossierLine = COMIC_DIALOGUE_LINES[1];
-  assert.match(dossierLine, /операция «Воскрешение»/);
-  assert.match(dossierLine, /RTCW/);
-  assert.match(dossierLine, /«Раскопки»/);
-  assert.match(dossierLine, /«Возвращение в замок»/);
-  assert.match(dossierLine, /«Генрих»/);
-  assert.match(dossierLine, /Хельги фон Шаббс/);
-  assert.match(dossierLine, /Nachtsonne/);
-  assert.ok(COMIC_DIALOGUE_LINES.every(line => line.length <= 145), 'dialogue remains concise enough for the six fixed balloons');
+test('comic uses the six newly requested Russian lines without old explanatory copy', () => {
+  assert.equal(COMIC_DIALOGUE_LINES.length, 6);
+  assert.match(COMIC_DIALOGUE_LINES[0], /За тайным выходом — караульный двор/);
+  assert.match(COMIC_DIALOGUE_LINES[1], /операции «Воскрешение»/);
+  assert.match(COMIC_DIALOGUE_LINES[1], /проекте «Оружие мести»/);
+  assert.match(COMIC_DIALOGUE_LINES[1], /Хельги фон Шаббс/);
+  assert.match(COMIC_DIALOGUE_LINES[1], /операции «Нахтзонне»/);
+  assert.match(COMIC_DIALOGUE_LINES[2], /Уэсли/);
+  assert.match(COMIC_DIALOGUE_LINES[3], /связного Кесслера у лесопилки/);
+  assert.match(COMIC_DIALOGUE_LINES[4], /неизвестную химическую боеголовку/);
+  assert.match(COMIC_DIALOGUE_LINES[5], /За мостом река — лесопилка/);
 });
 
 test('comic text anchors sit higher inside the drawn balloon ovals', async () => {
@@ -138,4 +133,12 @@ test('comic text anchors sit higher inside the drawn balloon ovals', async () =>
   const top = Object.fromEntries(anchors.map(match => [Number(match[1]), Number(match[2])]));
   assert.deepEqual(top, { 1: 2.7, 2: 2.1, 3: 2.2, 4: 51.7, 5: 50.7, 6: 52.1 });
   assert.ok(top[4] < 54.1 && top[5] < 54.1 && top[6] < 54.5, 'lower-row captions are moved upward into the oval reading area');
+});
+
+test('mobile comic art and return button fit the viewport without a forced 540px horizontal canvas', async () => {
+  const css = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
+  const mobileBlock = css;
+  assert.match(mobileBlock, /\.comicIntroPage\s*\{[^}]*min-width:\s*0/s);
+  assert.match(mobileBlock, /\.comicIntroFooter\s*\{[^}]*display:\s*grid/s);
+  assert.match(mobileBlock, /\.comicIntroSkip\s*\{[^}]*width:\s*100%/s);
 });

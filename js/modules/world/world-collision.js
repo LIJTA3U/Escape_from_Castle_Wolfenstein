@@ -1,10 +1,13 @@
+import { INTERIOR_LIGHT_KIND_SET, getInteriorLightWorldPosition } from './interior-light-fixtures.js';
 import { BUILDING_FLOOR_SPACING, BUILDING_DOOR_HEIGHT, BUILDING_DOOR_WIDTH } from './building-geometry.js';
 
 const EMPTY_SET = new Set();
 const EMPTY_LIST = Object.freeze([]);
 const NON_BLOCKING_OBSTACLES = new Set([
   'bypass_route', 'bonus_platform', 'gothic_step', 'vertical_platform',
-  'fortress_lift', 'clockwork_lift', 'secret_exit', 'rocket_control_console', 'totenkopf_v2', 'totenkopf_outer_exit'
+  'fortress_lift', 'clockwork_lift', 'secret_exit', 'rocket_control_console', 'totenkopf_v2', 'totenkopf_outer_exit',
+  'story_river_water', 'story_river_gap', 'story_river_approach_trigger', 'story_bridge_panel',
+  'story_outer_wall', 'story_outer_tower', 'story_outer_compound_gate', 'story_alarm_beacon'
 ]);
 
 function overlapsBounds(a, b) {
@@ -165,6 +168,25 @@ export function createWorldCollisionSystem({ game, ground = 590, pointBlockedByC
       if (queryBounds.right >= building.x - 2 && queryBounds.left <= building.x + building.w + 2
           && queryBounds.bottom >= (building.top ?? ground - 250) && queryBounds.top <= ground) {
         activeBuildings.push(building);
+      }
+    }
+    // Interior fixtures are real projectile targets, but remain non-solid for
+    // player movement. Their local anchor follows the owning building/floor.
+    for (const building of activeBuildings) {
+      for (const fixture of building.interiorLayout?.decor || []) {
+        if (!fixture || fixture.broken || !INTERIOR_LIGHT_KIND_SET.has(fixture.kind)) continue;
+        const anchor = getInteriorLightWorldPosition(building, fixture, ground);
+        if (!anchor) continue;
+        const centerY = anchor.y;
+        const halfHeight = fixture.kind === 'ceiling_lamp' || fixture.kind === 'chandelier' ? 14
+          : fixture.kind === 'candelabra' ? 10 : 17;
+        const worldX = anchor.x;
+        fixture.type = 'interior_light';
+        fixture.buildingId = building.id ?? null;
+        fixture.worldX = worldX;
+        fixture.worldY = centerY;
+        const bounds = { left: worldX - 13, right: worldX + 13, top: centerY - halfHeight, bottom: centerY + halfHeight };
+        if (overlapsBounds(queryBounds, bounds)) activeObstacles.push({ obstacle: fixture, bounds });
       }
     }
 

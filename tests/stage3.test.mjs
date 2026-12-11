@@ -402,3 +402,38 @@ test('validated game state defaults to Endless and exposes a checked Story mode/
   assert.throws(() => { view.mode = 'arcade'; }, /Unknown game mode/);
   assert.throws(() => { view.chapterId = 12; }, /string or null/);
 });
+
+test('game state schema exposes render-facing Story state without permitting ad-hoc keys', () => {
+  const { view } = makeStateBindings();
+  assert.equal(view.storyRiverState, null);
+  assert.equal(view.cinematicCamera, null);
+  assert.equal(view.cinematicFolder, null);
+  view.storyRiverState = { gapId: 'river-gap', crossingAccess: false };
+  view.cinematicCamera = { active: true, offsetX: 12, zoom: 1.08 };
+  view.cinematicFolder = { active: false, x: 0, y: 512, progress: 0 };
+  view.storyCinematicActive = true;
+  assert.equal(view.snapshot().storyRiverState.gapId, 'river-gap');
+  assert.equal(view.snapshot().storyCinematicActive, true);
+  assert.throws(() => { view.storyAlertState = 'FULL_ALERT'; }, TypeError);
+  assert.equal(Object.isSealed(view), true);
+});
+
+
+test('locked cinematic input leaves Enter and Space for dialogue advance and routes only Escape to skip', () => {
+  const events = new Map();
+  const received = [];
+  const keys = {};
+  const commands = createInputCommandBus({ keys, handlers: { cinematicSkip: () => received.push('skip') } });
+  const unbind = bindKeyboardInput({ commands, windowRef: {
+    addEventListener: (name, fn) => events.set(name, fn),
+    removeEventListener: name => events.delete(name)
+  } });
+  commands.setLocked(true);
+  const emit = code => events.get('keydown')?.({ code, key: code, repeat: false, preventDefault() {} });
+  emit('Enter');
+  emit('Space');
+  assert.deepEqual(received, [], 'dialogue keys must not fast-forward or skip the whole scene');
+  emit('Escape');
+  assert.deepEqual(received, ['skip']);
+  unbind();
+});

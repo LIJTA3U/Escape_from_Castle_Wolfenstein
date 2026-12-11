@@ -1,9 +1,15 @@
 import { createExteriorWindowObjects } from './exterior-window-system.js';
 import { findPickupPlacement } from './pickup-placement.js';
 import { resolveBuildingSpawnX } from './building-placement.js';
+import { chooseWithReducedSpawnShare, DOG_SPAWN_CHANCE_REDUCTION } from '../core/encounter-balance.js';
 
 const MUTANT_TYPES = Object.freeze([3, 4, 9, 13]);
 const pick = (items, random) => items[Math.min(items.length - 1, Math.max(0, Math.floor(random() * items.length)))];
+
+/** Preserves the Bastion guard archetype weights while slightly lowering dog selection. */
+export function chooseGarrisonGuardType(random = Math.random) {
+  return chooseWithReducedSpawnShare([0, 1, 2, 7, 8, 12], 7, random, DOG_SPAWN_CHANCE_REDUCTION);
+}
 function shuffled(items, random) {
   const result = [...items];
   for (let i = result.length - 1; i > 0; i--) {
@@ -96,7 +102,7 @@ export function createBuildingPopulationSystem({
       const mutantSlotIndices = new Set(shuffled([0, 1, 2, 3, 4, 5, 6], random).slice(0, 2 + Math.floor(random() * 2)));
       const guards = slots.map((slot, index) => ({
         ...slot,
-        type: mutantSlotIndices.has(index) ? pick(MUTANT_TYPES, random) : pick([0, 1, 2, 7, 8, 12], random)
+        type: mutantSlotIndices.has(index) ? pick(MUTANT_TYPES, random) : chooseGarrisonGuardType(random)
       }));
       for (const guard of guards) {
         const enemy = spawnEnemy(0, guard.type, { x: x + guard.dx, floorY: floorYs[guard.floor],
