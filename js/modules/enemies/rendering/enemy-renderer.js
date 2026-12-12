@@ -133,10 +133,12 @@ function drawAttackIndicator(e){
  const hasSnifferTell=e.type===13&&(e.sniffWindup||0)>0;
  const hasMeleeTell=(Number(e.meleeWindup)||0)>0||(Number(e.hunterWindup)||0)>0;
  const hasLooperTell=e.type===9&&((Number(e.leapTellTimer)||0)>0||e.charging||e.leaping);
- if(e.dead||e.stun>0||(!ssGrenadeTell&&!grenadierGrenadeTell&&!ssKnifeTell&&!e.attackPending&&e.aim<=.04&&!e.charging&&!hasDogTell&&!hasSnifferTell&&!hasMeleeTell&&!hasLooperTell))return;
+ const mg42Tell=e.seatedMG42===true&&e.mg42WindingUp===true&&(Number(e.mg42TellTimer)||0)>0;
+ if(e.dead||e.stun>0||(!ssGrenadeTell&&!grenadierGrenadeTell&&!ssKnifeTell&&!mg42Tell&&!e.attackPending&&e.aim<=.04&&!e.charging&&!hasDogTell&&!hasSnifferTell&&!hasMeleeTell&&!hasLooperTell))return;
  const snifferTotal=e.sniffVariant==='lungeClaw'?SNIFFER_ATTACK_WINDUP.lungeClaw:SNIFFER_ATTACK_WINDUP.rake;
- const total=ssGrenadeTell?SS_ATTACK_WINDUP.coverGrenade:grenadierGrenadeTell?1.35:ssKnifeTell?SS_ATTACK_WINDUP.knife:e.type===7?.34:e.type===11?3.5:e.type===12?1.05:e.type===10?1.9:e.type===8?getSSRangedWindup(e):e.type===13?snifferTotal:(e.type===6||e.type===3)?1.7:e.type===9?.62:e.type===1?1:3.0;
- const progress=ssGrenadeTell?Math.max(0,Math.min(1,1-e.ssCoverGrenadeTimer/SS_ATTACK_WINDUP.coverGrenade))
+ const total=mg42Tell?Math.max(.1,Number(e.mg42TellDuration)||6):ssGrenadeTell?SS_ATTACK_WINDUP.coverGrenade:grenadierGrenadeTell?1.35:ssKnifeTell?SS_ATTACK_WINDUP.knife:e.type===7?.34:e.type===11?3.5:e.type===12?1.05:e.type===10?1.9:e.type===8?getSSRangedWindup(e):e.type===13?snifferTotal:(e.type===6||e.type===3)?1.7:e.type===9?.62:e.type===1?1:3.0;
+ const progress=mg42Tell?Math.max(0,Math.min(1,1-(Number(e.mg42TellTimer)||0)/total))
+  :ssGrenadeTell?Math.max(0,Math.min(1,1-e.ssCoverGrenadeTimer/SS_ATTACK_WINDUP.coverGrenade))
   :grenadierGrenadeTell?Math.max(0,Math.min(1,1-e.grenadierGrenadeTimer/1.35))
   :ssKnifeTell?Math.max(0,Math.min(1,(e.knifeWindup||0)/SS_ATTACK_WINDUP.knife))
   :e.type===13?Math.max(0,Math.min(1,1-(e.sniffWindup||0)/snifferTotal))
@@ -149,9 +151,10 @@ function drawAttackIndicator(e){
   :(e.attackPending?1:Math.max(0,Math.min(1,e.aim/total)));
  const x=e.x+e.w*.5-24,y=e.y-e.h-(e.type===11?72:e.type===13?27:19);
  ctx.save();ctx.fillStyle='#171d20';ctx.fillRect(x,y,48,7);
- ctx.fillStyle=ssGrenadeTell||grenadierGrenadeTell?'#e9a34a':ssKnifeTell?'#df6658':(e.attackPending||e.charging||e.type===13)?'#ff795f':'#f2ce78';
+ ctx.fillStyle=mg42Tell||ssGrenadeTell||grenadierGrenadeTell?'#e9a34a':ssKnifeTell?'#df6658':(e.attackPending||e.charging||e.type===13)?'#ff795f':'#f2ce78';
  ctx.fillRect(x+1,y+1,46*progress,5);ctx.strokeStyle='#e9d6a4';ctx.lineWidth=1;ctx.strokeRect(x,y,48,7);
- if(ssGrenadeTell){ctx.fillStyle='#ffd17c';ctx.font='bold 8px Consolas';ctx.textAlign='center';ctx.fillText(`Pz.GRANATE ${e.ssCoverGrenadeTimer.toFixed(1)}s`,x+24,y-4);}
+ if(mg42Tell){ctx.fillStyle='#ffd17c';ctx.font='bold 8px Consolas';ctx.textAlign='center';ctx.fillText(`MG 42 · ОГОНЬ ЧЕРЕЗ ${e.mg42TellTimer.toFixed(1)}s`,x+24,y-4);}
+ else if(ssGrenadeTell){ctx.fillStyle='#ffd17c';ctx.font='bold 8px Consolas';ctx.textAlign='center';ctx.fillText(`Pz.GRANATE ${e.ssCoverGrenadeTimer.toFixed(1)}s`,x+24,y-4);}
  else if(grenadierGrenadeTell){ctx.fillStyle='#ffd17c';ctx.font='bold 8px Consolas';ctx.textAlign='center';ctx.fillText(`ГРАНАТА ЗА УКРЫТИЕ ${e.grenadierGrenadeTimer.toFixed(1)}s`,x+24,y-4);}
  else if(ssKnifeTell){ctx.fillStyle='#ffc0a7';ctx.font='bold 8px Consolas';ctx.textAlign='center';ctx.fillText('SS-KNIFE',x+24,y-4);}
  ctx.restore();

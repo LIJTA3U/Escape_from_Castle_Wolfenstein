@@ -149,39 +149,16 @@ function drawStoneThrowArm(x,y,t){
 }
 
 
-function drawKnifeBladeOverlay(x,y,progress,step=1){
- const wave=Math.sin(progress*Math.PI);
- let hand;
- if(step===1) hand={x:x+19+32*progress,y:y-47-10*wave};
- else if(step===2) hand={x:x+17+29*progress,y:y-43+16*progress-14*wave};
- else hand={x:x+18+26*progress,y:y-42-24*progress-12*wave};
- const angle=step===1?-.22+progress*.18:step===2?-.92+progress*1.35:-1.45+progress*.76;
- drawCombatKnife(ctx,{x:hand.x+4,y:hand.y-2,angle,useSprite:playerRenderMode==='sprite'});
- ctx.save();ctx.globalAlpha=Math.sin(progress*Math.PI)*.82;ctx.strokeStyle='#e7eee8';ctx.lineWidth=2.2;
- ctx.beginPath();ctx.moveTo(hand.x+4,hand.y-6);ctx.lineTo(hand.x+20,hand.y-24-5*wave);ctx.stroke();ctx.restore();
-}
-
-function drawBayonetOverlay(x,y,progress=0) {
- // Four readable beats: brace, drive, brief contact, then recoil. The previous
- // monotonic sine stopped at full extension and made every frame look alike.
- const t=Math.max(0,Math.min(1,progress));
- const ease=value=>value*value*(3-2*value);
- let thrust;
- if(t<.2) thrust=-.22*ease(t/.2);                 // pull the shoulder back
- else if(t<.68) thrust=-.22+1.22*ease((t-.2)/.48); // sharp forward drive
- else if(t<.78) thrust=1;                         // readable contact frame
- else thrust=1-.78*ease((t-.78)/.22);             // recover without snapping
- const handX=x+48+thrust*25, handY=y-51-4*thrust;
- ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
- // The body/weapon rig already renders both arms and the MP-43 grip. Drawing
- // another forearm here created a visible third arm in Canvas and Sprite modes.
- // Keep this overlay strictly to the bayonet blade attached to the existing muzzle.
- const baseX=handX+15, baseY=handY-8, tipX=baseX+28, tipY=baseY-2;
- ctx.fillStyle='#26312f';ctx.fillRect(baseX-5,baseY-3,7,6);
- ctx.fillStyle='#aebbb2';ctx.beginPath();ctx.moveTo(baseX,baseY-2);ctx.lineTo(tipX-4,baseY-2);ctx.lineTo(tipX,tipY);ctx.lineTo(tipX-4,baseY+2);ctx.lineTo(baseX,baseY+2);ctx.closePath();ctx.fill();
- ctx.strokeStyle='#edf5e9';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(baseX+2,baseY-1);ctx.lineTo(tipX-4,tipY);ctx.stroke();
- if(t>.36&&t<.84){ctx.globalAlpha=Math.sin(((t-.36)/.48)*Math.PI)*.68;ctx.strokeStyle='#dbe8df';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(baseX+3,baseY-7);ctx.lineTo(tipX+9,tipY-6);ctx.stroke();}
- ctx.restore();
+function drawKnifeBladeOverlay(x,y,progress,step=1,frame=null){
+ const atlasFrame=Number(frame?.atlasFrame);
+ // The fist pivot is measured in each 128x112 authored attack cell. The old
+ // world-space estimate placed the knife under the forearm rather than in hand.
+ const hand=atlasFrame===33?{x:x+49,y:y-65}:{x:x+51,y:y-74};
+ const angle=atlasFrame===33?-.42:-1.38;
+ drawCombatKnife(ctx,{x:hand.x+1,y:hand.y-2,angle:angle+(step-1)*.08,useSprite:playerRenderMode==='sprite'});
+ const alpha=Math.sin(Math.max(0,Math.min(1,progress))*Math.PI)*.68;
+ if(alpha>.01){ctx.save();ctx.globalAlpha=alpha;ctx.strokeStyle='#e7eee8';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(hand.x+17,hand.y-8);ctx.lineTo(hand.x+39,hand.y-11);ctx.stroke();ctx.restore();}
 }
 
 function drawKnifeArm(x,y,t,step=1){
@@ -394,8 +371,8 @@ function drawExperimentalSpritePlayer(x,y){
  const dx=x-43;
  const spriteTop=y-(frame.groundAnchorY??frame.sh);
  ctx.save();
- // R61 increases the complete R60 player rig by 10%; hands and weapons share this transform.
- ctx.translate(x, y); ctx.scale(0.9075, 0.9075); ctx.translate(-x, -y);
+ // R63 increases the supplied R62 player rig by 10%; hands and weapons share this transform.
+ ctx.translate(x, y); ctx.scale(0.99825, 0.99825); ctx.translate(-x, -y);
  ctx.imageSmoothingEnabled=false;
  if(player.invuln>0&&Math.floor(performance.now()/90)%2)ctx.globalAlpha=.45;
  ctx.translate(x+21,y);ctx.scale(facing,1);ctx.translate(-(x+21),-y);
@@ -417,13 +394,9 @@ function drawExperimentalSpritePlayer(x,y){
    // This is the source of the visible horizontal tear in the previous rig.
    playerSpriteAtlas.draw(ctx, frame, dx, spriteTop, 128, 112);
    if (showHeldWeapon) drawMotionWeapon();
-   if (bayonetAttack) {
-     const progress = Math.max(0, Math.min(1, 1 - player.meleeAnim / .34));
-     drawBayonetOverlay(x, y, progress);
-   }
    if (meleeActive && player.meleeAnimKind === 'knife') {
      const progress = Math.max(0, Math.min(1, 1 - player.meleeAnim / .34));
-     drawKnifeBladeOverlay(x, y, progress, player.meleeComboStep || 1);
+     drawKnifeBladeOverlay(x, y, progress, player.meleeComboStep || 1, frame);
    }
  } else drawPlayerSpriteComposition({
   ctx, atlas: playerSpriteAtlas, frame,
@@ -446,13 +419,9 @@ function drawExperimentalSpritePlayer(x,y){
     ctx.restore();
   }
  });
- if (bayonetAttack && !fullBodyLocomotion) {
-   const progress = Math.max(0, Math.min(1, 1 - player.meleeAnim / .34));
-   drawBayonetOverlay(x, y, progress);
- }
  if (meleeActive && player.meleeAnimKind === 'knife' && !fullBodyLocomotion) {
    const progress = Math.max(0, Math.min(1, 1 - player.meleeAnim / .34));
-   drawKnifeBladeOverlay(x, y, progress, player.meleeComboStep || 1);
+   drawKnifeBladeOverlay(x, y, progress, player.meleeComboStep || 1, frame);
  }
  ctx.restore();
  return true;
@@ -474,8 +443,8 @@ function drawPlayer(){
  if(deathPose){ctx.translate(x+25,y-26+deathPose.offsetY);ctx.rotate(deathPose.rotation);ctx.translate(-(x+25),-(y-26));}
  if(!showDeath&&player.invuln>0&&Math.floor(performance.now()/90)%2)ctx.globalAlpha=.45;
  ctx.translate(x+34,0);ctx.scale(facing,1);ctx.translate(-(x+34),0);
- // Keep the 0.9075x body scale anchored at the boot baseline; weapon, hands and knife follow the same rig.
- ctx.translate(x, y); ctx.scale(0.9075, 0.9075); ctx.translate(-x, -y);
+ // Keep the 0.99825x body scale anchored at the boot baseline; weapon, hands and knife follow the same rig.
+ ctx.translate(x, y); ctx.scale(0.99825, 0.99825); ctx.translate(-x, -y);
  if(player.peekState?.active){ctx.translate(x+34,y-26);ctx.rotate(-player.peekState.side*.14);ctx.translate(-(x+34),-(y-26));}
  const crouched=!!player.crouch,meleeActive=player.meleeAnim>0;
  drawBackpack(x,y,crouched);
@@ -542,7 +511,7 @@ function drawPlayer(){
  }
  if(!showDeath)drawIdleGesture(x,y,crouched);
  if(!showDeath&&(player.stoneThrowAnim||0)>0){const t=1-(player.stoneThrowAnim/.42);drawStoneThrowArm(x,y,t);}
- if(!showDeath&&meleeActive){const t=Math.min(1,1-player.meleeAnim/.34);if(player.meleeAnimKind==='bayonet')drawBayonetOverlay(x,y,t);else if(player.meleeAnimKind==='knife')drawKnifeArm(x,y,t,player.meleeComboStep||1);else drawPunchArm(x,y,t);}
+ if(!showDeath&&meleeActive){const t=Math.min(1,1-player.meleeAnim/.34);if(player.meleeAnimKind==='knife')drawKnifeArm(x,y,t,player.meleeComboStep||1);else if(player.meleeAnimKind!=='bayonet')drawPunchArm(x,y,t);}
  ctx.restore();
 }
   return Object.freeze({

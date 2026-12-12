@@ -1,6 +1,6 @@
-# Black Sun Citadel: Siege Overture
+# Overture
 
-`Black_Sun_Citadel_Siege_Overture.mp3` (ID3 title: **Black Sun Citadel: Siege Overture**) is an original 96-second looping cue composed for Escape from Castle Wolfenstein.
+`overture.mp3` (ID3 title: **Black Sun Citadel: Siege Overture**) is an original 96-second looping cue composed for Escape from Castle Wolfenstein.
 
 The previous attached reference informed only broad atmosphere: ominous military tension, a low sustained drone, heavy repeating orchestral motion, and brief alarm-like brass/metal accents. The composition uses a new harmonic progression, original melodic phrases and fully synthesized sound; it does not contain samples, stems, or a transcription from the reference recording.
 
@@ -14,8 +14,8 @@ The source generator is `scripts/generate-original-soundtrack.py`. It requires P
 
 ```bash
 python3 scripts/generate-original-soundtrack.py
-ffmpeg -y -i assets/audio/Black_Sun_Citadel_Siege_Overture.wav -codec:a libmp3lame -b:a 192k assets/audio/Black_Sun_Citadel_Siege_Overture.mp3
-rm assets/audio/Black_Sun_Citadel_Siege_Overture.wav
+ffmpeg -y -i assets/audio/overture.wav -codec:a libmp3lame -b:a 192k assets/audio/overture.mp3
+rm assets/audio/overture.wav
 ```
 
 

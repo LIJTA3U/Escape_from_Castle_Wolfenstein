@@ -23,7 +23,7 @@ test('R58 keeps the HUD portrait at its original compact width', async () => {
 
 test('R58 scales the complete Blazkowicz sprite around his feet without changing his anchor', async () => {
   const renderer = await read('../js/modules/player/player-renderer.js');
-  assert.match(renderer, /ctx\.translate\(x, y\); ctx\.scale\(0\.9075, 0\.9075\); ctx\.translate\(-x, -y\)/);
+  assert.match(renderer, /ctx\.translate\(x, y\); ctx\.scale\(0\.99825, 0\.99825\); ctx\.translate\(-x, -y\)/);
 });
 
 test('R58 provides dedicated achievement symbols in the archive and toast', async () => {

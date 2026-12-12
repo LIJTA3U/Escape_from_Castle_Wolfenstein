@@ -166,53 +166,82 @@ function drawObstacle(o){
  if(o.type==='mg42_nest'){
   const health=Math.max(0,Math.min(1,(o.hp??0)/(o.maxHp||5)));
   const facing=o.aimFacing===1?1:-1;
-  // Low steel revetment and packed earth apron make the emplacement a solid
-  // tactical barrier; operator and weapon remain visible above the sandbags.
-  ctx.fillStyle='rgba(0,0,0,.32)';ctx.beginPath();ctx.ellipse(x+o.w*.5,GROUND-3,84,10,0,0,Math.PI*2);ctx.fill();
-  ctx.fillStyle='#242e31';ctx.fillRect(x+5,y+29,o.w-10,52);
-  ctx.fillStyle='#4b5553';ctx.fillRect(x+9,y+33,o.w-18,38);
-  ctx.fillStyle='#71786a';ctx.fillRect(x+15,y+35,o.w-30,7);
-  if(!o.dead && !o.operator && !o.operatorEverSpawned){
-   ctx.save();ctx.translate(x+86,y+49);ctx.scale(facing,1);
-   // Compatibility artwork only for externally-authored nests without a live actor.
-   ctx.fillStyle=o.operatorFaction==='ss'?'#222b31':'#46513e';
-   ctx.beginPath();ctx.ellipse(-4,8,21,17,-.12,0,Math.PI*2);ctx.fill();
-   ctx.fillStyle=o.operatorFaction==='ss'?'#3b4548':'#687052';
-   ctx.beginPath();ctx.moveTo(-19,3);ctx.lineTo(-15,-12);ctx.lineTo(1,-17);ctx.lineTo(17,-7);ctx.lineTo(15,13);ctx.lineTo(-8,16);ctx.closePath();ctx.fill();
-   ctx.fillStyle='#b78461';ctx.beginPath();ctx.ellipse(0,-25,9,11,-.08,0,Math.PI*2);ctx.fill();
-   ctx.fillStyle=o.operatorFaction==='ss'?'#20272b':'#343e38';ctx.beginPath();ctx.moveTo(-11,-28);ctx.lineTo(-8,-38);ctx.lineTo(7,-39);ctx.lineTo(12,-29);ctx.lineTo(8,-25);ctx.lineTo(-10,-25);ctx.closePath();ctx.fill();
-   ctx.fillStyle='#9b9b80';ctx.fillRect(-10,-30,20,2);
-   ctx.fillStyle='#1b2428';ctx.fillRect(1,-26,5,2);ctx.fillStyle='#171d1e';ctx.fillRect(5,-23,4,2);
-   ctx.strokeStyle='#b88e68';ctx.lineWidth=7;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(7,-6);ctx.lineTo(28,-5);ctx.stroke();
-   ctx.strokeStyle='#46503e';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(-18,10);ctx.lineTo(-28,23);ctx.lineTo(-8,27);ctx.stroke();
-   ctx.restore();
-   // MG 42 receiver, feed cover, barrel jacket, bipod and flash are mirrored
-   // toward the player's current side of the nest.
-   ctx.save();ctx.translate(x+78,y+42);ctx.scale(facing,1);
-   ctx.fillStyle='#182226';ctx.fillRect(-3,-8,39,13);
-   ctx.fillStyle='#69736e';ctx.fillRect(0,-12,28,5);ctx.fillRect(7,-14,13,3);
-   ctx.fillStyle='#303c40';ctx.fillRect(26,-5,43,5);
-   ctx.fillStyle='#a1aaa1';ctx.fillRect(62,-5,14,3);ctx.fillRect(71,-7,4,7);
-   ctx.fillStyle='#273237';ctx.fillRect(11,5,5,15);ctx.fillRect(28,5,4,14);
-   ctx.strokeStyle='#8c9690';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(12,9);ctx.lineTo(2,27);ctx.moveTo(29,8);ctx.lineTo(42,27);ctx.stroke();
-   ctx.fillStyle='#151d20';ctx.fillRect(3,-1,10,4);
-   if(o.muzzleFlash>0){ctx.globalAlpha=Math.min(1,o.muzzleFlash/.075);ctx.fillStyle='#ffd28a';ctx.beginPath();ctx.moveTo(77,-5);ctx.lineTo(91,-12);ctx.lineTo(86,0);ctx.lineTo(93,7);ctx.lineTo(76,2);ctx.closePath();ctx.fill();}
-   ctx.restore();
-  }else{
-   ctx.fillStyle='#1c2528';ctx.fillRect(x+34,y+32,o.w-55,26);
-   ctx.fillStyle='#555b53';ctx.fillRect(x+48,y+26,65,11);
-   ctx.strokeStyle='#cf824c';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+62,y+26);ctx.lineTo(x+78,y+47);ctx.lineTo(x+94,y+34);ctx.stroke();
-   ctx.globalAlpha=.35+.16*Math.sin((gameClock||0)*2.8);ctx.fillStyle='#89918a';ctx.beginPath();ctx.ellipse(x+80,y+10,18,24,-.2,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;
+  const mid=x+o.w*.5;
+  const floor=Number.isFinite(o.floorY)?o.floorY:GROUND;
+  // Low earth berm and timber-lined fighting position, rather than a plain steel box.
+  ctx.fillStyle='rgba(0,0,0,.32)';ctx.beginPath();ctx.ellipse(mid,floor-3,88,11,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#343b32';ctx.beginPath();ctx.moveTo(x+2,floor-7);ctx.lineTo(x+12,floor-45);ctx.lineTo(x+38,floor-62);ctx.lineTo(x+o.w-37,floor-62);ctx.lineTo(x+o.w-10,floor-43);ctx.lineTo(x+o.w-2,floor-7);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#58604d';ctx.beginPath();ctx.moveTo(x+10,floor-15);ctx.lineTo(x+23,floor-48);ctx.lineTo(x+46,floor-57);ctx.lineTo(x+o.w-47,floor-57);ctx.lineTo(x+o.w-20,floor-43);ctx.lineTo(x+o.w-9,floor-15);ctx.closePath();ctx.fill();
+  // Reinforced timber on the inner walls and a dark recess that reads as a gunner's bay.
+  ctx.fillStyle='#41372b';ctx.fillRect(x+24,floor-55,8,42);ctx.fillRect(x+o.w-32,floor-55,8,42);
+  ctx.fillStyle='#151d1d';ctx.fillRect(x+36,floor-56,o.w-72,35);
+  ctx.fillStyle='#26302e';ctx.fillRect(x+42,floor-52,o.w-84,28);
+  ctx.fillStyle='#746044';ctx.fillRect(x+27,floor-58,o.w-54,5);
+  ctx.fillStyle='#a18a62';ctx.fillRect(x+31,floor-58,o.w-62,1);
+  ctx.fillStyle='#202825';ctx.fillRect(x+31,floor-18,o.w-62,7);
+  // Timber stakes and packed earth at each flank.
+  ctx.strokeStyle='#8c7654';ctx.lineWidth=4;ctx.lineCap='square';ctx.beginPath();
+  ctx.moveTo(x+17,floor-41);ctx.lineTo(x+9,floor-59);ctx.moveTo(x+o.w-17,floor-41);ctx.lineTo(x+o.w-9,floor-59);ctx.stroke();
+  ctx.strokeStyle='#b09971';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(x+14,floor-48);ctx.lineTo(x+20,floor-53);ctx.moveTo(x+o.w-20,floor-53);ctx.lineTo(x+o.w-14,floor-48);ctx.stroke();
+  // Sandbag parapet is U-shaped: the central embrasure stays open for the gun barrel.
+  for(let row=0;row<2;row++){
+   for(let sack=0;sack<3;sack++){
+    const leftX=x+4+sack*24+(row?8:0),rightX=x+o.w-27-sack*24-(row?8:0),sy=floor-18-row*15;
+    for(const sx of [leftX,rightX]){
+     ctx.fillStyle=row?'#66634f':'#81785e';ctx.beginPath();ctx.roundRect(sx,sy,28,15,6);ctx.fill();
+     ctx.strokeStyle='#b1a481';ctx.lineWidth=.9;ctx.beginPath();ctx.moveTo(sx+5,sy+5);ctx.quadraticCurveTo(sx+14,sy+1,sx+23,sy+5);ctx.stroke();
+     ctx.fillStyle='#454a3d';ctx.fillRect(sx+3,sy+12,21,1.5);
+    }
+   }
   }
-  // Front-row sandbags cover the gunner's lower half but leave the gun and face exposed.
-  for(let row=0;row<2;row++)for(let sack=0;sack<6;sack++){
-   const sx=x+4+sack*25+(row?10:0),sy=GROUND-19-row*17;
-   ctx.fillStyle=row?'#66634f':'#7b765d';ctx.beginPath();ctx.roundRect(sx,sy,29,17,7);ctx.fill();
-   ctx.strokeStyle='#aaa184';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(sx+5,sy+5);ctx.quadraticCurveTo(sx+14,sy+1,sx+24,sy+5);ctx.stroke();
-   ctx.fillStyle='#4c4e40';ctx.fillRect(sx+3,sy+13,22,2);
+  // MG 42 is mounted on a traversing cradle; receiver, top cover, barrel jacket,
+  // perforations, bipod, belt and ammunition can are always rendered, even with a live gunner.
+  ctx.save();ctx.translate(mid+2,floor-49);ctx.scale(facing,1);
+  // Rear stock and shoulder pad.
+  ctx.fillStyle='#49392b';ctx.beginPath();ctx.moveTo(-44,-5);ctx.lineTo(-23,-8);ctx.lineTo(-14,-3);ctx.lineTo(-18,8);ctx.lineTo(-39,7);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='#9a7953';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(-39,-2);ctx.lineTo(-20,0);ctx.lineTo(-18,5);ctx.stroke();
+  // Stamped-steel receiver and feed cover.
+  ctx.fillStyle='#1b2425';ctx.fillRect(-18,-10,49,17);
+  ctx.fillStyle='#59635e';ctx.fillRect(-15,-12,43,5);
+  ctx.fillStyle='#879189';ctx.fillRect(-9,-12,31,2);
+  ctx.fillStyle='#303c3c';ctx.fillRect(-5,-7,31,10);
+  ctx.fillStyle='#161f21';ctx.fillRect(7,-4,12,5);
+  ctx.strokeStyle='#aab4a8';ctx.lineWidth=1;ctx.strokeRect(-2,-6,16,7);
+  ctx.fillStyle='#7d8a82';ctx.fillRect(2,-5,9,1);
+  // Barrel jacket and flash suppressor: long tube with the characteristic cooling slots.
+  ctx.fillStyle='#202a2c';ctx.fillRect(26,-7,44,7);
+  ctx.fillStyle='#69756e';ctx.fillRect(28,-8,39,2);
+  for(let hole=0;hole<7;hole++){
+   ctx.fillStyle='#0c1316';ctx.fillRect(31+hole*5,-5,2.4,3.8);
+   ctx.fillStyle='#8a948c';ctx.fillRect(31+hole*5,-5,.8,1.1);
   }
-  ctx.fillStyle='#c8c0a3';ctx.font='bold 7px Consolas,monospace';ctx.textAlign='center';ctx.fillText('MG 42',x+o.w*.5,GROUND-40);
-  if(!o.dead&&health<1){ctx.fillStyle='rgba(8,13,15,.9)';ctx.fillRect(x+47,y-10,64,5);ctx.fillStyle=health>.45?'#cfbd75':'#d46a4c';ctx.fillRect(x+48,y-9,62*health,3);}
+  ctx.fillStyle='#9ca69c';ctx.fillRect(67,-8,4,8);
+  ctx.fillStyle='#141c1f';ctx.fillRect(70,-7,6,6);
+  ctx.fillStyle='#aeb7ac';ctx.fillRect(74,-5,2,2);
+  // Rear sight, front sight and belt feed.
+  ctx.fillStyle='#9ba59a';ctx.fillRect(-2,-16,3,5);ctx.fillRect(62,-15,2,7);
+  ctx.strokeStyle='#b6beb1';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(62,-15);ctx.lineTo(67,-15);ctx.stroke();
+  ctx.strokeStyle='#b49b69';ctx.lineWidth=2.2;ctx.beginPath();ctx.moveTo(10,4);ctx.lineTo(16,12);ctx.lineTo(24,16);ctx.lineTo(33,15);ctx.stroke();
+  ctx.fillStyle='#d2bd86';for(let link=0;link<4;link++)ctx.fillRect(14+link*4,7+link*1.7,2,2);
+  // Ammo can fixed to the right-hand wall of the emplacement.
+  ctx.fillStyle='#303b35';ctx.fillRect(34,12,18,16);ctx.fillStyle='#77806c';ctx.fillRect(36,14,14,2);
+  ctx.strokeStyle='#121a1a';ctx.lineWidth=1.2;ctx.strokeRect(34,12,18,16);
+  // Traversing cradle, elevation clamp and two-foot bipod.
+  ctx.fillStyle='#3d4947';ctx.fillRect(3,8,30,4);ctx.fillStyle='#9ca69b';ctx.fillRect(14,11,7,3);
+  ctx.strokeStyle='#7b8980';ctx.lineWidth=2.2;ctx.beginPath();ctx.moveTo(10,10);ctx.lineTo(2,27);ctx.moveTo(27,10);ctx.lineTo(38,27);ctx.stroke();
+  ctx.strokeStyle='#1b2525';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(1,27);ctx.lineTo(9,27);ctx.moveTo(35,27);ctx.lineTo(43,27);ctx.stroke();
+  // Operator-side spade grips below the receiver.
+  ctx.strokeStyle='#2c3634';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-3,4);ctx.lineTo(-7,17);ctx.moveTo(8,5);ctx.lineTo(5,16);ctx.stroke();
+  if(o.muzzleFlash>0){ctx.globalAlpha=Math.min(1,o.muzzleFlash/.075);ctx.fillStyle='#ffd28a';ctx.beginPath();ctx.moveTo(77,-5);ctx.lineTo(94,-13);ctx.lineTo(88,-1);ctx.lineTo(99,7);ctx.lineTo(78,2);ctx.closePath();ctx.fill();}
+  ctx.restore();
+  // An empty seat is visible after the operator has been killed; the live enemy
+  // renderer draws the seated soldier above this layer when the post exists.
+  if(o.operatorEverSpawned&&(!o.operator||o.operator.dead||o.operator.hp<=0)){
+   ctx.fillStyle='rgba(12,18,17,.8)';ctx.fillRect(mid-18,floor-53,35,27);
+   ctx.fillStyle='#776348';ctx.fillRect(mid-21,floor-29,42,4);
+  }
+  ctx.fillStyle='#c8c0a3';ctx.font='bold 7px Consolas,monospace';ctx.textAlign='center';ctx.fillText('MG 42',mid,floor-36);
+  if(!o.dead&&health<1){ctx.fillStyle='rgba(8,13,15,.9)';ctx.fillRect(mid-31,y-10,64,5);ctx.fillStyle=health>.45?'#cfbd75':'#d46a4c';ctx.fillRect(mid-30,y-9,62*health,3);}
   if(o.hitFlash>0){ctx.globalAlpha=Math.min(.28,o.hitFlash*2);ctx.fillStyle='#fff0c8';ctx.fillRect(x,y,o.w,o.h);}
  }else if(o.type==='exterior_window'){
   const hp=Math.max(0,Math.min(1,(o.hp??0)/(o.maxHp||2)));

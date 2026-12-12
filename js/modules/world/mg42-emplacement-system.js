@@ -136,6 +136,14 @@ export function createMG42EmplacementSystem({
         remaining = Math.max(0, remaining - step);
         if (remaining <= 1e-8 && nest.fireTimer > 0) break;
       }
+      if (operator && typeof operator === 'object' && operator.seatedMG42) {
+        const windingUp = Math.max(0, Number(nest.burstRemaining) || 0) <= 0
+          && Math.max(0, Number(nest.fireTimer) || 0) > 0;
+        operator.mg42WindingUp = windingUp;
+        operator.mg42TellTimer = windingUp ? Math.max(0, Number(nest.fireTimer) || 0) : 0;
+        operator.mg42TellDuration = MG42_FIRST_BURST_DELAY;
+        operator.mg42Firing = !windingUp && Math.max(0, Number(nest.burstRemaining) || 0) > 0;
+      }
     }
   }
 

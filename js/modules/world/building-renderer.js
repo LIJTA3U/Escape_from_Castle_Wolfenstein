@@ -120,7 +120,7 @@ export function createBuildingRenderer({ ctx: canvasContext, game, width = 1280,
   const W = width, H = height, GROUND = ground, PLAYER_X = playerX;
   const document = documentRef;
   const strassePortraitImage = typeof Image === 'function' ? new Image() : null;
-  if (strassePortraitImage) strassePortraitImage.src = new URL('../../../assets/sprites/portraits/wilhelm-strasse-tno-pixel.png?v=4.55.0', import.meta.url).href;
+  if (strassePortraitImage) strassePortraitImage.src = new URL('../../../assets/sprites/portraits/wilhelm-strasse-tno-pixel.png?v=4.56.0', import.meta.url).href;
   let player;
   let enemies;
   let covers;

@@ -230,6 +230,6 @@ target_peak = 0.84
 scale = target_peak / peak
 stereo = np.column_stack((LEFT * scale, RIGHT * scale)).astype(np.float32)
 
-out = Path(__file__).resolve().parents[1] / 'assets' / 'audio' / 'Black_Sun_Citadel_Siege_Overture.wav'
+out = Path(__file__).resolve().parents[1] / 'assets' / 'audio' / 'overture.wav'
 sf.write(out, stereo, SR, subtype='PCM_16')
 print(f'Wrote {out} ({DURATION:.2f}s / {BARS} bars, {SR} Hz, peak={target_peak:.2f})')

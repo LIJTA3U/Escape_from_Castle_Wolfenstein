@@ -20,7 +20,7 @@ test('R56 bootstrap resolves perception blocker only after the system graph is d
 
 test('main-menu theme uses the supplied filename and resolves to a real local MP3', async () => {
   const audioManager = await sourceText('../js/modules/audio/audio-manager.js');
-  assert.match(audioManager, /main_menu_theme\.mp3\?v=4\.55\.0/);
+  assert.match(audioManager, /main_menu_theme\.mp3\?v=4\.56\.0/);
   assert.doesNotMatch(audioManager, /Perimeter_Blackout_Menu_Theme\.mp3/);
   const media = await stat(new URL('../assets/audio/main_menu_theme.mp3', import.meta.url));
   assert.ok(media.size > 100_000, 'the referenced local MP3 exists and is not an empty placeholder');

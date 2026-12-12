@@ -53,3 +53,33 @@ test('MG42 operator is a normal enemy record and HUD portrait uses a final align
   assert.match(portraitSource, /Final, coherent eye\/brow pass/);
   assert.match(portraitSource, /quadraticCurveTo/);
 });
+
+
+test('MG42 operator receives a shared enemy-style attack warning before each burst', () => {
+  const operator = { id: 'operator-live', type: 0, x: 334, y: 590, floorY: 590,
+    w: 62, h: 91, hp: 4, dead: false, seatedMG42: true, mg42NestId: 'nest-tell' };
+  const nest = { id: 'nest-tell', type: 'mg42_nest', x: 300, y: 590, w: 158, h: 84,
+    hp: 5, maxHp: 5, dead: false, operator, operatorEverSpawned: true,
+    fireTimer: 6, burstRemaining: 0, burstTimer: 0, shotsFired: 0 };
+  const game = { obstacles: [nest], enemies: [operator], enemyBullets: [], visualFx: [],
+    player: { x: 20, y: 590, w: 42, hp: 100 } };
+  const system = createMG42EmplacementSystem({ game, ground: 590, addParticles: quiet, tone: quiet });
+  system.update(1.25);
+  assert.equal(operator.mg42WindingUp, true);
+  assert.equal(operator.mg42TellDuration, 6);
+  assert.ok(Math.abs(operator.mg42TellTimer - 4.75) < 1e-8);
+  system.update(4.75);
+  assert.equal(operator.mg42WindingUp, false, 'warning ends once the burst begins');
+  assert.equal(operator.mg42Firing, true);
+});
+
+test('MG42 uses a timbered sandbag fighting bay and renders the full gun independently of operator state', async () => {
+  const renderer = await readFile(new URL('../js/modules/world/environment-renderer.js', import.meta.url), 'utf8');
+  const model = renderer.slice(renderer.indexOf("if(o.type==='mg42_nest')"), renderer.indexOf("}else if(o.type==='exterior_window')"));
+  assert.match(model, /timber-lined fighting position/);
+  assert.match(model, /Sandbag parapet is U-shaped/);
+  assert.match(model, /Barrel jacket and flash suppressor/);
+  assert.match(model, /Ammo can fixed to the right-hand wall/);
+  assert.doesNotMatch(model, /if\(!o\.dead && !o\.operator && !o\.operatorEverSpawned\)/,
+    'the gun no longer disappears into a placeholder when a real operator is seated');
+});

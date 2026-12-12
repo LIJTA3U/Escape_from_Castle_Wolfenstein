@@ -94,7 +94,7 @@ test('AudioManager owns looping music, pause/resume, mute and music intensity', 
   let isEnabled = true;
   const manager = createAudioManager({ isEnabled: () => isEnabled, createMusicElement: url => new FakeAudio(url) });
   const music = manager.musicElement;
-  assert.ok(music.src.includes('Black_Sun_Citadel_Siege_Overture.mp3'));
+  assert.ok(music.src.includes('overture.mp3'));
   assert.equal(music.loop, true);
   manager.ensureAudio();
   assert.equal(music.playCount, 1);

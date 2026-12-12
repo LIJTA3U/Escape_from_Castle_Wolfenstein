@@ -1,4 +1,4 @@
-> **Current R61 status:** the implemented campaign ends at Chapter I after the Kessler finale. Endless and Story share the same simulation/runtime. The proposed chapters after Chapter I, a general location-transition/fade controller and a separate map interface are not implemented. Historical R32/R34/R35/R36/R39 notes below are retained as a design record; use `CHAPTER_1_MISSION_FLOW.md` and `AUDIT_REPORT_R61.md` for the current behavior.
+> **Current R63 status:** the implemented campaign ends at Chapter I after the Kessler finale. Endless and Story share the same simulation/runtime. The proposed chapters after Chapter I, a general location-transition/fade controller and a separate map interface are not implemented. Historical R32/R34/R35/R36/R39 notes below are retained as a design record; use `CHAPTER_1_MISSION_FLOW.md` and `CHANGELOG.md` for the current behavior.
 
 # Story Mode — design record and implementation status (R36)
 

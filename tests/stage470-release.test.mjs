@@ -201,7 +201,7 @@ test('Blazkowicz keeps the earlier organic field-soldier silhouette with a short
 });
 
 test('new Iron Horizon combat cue is bundled separately from the slower exploration score', async () => {
-  const explorationPath = new URL('../assets/audio/Black_Sun_Citadel_Siege_Overture.mp3', import.meta.url);
+  const explorationPath = new URL('../assets/audio/overture.mp3', import.meta.url);
   const exploration = await stat(explorationPath);
   assert.ok(exploration.size > 800_000);
   const audioSource = await readFile(new URL('../js/modules/audio/audio-manager.js', import.meta.url), 'utf8');

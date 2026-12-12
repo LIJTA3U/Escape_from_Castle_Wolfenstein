@@ -25,7 +25,7 @@ export const PLAYER_WEAPON_SPRITE_LAYOUT = Object.freeze({
 const BODY_HAND_PIVOT = Object.freeze({ x: 95, y: 33 });
 const SUPPORT_HAND_PIVOT = Object.freeze({ x: 72, y: 36 });
 export const PLAYER_WEAPON_CANVAS_BOUNDS = Object.freeze([
-  Object.freeze({ width: 54, height: 32 }),  // Luger P08: .70-scaled Canvas vector.
+  Object.freeze({ width: 51.3, height: 30.4 }),  // Luger P08: .665 Canvas vector (5% smaller than R62).
   Object.freeze({ width: 62, height: 32 }),  // MP40.
   Object.freeze({ width: 78, height: 24 }),  // Breach Shotgun.
   Object.freeze({ width: 83, height: 34 }),  // MP-43.
@@ -45,8 +45,10 @@ export const PLAYER_WEAPON_SPRITE_ALPHA_BOUNDS = Object.freeze([
 const makeWeaponRig = (index, gripX, gripY) => {
   const canvas = PLAYER_WEAPON_CANVAS_BOUNDS[index];
   const sprite = PLAYER_WEAPON_SPRITE_ALPHA_BOUNDS[index];
-  const scaleX = canvas.width / sprite.width;
-  const scaleY = canvas.height / sprite.height;
+  // PLAYER_WEAPON_CANVAS_BOUNDS already stores the Luger at 95% of its former size.
+  const effectiveCanvas = canvas;
+  const scaleX = effectiveCanvas.width / sprite.width;
+  const scaleY = effectiveCanvas.height / sprite.height;
   // The support grip is authored from the two actual hand pivots rather than
   // guessed per weapon: after scale, it lands on the support glove exactly.
   const secondaryGrip = Object.freeze({
@@ -57,7 +59,7 @@ const makeWeaponRig = (index, gripX, gripY) => {
     showSupportHandOverlay: index !== 0,
     grip: Object.freeze({ x: gripX, y: gripY }), secondaryGrip,
     pivot: BODY_HAND_PIVOT, supportPivot: SUPPORT_HAND_PIVOT,
-    canvasBounds: canvas, spriteBounds: sprite });
+    canvasBounds: effectiveCanvas, spriteBounds: sprite });
 };
 
 /**
@@ -147,7 +149,7 @@ export function selectPlayerWeaponSpriteFrame({
 /** Load one local PNG once; drawing then uses source rectangles from that image. */
 export function createWeaponSpriteAtlas({
   documentRef = globalThis.document,
-  src = new URL('../../../assets/sprites/weapons/weapons-atlas.png?v=4.55.0', import.meta.url).href
+  src = new URL('../../../assets/sprites/weapons/weapons-atlas.png?v=4.56.0', import.meta.url).href
 } = {}) {
   let image = null;
   let requested = false;

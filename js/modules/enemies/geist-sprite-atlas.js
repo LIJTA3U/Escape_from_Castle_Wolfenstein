@@ -61,7 +61,7 @@ export function selectGeistSpriteFrame(enemy = {}, gameClock = 0) {
 export function createGeistSpriteAtlas({
   documentRef = globalThis.document,
   consoleRef = globalThis.console,
-  src = new URL('../../../assets/sprites/geist/geist-atlas.png?v=4.55.0', import.meta.url).href
+  src = new URL('../../../assets/sprites/geist/geist-atlas.png?v=4.56.0', import.meta.url).href
 } = {}) {
   let image = null;
   let ready = false;

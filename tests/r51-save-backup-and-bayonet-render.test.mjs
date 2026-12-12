@@ -37,12 +37,15 @@ test('campaign save recovers a corrupt primary from its previous valid backup', 
   assert.equal(JSON.parse(storage.getItem(BACKUP_KEY)).phase, 'baseEntered');
 });
 
-test('bayonet attack overlay renders only the blade and does not add a third arm', async () => {
-  const renderer = await readFile(new URL('../js/modules/player/player-renderer.js', import.meta.url), 'utf8');
-  const overlay = renderer.slice(renderer.indexOf('function drawBayonetOverlay'), renderer.indexOf('\n}', renderer.indexOf('function drawBayonetOverlay')) + 2);
-  assert.match(overlay, /const baseX=handX\+15/);
-  assert.doesNotMatch(overlay, /ctx\.moveTo\(x\+12/);
-  assert.doesNotMatch(overlay, /ctx\.ellipse\(handX/);
+test('MP-43 bayonet is mounted to the gun muzzle in both weapon render modes', async () => {
+  const renderer = await readFile(new URL('../js/modules/weapons/weapon-renderer.js', import.meta.url), 'utf8');
+  assert.match(renderer, /drawMP43BayonetVector\(ctx,progress\)/);
+  assert.match(renderer, /drawMP43BayonetSprite\(ctx, left, top, scaleX, scaleY, progress\)/);
+  assert.match(renderer, /drawMP43BayonetSprite\(ctx, left, top, scaleX, scaleY, progress\)/);
+  assert.match(renderer, /player\?\.hasMp43Bayonet/);
+  const playerRenderer = await readFile(new URL('../js/modules/player/player-renderer.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(playerRenderer, /drawBayonetOverlay/,
+    'the blade must not be drawn from a guessed player-world coordinate');
 });
 
 test('oversized campaign snapshots never silently erase pickups and hazards', () => {

@@ -164,7 +164,7 @@ export function createPlayerUpdateSystem({
       else player.spriteWalkPhase = (player.spriteWalkPhase || 0) + dt * tiredWalkRate;
     } else if (gaitSpeed > .5 && !onLadder && !onStairs && player.crouch) {
       // Same crouch gait for forward and reverse movement; no reverse-only clip.
-      player.spriteCrouchWalkPhase = (player.spriteCrouchWalkPhase || 0) + dt * 7;
+      player.spriteCrouchWalkPhase = (player.spriteCrouchWalkPhase || 0) + dt * 4.5;
     }
 
     if (input.climb && !player.climbLatch) {

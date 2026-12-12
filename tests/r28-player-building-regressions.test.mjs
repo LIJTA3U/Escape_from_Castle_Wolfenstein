@@ -25,7 +25,7 @@ test('Sprite mode composites the weapon-neutral grip upper torso over crouch leg
 
 test('weapon-specific sprites use calibrated in-hand scales and preserve the canonical grip pivot', () => {
   assert.ok(PLAYER_WEAPON_HAND_RIG.longGun.scaleX > .51 && PLAYER_WEAPON_HAND_RIG.longGun.scaleX < .53);
-  assert.ok(PLAYER_WEAPON_HAND_RIG.pistol.scaleX > .78 && PLAYER_WEAPON_HAND_RIG.pistol.scaleX < .8);
+  assert.ok(PLAYER_WEAPON_HAND_RIG.pistol.scaleX > .75 && PLAYER_WEAPON_HAND_RIG.pistol.scaleX < .76);
   assert.deepEqual(PLAYER_WEAPON_HAND_RIG.longGun.pivot, { x: 95, y: 33 });
   assert.deepEqual(PLAYER_WEAPON_HAND_RIG.longGun.grip, { x: 57, y: 49 });
 });

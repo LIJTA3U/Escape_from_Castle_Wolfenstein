@@ -1,6 +1,6 @@
-# Текущий статус миссии — R61 / runtime 4.55.0
+# Текущий статус миссии — R63 / runtime 4.56.0
 
-Chapter I is the only implemented story chapter. The current mission sequence is the R35 finale flow described below, with the R52 snapshot validation plus R53 2,000 m autosave snapshots. CampaignSave schema is v5; legacy schemas v1–v4 migrate to v5 under the unchanged storage key. Distance places authored encounters but does not complete physical objectives. Chapter II, a generic location fade/transition controller and a separate map UI are not implemented. See `AUDIT_REPORT_R61.md` and `QA_REPORT_R61.md` for current verification and limitations. Sections labelled R36/R35/R34 below are historical implementation notes, not the current runtime version.
+Chapter I is the only implemented story chapter. The current mission sequence is the R35 finale flow described below, with the R52 snapshot validation plus R53 2,000 m autosave snapshots. CampaignSave schema is v5; legacy schemas v1–v4 migrate to v5 under the unchanged storage key. Distance places authored encounters but does not complete physical objectives. Chapter II, a generic location fade/transition controller and a separate map UI are not implemented. See `CHANGELOG.md` for the current release history and automated verification status. Sections labelled R36/R35/R34 below are historical implementation notes, not the current runtime version.
 
 # R36 — regression/balance update
 
@@ -73,11 +73,11 @@ R34 extends the sequence only after the river transition: `riverCrossed → sawm
 
 ## Save and checkpoint rules
 
-**Current R61 save contract:** CampaignSave schema v5 migrates legacy versions v1–v4 under the unchanged localStorage key. Checkpoints retain a serialized world snapshot plus irreversible campaign facts: completed objectives, destroyed objects, alert level, wave ledger, lockdown doors, Tesla barrier state, river and bridge progress. A snapshot is validated before restore; malformed snapshots are cleared and rebuilt from the known checkpoint and saved story facts. In addition, Story Mode captures an independent world snapshot every 2,000 m (2,000, 4,000, 6,000 …), including distance, floor, player Y and current chapter phase. Continue chooses the newer valid snapshot between checkpoint and autosave. Global achievements remain in the separate progression store.
+**Current R63 save contract:** CampaignSave schema v5 migrates legacy versions v1–v4 under the unchanged localStorage key. Checkpoints retain a serialized world snapshot plus irreversible campaign facts: completed objectives, destroyed objects, alert level, wave ledger, lockdown doors, Tesla barrier state, river and bridge progress. A snapshot is validated before restore; malformed snapshots are cleared and rebuilt from the known checkpoint and saved story facts. In addition, Story Mode captures an independent world snapshot every 2,000 m (2,000, 4,000, 6,000 …), including distance, floor, player Y and current chapter phase. Continue chooses the newer valid snapshot between checkpoint and autosave. Global achievements remain in the separate progression store.
 
 ## R33 acceptance coverage (historical)
 
-Automated tests cover save migration, finite/reload-safe waves, radio-disruption scope, checkpoint snapshot restoration, physical evacuation gating, bridge safe-state gating, alternate-route completion, river spawn suppression and single-objective HUD state. Browser traversal and multi-viewport visual QA are reported separately in `QA_REPORT_R61.md`; unit tests are not presented as a substitute for browser QA.
+Automated tests cover save migration, finite/reload-safe waves, radio-disruption scope, checkpoint snapshot restoration, physical evacuation gating, bridge safe-state gating, alternate-route completion, river spawn suppression and single-objective HUD state. Automated checks are summarised in `CHANGELOG.md`; unit tests are not presented as a substitute for a browser visual playthrough.
 
 ## R30 visual continuity decision
 

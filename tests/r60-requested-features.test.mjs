@@ -22,9 +22,9 @@ test('all-time enemy kills persist across progression-system instances and prese
   assert.equal(second.getProgress().totalKills, 0);
 });
 
-test('R60 player rig is scaled to 65 percent of the previous 1.5x presentation in both render modes', () => {
+test('R63 player rig is increased by ten percent over the supplied R62 scale in both render modes', () => {
   const source = fs.readFileSync(new URL('../js/modules/player/player-renderer.js', import.meta.url), 'utf8');
-  assert.equal((source.match(/ctx\.scale\(0\.9075, 0\.9075\)/g) || []).length, 2);
+  assert.equal((source.match(/ctx\.scale\(0\.99825, 0\.99825\)/g) || []).length, 2);
 });
 
 test('jump barrier has a bounded vertical obstacle footprint suitable for a running jump', () => {

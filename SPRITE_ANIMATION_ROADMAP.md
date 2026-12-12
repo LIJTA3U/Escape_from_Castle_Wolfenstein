@@ -1,4 +1,4 @@
-> **Current R61 verification:** regression tests assert one complete 128×112 body cell per pose followed by weapon/hand overlays; both player atlases pass grid, alpha, sole-anchor and adjacent-frame bounds validation. The full in-browser visual matrix (actions × directions × weapons × resolutions) was not run for R53 and is still an open acceptance task. The R36/R35 notes below describe historical milestones.
+> **Current R63 verification:** regression tests assert one complete 128×112 body cell per pose followed by weapon/hand overlays; both player atlases pass grid, alpha, sole-anchor and adjacent-frame bounds validation. The full in-browser visual matrix (actions × directions × weapons × resolutions) was not run for R53 and is still an open acceptance task. The R36/R35 notes below describe historical milestones.
 
 ## R36 — asset and animation regression
 

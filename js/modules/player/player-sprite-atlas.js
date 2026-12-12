@@ -10,7 +10,7 @@ export const BLAZKOWICZ_SPRITE_LAYOUT = Object.freeze({
     walk: Object.freeze({ frames: 4, indices: Object.freeze([3, 4, 5, 4]), fps: 7.5, groundAnchors: Object.freeze([108, 108, 108, 108]) }),
     run: Object.freeze({ frames: 6, indices: Object.freeze([6, 7, 8, 9, 10, 11]), fps: 11, groundAnchors: Object.freeze([108, 108, 108, 108, 108, 108]) }),
     crouch: Object.freeze({ frames: 4, indices: Object.freeze([18, 19, 18, 19]), fps: 3, groundAnchors: Object.freeze([108, 108, 108, 108]) }),
-    crouchWalk: Object.freeze({ frames: 6, indices: Object.freeze([12, 13, 14, 15, 16, 17]), fps: 7, groundAnchors: Object.freeze([108, 108, 108, 108, 108, 108]) })
+    crouchWalk: Object.freeze({ frames: 4, indices: Object.freeze([13, 14, 15, 16]), fps: 4.5, groundAnchors: Object.freeze([108, 108, 108, 108]) })
   })
 });
 
@@ -277,7 +277,7 @@ export function selectBlazkowiczActionSpriteFrame({ player = {}, gameClock = 0, 
  */
 
 /** Loads the local atlas once and draws a selected frame when it is ready. */
-export function createPlayerSpriteAtlas({ documentRef = globalThis.document, consoleRef = globalThis.console, src = new URL('../../../assets/sprites/blazkowicz/blazkowicz-full-atlas.png?v=4.55.0', import.meta.url).href, actionSrc = new URL('../../../assets/sprites/blazkowicz/blazkowicz-action-atlas.png?v=4.55.0', import.meta.url).href } = {}) {
+export function createPlayerSpriteAtlas({ documentRef = globalThis.document, consoleRef = globalThis.console, src = new URL('../../../assets/sprites/blazkowicz/blazkowicz-full-atlas.png?v=4.56.0', import.meta.url).href, actionSrc = new URL('../../../assets/sprites/blazkowicz/blazkowicz-action-atlas.png?v=4.56.0', import.meta.url).href } = {}) {
   let image = null;
   let actionImage = null;
   let actionReady = false;

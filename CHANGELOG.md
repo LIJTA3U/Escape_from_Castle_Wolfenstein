@@ -1,5 +1,14 @@
 # Changelog
 
+## R63 — refined player rig, MG 42 emplacement, weapon attachments and audio · runtime 4.56.0
+
+- Switched the in-game overture to `assets/audio/overture.mp3` and removed the obsolete `Black_Sun_Citadel_Siege_Overture.mp3` duplicate.
+- Increased Blazkowicz by another 10% relative to R62 and reduced the Luger display scale by 5%, preserving its hand pivot.
+- Rebuilt the MG 42 emplacement as a timber-reinforced, sandbagged fighting bay with a proper gunner recess, receiver, barrel jacket, sights, belt, ammunition can and traversing support. The living operator now receives the same visible wind-up warning used by other enemies.
+- Re-timed crouch-walking to a four-frame low gait; recalibrated the knife to the authored fist pose, the Luger suppressor to the muzzle axis, and the MP-43 bayonet to the weapon muzzle in Canvas and Sprite paths.
+- Matched the Scribe's six voiced lines one-to-one with the six bundled WAVs. Kept documentation consolidated in README, ARCHITECTURE and this changelog; no separate QA/audit report files are added.
+- `npm run check` passed: 879/879 tests; 206 JavaScript files; 204 runtime modules with resolved imports and no cycles; 17 local resource references; 36 manifest resources with matching checksums; both player animation atlases passed grid/alpha/anchor/bounds validation. Browser visual playthrough was not performed.
+
 ## R62 — living MG 42 operators, replacement gunners and portrait polish · runtime 4.55.0
 
 - MG 42 emplacements now spawn a real Wehrmacht infantryman or SS soldier as a normal enemy actor. The operator has the standard enemy health, projectile hit detection, death, score and kill tracking; the emplacement remains a separate destructible world obstacle.
@@ -24,7 +33,7 @@
 - Rebuilt the Blazkowicz full-body player atlas with one source scale (`0.50`), a common ground anchor (`108`) and removal of detached sprite-sheet/grid marks. The bayonet attack uses a six-frame strike cycle. Sprite action selection now includes the mapped jump/landing, climb, pickup/reach, throw, hit and death poses; equipped-weapon atlas owns firearm fire/reload animation.
 - Added the MG 42 nest obstacle with a sandbag/steel emplacement and seated Wehrmacht infantry or SS operator (never the shield bearer). It begins firing after six seconds, fires six rounds at 95 ms intervals, then repeats after a six-second cooldown. Five direct Luger hits destroy it; destruction awards 250 points and the `ТИШИНА НА ПЕРИМЕТРЕ` achievement.
 - Added a per-run enemy kill counter to the live game state, HUD and game-over result. New runs reset the counter. The 100th uniquely claimed enemy death unlocks `Жуткий Билли`.
-- Added R57 regression coverage for mode isolation, action frames, MG 42 timing/collision/destruction/spawn and run-kill reset/achievement behavior. Full release check: 855/855 tests; 206 JS files; 204 runtime modules without cycles; 17 local references; 36 checksums; two animation atlases. See the consolidated current QA record in `QA_REPORT_R62.md`.
+- Added R57 regression coverage for mode isolation, action frames, MG 42 timing/collision/destruction/spawn and run-kill reset/achievement behavior. Full release check: 855/855 tests; 206 JS files; 204 runtime modules without cycles; 17 local references; 36 checksums; two animation atlases.
 
 ## R56 — runtime bootstrap, menu audio, weapon sprites, reactive HUD and console API · runtime 4.49.0
 
@@ -33,7 +42,7 @@
 - Added the original Luger P08, knife and MP-40 PNGs from the supplied sprite archive. Luger and MP-40 are used in Canvas and Sprite render paths; their alpha crops and rig dimensions preserve proportions and closely match the prior held-weapon size. The knife uses the shared combat-knife renderer.
 - Added priority-aware HUD portrait reactions with three deterministic variants. New automatic reactions include confirmed spotted, headshot and incoming-projectile near miss, alongside the existing damage/weapon/pickup/explosion reactions.
 - Added `WolfGame.getRuntimeSnapshot()`, `WolfGame.equipWeapon()`, `WolfGame.triggerPortraitReaction()` and `WolfGame.clearProjectiles()`, plus updated `list()` and `help()` output.
-- Added eight R56 regression tests. Full release validation: see `QA_REPORT_R62.md`.
+- Added eight R56 regression tests.
 
 ## R55 — acoustic masking, dynamic light perception and electric interior fixtures · runtime 4.47.0
 
@@ -43,7 +52,7 @@
 - Connected light exposure to AI detection speed and Canvas light pools. Active fixtures brighten rooms; switched-off/broken fixtures and power-disabled buildings lose both their rendered glow and their stealth exposure contribution.
 - Ordinary barracks, checkpoints, factories, bunkers and industrial buildings now use wall, ceiling and industrial electric lamps. Gothic chapel/crypt/Black Sun interiors retain their deliberate chandeliers/candelabra. Legacy `wall_torch` records remain readable but are no longer generated in ordinary layouts.
 - Fixed a layout reservation bug that could place two generated lamps at the same coordinate. Wall/ceiling fixtures can sit above floor furniture, while doors, windows, stairs, ladders, chests and other fixtures remain protected from overlap.
-- Added 14 R55 regression tests for acoustic propagation/masking, canine hearing, generator state transitions, light rendering and perception, and fixture archetypes. Full verification: see `QA_REPORT_R62.md`.
+- Added 14 R55 regression tests for acoustic propagation/masking, canine hearing, generator state transitions, light rendering and perception, and fixture archetypes. Full verification:
 
 ## R54 — Geist faction reactions, stealth lights, Tesla perception and projectile physics · runtime 4.46.0
 
@@ -53,7 +62,7 @@
 - Split AI/sound perception occlusion from physical collision. Tesla generators are transparent to AI sight/hearing but remain solid to actors and projectiles; same-building noise events are no longer discarded.
 - Audited projectile physics: ballistic integration is frame-subdivision invariant; enemy projectile hit ordering resolves the nearest actor/player/world contact; grenades detonate on walls and acid/shadow-trail projectiles stop and leave hazards at the contact point. Cover durability and door collision paths remain active.
 - Added 17 R54 regression tests. `npm run check`: **824/824 tests**, 201 JavaScript files, 199 runtime modules without cycles, 16 local resource references, 32 asset checksums and two animation atlases verified.
-- Headless Chromium did not complete navigation in this container; browser visual/end-to-end QA is **not claimed** for R54. See the consolidated current QA record in `QA_REPORT_R62.md`.
+- Headless Chromium did not complete navigation in this container; browser visual/end-to-end QA is **not claimed** for R54.
 
 
 ## R53 — Geist faction combat, unified player sprites, true window apertures and campaign autosave · runtime 4.45.0
@@ -63,7 +72,7 @@
 - Anchored exterior-window objects and broken apertures to their owning building/floor after world movement. Broken panes punch a jagged transparent opening out of an offscreen facade bitmap via `destination-out`; visible frame fragments and shards remain around the passage.
 - Added Story Campaign autosaves at each newly crossed 2,000 m milestone, including a world snapshot, distance, floor, player position and chapter phase. Continue selects the newest valid autosave/checkpoint snapshot. CampaignSave v5 and the existing storage key remain compatible.
 - Added seven R53 regression tests. `npm run check`: **807/807 tests**, 199 JavaScript files, 197 runtime modules/no cycles, 16 local resource references, 32 asset checksums and two animation atlases verified.
-- Chromium headless was available but did not complete navigation in this container; browser visual/end-to-end QA is therefore **not claimed** for R53. See the consolidated current QA record in `QA_REPORT_R62.md`.
+- Chromium headless was available but did not complete navigation in this container; browser visual/end-to-end QA is therefore **not claimed** for R53.
 
 ## R52 — checkpoint recovery hardening · runtime 4.43.0
 
@@ -71,7 +80,7 @@
 - Corrupt v1 checkpoint snapshots are cleared and rebuilt from durable chapter/checkpoint facts through the existing deterministic restore path. Re-activating the same checkpoint can now attach the rebuilt snapshot.
 - Added regression tests for malformed collection types, invalid entity records, atomic restore rejection, legacy partial snapshot compatibility and checkpoint snapshot replacement.
 - Updated live package, entry-point cache-busting, asset URLs, in-game build labels and replay metadata to 4.43.0.
-- Verification: `npm run check` and Chromium Story/Endless boot/input smoke; see `QA_REPORT_R62.md`.
+- Verification: `npm run check` and Chromium Story/Endless boot/input smoke;
 
 ## R51 — supply, bayonet overlay and save backup · runtime 4.41.0
 
@@ -86,7 +95,7 @@
 - Resolved swept thrown-weapon collision ordering so walls block targets behind them and weapons/pickups stop at the impact point.
 - Completed R49 Stage 2 material profiles, metal-conduction graph (distance/building/floor bounded, with insulation breaks), SS squad roles (suppression/flank/exit denial/support), floor-aware dog sound/scent perception and the Loper counter-window after electrical discharge or failed leap. Connected seeded replay recording/playback to actual input-bus held states, triggers and aim; live input is locked during playback.
 - Expanded animation atlas validation to include alpha bounds, sole baseline/center and adjacent-frame bounds; replaced the Story map save marker with a classic floppy-disk icon. CampaignSave, records and achievement storage keys/schemas remain backward compatible.
-- Verification: `npm run check` — **791/791 tests**, 199 JS files checked, 32 asset checksums match, two configured player atlases pass. Chromium smoke: Story and Endless launch, replay records real keyboard/aim input; 0 page/console errors and 0 failed local resource requests. See `QA_REPORT_R62.md` for the consolidated current verification record.
+- Verification: `npm run check` — **791/791 tests**, 199 JS files checked, 32 asset checksums match, two configured player atlases pass. Chromium smoke: Story and Endless launch, replay records real keyboard/aim input; 0 page/console errors and 0 failed local resource requests.
 
 
 
@@ -133,7 +142,7 @@
 - Глушитель Люгера перемещён с корпуса на дульную часть P08; цилиндрический металлический элемент с воротником, торцевой заглушкой, бликами и технологическими полосами приведён к одному виду в Sprite-atlas и Canvas режимах.
 - Обновлены регрессионные тесты на немедленный спавн, цельную отрисовку, одну строку целей и позицию глушителя.
 - Package/runtime/cache-busting: 4.33.0. CampaignSave, ключи достижений и рекордов не менялись.
-- Проверка: `npm run check` — 754/754 теста; 191 JavaScript-файл, 189 runtime-модулей, 15 локальных ресурсов. Chromium walkthrough проверил Endless + spawnScribe, Story + journal, Sprite walk/idle, Luger suppressor renderer и viewport 430×932/390×844/360×800/768×1024. Прямой localhost navigation заблокирован политикой контейнера; интерактивный проход выполнен через локальную маршрутизацию реальных ресурсов и in-memory storage shim. Ограничения указаны в `AUDIT_REPORT_R61.md`.
+- Проверка: `npm run check` — 754/754 теста; 191 JavaScript-файл, 189 runtime-модулей, 15 локальных ресурсов. Chromium walkthrough проверил Endless + spawnScribe, Story + journal, Sprite walk/idle, Luger suppressor renderer и viewport 430×932/390×844/360×800/768×1024. Прямой localhost navigation заблокирован политикой контейнера; интерактивный проход выполнен через локальную маршрутизацию реальных ресурсов и in-memory storage shim.
 
 ## R45 — режимы, анимация и sprite Bookman · runtime 4.32.0
 
@@ -158,7 +167,7 @@
 - Добавлена оригинальная зацикленная композиция **Perimeter Blackout Menu Theme** (75,8 с, stereo MP3 44,1 kHz/192 kbps), отдельная от фоновых треков боя и игрового процесса. Трек создан процедурным синтезом, без сэмплирования прикреплённой пользователем композиции.
 - Добавлен read-only `WolfGame.getPlayerSnapshot()` для диагностики фактического состояния игрока (позиция, этаж, здоровье, world offset, дистанция и направление).
 - Runtime/package version: `4.31.0`. CampaignSave v5, ключи локальных сохранений и внутренние ID достижений не переименовывались и не очищались.
-- Проверка: `npm run check` — 744/744 теста; 190 JS-файлов, 188 runtime-модулей, относительные импорты разрешены, циклов нет, 14 ссылок на локальные ресурсы валидны. Реальный Chromium walkthrough проверил Endless, New Story, Continue с тестовым сохранением CampaignSave v5, управление игроком, паузу, общий архив, фильтры, личные рекорды, возвраты и мобильные размеры. Подробности и ограничения — в `AUDIT_REPORT_R61.md` и `QA_REPORT_R62.md`.
+- Проверка: `npm run check` — 744/744 теста; 190 JS-файлов, 188 runtime-модулей, относительные импорты разрешены, циклов нет, 14 ссылок на локальные ресурсы валидны. Реальный Chromium walkthrough проверил Endless, New Story, Continue с тестовым сохранением CampaignSave v5, управление игроком, паузу, общий архив, фильтры, личные рекорды, возвраты и мобильные размеры.
 
 Краткая история выпусков. Полное описание игры, сюжета, механик, характеристик оружия, управления, таймингов, режимов и документации находится в `README.md`.
 

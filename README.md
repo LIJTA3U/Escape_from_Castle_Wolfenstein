@@ -24,5 +24,3 @@
 - [Дорожная карта анимаций](SPRITE_ANIMATION_ROADMAP.md)
 - [Дизайн Geist](GEIST_DESIGN.md)
 - [Дизайн босса Scribe](SCRIBE_BOSS_DESIGN.md)
-- [Актуальный технический аудит](AUDIT_REPORT_R62.md)
-- [Актуальный отчёт тестирования](QA_REPORT_R62.md)

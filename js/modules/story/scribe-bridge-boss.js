@@ -191,26 +191,25 @@ export function createScribeBridgeBossSystem({
     return actor;
   }
 
-  const quotesLatin = [
-    'UMBRA VIGILAT.',
-    'SCUTUM TENEBRIS!',
-    'VOS IN MEA POTESTATE ESTIS.',
-    'NON TRANSIBIS.',
-    'SOL NIGER TE ASPICIT.'
-  ];
-  const quotesGerman = ['Knie nieder.', 'Du gehörst mir.', 'Haltet die Stellung!'];
+  const scribeLines = Object.freeze([
+    Object.freeze({ line: 'UMBRA VIGILAT.', voice: 0, german: false }),
+    Object.freeze({ line: 'SCUTUM TENEBRIS!', voice: 1, german: false }),
+    Object.freeze({ line: 'NON TRANSIBIS.', voice: 2, german: false }),
+    Object.freeze({ line: 'Knie nieder.', voice: 3, german: true }),
+    Object.freeze({ line: 'Du gehörst mir.', voice: 4, german: true }),
+    Object.freeze({ line: 'Haltet die Stellung!', voice: 5, german: true })
+  ]);
+  let germanQuoteIndex = 0;
 
   function speak(actorRef, forceGerman = false) {
     if (!actorRef) return;
-    let line;
-    if (forceGerman || quoteIndex % 5 === 4) line = quotesGerman[(quoteIndex + 1) % quotesGerman.length];
-    else line = quotesLatin[quoteIndex % quotesLatin.length];
-    quoteIndex += 1;
-    actorRef.scribeDialogue = line;
+    const line = forceGerman
+      ? scribeLines[3 + (germanQuoteIndex++ % 3)]
+      : scribeLines[quoteIndex++ % scribeLines.length];
+    actorRef.scribeDialogue = line.line;
     actorRef.dialogueTimer = 2.6;
-    const germanLine = forceGerman || quoteIndex % 5 === 4;
-    playVoice(germanLine ? 3 + ((quoteIndex + 1) % 3) : (quoteIndex - 1 + 3) % 3);
-    game.notice = `КНИЖНИК: «${line}»`;
+    playVoice(line.voice);
+    game.notice = `КНИЖНИК: «${line.line}»`;
   }
 
   function shieldNearbyAllies() {

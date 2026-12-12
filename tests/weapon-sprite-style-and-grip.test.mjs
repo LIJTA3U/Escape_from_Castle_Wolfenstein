@@ -18,6 +18,7 @@ test('seven weapon sprites use their own calibrated grip point and scale at the 
   assert.ok(rigs.slice(2).every(rig => rig.grip.x > 90 && rig.grip.x < 140 && rig.grip.y > 50 && rig.grip.y < 70),
     'remaining weapon anchors retain their calibrated positions');
   assert.ok(rigs.every(rig => rig.pivot === PLAYER_WEAPON_HAND_RIG.bodyHand), 'all primary grip anchors meet the same body hand');
+  assert.ok(Math.abs(rigs[0].scaleX / (54 / 68) - .95) < 1e-8, 'Luger PNG is five percent smaller while its hand pivot stays fixed');
   for (const rig of rigs) {
     const supportX = rig.pivot.x + (rig.secondaryGrip.x - rig.grip.x) * rig.scaleX;
     const supportY = rig.pivot.y + (rig.secondaryGrip.y - rig.grip.y) * rig.scaleY;
@@ -46,6 +47,7 @@ test('sprite suppressor remains in the same scaled coordinate space as its firea
   const renderer = await readFile(new URL('../js/modules/weapons/weapon-renderer.js', import.meta.url), 'utf8');
   assert.match(renderer, /drawLugerSuppressor\(ctx, left, top, scaleX, scaleY\)/);
   assert.match(renderer, /left \+ 150 \* scaleX/);
+  assert.match(renderer, /top \+ 30\.5 \* scaleY/);
   assert.match(renderer, /ctx\.lineTo\(35, 2\)/);
   assert.match(renderer, /ctx\.moveTo\(38,-5\)/, 'legacy Canvas mode also uses a shaped muzzle-mounted cylinder');
   assert.doesNotMatch(renderer, /fillRect\(39,-7,26,8\)/, 'the old flat bar attachment is removed');

@@ -77,6 +77,21 @@ export function createWeaponRenderer({ ctx: canvasContext, game, width = 1280, h
     mouseAimActive = game.mouseAimActive;
   };
 
+function drawMP43BayonetVector(ctx, progress = 0) {
+ const t=Math.max(0,Math.min(1,Number(progress)||0));
+ const extension=5*Math.sin(Math.PI*t);
+ // The muzzle is the forward end of the MP-43's local barrel. Clamp and blade
+ // are painted inside the firearm transform, so facing, aim and recoil carry them.
+ ctx.save();ctx.lineJoin='round';ctx.lineCap='round';
+ ctx.fillStyle='#182124';ctx.fillRect(64,-8,8,7);
+ ctx.fillStyle='#8c9990';ctx.fillRect(66,-9,4,9);
+ ctx.fillStyle='#333f3c';ctx.fillRect(69,-6,5,4);
+ ctx.fillStyle='#aeb8b0';ctx.beginPath();ctx.moveTo(72,-5);ctx.lineTo(105+extension,-4);ctx.lineTo(113+extension,-1.5);ctx.lineTo(105+extension,1);ctx.lineTo(72,0);ctx.closePath();ctx.fill();
+ ctx.strokeStyle='#eef2e9';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(75,-4);ctx.lineTo(105+extension,-3);ctx.stroke();
+ ctx.fillStyle='#59665f';ctx.fillRect(74,1,7,2);
+ ctx.restore();
+}
+
 function drawHeldWeaponVector(x,y,offsetY=0,options={}){
  if (!options.recoilApplied) { const recoil=Math.max(0,Number(player.weaponRecoil)||0); x-= (options.facing??player.facing??1)*recoil*1.8; y+=recoil*1.5; }
  const selectedWeaponIndex=Number.isInteger(options.weaponIndex)?Math.max(0,Math.min(6,options.weaponIndex)):weaponIndex;
@@ -89,7 +104,7 @@ function drawHeldWeaponVector(x,y,offsetY=0,options={}){
  if(player.weaponThrown&&!pickup&&!options.spriteSnapshot){ctx.restore();return;}
  if(selectedWeaponIndex===0){
   // Fully rebuilt Luger P08: octagonal barrel, toggle-knee, side plate, front sight and raked grip.
-  ctx.scale(.70,.70);
+  ctx.scale(.665,.665);
   ctx.fillStyle='#12191d';ctx.beginPath();ctx.moveTo(-12,-6);ctx.lineTo(21,-6);ctx.lineTo(26,-4);ctx.lineTo(26,2);ctx.lineTo(-10,2);ctx.closePath();ctx.fill();
   ctx.fillStyle='#87938f';ctx.fillRect(-11,-8,30,2);ctx.fillRect(19,-7,8,2);ctx.fillStyle='#252f34';ctx.fillRect(24,-5,15,4);ctx.fillRect(38,-4,4,2);
   ctx.fillStyle='#68757a';ctx.fillRect(-9,-4,12,3);ctx.fillStyle='#1b2428';ctx.fillRect(-5,-3,22,4);
@@ -206,6 +221,10 @@ function drawHeldWeaponVector(x,y,offsetY=0,options={}){
   ctx.fillStyle='#f2c76c';ctx.fillRect(64,-8,7,5);ctx.fillRect(64,2,7,4);
   ctx.fillStyle='#20292d';ctx.fillRect(-15,-6,8,8);ctx.fillRect(3,8,8,7);
  }
+ if(!pickup&&selectedWeaponIndex===3&&player?.hasMp43Bayonet){
+  const progress=player.meleeAnim>0?1-player.meleeAnim/.34:0;
+  drawMP43BayonetVector(ctx,progress);
+ }
  // Held weapon hands are omitted for pickups so the scaled full weapon silhouette stays clear.
  if(!pickup&&!options.spriteAtlas){
   if(options.spriteRig){
@@ -282,11 +301,27 @@ function drawWeaponSpriteDetails(ctx, weaponIndex, left, top, scaleX, scaleY) {
   }
 }
 
+function drawMP43BayonetSprite(ctx, left, top, scaleX = 1, scaleY = 1, progress = 0) {
+  const x = value => left + value * scaleX;
+  const y = value => top + value * scaleY;
+  const extension = 5 * Math.sin(Math.PI * Math.max(0, Math.min(1, Number(progress) || 0)));
+  ctx.save();
+  ctx.fillStyle = '#202a2c'; ctx.fillRect(x(174), y(39), 8 * scaleX, 8 * scaleY);
+  ctx.fillStyle = '#829088'; ctx.fillRect(x(176), y(38), 4 * scaleX, 10 * scaleY);
+  ctx.fillStyle = '#b7c1b6'; ctx.beginPath();
+  ctx.moveTo(x(180), y(41)); ctx.lineTo(x(211 + extension), y(41));
+  ctx.lineTo(x(221 + extension), y(43)); ctx.lineTo(x(211 + extension), y(45));
+  ctx.lineTo(x(180), y(45)); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#f3f5ed'; ctx.lineWidth = Math.max(.8, Math.min(scaleX, scaleY));
+  ctx.beginPath(); ctx.moveTo(x(182), y(42)); ctx.lineTo(x(211 + extension), y(42)); ctx.stroke();
+  ctx.restore();
+}
+
 function drawLugerSuppressor(ctx, left, top, scaleX = 1, scaleY = 1) {
   // P08 muzzle is at x≈159 in the 192×96 source cell. The suppressor must
   // overlap that muzzle and extend forward, never cover the toggle/receiver.
   const x = left + 150 * scaleX;
-  const y = top + 38.5 * scaleY;
+  const y = top + 30.5 * scaleY;
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(scaleX, scaleY);
@@ -363,6 +398,10 @@ function drawHeldWeapon(x, y, offsetY = 0, options = {}) {
   if (drawn && selectedWeaponIndex > 1) drawWeaponSpriteDetails(ctx, selectedWeaponIndex, left, top, scaleX, scaleY);
   if (drawn && selectedWeaponIndex === 0 && weapons?.[0]?.suppressed) {
     drawLugerSuppressor(ctx, left, top, scaleX, scaleY);
+  }
+  if (drawn && selectedWeaponIndex === 3 && player?.hasMp43Bayonet) {
+    const progress = player.meleeAnim > 0 ? 1 - player.meleeAnim / .34 : 0;
+    drawMP43BayonetSprite(ctx, left, top, scaleX, scaleY, progress);
   }
   ctx.restore();
   // A missing/failed PNG never falls back to a visually different Canvas gun.

@@ -25,6 +25,17 @@ test('full-arm sprite atlas uses normalized frames aligned to the feet anchor', 
   assert.equal(walk.sx, 512, 'the selected walk cell is in the same sprite sheet');
 });
 
+test('crouch walking cycles only low grounded steps at a measured cadence', () => {
+  const descriptor = BLAZKOWICZ_SPRITE_LAYOUT.animations.crouchWalk;
+  assert.deepEqual(descriptor.indices, [13, 14, 15, 16]);
+  assert.equal(descriptor.fps, 4.5);
+  assert.deepEqual(descriptor.groundAnchors, [108, 108, 108, 108]);
+  const sequence = Array.from({ length: 5 }, (_, phase) => selectBlazkowiczSpriteFrame({
+    player: { crouch: true, spriteCrouchWalkPhase: phase }, worldSpeed: 2.5
+  }).atlasFrame);
+  assert.deepEqual(sequence, [13, 14, 15, 16, 13]);
+});
+
 test('atlas draws only after its local image has loaded', () => {
   const image = { src: '', onload: null, onerror: null };
   const documentRef = { createElement: tag => tag === 'img' ? image : null };

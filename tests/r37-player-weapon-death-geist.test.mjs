@@ -53,7 +53,7 @@ test('R37 sprite rig maps both hands and each of seven independent weapon sprite
   for (let i = 0; i < 7; i += 1) {
     const rig = PLAYER_WEAPON_HAND_RIG.weapons[i];
     const sprite = PLAYER_WEAPON_SPRITE_ALPHA_BOUNDS[i];
-    const canvas = PLAYER_WEAPON_CANVAS_BOUNDS[i];
+    const canvas = rig.canvasBounds;
     assert.ok(Math.abs(sprite.width * rig.scaleX - canvas.width) < 1e-8);
     assert.ok(Math.abs(sprite.height * rig.scaleY - canvas.height) < 1e-8);
     assert.ok(Math.abs(rig.pivot.x + (rig.secondaryGrip.x - rig.grip.x) * rig.scaleX - rig.supportPivot.x) < .02);

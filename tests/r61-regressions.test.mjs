@@ -4,9 +4,9 @@ import { readFile } from 'node:fs/promises';
 
 const read = path => readFile(new URL(path, import.meta.url), 'utf8');
 
-test('R61 player visual rig is increased by ten percent in Canvas and Sprite renderers', async () => {
+test('R63 player visual rig is increased by ten percent in Canvas and Sprite renderers', async () => {
   const source = await read('../js/modules/player/player-renderer.js');
-  assert.equal((source.match(/ctx\.scale\(0\.9075, 0\.9075\)/g) || []).length, 2);
+  assert.equal((source.match(/ctx\.scale\(0\.99825, 0\.99825\)/g) || []).length, 2);
 });
 
 test('MG42 developer spawn searches ahead instead of failing at the first blocked offset', async () => {

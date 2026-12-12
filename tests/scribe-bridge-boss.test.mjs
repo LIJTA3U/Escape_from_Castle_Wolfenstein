@@ -96,7 +96,7 @@ test('Scribe attacks with Veil orbs, shields itself and allies, and uses tempora
   encounter.system.update(2.4);
   assert.equal(boss.scribePhaseShiftActive, true);
   assert.ok(boss.scribeAfterimageTimer > 0);
-  assert.ok(['UMBRA VIGILAT.', 'SCUTUM TENEBRIS!', 'VOS IN MEA POTESTATE ESTIS.', 'NON TRANSIBIS.', 'SOL NIGER TE ASPICIT.',
+  assert.ok(['UMBRA VIGILAT.', 'SCUTUM TENEBRIS!', 'NON TRANSIBIS.',
     'Knie nieder.', 'Du gehörst mir.', 'Haltet die Stellung!'].includes(boss.scribeDialogue));
 });
 
@@ -275,4 +275,19 @@ test('Scribe shadow orb uses shared projectile collision and applies the explici
   assert.equal(bullet.dead, true);
   assert.deepEqual(hurtCalls[0], [1.5, 'shadow']);
   assert.ok(game.visualFx.some(effect => effect.kind === 'scribeShadowImpact'));
+});
+
+
+test('Scribe dialogue lines map one-to-one to the six bundled voice files', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const boss = await readFile(new URL('../js/modules/story/scribe-bridge-boss.js', import.meta.url), 'utf8');
+  const audio = await readFile(new URL('../js/modules/audio/audio-manager.js', import.meta.url), 'utf8');
+  for (const [line, index] of [
+    ['UMBRA VIGILAT.', 0], ['SCUTUM TENEBRIS!', 1], ['NON TRANSIBIS.', 2],
+    ['Knie nieder.', 3], ['Du gehörst mir.', 4], ['Haltet die Stellung!', 5]
+  ]) {
+    assert.match(boss, new RegExp(`line: '${line.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}', voice: ${index}`));
+  }
+  assert.match(audio, /umbra-vigilat\.wav', 'scutum-tenebris\.wav', 'non-transibis\.wav'/);
+  assert.match(audio, /knie-nieder\.wav', 'du-gehoerst-mir\.wav', 'haltet-die-stellung\.wav'/);
 });
