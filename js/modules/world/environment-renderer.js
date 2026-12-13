@@ -90,6 +90,18 @@ function drawCover(c){const floorY=Number.isFinite(c.floorY)?c.floorY:GROUND;con
   ctx.fillStyle='#131c20';ctx.beginPath();ctx.moveTo(c.x+34,floorY);ctx.lineTo(c.x+34,y+57);ctx.quadraticCurveTo(c.x+c.w/2,y+6,c.x+c.w-34,y+57);ctx.lineTo(c.x+c.w-34,floorY);ctx.closePath();ctx.fill();
   ctx.strokeStyle='#8d958b';ctx.lineWidth=2;for(let gx=c.x+45;gx<c.x+c.w-36;gx+=13){ctx.beginPath();ctx.moveTo(gx,y+75);ctx.lineTo(gx,floorY-3);ctx.stroke();}
   ctx.strokeStyle='#b58c4c';ctx.beginPath();ctx.moveTo(c.x+38,y+116);ctx.lineTo(c.x+c.w-38,y+116);ctx.stroke();
+ }else if(c.type==='iron_bunker_pylon'){
+  // New vertical cover: a poured-concrete anti-aircraft bunker pylon with steel braces.
+  ctx.fillStyle='#202a2d';ctx.fillRect(c.x+8,y+12,c.w-16,c.h-12);
+  ctx.fillStyle='#59635e';ctx.fillRect(c.x+13,y+22,c.w-26,c.h-32);
+  ctx.fillStyle='#788078';ctx.fillRect(c.x+2,y+7,c.w-4,17);ctx.fillRect(c.x,y+2,c.w,9);
+  ctx.fillStyle='#333f40';ctx.fillRect(c.x+23,y+39,30,c.h-70);
+  ctx.fillStyle='#151f22';ctx.fillRect(c.x+29,y+55,18,c.h-105);
+  ctx.strokeStyle='#9b9f91';ctx.lineWidth=2;ctx.strokeRect(c.x+15,y+25,c.w-30,c.h-47);
+  ctx.fillStyle='#889184';ctx.fillRect(c.x+7,y+35,5,c.h-58);ctx.fillRect(c.x+c.w-12,y+35,5,c.h-58);
+  ctx.fillStyle='#b49b69';for(const ry of [y+31,y+84,y+137,y+c.h-22]){ctx.beginPath();ctx.arc(c.x+9,ry,2.1,0,Math.PI*2);ctx.arc(c.x+c.w-9,ry,2.1,0,Math.PI*2);ctx.fill();}
+  ctx.fillStyle='#343d3d';ctx.fillRect(c.x+5,floorY-15,c.w-10,15);
+  ctx.strokeStyle='#8c8f82';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(c.x+16,y+27);ctx.lineTo(c.x+c.w-16,y+27);ctx.moveTo(c.x+17,floorY-17);ctx.lineTo(c.x+c.w-17,floorY-17);ctx.stroke();
  }else if(c.type==='story_sawmill_logs'){
   // Quiet, readable timber stacks; round end-grain is rendered per log.
   const layers=Math.max(2,Math.floor(c.h/18));
@@ -626,17 +638,46 @@ function drawObstacle(o){
    ctx.strokeStyle='#b9a17a';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+72,GROUND-58);ctx.lineTo(x+83,GROUND-74);ctx.lineTo(x+91,GROUND-60);ctx.stroke();
    ctx.fillStyle='#a7a293';ctx.globalAlpha=.3+.16*Math.sin(o.phase*3);ctx.beginPath();ctx.arc(x+91,GROUND-77,9,0,Math.PI*2);ctx.arc(x+103,GROUND-85,12,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;
     }else if(o.storyBridgeDeck){
-   const progress=Math.max(0,Math.min(1,Number(o.bridgeProgress)||0)),angle=(1-progress)*1.02,pulse=.5+.5*Math.sin((o.phase||0)*2.4+(gameClock||0)*.6);
-   // The whole deck rotates around the near-bank hinge; the same progress drives collision activation.
-   ctx.save();ctx.translate(x+12,GROUND-10);ctx.rotate(-angle);
-   const deckW=o.w-24;
-   ctx.fillStyle='#111a20';ctx.fillRect(0,-4,deckW,20);ctx.fillStyle='#34434a';ctx.fillRect(-6,-8,deckW+12,14);
-   ctx.fillStyle='#77847d';ctx.fillRect(-3,-8,deckW+6,5);ctx.fillStyle='#202e34';ctx.fillRect(4,5,deckW-8,7);
-   ctx.strokeStyle='#a18a61';ctx.lineWidth=2;for(let bx=14;bx<deckW-4;bx+=26){ctx.beginPath();ctx.moveTo(bx,-7);ctx.lineTo(bx+4,8);ctx.stroke();}
-   ctx.strokeStyle='#63716f';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(20,14);ctx.lineTo(40,78);ctx.moveTo(deckW-20,14);ctx.lineTo(deckW-40,78);ctx.stroke();
-   ctx.strokeStyle='#b39a69';ctx.lineWidth=3;ctx.setLineDash([6,5]);ctx.lineDashOffset=-(gameClock||0)*8;ctx.beginPath();ctx.moveTo(24,-6);ctx.lineTo(deckW*.24,8);ctx.moveTo(deckW-24,-6);ctx.lineTo(deckW*.76,8);ctx.stroke();ctx.setLineDash([]);
-   ctx.fillStyle='#9f8c64';for(const side of [18,deckW-18]){ctx.beginPath();ctx.arc(side,-1,7,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#d1b278';ctx.lineWidth=2;ctx.stroke();}
-   ctx.globalAlpha=.25+.2*pulse;ctx.fillStyle='#d4a467';ctx.fillRect(deckW*.5-34,-13,68,2);ctx.restore();ctx.globalAlpha=1;
+   const progress=Math.max(0,Math.min(1,Number(o.bridgeProgress)||0)),angle=0,pulse=.5+.5*Math.sin((o.phase||0)*2.4+(gameClock||0)*.6);
+   // The long span lowers as a coherent drawbridge: raised 140 px at the
+   // start, then easing down to the exact collision plane over 6.2 seconds.
+   const hingeY=GROUND-7-(1-progress)*140,deckW=o.w-24;
+   // Stone abutments and roller housings connect the steel span to both banks.
+   ctx.fillStyle='#303a39';ctx.fillRect(x-18,GROUND-31,44,31);ctx.fillRect(x+o.w-28,GROUND-31,46,31);
+   ctx.fillStyle='#69736a';ctx.fillRect(x-21,GROUND-34,49,7);ctx.fillRect(x+o.w-31,GROUND-34,51,7);
+   // Broad stone-to-steel transition ramps sit on the river banks. They make
+   // the deck visibly meet solid ground instead of appearing to float in water.
+   const ramp = Math.max(90, Math.min(180, Number(o.transitionRampLength) || 150));
+   const deckTop=GROUND-18-(1-progress)*140;
+   ctx.fillStyle='#303a39';ctx.beginPath();ctx.moveTo(x-ramp,GROUND+2);ctx.lineTo(x+12,deckTop);ctx.lineTo(x+12,GROUND+8);ctx.closePath();ctx.fill();
+   ctx.beginPath();ctx.moveTo(x+o.w-12,deckTop);ctx.lineTo(x+o.w+ramp,GROUND+2);ctx.lineTo(x+o.w-12,GROUND+8);ctx.closePath();ctx.fill();
+   ctx.fillStyle='#69736a';ctx.fillRect(x-ramp,GROUND, ramp+12,5);ctx.fillRect(x+o.w-12,GROUND,ramp+12,5);
+   ctx.fillStyle='#171f23';ctx.fillRect(x-3,GROUND-22,18,8);ctx.fillRect(x+o.w-20,GROUND-22,18,8);
+   // The deck top is exactly GROUND-18 when lowered; platformY uses the same plane.
+   ctx.save();ctx.translate(x+12,hingeY);ctx.rotate(-angle);
+   ctx.fillStyle='#111a20';ctx.fillRect(-7,-8,deckW+14,21);
+   ctx.fillStyle='#35434a';ctx.fillRect(-4,-11,deckW+8,15);
+   ctx.fillStyle='#758078';ctx.fillRect(-3,-11,deckW+6,4);
+   ctx.fillStyle='#202b30';ctx.fillRect(0,4,deckW,9);
+   // Riveted transverse plates and individually readable timber/steel deck panels.
+   for(let bx=12;bx<deckW-4;bx+=28){
+    ctx.fillStyle=(Math.floor(bx/28)%2)?'#59645e':'#687268';ctx.fillRect(bx,-7,22,9);
+    ctx.strokeStyle='#b09a70';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(bx+2,-6);ctx.lineTo(bx+2,1);ctx.moveTo(bx+19,-6);ctx.lineTo(bx+19,1);ctx.stroke();
+   }
+   // Twin longitudinal girders and diagonal cross-bracing make the underside legible.
+   ctx.fillStyle='#26353b';ctx.fillRect(8,10,deckW-16,9);
+   ctx.strokeStyle='#77847b';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(18,13);ctx.lineTo(deckW-18,13);ctx.moveTo(24,18);ctx.lineTo(deckW*.42,9);ctx.moveTo(deckW-24,18);ctx.lineTo(deckW*.58,9);ctx.stroke();
+   for(const side of [12,deckW-12]){
+    ctx.strokeStyle='#65716c';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(side, -8);ctx.lineTo(side, -48);ctx.stroke();
+    ctx.strokeStyle='#b19a6c';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(side-2,-47);ctx.lineTo(side+2,-47);ctx.stroke();
+   }
+   ctx.strokeStyle='#a18e68';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(12,-47);ctx.lineTo(deckW-12,-47);ctx.stroke();
+   ctx.strokeStyle='#737f78';ctx.lineWidth=2;for(let bx=48;bx<deckW-24;bx+=56){ctx.beginPath();ctx.moveTo(bx,-8);ctx.lineTo(bx+13,-47);ctx.moveTo(bx+13,-47);ctx.lineTo(bx+28,-8);ctx.stroke();}
+   ctx.fillStyle='#a48d61';for(const side of [12,deckW-12]){ctx.beginPath();ctx.arc(side,-8,4,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#d0b782';ctx.lineWidth=1.5;ctx.stroke();}
+   ctx.globalAlpha=.22+.24*pulse;ctx.fillStyle='#d4a467';ctx.fillRect(deckW*.5-30,-14,60,2);
+   ctx.restore();ctx.globalAlpha=1;
+   // Upright bearing towers support the deck only after it has landed.
+   if(progress>=.98){ctx.fillStyle='#303b3c';ctx.fillRect(x+46,GROUND-18,16,18);ctx.fillRect(x+o.w-62,GROUND-18,16,18);ctx.fillStyle='#879087';ctx.fillRect(x+42,GROUND-20,24,4);ctx.fillRect(x+o.w-66,GROUND-20,24,4);}
  }else if(o.storyAlternateDeck){
    const py=o.platformY,pulse=.5+.4*Math.sin((gameClock||0)*2.3);
    ctx.globalAlpha=o.active?1:.45;
@@ -686,6 +727,23 @@ function drawObstacle(o){
    ctx.fillStyle='#20282b';ctx.fillRect(x+o.w*.5-25,py-11,50,9);ctx.fillStyle=`rgba(234,83,50,${.52+.38*pulse})`;ctx.fillRect(x+o.w*.5-8,py-9,16,5);
    ctx.fillStyle='#d1a95d';for(let bx=x+14;bx<x+o.w-8;bx+=20){ctx.beginPath();ctx.arc(bx,py+2,1.8,0,Math.PI*2);ctx.fill();}
    ctx.fillStyle='#b64a37';ctx.fillRect(x+8,py+16,11,5);ctx.fillRect(x+o.w-19,py+16,11,5);
+  }else if(o.type==='armoured_lift_platform'){const py=o.platformY,pulse=.5+.5*Math.sin(o.phase*2.8);
+   // A compact, Mario-like vertical lift reinterpreted as a WWII fortress cargo cage.
+   ctx.fillStyle='#151e22';ctx.fillRect(x+14,py+13,o.w-28,GROUND-py-13);
+   ctx.fillStyle='#3a4645';ctx.fillRect(x+10,GROUND-o.h+5,12,o.h-5);ctx.fillRect(x+o.w-22,GROUND-o.h+5,12,o.h-5);
+   ctx.fillStyle='#747d73';ctx.fillRect(x+4,py-2,10,GROUND-py+2);ctx.fillRect(x+o.w-14,py-2,10,GROUND-py+2);
+   ctx.strokeStyle='#b39c69';ctx.lineWidth=3;ctx.setLineDash([6,5]);ctx.lineDashOffset=-(o.phase*16);
+   ctx.beginPath();ctx.moveTo(x+9,py+5);ctx.lineTo(x+9,GROUND-4);ctx.moveTo(x+o.w-9,py+5);ctx.lineTo(x+o.w-9,GROUND-4);ctx.stroke();ctx.setLineDash([]);
+   ctx.fillStyle='#171f23';ctx.fillRect(x-4,py+4,o.w+8,15);
+   ctx.fillStyle='#47534e';ctx.fillRect(x,py,o.w,14);
+   ctx.fillStyle='#879184';ctx.fillRect(x+4,py,o.w-8,4);
+   ctx.fillStyle='#252f30';ctx.fillRect(x+8,py+5,o.w-16,8);
+   ctx.strokeStyle='#b0a071';ctx.lineWidth=1.5;for(let gx=x+15;gx<x+o.w-12;gx+=16){ctx.beginPath();ctx.moveTo(gx,py+5);ctx.lineTo(gx+4,py+12);ctx.stroke();}
+   for(const side of [x+22,x+o.w-22]){ctx.fillStyle='#1b2527';ctx.beginPath();ctx.arc(side,py-8,10,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#c1ad79';ctx.lineWidth=2;ctx.stroke();ctx.strokeStyle='#8e9a8b';ctx.beginPath();ctx.moveTo(side-5,py-8);ctx.lineTo(side+5,py-8);ctx.moveTo(side,py-13);ctx.lineTo(side,py-3);ctx.stroke();}
+   ctx.fillStyle='#202a2d';ctx.fillRect(x+o.w*.5-25,py-10,50,10);
+   ctx.fillStyle=`rgba(237,174,79,${.58+.32*pulse})`;ctx.fillRect(x+o.w*.5-7,py-8,14,5);
+   ctx.fillStyle='#c0a266';for(let bx=x+10;bx<x+o.w-6;bx+=22){ctx.beginPath();ctx.arc(bx,py+3,1.8,0,Math.PI*2);ctx.fill();}
+   ctx.fillStyle='#343f3d';ctx.fillRect(x+4,GROUND-14,12,5);ctx.fillRect(x+o.w-16,GROUND-14,12,5);
   }else if(o.type==='bonus_platform'){const py=o.platformY,pulse=.5+.5*Math.sin(o.phase*2.2); 
    // Floating Wehrmacht-era service gantry: riveted steel, field-paint and Veil power cell.
    ctx.fillStyle='#11191e';ctx.fillRect(x-3,py+17,o.w+6,10);ctx.fillStyle='#303b40';ctx.fillRect(x,py+2,o.w,17);ctx.fillStyle='#66716e';ctx.fillRect(x+3,py,o.w-6,5);ctx.fillStyle='#46534f';ctx.fillRect(x+5,py+6,o.w-10,7);ctx.fillStyle='#222d31';ctx.fillRect(x+7,py+14,o.w-14,7);

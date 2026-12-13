@@ -113,10 +113,10 @@ test('vertical lift spawn chance is 7.5 percent above 520 units and staircase sh
     return { game, spawner };
   };
 
-  const increasedLiftBand = makeSpawner(600, .072);
+  const increasedLiftBand = makeSpawner(600, .18);
   assert.equal(increasedLiftBand.spawner.spawnObstacle(90), true);
   assert.ok(increasedLiftBand.game.obstacles.some(obstacle => obstacle.type === 'vertical_platform'),
-    'a 7.2% roll enters the additional half-point of vertical-platform probability');
+    'an 18% roll enters the isolated vertical-platform probability band');
 
   const stairAtNewThreshold = makeSpawner(900, .41);
   assert.equal(stairAtNewThreshold.spawner.spawnObstacle(90, 'vertical_platform'), true);
@@ -138,8 +138,8 @@ test('vertical platform encounter can create a stable three-step staircase with 
   const steps = game.obstacles.filter(obstacle => obstacle.staircase);
   assert.equal(steps.length, 3);
   assert.ok(steps.every(step => step.staircaseId === steps[0].staircaseId));
-  assert.deepEqual(steps.map(step => step.x), [730, 842, 954]);
-  assert.deepEqual(steps.map(step => step.platformY), [522, 474, 426]);
+  assert.deepEqual(steps.map(step => step.x), [730, 826, 922]);
+  assert.deepEqual(steps.map(step => step.platformY), [522, 484, 446]);
   assert.ok(game.pickups.some(pickup => pickup.platformId === steps[2].id && pickup.secretCache), 'top step always carries a cache');
 
   const state = { pickups: game.pickups, obstacles: [] };
@@ -148,6 +148,21 @@ test('vertical platform encounter can create a stable three-step staircase with 
   const platformY = steps[0].platformY;
   world.updateObstacleAnimation(.6, steps);
   assert.equal(steps[0].platformY, platformY, 'staircase treads must not be animated like lifts');
+});
+
+
+test('fourth staircase tread remains within a normal jump envelope', () => {
+  const game = emptyGame(); game.distance = 900;
+  const rolls = [.1, .9];
+  const spawner = createEnvironmentSpawnSystem({ game, width: 640, ground: 590,
+    random: () => rolls.shift() ?? .9, rand: a => a, getObstacleDimensions,
+    createVerticalCover, spawnEnemy() {}, chooseEnemyType: () => 0 });
+  assert.equal(spawner.spawnObstacle(90, 'vertical_platform'), true);
+  const steps = game.obstacles.filter(item => item.staircase);
+  assert.equal(steps.length, 4);
+  assert.deepEqual(steps.map(item => item.platformY), [522, 484, 446, 408]);
+  assert.ok(steps[3].x - steps[2].x <= 100, 'final tread must not require an excessive horizontal jump');
+  assert.ok(steps[2].platformY - steps[3].platformY <= 40, 'final tread rise must remain jumpable');
 });
 
 test('Tesla Gun participates in random weapon drops from the beginning, without a distance unlock', () => {

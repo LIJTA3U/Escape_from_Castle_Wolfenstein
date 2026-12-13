@@ -1,3 +1,4 @@
+import { WORLD_PLATFORM_TYPES } from './world-generation.js';
 /** Player-versus-hazard world collision phase. Runs after environment motion and enemy AI. */
 export function createEnvironmentCollisionSystem({ game, ground = 590, rectHit, hurt, detonateBarrel,
   destroyObstacle = null, addParticles, tone } = {}) {
@@ -49,7 +50,7 @@ export function createEnvironmentCollisionSystem({ game, ground = 590, rectHit, 
         }
         continue;
       }
-      if (obstacle.decorative || obstacle.type === 'exterior_window' || obstacle.type === 'tesla_generator' || player.floorIndex === 1 || obstacle.type === 'bonus_platform' || obstacle.type === 'gothic_step' || obstacle.type === 'bypass_route' || obstacle.type === 'vertical_platform' || obstacle.type === 'fortress_lift' || obstacle.type === 'clockwork_lift' || obstacle.type === 'secret_exit') continue;
+      if (obstacle.decorative || obstacle.type === 'exterior_window' || obstacle.type === 'tesla_generator' || player.floorIndex === 1 || WORLD_PLATFORM_TYPES.includes(obstacle.type) || obstacle.type === 'bypass_route' || obstacle.type === 'secret_exit') continue;
       const box = obstacle.type === 'overhang'
         ? { x: obstacle.x, y: ground - 148, w: obstacle.w, h: 54 }
         : obstacle.type === 'exterior_window'

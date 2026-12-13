@@ -50,10 +50,10 @@ test('building update owns world scroll, door blocking and stair traversal in on
 });
 
 test('environment update animates, scans and compacts live collections without replacing them', () => {
-  const covers = [{ x: -50, w: 10 }, { x: 20, w: 10 }];
+  const covers = [{ x: -50, w: 10 }, { x: 20, w: 10 }, { x: -2000, w: 10 }];
   const obstacles = [{ x: 5, w: 10, dead: true }, { x: 40, w: 10, dead: false },
     { x: 200, w: 10, dead: false }];
-  const pickups = [{ x: -50, w: 10 }, { x: 10, w: 10 }];
+  const pickups = [{ x: -50, w: 10 }, { x: 10, w: 10 }, { x: -2000, w: 10 }];
   const hazards = [{ x: 5, life: 1 }];
   const buildings = [{ x: 200, w: 100 }];
   const game = { covers, obstacles, pickups, hazards, buildings, gameClock: 4 };
@@ -73,9 +73,9 @@ test('environment update animates, scans and compacts live collections without r
   assert.equal(game.pickups, pickups);
   assert.equal(game.hazards, hazards);
   assert.equal(game.buildings, buildings);
-  assert.deepEqual(covers, [{ x: 10, w: 10 }]);
+  assert.deepEqual(covers, [{ x: -60, w: 10 }, { x: 10, w: 10 }]);
   assert.deepEqual(obstacles, [{ x: 30, w: 10, dead: false }, { x: 190, w: 10, dead: false }]);
-  assert.deepEqual(pickups, [{ x: 0, w: 10 }]);
+  assert.deepEqual(pickups, [{ x: -60, w: 10 }, { x: 0, w: 10 }]);
   assert.deepEqual(hazards, [{ x: -5, life: 1 }]);
 });
 

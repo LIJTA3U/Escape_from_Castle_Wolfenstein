@@ -1,3 +1,4 @@
+import { WORLD_PLATFORM_TYPES, isMovingWorldPlatformType } from '../world/world-generation.js';
 export const PLAYER_DEATH_PRESENTATION_DURATION = 3.5;
 
 /**
@@ -35,8 +36,7 @@ export function updateDeadPlayerFall(game, dt, { ground = 590 } = {}) {
   }
 
   for (const obstacle of game.obstacles || []) {
-    if (!obstacle || obstacle.active === false || !['bonus_platform', 'gothic_step', 'vertical_platform', 'fortress_lift',
-      'clockwork_lift', 'bypass_route'].includes(obstacle.type)) continue;
+    if (!obstacle || obstacle.active === false || !(WORLD_PLATFORM_TYPES.includes(obstacle.type) || obstacle.type === 'bypass_route')) continue;
     if (!Number.isFinite(obstacle.platformY) || right <= obstacle.x + 8 || left >= obstacle.x + obstacle.w - 8) continue;
     const platformY = obstacle.platformY;
     if (previousY <= platformY + 1 && nextY >= platformY && platformY < landingY) {
@@ -52,7 +52,7 @@ export function updateDeadPlayerFall(game, dt, { ground = 590 } = {}) {
     player.onGround = true;
     player.crouchJump = false;
     player.floorIndex = landingFloor;
-    player.verticalPlatformId = ['vertical_platform', 'fortress_lift', 'clockwork_lift'].includes(landingObstacle?.type)
+    player.verticalPlatformId = isMovingWorldPlatformType(landingObstacle?.type)
       ? landingObstacle.id : null;
   } else {
     player.y = nextY;

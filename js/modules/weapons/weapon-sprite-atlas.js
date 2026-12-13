@@ -22,10 +22,23 @@ export const PLAYER_WEAPON_SPRITE_LAYOUT = Object.freeze({
  * 6x7 Blazkowicz atlas. The weapon-only PNGs overlay its existing grip; no
  * the two weapon-neutral hand patches are restored above the firearm layer.
  */
-const BODY_HAND_PIVOT = Object.freeze({ x: 95, y: 33 });
-const SUPPORT_HAND_PIVOT = Object.freeze({ x: 72, y: 36 });
+// Coordinates are measured on the weapon-neutral ready pose (frame 24), not
+// copied from the old placeholder hand patches. This puts the pistol grip over
+// the visible trigger hand and the long-gun support grip over the forward hand.
+const BODY_HAND_PIVOT = Object.freeze({ x: 86, y: 45 });
+const SUPPORT_HAND_PIVOT = Object.freeze({ x: 67, y: 44 });
+const CANVAS_PISTOL_RIG = Object.freeze({
+  weaponOrigin: Object.freeze({ x: 37, y: -50 }),
+  weaponScale: .34,
+  armPivot: Object.freeze({ x: 39, y: -50 }),
+  armScale: .7,
+  triggerWrist: Object.freeze({ x: 1, y: 6 }),
+  supportWrist: Object.freeze({ x: 13, y: 6 }),
+  triggerHand: Object.freeze({ x: 8, y: 12 }),
+  supportHand: Object.freeze({ x: 32, y: 12 })
+});
 export const PLAYER_WEAPON_CANVAS_BOUNDS = Object.freeze([
-  Object.freeze({ width: 51.3, height: 30.4 }),  // Luger P08: .665 Canvas vector (5% smaller than R62).
+  Object.freeze({ width: 24, height: 14.5 }),  // Luger P08: compact field-pistol scale; the source grip is attached to the trigger hand.
   Object.freeze({ width: 62, height: 32 }),  // MP40.
   Object.freeze({ width: 78, height: 24 }),  // Breach Shotgun.
   Object.freeze({ width: 83, height: 34 }),  // MP-43.
@@ -45,7 +58,6 @@ export const PLAYER_WEAPON_SPRITE_ALPHA_BOUNDS = Object.freeze([
 const makeWeaponRig = (index, gripX, gripY) => {
   const canvas = PLAYER_WEAPON_CANVAS_BOUNDS[index];
   const sprite = PLAYER_WEAPON_SPRITE_ALPHA_BOUNDS[index];
-  // PLAYER_WEAPON_CANVAS_BOUNDS already stores the Luger at 95% of its former size.
   const effectiveCanvas = canvas;
   const scaleX = effectiveCanvas.width / sprite.width;
   const scaleY = effectiveCanvas.height / sprite.height;
@@ -68,7 +80,7 @@ const makeWeaponRig = (index, gripX, gripY) => {
  * measured Canvas weapon drawing; weapon gameplay values are unchanged.
  */
 const WEAPON_HAND_RIGS = Object.freeze([
-  makeWeaponRig(0, 115, 50),  // Luger P08: trigger/grip contact on the angled wooden handle.
+  makeWeaponRig(0, 121, 50),  // Luger P08: grip centre is aligned with the fist; muzzle no longer overhangs the player.
   makeWeaponRig(1, 57, 49),   // MP40: rear pistol grip, not the forward magazine/receiver.
   makeWeaponRig(2, 109, 62),  // Breach Shotgun.
   makeWeaponRig(3, 110, 62),  // MP-43.
@@ -79,11 +91,12 @@ const WEAPON_HAND_RIGS = Object.freeze([
 
 export const PLAYER_WEAPON_HAND_RIG = Object.freeze({
   bodyFrameOrigin: Object.freeze({ x: -43, y: -108 }),
+  canvasPistol: CANVAS_PISTOL_RIG,
   bodyHand: BODY_HAND_PIVOT,
   supportHand: SUPPORT_HAND_PIVOT,
   handOverlay: Object.freeze({
-    primary: Object.freeze({ sx: 89, sy: 25, sw: 13, sh: 14 }),
-    support: Object.freeze({ sx: 66, sy: 30, sw: 13, sh: 13 })
+    primary: Object.freeze({ sx: 79, sy: 38, sw: 15, sh: 14 }),
+    support: Object.freeze({ sx: 60, sy: 37, sw: 14, sh: 14 })
   }),
   weapons: WEAPON_HAND_RIGS,
   // Backwards-compatible aliases for older integrations. New rendering code
@@ -149,7 +162,7 @@ export function selectPlayerWeaponSpriteFrame({
 /** Load one local PNG once; drawing then uses source rectangles from that image. */
 export function createWeaponSpriteAtlas({
   documentRef = globalThis.document,
-  src = new URL('../../../assets/sprites/weapons/weapons-atlas.png?v=4.56.0', import.meta.url).href
+  src = new URL('../../../assets/sprites/weapons/weapons-atlas.png?v=4.58.0', import.meta.url).href
 } = {}) {
   let image = null;
   let requested = false;

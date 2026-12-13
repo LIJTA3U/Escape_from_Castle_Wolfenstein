@@ -172,7 +172,7 @@ test('Castlevania-inspired step spawns as Wolfenstein masonry and is a valid ele
   const autoGame = makeGame();
   autoGame.distance = 700;
   const autoSpawner = createEnvironmentSpawnSystem({
-    game: autoGame, width: 1280, ground: GROUND, random: () => 0.03,
+    game: autoGame, width: 1280, ground: GROUND, random: (() => { const rolls = [.13, .13, .13, .03]; return () => rolls.shift() ?? .5; })(),
     rand: (a, b) => (a + b) / 2,
     getObstacleDimensions, createVerticalCover,
     spawnEnemy: () => null, chooseEnemyType: () => 0

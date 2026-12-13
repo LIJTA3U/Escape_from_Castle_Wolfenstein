@@ -1,6 +1,7 @@
 import { triggerPlayerPortraitReaction } from './player-state.js';
 import { formatRocketAmmo } from '../weapons/ammo-format.js';
 import { resolveSurfaceMaterial } from '../world/surface-materials.js';
+import { WORLD_PLATFORM_TYPES } from '../world/world-generation.js';
 
 export const PLAYER_NORMAL_JUMP_VELOCITY = -14.8;
 // With the game's 34px/s² gravity and 60Hz movement scale this produces a
@@ -179,7 +180,7 @@ export function createPlayerUpdateSystem({
       if (input.jump) {
         if (player.onGround) {
           const dropThrough = (player.verticalPlatformId != null || player.bypassRouteId != null ||
-            (Array.isArray(game.obstacles) ? game.obstacles : []).some(obstacle => ['bonus_platform', 'gothic_step', 'vertical_platform', 'fortress_lift', 'clockwork_lift', 'bypass_route'].includes(obstacle.type) &&
+            (Array.isArray(game.obstacles) ? game.obstacles : []).some(obstacle => (WORLD_PLATFORM_TYPES.includes(obstacle.type) || obstacle.type === 'bypass_route') &&
               obstacle.active !== false && !obstacle.dead && Number.isFinite(obstacle.platformY) &&
               player.x + player.w > obstacle.x + 8 && player.x < obstacle.x + obstacle.w - 8 && Math.abs(player.y - obstacle.platformY) < 4));
           player.verticalPlatformId = null;

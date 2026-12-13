@@ -1,7 +1,7 @@
+import { WORLD_PLATFORM_TYPES } from './world-generation.js';
+
 /** Shared 2D placement guard for collectibles and enemy loot. */
-const PLATFORM_TYPES = new Set([
-  'bonus_platform', 'gothic_step', 'vertical_platform', 'fortress_lift', 'clockwork_lift'
-]);
+const PLATFORM_TYPES = new Set(WORLD_PLATFORM_TYPES);
 
 function overlaps(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;

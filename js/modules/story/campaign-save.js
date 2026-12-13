@@ -265,21 +265,44 @@ export function createCampaignSaveSystem({ storage, now = () => new Date() } = {
 
   function persist({ preserveBackup = false } = {}) {
     if (!store?.setItem) return false;
-    try {
-      if (!preserveBackup) {
+    if (!preserveBackup) {
+      // Backups are best-effort: a full quota must not prevent the newer primary
+      // record from being written merely because the previous backup failed.
+      try {
         const previous = store.getItem(CAMPAIGN_SAVE_STORAGE_KEY);
         if (previous) {
-          try {
-            const parsed = JSON.parse(previous);
-            if (parsed && typeof parsed === 'object' && Number.isFinite(Number(parsed.version)) && Number(parsed.version) > 0) {
-              store.setItem(CAMPAIGN_SAVE_BACKUP_KEY, previous);
-            }
-          } catch { /* Never replace a valid backup with a corrupt primary. */ }
+          const parsed = JSON.parse(previous);
+          if (parsed && typeof parsed === 'object' && Number.isFinite(Number(parsed.version)) && Number(parsed.version) > 0) {
+            try { store.setItem(CAMPAIGN_SAVE_BACKUP_KEY, previous); } catch { /* Keep the existing backup. */ }
+          }
         }
-      }
+      } catch { /* Never replace a valid backup with a corrupt primary. */ }
+    }
+    try {
       store.setItem(CAMPAIGN_SAVE_STORAGE_KEY, JSON.stringify(state));
       return true;
-    } catch { return false; /* Continue in memory when storage is unavailable or full. */ }
+    } catch {
+      // World snapshots are optional acceleration data. On quota pressure,
+      // retry the durable campaign facts and the latest 2 km position without
+      // either oversized snapshot instead of losing the entire save record.
+      const compact = clone(state);
+      if (compact.autosaveState) compact.autosaveState.worldSnapshot = null;
+      if (compact.checkpointState) compact.checkpointState.worldSnapshot = null;
+      try {
+        store.setItem(CAMPAIGN_SAVE_STORAGE_KEY, JSON.stringify(compact));
+        return true;
+      } catch {
+        // A final retry drops any large optional per-encounter arrays while
+        // preserving objective IDs and mission facts; in-memory state remains intact.
+        try {
+          compact.reinforcementWaves = { launched: [], completed: [], cancelled: [] };
+          compact.lockdown = { doors: [], searchlightsActive: !!state.lockdown?.searchlightsActive,
+            emergencyLighting: !!state.lockdown?.emergencyLighting };
+          store.setItem(CAMPAIGN_SAVE_STORAGE_KEY, JSON.stringify(compact));
+          return true;
+        } catch { return false; /* Continue in memory when storage is unavailable or full. */ }
+      }
+    }
   }
 
   function commit(mutator) {

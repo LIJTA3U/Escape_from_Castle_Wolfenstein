@@ -381,6 +381,16 @@ export function createStoryChapterDirector({
     }
   }
 
+  function restorePhase(next) {
+    if (!phases.has(next)) return false;
+    const currentIndex = PHASE_ORDER.indexOf(current().phase);
+    const targetIndex = PHASE_ORDER.indexOf(next);
+    // Restoring an autosave may advance stale phase metadata, but never rewind
+    // an already committed campaign event or fabricate objectives/mission facts.
+    if (targetIndex <= currentIndex) return false;
+    return setPhase(next, { restored: true, source: 'campaign-autosave' });
+  }
+
   function reset() {
     const previous = current().phase;
     campaignSave.reset();
@@ -410,7 +420,7 @@ export function createStoryChapterDirector({
     });
   }
 
-  return Object.freeze({ updateDistance, dispatch, reset, getSnapshot, activateCheckpoint, objectives: tracker });
+  return Object.freeze({ updateDistance, dispatch, reset, getSnapshot, activateCheckpoint, restorePhase, objectives: tracker });
 }
 
 const clamp01 = value => Math.max(0, Math.min(1, Number(value) || 0));

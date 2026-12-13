@@ -5,20 +5,20 @@ import { PLAYER_WEAPON_HAND_RIG, getPlayerWeaponHandRig } from '../js/modules/we
 
 test('seven weapon sprites use their own calibrated grip point and scale at the same anatomical hand pivot', () => {
   assert.equal(PLAYER_WEAPON_HAND_RIG.weapons.length, 7);
-  assert.deepEqual(PLAYER_WEAPON_HAND_RIG.bodyHand, { x: 95, y: 33 });
-  assert.deepEqual(PLAYER_WEAPON_HAND_RIG.supportHand, { x: 72, y: 36 });
+  assert.deepEqual(PLAYER_WEAPON_HAND_RIG.bodyHand, { x: 86, y: 45 });
+  assert.deepEqual(PLAYER_WEAPON_HAND_RIG.supportHand, { x: 67, y: 44 });
   assert.equal(PLAYER_WEAPON_HAND_RIG.weapons[0].showSupportHandOverlay, false);
   assert.ok(PLAYER_WEAPON_HAND_RIG.weapons.slice(1).every(rig => rig.showSupportHandOverlay));
   const rigs = PLAYER_WEAPON_HAND_RIG.weapons;
   assert.equal(rigs.length, 7);
   assert.ok(new Set(rigs.map(rig => `${rig.scaleX.toFixed(3)}:${rig.scaleY.toFixed(3)}`)).size >= 6,
     'each firearm is calibrated to its visible Canvas bounds rather than one universal scale');
-  assert.deepEqual(rigs[0].grip, { x: 115, y: 50 }, 'Luger grip maps to the angled wooden handle');
+  assert.deepEqual(rigs[0].grip, { x: 121, y: 50 }, 'Luger grip maps to the centre of the angled wooden handle');
   assert.deepEqual(rigs[1].grip, { x: 57, y: 49 }, 'MP40 grip maps to its rear pistol grip, not its magazine');
   assert.ok(rigs.slice(2).every(rig => rig.grip.x > 90 && rig.grip.x < 140 && rig.grip.y > 50 && rig.grip.y < 70),
     'remaining weapon anchors retain their calibrated positions');
   assert.ok(rigs.every(rig => rig.pivot === PLAYER_WEAPON_HAND_RIG.bodyHand), 'all primary grip anchors meet the same body hand');
-  assert.ok(Math.abs(rigs[0].scaleX / (54 / 68) - .95) < 1e-8, 'Luger PNG is five percent smaller while its hand pivot stays fixed');
+  assert.ok(Math.abs(rigs[0].scaleX - (24 / 68)) < 1e-8, 'Luger PNG is compact while its hand pivot stays fixed');
   for (const rig of rigs) {
     const supportX = rig.pivot.x + (rig.secondaryGrip.x - rig.grip.x) * rig.scaleX;
     const supportY = rig.pivot.y + (rig.secondaryGrip.y - rig.grip.y) * rig.scaleY;

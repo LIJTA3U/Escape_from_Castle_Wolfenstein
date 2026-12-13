@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createProgressionSystem, PROGRESSION_STORAGE_KEY } from '../js/modules/progression/progression-system.js';
 import { getObstacleDimensions } from '../js/modules/world/world-generation.js';
+import { SPECIAL_OBSTACLE_SPAWN_BANDS } from '../js/modules/world/environment-spawn.js';
 
 function memoryStorage(initial = {}) {
   const data = new Map(Object.entries(initial));
@@ -22,9 +23,9 @@ test('all-time enemy kills persist across progression-system instances and prese
   assert.equal(second.getProgress().totalKills, 0);
 });
 
-test('R63 player rig is increased by ten percent over the supplied R62 scale in both render modes', () => {
+test('R64 Blazkowicz uses one shared five-percent scale in both render modes', () => {
   const source = fs.readFileSync(new URL('../js/modules/player/player-renderer.js', import.meta.url), 'utf8');
-  assert.equal((source.match(/ctx\.scale\(0\.99825, 0\.99825\)/g) || []).length, 2);
+  assert.equal((source.match(/ctx\.scale\(BLAZKOWICZ_RENDER_SCALE, BLAZKOWICZ_RENDER_SCALE\)/g) || []).length, 2);
 });
 
 test('jump barrier has a bounded vertical obstacle footprint suitable for a running jump', () => {
@@ -34,8 +35,9 @@ test('jump barrier has a bounded vertical obstacle footprint suitable for a runn
 });
 
 test('MG42 spawn probability threshold is exactly three percent', () => {
-  const source = fs.readFileSync(new URL('../js/modules/world/environment-spawn.js', import.meta.url), 'utf8');
-  assert.match(source, /roll < 0\.03\) type = 'mg42_nest'/);
+  const mg42Band = SPECIAL_OBSTACLE_SPAWN_BANDS.find(band => band.type === 'mg42_nest');
+  assert.deepEqual(mg42Band, { type: 'mg42_nest', minDistance: 680, minRoll: .087, maxRoll: .117 });
+  assert.ok(Math.abs((mg42Band.maxRoll - mg42Band.minRoll) - .03) < 1e-12);
 });
 
 test('developer console exposes deterministic random spawns and formations', () => {

@@ -1,11 +1,11 @@
 import { INTERIOR_LIGHT_KIND_SET, getInteriorLightWorldPosition } from './interior-light-fixtures.js';
 import { BUILDING_FLOOR_SPACING, BUILDING_DOOR_HEIGHT, BUILDING_DOOR_WIDTH } from './building-geometry.js';
+import { WORLD_PLATFORM_TYPES } from './world-generation.js';
 
 const EMPTY_SET = new Set();
 const EMPTY_LIST = Object.freeze([]);
 const NON_BLOCKING_OBSTACLES = new Set([
-  'bypass_route', 'bonus_platform', 'gothic_step', 'vertical_platform',
-  'fortress_lift', 'clockwork_lift', 'secret_exit', 'rocket_control_console', 'totenkopf_v2', 'totenkopf_outer_exit',
+  'bypass_route', ...WORLD_PLATFORM_TYPES, 'secret_exit', 'rocket_control_console', 'totenkopf_v2', 'totenkopf_outer_exit',
   'story_river_water', 'story_river_gap', 'story_river_approach_trigger', 'story_bridge_panel',
   'story_outer_wall', 'story_outer_tower', 'story_outer_compound_gate', 'story_alarm_beacon'
 ]);

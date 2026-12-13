@@ -98,7 +98,7 @@ test('new vertical set pieces have explicit collision dimensions', () => {
 });
 
 test('gothic column and reliquary arch are cover, not jump obstacles', () => {
-  assert.deepEqual(VERTICAL_COVER_TYPES, ['gothic_column', 'reliquary_arch']);
+  assert.deepEqual(VERTICAL_COVER_TYPES, ['gothic_column', 'reliquary_arch', 'iron_bunker_pylon']);
   for (const type of VERTICAL_COVER_TYPES) {
     const dimensions = getObstacleDimensions(type);
     const cover = createVerticalCover(type, 240, dimensions, 0.5);
@@ -108,7 +108,7 @@ test('gothic column and reliquary arch are cover, not jump obstacles', () => {
     assert.equal(cover.blocksProjectiles, true);
     assert.equal(cover.blocksSight, true);
     assert.equal(cover.high, true);
-    assert.equal(createVerticalCover(type, 240, dimensions)?.kind, 'vertical-stone-cover');
+    assert.equal(createVerticalCover(type, 240, dimensions)?.kind, type === 'iron_bunker_pylon' ? 'reinforced-bunker-cover' : 'vertical-stone-cover');
   }
   assert.equal(createVerticalCover('barrel', 240, [37, 52]), null);
 });

@@ -1,3 +1,13 @@
+/** Stable screen-space castle landmark that shrinks as the campaign travels away. */
+export function getStoryCastlePresentation(worldDistance = 0, ground = 590) {
+ const distanceValue = Math.max(0, Number(worldDistance) || 0);
+ const smooth = value => { const t=Math.max(0,Math.min(1,Number(value)||0)); return t*t*(3-2*t); };
+ const recession = smooth(distanceValue / 12000);
+ const fade = smooth((distanceValue - 9000) / 5000);
+ // Keep the castle's original horizontal anchor and restore its lower ridge baseline.
+ return Object.freeze({ x: 160, y: ground, scale: 1.08 * (1 - .86 * recession), opacity: 1 - .48 * fade });
+}
+
 /** Canvas-only renderer. It reads the live game view and owns no gameplay state. */
 export function createWorldRendererSystems({ ctx: canvasContext, game, width = 1280, height = 720, ground = 590, playerX = 210, documentRef = globalThis.document, rand = (a,b)=>a+Math.random()*(b-a), getAimAngle = ()=>0, getSearchlightPose = null, isHidden = ()=>false, drawUberMutantSprite = null }) {
   let ctx = canvasContext;
@@ -37,7 +47,7 @@ export function createWorldRendererSystems({ ctx: canvasContext, game, width = 1
   let mode;
   let backgroundCanvas = null;
   let previousStoryZone = null;
-  let storyTransitionFlash = 0;
+  let storyZoneTransition = null;
   let frameActive = false;
   const sync = () => {
     if (frameActive) return;
@@ -289,6 +299,10 @@ function selectStoryBackgroundZone(gameMode, worldDistance, storyRiverState = nu
  return 'castle';
 }
 
+const clamp01 = value => Math.max(0, Math.min(1, Number(value) || 0));
+const smoothStep01 = value => { const t = clamp01(value); return t * t * (3 - 2 * t); };
+
+
 function drawStorySky(base = '#121d25', horizon = '#63727a') {
  const sky=ctx.createLinearGradient(0,0,0,GROUND);sky.addColorStop(0,base);sky.addColorStop(.62,horizon);sky.addColorStop(1,'#343f3b');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
  const moon=ctx.createRadialGradient(W*.78,96,6,W*.78,96,136);moon.addColorStop(0,'rgba(215,218,206,.24)');moon.addColorStop(1,'rgba(215,218,206,0)');ctx.fillStyle=moon;ctx.fillRect(W*.62,0,W*.32,240);
@@ -315,8 +329,8 @@ function drawStoryPerimeterBackdrop(){
  drawMountain([[0,410],[72,324],[144,374],[220,268],[305,362],[392,246]],'#34464e',.07);
  drawMountain([[0,432],[120,348],[210,388],[342,301],[465,390]],'#263a40',.12);
  drawStoryForestLine(0,'#2b3931');
- // The castle has fallen behind. A distant perimeter wall, two watch towers and
- // a checkpoint floodlight identify the outer compound instead of recycling it.
+ // A distant perimeter wall, two watch towers and a checkpoint floodlight
+ // identify the outer compound while the small fixed-anchor castle recedes beyond it.
  ctx.fillStyle='#273239';ctx.fillRect(0,GROUND-142,W,142);
  for(let i=-1;i<5;i++){
   const x=i*360-((worldOffset*.22)%360);
@@ -394,36 +408,77 @@ function drawStoryBackdrop(zone){
  if(zone==='perimeter') drawStoryPerimeterBackdrop();
  else if(zone==='river') drawStoryRiverBackdrop();
  else if(zone==='sawmill') drawStorySawmillBackdrop();
+ else {
+  if(!backgroundCanvas)buildBackgroundCache();ctx.drawImage(backgroundCanvas,0,0);
+  drawMountain([[0,414],[54,342],[111,375],[176,256],[232,347],[294,211],[352,328],[390,414]],'#778791',.045);
+  drawMountain([[0,400],[95,240],[170,348],[275,190],[370,400]],'#61727f',.085);
+  drawMountain([[0,420],[120,280],[210,360],[340,220],[390,420]],'#3a4b59',.14);
+  drawCloudsAndFoliage();
+ }
+}
+
+const storyBackdropLayers = new Map();
+
+function renderStoryBackdropLayer(zone){
+ let layer=storyBackdropLayers.get(zone);
+ if(!layer){
+  const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;
+  layer={canvas,context:canvas.getContext('2d',{alpha:false})};
+  storyBackdropLayers.set(zone,layer);
+ }
+ const mainContext=ctx;ctx=layer.context;
+ ctx.save();ctx.globalAlpha=1;ctx.clearRect(0,0,W,H);drawStoryBackdrop(zone);ctx.restore();
+ ctx=mainContext;
+ return layer.canvas;
+}
+
+function drawStoryCastleLandmark(){
+ const presentation = getStoryCastlePresentation(distance, GROUND);
+ ctx.save();
+ ctx.globalAlpha *= presentation.opacity;
+ // The landmark's authored baseline is 12 px below the former camera anchor;
+ drawCastle(presentation.x, presentation.y + 12, presentation.scale);
+ ctx.restore();
+}
+
+function drawStoryBackground(){
+ const zone=selectStoryBackgroundZone(mode,distance,game.storyRiverState);
+ const clock=Number(gameClock)||0;
+ if(previousStoryZone===null) previousStoryZone=zone;
+ else if(zone!==previousStoryZone){
+  // Interrupt a transition from the more visible side rather than flashing to
+  // a third location when a save/rewind crosses a zone boundary mid-fade.
+  const from = storyZoneTransition && storyZoneTransition.progress < .5
+    ? storyZoneTransition.from : (storyZoneTransition?.to || previousStoryZone);
+  storyZoneTransition={from,to:zone,startedAt:clock,progress:0};
+  previousStoryZone=zone;
+ }
+ if(storyZoneTransition){
+  const progress=clamp01((clock-storyZoneTransition.startedAt)/1.8);
+  storyZoneTransition.progress=progress;
+  const fromLayer=renderStoryBackdropLayer(storyZoneTransition.from);
+  const toLayer=renderStoryBackdropLayer(storyZoneTransition.to);
+  ctx.save();ctx.globalAlpha=1-progress;ctx.drawImage(fromLayer,0,0);ctx.restore();
+  ctx.save();ctx.globalAlpha=progress;ctx.drawImage(toLayer,0,0);ctx.restore();
+  if(progress>=1) storyZoneTransition=null;
+ }else drawStoryBackdrop(zone);
+ // The fortress remains at its established lower-left skyline anchor. Only its
+ // apparent scale changes, so it recedes into the valley instead of jumping.
+ drawStoryCastleLandmark();
 }
 
 function drawBackground(){
  if(mode==='story'){
-  const zone=selectStoryBackgroundZone(mode,distance,game.storyRiverState);
-  if(zone!=='castle') drawStoryBackdrop(zone);
-  else {
-   if(!backgroundCanvas)buildBackgroundCache();ctx.drawImage(backgroundCanvas,0,0);
-   drawMountain([[0,414],[54,342],[111,375],[176,256],[232,347],[294,211],[352,328],[390,414]],'#778791',.045);
-   drawMountain([[0,400],[95,240],[170,348],[275,190],[370,400]],'#61727f',.085);
-   drawMountain([[0,420],[120,280],[210,360],[340,220],[390,420]],'#3a4b59',.14);
-   ctx.save();ctx.translate(-worldOffset*.022,0);for(let i=-1;i<4;i++)drawCastle(i*1320+160,GROUND,1.08);ctx.restore();
-   drawCloudsAndFoliage();
-  }
+  drawStoryBackground();
  }else{
   if(!backgroundCanvas)buildBackgroundCache();ctx.drawImage(backgroundCanvas,0,0);
   const beamX=630+Math.sin(gameClock*.22)*280;ctx.save();ctx.globalAlpha=.075;ctx.fillStyle='#e1e8e9';ctx.beginPath();ctx.moveTo(160,420);ctx.lineTo(beamX-55,70);ctx.lineTo(beamX+55,70);ctx.closePath();ctx.fill();ctx.globalAlpha=.035;for(let i=0;i<2;i++){const sx=170+i*760,tx=sx+Math.sin(gameClock*.17+i*2.4)*260;ctx.beginPath();ctx.moveTo(sx,GROUND-145);ctx.lineTo(tx-26,45);ctx.lineTo(tx+26,45);ctx.closePath();ctx.fill();}ctx.restore();
   drawMountain([[0,414],[54,342],[111,375],[176,256],[232,347],[294,211],[352,328],[390,414]],'#778791',.045);
   drawMountain([[0,400],[95,240],[170,348],[275,190],[370,400]],'#61727f',.085);
   drawMountain([[0,420],[120,280],[210,360],[340,220],[390,420]],'#3a4b59',.14);
-  // Restore the original fortress landmark anchor, ground baseline and scale in Endless mode.
+  // Endless mode retains its repeating, fixed-scale fortress parallax.
   ctx.save();ctx.translate(-worldOffset*.022,0);for(let i=-1;i<4;i++)drawCastle(i*1320+160,GROUND,1.08);ctx.restore();
   drawCloudsAndFoliage();
- }
- if(mode==='story'){
-  const zone=selectStoryBackgroundZone(mode,distance,game.storyRiverState);
-  if(previousStoryZone!==null && zone!==previousStoryZone) storyTransitionFlash=.42;
-  previousStoryZone=zone;
-  storyTransitionFlash=Math.max(0,storyTransitionFlash-1/60);
-  if(storyTransitionFlash>0){ctx.save();ctx.globalAlpha=Math.min(.22,storyTransitionFlash*.42);ctx.fillStyle='#090f15';ctx.fillRect(0,0,W,H);ctx.restore();}
  }
  if(player?.blackSunPhaseActive){
   ctx.save();ctx.fillStyle='rgba(5,7,18,.62)';ctx.fillRect(0,0,W,H);
@@ -498,6 +553,7 @@ function drawSnifferShadow(x,baseY,w,altitude=0,phase=0,state='sniff',opacity=.5
   return Object.freeze({ beginFrame() { frameActive = false; sync(); frameActive = true; }, endFrame() { frameActive = false; },      drawMountain( ...args ) { sync(); return drawMountain(...args); },
     drawCastle( ...args ) { sync(); return drawCastle(...args); },
     selectStoryBackgroundZone,
+    getStoryCastlePresentation,
     drawBackgroundStatic( ...args ) { sync(); return drawBackgroundStatic(...args); },
     buildBackgroundCache( ...args ) { sync(); return buildBackgroundCache(...args); },
     drawBackground( ...args ) { sync(); return drawBackground(...args); },

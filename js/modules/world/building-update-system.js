@@ -1,5 +1,6 @@
 import { BUILDING_FLOOR_SPACING, BUILDING_DOOR_HEIGHT, BUILDING_DOOR_WIDTH } from './building-geometry.js';
 import { findExteriorWindowCrossing } from './exterior-window-system.js';
+import { WORLD_PLATFORM_TYPES, isMovingWorldPlatformType } from './world-generation.js';
 /** Building motion, player support and vertical traversal integration for one world step. */
 export function createBuildingUpdateSystem({
   game,
@@ -277,7 +278,7 @@ export function createBuildingUpdateSystem({
     if (playerTraversing && player.windowExitTransit) player.windowExitTransit = null;
     if (player.verticalPlatformId && !playerTraversing) {
       const lift = obstacles.find(obstacle => obstacle.id === player.verticalPlatformId &&
-        (obstacle.type === 'vertical_platform' || obstacle.type === 'fortress_lift' || obstacle.type === 'clockwork_lift') && !obstacle.dead);
+        isMovingWorldPlatformType(obstacle.type) && !obstacle.dead);
       const overlapsLift = lift && player.x + player.w > lift.x + 7 && player.x < lift.x + lift.w - 7;
       if (overlapsLift) {
         player.y = lift.platformY;
@@ -394,13 +395,13 @@ export function createBuildingUpdateSystem({
         }
       }
       for (const obstacle of obstacles) {
-        if ((Number(player.dropThroughTimer) || 0) <= 0 && obstacle.active !== false && (obstacle.type === 'bonus_platform' || obstacle.type === 'gothic_step' || obstacle.type === 'vertical_platform' || obstacle.type === 'fortress_lift' || obstacle.type === 'clockwork_lift') &&
+        if ((Number(player.dropThroughTimer) || 0) <= 0 && obstacle.active !== false && (WORLD_PLATFORM_TYPES.includes(obstacle.type)) &&
             player.x + player.w > obstacle.x + 8 && player.x < obstacle.x + obstacle.w - 8 &&
             previousPlayerY <= obstacle.platformY && player.y >= obstacle.platformY &&
             obstacle.platformY < landing) {
           landing = obstacle.platformY;
           landingObstacle = obstacle;
-          landingPlatformId = (obstacle.type === 'vertical_platform' || obstacle.type === 'fortress_lift' || obstacle.type === 'clockwork_lift') ? obstacle.id : null;
+          landingPlatformId = isMovingWorldPlatformType(obstacle.type) ? obstacle.id : null;
         }
       }
       if (player.y >= landing) {
@@ -415,7 +416,7 @@ export function createBuildingUpdateSystem({
     } else if (player.climbTargetY === null && !player.stairBuildingId && !player.climbBuildingId && !player.stairTravel && player.onGround && player.y < ground - 10) {
       const supported = buildings.some(building => player.windowExitTransit?.buildingId !== building.id && player.x + player.w > building.x + 24 &&
         player.x < building.x + building.w - 24 && (building.floorYs || []).some(floorY => Math.abs(player.y - floorY) < 3)) ||
-        obstacles.some(obstacle => obstacle.active !== false && (obstacle.type === 'bonus_platform' || obstacle.type === 'gothic_step' || obstacle.type === 'bypass_route' || obstacle.type === 'vertical_platform' || obstacle.type === 'fortress_lift' || obstacle.type === 'clockwork_lift') &&
+        obstacles.some(obstacle => obstacle.active !== false && (WORLD_PLATFORM_TYPES.includes(obstacle.type) || obstacle.type === 'bypass_route') &&
           player.x + player.w > obstacle.x + 8 && player.x < obstacle.x + obstacle.w - 8 &&
           Math.abs(player.y - obstacle.platformY) < 3) || player.stairBuildingId !== null ||
         player.bypassRouteId !== null || !!player.verticalPlatformId;

@@ -7,6 +7,7 @@ import { createEnemyAttackProjectiles } from '../enemies/enemy-attack-system.js'
 import { findNextUnlockedWeapon, dropEmptyWeapon, dropWeapon as dropAnyWeapon } from '../weapons/weapon-inventory.js';
 import { calculateThrownWeaponDamage, calculateThrownWeaponVelocity } from '../weapons/thrown-weapon-physics.js';
 import { createConductiveNetwork } from '../world/conductive-network.js';
+import { WORLD_PLATFORM_TYPES } from '../world/world-generation.js';
 import { enemyTypes as DEFAULT_ENEMY_TYPES } from '../core/game-config.js';
 
 /** Player combat and inventory commands. Dependencies are explicit; no game.js imports. */
@@ -688,8 +689,7 @@ export function createPlayerActions({
     // When the player is standing on a raised platform, actor.y is the real
     // contact surface. floorIndex is only a coarse storey label and can point
     // at a building floor hundreds of pixels below the platform.
-    const platformTypes = new Set(['bonus_platform', 'gothic_step', 'vertical_platform',
-      'fortress_lift', 'clockwork_lift']);
+    const platformTypes = new Set(WORLD_PLATFORM_TYPES);
     const supportPlatform = actor.onGround && Array.isArray(game.obstacles)
       ? game.obstacles.find(obstacle => !obstacle.dead && platformTypes.has(obstacle.type) &&
         Number.isFinite(obstacle.platformY) && obstacle.id != null &&

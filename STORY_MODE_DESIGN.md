@@ -1,8 +1,8 @@
-> **Current R63 status:** the implemented campaign ends at Chapter I after the Kessler finale. Endless and Story share the same simulation/runtime. The proposed chapters after Chapter I, a general location-transition/fade controller and a separate map interface are not implemented. Historical R32/R34/R35/R36/R39 notes below are retained as a design record; use `CHAPTER_1_MISSION_FLOW.md` and `CHANGELOG.md` for the current behavior.
+> **Current R65 status:** Chapter I ends after the Kessler finale. Endless and Story share one simulation/runtime. R65 adds persistent authored set-pieces, one-time first-launch comic playback, smooth Story backdrop crossfades, castle recession and resilient snapshot-less campaign autosave restore. Chapters after Chapter I and a separate map interface are not implemented. Historical R32/R34/R35/R36/R39 notes below remain a design record; use `CHAPTER_1_MISSION_FLOW.md` and `CHANGELOG.md` for the current behavior.
 
 # Story Mode — design record and implementation status (R36)
 
-> **Status: R36 retains the R35 Chapter I finale and results flow; no new chapter or story sequence is added. The 0.5 percentage-point dog spawn adjustment applies only to shared random spawn selectors; fixed Story set pieces are unchanged. Browser end-to-end acceptance remains open.**
+> **Status: R65 retains the Chapter I finale and results flow. Story-authored world entities persist outside the camera and in checkpoint snapshots; backdrop changes crossfade over 1.8 seconds and the castle recedes at a fixed screen-space anchor. The intro comic opens only on the first Story Mode launch. Browser end-to-end acceptance remains open.**
 
 > **Historical R35 status:** R35 implemented the Chapter I finale and results flow. After all physical river/sawmill prerequisites, E starts the deterministic Kessler state machine. Completion or safe skip commits `kesslerScenePlayed` and `chapterComplete`, unlocks the existing global “ПЕРВАЯ ГЛАВА” achievement once, and opens the Chapter I results screen. The current 4×6 Kessler atlas is an original generated, symbol-free interpretation guided by the user-provided 2015 The Old Blood screenshot; it is not an official extracted model. Browser visual QA remains open.
 
@@ -12,6 +12,14 @@
 - `sawmill-zone-reached` requires physical overlap at the authored yard entrance. `sawmill-npc-spawned` is one-shot and identifies `ludwig-kessler`. `kessler-encounter-available` requires a nearby player interaction on the ground floor.
 - `sawmill-arrival` snapshots the NPC and scenery after spawn. CampaignSave v1/v2 migrate to v3 and preserve prior campaign facts and objectives.
 - The 4×6 RGBA blockout atlas defines idle/talking/walking/turning/gesturing/alert cycles. This is a technical sprite contract only; the Old Blood character-specific silhouette, face, hair and clothing still require a verified source reference and art integration.
+
+## R65 current runtime notes
+
+- `environment-update-system.js`, `environment-spawn.js` and `checkpoint-world-snapshot.js` share `story-world-persistence.js`. Authored Chapter I content is not deleted by the generic searchlight-route cleanup or ordinary camera-distance pruning; disposable world clutter still retires after a behind-camera grace interval.
+- `comic-intro.js` exposes `showOnce()`. `MenuController` invokes it only after the first Story Mode start; the new run remains paused until the player dismisses the comic. The application boot/menu remains unobstructed, and `WolfGame.showIntro()` remains a manual replay action.
+- `world-renderer-systems.js` crossfades old/new Story backdrops for 1.8 seconds. The castle stays at x=160 and the current ground baseline while its scale eases down with campaign distance. Endless parallax remains unchanged.
+- The river gap is clamped to 420–520 px for the 1280 px world view. Visible bridge top, `platformY` and old-snapshot migration all use the same `ground - 18` collision plane.
+- The 2,000 m autosave metadata remains recoverable without a world blob. Storage quota fallback drops optional snapshots before it gives up on campaign metadata; a snapshot-less restore reconstructs authored set-pieces using the saved distance, floor, player Y and phase.
 
 ## Runtime mode boundary
 
@@ -85,3 +93,8 @@ The folder, Totenkopf rocket, chemical warhead and the exact operation are **aut
 ## R39 — Story location presentation and mission journal
 
 Story background selection is explicitly keyed to the current campaign phase and confirmed crossing state. The outer perimeter, river valley and sawmill each have distinct authored backdrops; the sawmill does not appear before `riverCrossed`. The expandable mission journal is docked with the HUD/renderer controls. `StoryMissionPanel` is the only writer of the primary mission text and sabotage progress; encounter systems publish state/notice changes rather than directly editing the HUD. The bridge objective is promoted when bridge motor activation is committed.
+
+
+## R66 bridge and encounter continuity
+
+The authored river span is at least 500 campaign metres (campaign distance is 0.075 metres per world pixel). The river surface is below the bank plane; the bridge uses matching collision/deck height and long stone-to-steel approach ramps. Its visual lowering is a coherent vertical easing from a raised position to the exact walkable deck plane. The Scribe encounter is authored in the opening playable section of the long span, with arena bounds local to the fight. Kessler's first confirmed physical interaction starts his cutscene immediately; stale sawmill actor anchors are normalized to the yard floor for cinematic staging.

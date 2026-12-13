@@ -54,7 +54,7 @@ function createReadyHarness({ mode = 'story', storage = memoryStorage(), setInpu
     obstacles: [], buildings: [], covers: [], enemies: [],
   };
   const npc = {
-    id: 'chapter1-kessler-ludwig', storyNpcId: 'ludwig-kessler', dead: false,
+    id: 'chapter1-kessler-ludwig', storyNpcId: 'ludwig-kessler', storySawmill: true, dead: false,
     x: 2360, y: 450, w: 62, h: 140, floorAnchorY: 590, floorY: 590, floorIndex: 0,
     animationState: 'idle', animationTime: 0, facing: -1,
     safeSceneAnchor: { x: 2360, floorY: 590, floorIndex: 0 }
@@ -116,6 +116,13 @@ test('R35 scene refuses Endless, missing crossing, missing NPC and unconfirmed e
   const notReady = createReadyHarness();
   notReady.campaignSave.commit(draft => { draft.sawmill.kesslerSceneReady = false; });
   assert.equal(notReady.system.start(), false);
+});
+
+test('sawmill Kessler scene can recover stale actor/player vertical anchors instead of silently refusing the cutscene', () => {
+  const { system, game } = createReadyHarness();
+  game.player.y = 536; // stale post-river support height; the authored NPC is anchored to the yard floor.
+  assert.equal(system.start(), true);
+  assert.equal(game.storyCinematicActive, true);
 });
 
 test('R35 scene plays the explicit state sequence and commits chapter completion once', () => {

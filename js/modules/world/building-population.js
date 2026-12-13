@@ -2,6 +2,7 @@ import { createExteriorWindowObjects } from './exterior-window-system.js';
 import { findPickupPlacement } from './pickup-placement.js';
 import { resolveBuildingSpawnX } from './building-placement.js';
 import { chooseWithReducedSpawnShare, DOG_SPAWN_CHANCE_REDUCTION } from '../core/encounter-balance.js';
+import { createSecretArchiveDocumentPickup } from './secret-archive-state.js';
 
 const MUTANT_TYPES = Object.freeze([3, 4, 9, 13]);
 const pick = (items, random) => items[Math.min(items.length - 1, Math.max(0, Math.floor(random() * items.length)))];
@@ -64,11 +65,9 @@ export function createBuildingPopulationSystem({
       // sits at floorY - 57; the document icon is 28px tall including its
       // lower edge, so this exact anchor makes the folder rest on the table.
       // Keep it static rather than bobbing through the tabletop.
-      const documentId = `secret-documents-${id}`;
-      if (!game.pickups.some(item => item.secretArchiveId === building.secretRoom.id && item.kind === 'secret_documents' && !item.dead && !item.gone)) {
-        game.pickups.push({ id: documentId, x: x + 115, y: floorY - 84, w: 28, h: 26, kind: 'secret_documents',
-          value: 6000, bob: 0, stayOnSurface: true, buildingId: id, floorIndex,
-          secretArchiveId: building.secretRoom.id, guaranteed: true, onTable: true, dead: false, gone: false });
+      const documentPickup = createSecretArchiveDocumentPickup(building);
+      if (documentPickup && !game.pickups.some(item => item.secretArchiveId === building.secretRoom.id && item.kind === 'secret_documents' && !item.dead && !item.gone)) {
+        game.pickups.push(documentPickup);
       }
     }
     // A single Luger suppressor is hidden in the factory or on the upper floor

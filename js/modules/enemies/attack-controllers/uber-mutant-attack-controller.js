@@ -1,3 +1,4 @@
+import { WORLD_PLATFORM_TYPES } from '../../world/world-generation.js';
 
 import { getEnemyMovementScale } from '../enemy-status-system.js';
 
@@ -98,7 +99,7 @@ export function createUberMutantAttackController(options = {}) {
       const playerCenter = player.x + player.w * .5;
       const bossCenter = enemy.x + enemy.w * .5;
       const minX = Math.min(playerCenter, bossCenter), maxX = Math.max(playerCenter, bossCenter);
-      const platformTypes = new Set(['bypass_route', 'bonus_platform', 'gothic_step', 'vertical_platform', 'fortress_lift', 'clockwork_lift', 'secret_exit']);
+      const platformTypes = new Set(['bypass_route', ...WORLD_PLATFORM_TYPES, 'secret_exit']);
       const coverTarget = (covers || []).filter(item => item && item.blocksActors !== false &&
         item.x < maxX - 14 && item.x + item.w > minX + 14 && item.h >= 28)
         .sort((a,b) => Math.abs((a.x+a.w*.5)-bossCenter)-Math.abs((b.x+b.w*.5)-bossCenter))[0];

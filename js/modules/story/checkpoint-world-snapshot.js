@@ -1,3 +1,5 @@
+import { isStoryPersistentWorldEntity } from '../world/story-world-persistence.js';
+
 const ARRAY_FIELDS = Object.freeze(['buildings', 'obstacles', 'covers', 'enemies', 'pickups', 'hazards', 'drops']);
 const SCALAR_FIELDS = Object.freeze([
   'distance', 'score', 'worldOffset', 'nextBuildingDistance', 'buildingSerial',
@@ -52,9 +54,9 @@ export function captureCampaignWorldSnapshot(game, { width = 1280, seed = null }
     const selected = source.filter(item => {
       if (!item || typeof item !== 'object') return false;
       if (!Number.isFinite(item.x)) return true;
-      // Authored campaign facilities can span several camera widths; always retain
-      // them so a checkpoint cannot reload into an empty exterior.
-      if (field === 'buildings' && (item.storyFacilityId || item.storySetPiece || item.storyRole)) return true;
+      // Authored campaign set-pieces in every world collection can span several
+      // camera widths; preserve them as a coherent scene, not just their buildings.
+      if (isStoryPersistentWorldEntity(item)) return true;
       return item.x + (Number(item.w) || 0) >= left && item.x <= right;
     });
     snapshot.arrays[field] = serializableCopy(selected) || [];

@@ -1,6 +1,6 @@
-# Текущий статус миссии — R63 / runtime 4.56.0
+# Текущий статус миссии — R65 / runtime 4.58.0
 
-Chapter I is the only implemented story chapter. The current mission sequence is the R35 finale flow described below, with the R52 snapshot validation plus R53 2,000 m autosave snapshots. CampaignSave schema is v5; legacy schemas v1–v4 migrate to v5 under the unchanged storage key. Distance places authored encounters but does not complete physical objectives. Chapter II, a generic location fade/transition controller and a separate map UI are not implemented. See `CHANGELOG.md` for the current release history and automated verification status. Sections labelled R36/R35/R34 below are historical implementation notes, not the current runtime version.
+Chapter I is the only implemented story chapter. R65 keeps the Chapter I finale, retains CampaignSave schema v5 and legacy migrations v1–v4, and adds resilient snapshot-less 2,000 m autosave continuation, persistent story set-pieces, first-launch comic playback and smooth 1.8-second location crossfades. The castle recedes while keeping its established screen-space anchor; the river bridge now fits the 1280 px view and has matching visual/collision deck height. Distance places authored encounters but does not complete physical objectives. Chapter II and a separate map UI are not implemented. See `CHANGELOG.md` for current release history and automated verification. Sections labelled R36/R35/R34 below remain historical implementation notes.
 
 # R36 — regression/balance update
 
@@ -51,6 +51,13 @@ R34 documents the sawmill arrival and scene-ready event below. R33 documents the
 
 **Visual reference limitation:** the checked-in 4×6 RGBA atlas is an anonymous technical blockout with six animation cycles, not a confirmed visual match. An accessible, inspected Old Blood in-game render/model turnaround is still required before the NPC can pass likeness QA. Do not substitute RTCW or Wolfenstein (2009) designs.
 
+## R65 presentation and world-retention details
+
+- The six-frame intro comic is shown on the first Story Mode launch, not on application boot. Gameplay stays paused while the comic is open; dismissal starts the run. The existing manual intro action can replay it later.
+- Perimeter, river and sawmill backdrops crossfade rather than flash-cut. The castle landmark remains at its established lower-left anchor and shrinks gradually with distance.
+- Story facilities, bridge pieces, sawmill scenery/logs, objectives and boss-owned set-pieces are retained even when off-screen. Generic props are still retired after a larger behind-camera grace interval.
+- The river span is 420–520 px, with the opposite bank kept within the game view. The collision surface and visible bridge deck share one height, and older serialized bridge geometry is upgraded on load.
+
 ## Flow
 
 1. **Opening and approach — 0–5999 m.** Preserve ordinary combat, buildings, dog tracking, vertical traversal and pickups. Story distance locates authored set-pieces; it never completes a physical objective by itself.
@@ -73,7 +80,7 @@ R34 extends the sequence only after the river transition: `riverCrossed → sawm
 
 ## Save and checkpoint rules
 
-**Current R63 save contract:** CampaignSave schema v5 migrates legacy versions v1–v4 under the unchanged localStorage key. Checkpoints retain a serialized world snapshot plus irreversible campaign facts: completed objectives, destroyed objects, alert level, wave ledger, lockdown doors, Tesla barrier state, river and bridge progress. A snapshot is validated before restore; malformed snapshots are cleared and rebuilt from the known checkpoint and saved story facts. In addition, Story Mode captures an independent world snapshot every 2,000 m (2,000, 4,000, 6,000 …), including distance, floor, player Y and current chapter phase. Continue chooses the newer valid snapshot between checkpoint and autosave. Global achievements remain in the separate progression store.
+**Current R65 save contract:** CampaignSave schema v5 migrates legacy versions v1–v4 under the unchanged localStorage key. Checkpoints retain a serialized world snapshot plus irreversible campaign facts. Story Mode records an autosave at every newly crossed 2,000 m threshold (2,000, 4,000, 6,000 …), including distance, floor, player Y and phase. Continue chooses the newer valid snapshot; when the optional world snapshot is unavailable or cannot fit the browser storage quota, restore rebuilds authored set-pieces from the saved campaign facts and autosave metadata. Quota fallback preserves the compact mission record rather than abandoning the save. Global achievements remain in the separate progression store.
 
 ## R33 acceptance coverage (historical)
 

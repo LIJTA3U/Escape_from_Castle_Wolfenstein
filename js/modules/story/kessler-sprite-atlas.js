@@ -38,7 +38,7 @@ export function selectKesslerSpriteFrame(actor = {}, time = 0) {
 export const selectKesslerBlockoutFrame = selectKesslerSpriteFrame;
 
 export function createKesslerSpriteAtlas({ documentRef = globalThis.document,
-  src = new URL('../../../assets/sprites/kessler/kessler-old-blood-atlas.png?v=4.56.0', import.meta.url).href } = {}) {
+  src = new URL('../../../assets/sprites/kessler/kessler-old-blood-atlas.png?v=4.58.0', import.meta.url).href } = {}) {
   let image = null;
   let ready = false;
   let failed = false;

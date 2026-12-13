@@ -8,11 +8,27 @@ import { createScribeBridgeBossSystem } from './scribe-bridge-boss.js';
 import { captureCampaignWorldSnapshot, isValidCampaignWorldSnapshot, restoreCampaignWorldSnapshot } from './checkpoint-world-snapshot.js';
 
 
-/** Resolve only known legacy checkpoint IDs; a fresh campaign has no checkpoint. */
+/** Resolve legacy checkpoint metadata and snapshot-less 2 km autosaves. */
 export function getLegacyCheckpointRestorePlan(save = {}) {
   const id = save?.checkpointId;
+  const checkpointDistance = Number(save.checkpointState?.distance) || 0;
+  const autosave = save?.autosaveState || {};
+  const autosaveDistance = Number(autosave.distance) || 0;
+  const autosaveMilestone = Number(autosave.milestone) || 0;
+  // Autosave metadata is durable progress even when its optional world snapshot
+  // was rejected by the storage budget or corrupted during a browser shutdown.
+  if (autosaveMilestone >= 2000 && autosaveDistance > checkpointDistance) {
+    return {
+      id: typeof id === 'string' && id ? id : 'perimeter-approach',
+      distance: autosaveDistance,
+      floorIndex: Math.max(0, Math.min(3, Math.floor(Number(autosave.floorIndex) || 0))),
+      playerY: Number.isFinite(Number(autosave.playerY)) ? Number(autosave.playerY) : 590,
+      phase: typeof autosave.phase === 'string' ? autosave.phase : (save.phase || 'approach'),
+      source: 'autosave'
+    };
+  }
   if (!id || typeof id !== 'string' || id === 'perimeter-approach') return null;
-  const savedDistance = Number(save.checkpointState?.distance) || 0;
+  const savedDistance = checkpointDistance;
   if (id.startsWith('totenkopf-')) return { id, distance: Math.max(6000, Math.min(6500, savedDistance || 6000)) };
   if (id === 'river-approach') return { id, distance: Math.max(7000, Math.min(7999, savedDistance || 7100)) };
   if (id === 'river-opposite-bank') return { id, distance: Math.max(7800, Math.min(8499, savedDistance || 8000)) };
@@ -22,7 +38,7 @@ export function getLegacyCheckpointRestorePlan(save = {}) {
 
 /** Story-specific composition stays separate from the browser/runtime coordinator. */
 export function createStoryGameplayRuntime({
-  game, progressionSystem, eventJournal, documentRef, windowRef,
+  game, progressionSystem, eventJournal, documentRef, windowRef, storage = null,
   width, ground, spawnBuilding, spawnEnemy, perceptionEventBus,
   playerBox, rectHit, createPlayerState, getSeed, setSeed,
   addParticles = () => {}, tone = () => {}, playExplosion = () => {}, setNotice = () => {},
@@ -101,7 +117,7 @@ export function createStoryGameplayRuntime({
     }
   }
   const storyRuntime = createStoryRuntime({
-    gameState: game, progressionSystem, eventJournal, documentRef, windowRef, playAchievementSound,
+    gameState: game, progressionSystem, eventJournal, documentRef, windowRef, storage, playAchievementSound,
     onCheckpointActivated: () => captureCampaignWorldSnapshot(game, { width, seed: getSeed?.() ?? null }),
     onAutosaveActivated: () => captureCampaignWorldSnapshot(game, { width, seed: getSeed?.() ?? null }),
     onAutosaveSaved: milestone => {
@@ -179,33 +195,58 @@ export function createStoryGameplayRuntime({
     const useAutosave = !!autosaveSnapshot && autosaveDistance > checkpointDistance;
     let snapshot = useAutosave ? autosaveSnapshot : checkpointSnapshot;
     if (!snapshot) {
-      // A new campaign intentionally has no checkpoint. Do not call startsWith
-      // on a null checkpoint ID: this path runs immediately after the menu's
-      // New Campaign action as well as when restoring legacy saves.
+      // A fresh campaign has no checkpoint. A snapshot-less autosave, however,
+      // is still a valid durable position and must not be mistaken for a fresh run.
       const plan = getLegacyCheckpointRestorePlan(save);
       if (!plan) return false;
-      // R30–R32 stored campaign facts/checkpoint IDs but not a serialized world.
-      // Rebuild the nearest authored band once, then upgrade it with a snapshot.
       game.distance = plan.distance;
-      const id = plan.id;
+      if (plan.source === 'autosave' && typeof plan.phase === 'string') {
+        storyRuntime.debug.restorePhase?.(plan.phase);
+      }
+      // Distance advances by 0.075 per world pixel; reconstruct the parallax
+      // phase deterministically when an older save has no serialized worldOffset.
+      game.worldOffset = Math.max(0, plan.distance / .075);
       game.worldSpeed = 0;
       if (game.player) {
         game.player.hp = Math.max(1, Number(game.player.maxHp) || 100);
+        game.player.y = plan.playerY ?? ground - (plan.floorIndex || 0) * 156;
         game.player.onGround = true;
         game.player.vy = 0;
-        game.player.floorIndex = 0;
+        game.player.floorIndex = plan.floorIndex || 0;
       }
+      // The authored world is rebuilt from campaign facts and the saved distance.
+      // This recreates the Totenkopf/river/sawmill systems without replaying objectives.
       base.update(0);
       river.update(0);
       sawmill.update(0);
       const emergencyLightingActive = ['FULL_ALERT', 'EVACUATION'].includes(save.alertState);
       if (emergencyLightingActive) applyFullAlertLockdown();
-      storyRuntime.debug.activateCheckpoint(id, {
+      if (plan.source === 'autosave') {
+        // Never roll the semantic checkpoint backwards just because a periodic
+        // autosave has no world blob. Re-adopt the rebuilt set-pieces directly.
+        base.adoptRestoredWorld();
+        river.update(0);
+        sawmill.adoptRestoredWorld();
+        sawmill.update(0);
+        waves.update();
+        return true;
+      }
+      // R30–R32 stored campaign facts/checkpoint IDs but not a serialized world.
+      // Rebuild the nearest authored band and upgrade it with a checkpoint snapshot.
+      storyRuntime.debug.activateCheckpoint(plan.id, {
         distance: game.distance, floorIndex: game.player?.floorIndex || 0,
         playerY: game.player?.y ?? ground
       });
       save = storyRuntime.getCampaignSave();
       snapshot = save.checkpointState?.worldSnapshot;
+      if (!snapshot) {
+        base.adoptRestoredWorld();
+        river.update(0);
+        sawmill.adoptRestoredWorld();
+        sawmill.update(0);
+        waves.update();
+        return true;
+      }
     }
     const restored = restoreCampaignWorldSnapshot(game, snapshot, {
       createPlayerState, setSeed, campaign: save

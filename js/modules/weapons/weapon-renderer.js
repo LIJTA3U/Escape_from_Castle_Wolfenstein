@@ -97,14 +97,15 @@ function drawHeldWeaponVector(x,y,offsetY=0,options={}){
  const selectedWeaponIndex=Number.isInteger(options.weaponIndex)?Math.max(0,Math.min(6,options.weaponIndex)):weaponIndex;
  const pickup=options.pickup===true;
  const aim=pickup?0:(Number.isFinite(options.aimAngle)?options.aimAngle:getAimAngle()),facing=options.facing??(player.facing||1),localAngle=pickup?0:Math.atan2(Math.sin(aim),facing*Math.cos(aim));
- ctx.save();ctx.translate(x+(options.spriteAtlas && options.spriteAnchor !== 'canvas'?(selectedWeaponIndex===0?30:20):39),y-50+offsetY);
+ const canvasPistolRig=PLAYER_WEAPON_HAND_RIG.canvasPistol;
+ ctx.save();ctx.translate(x+(selectedWeaponIndex===0?canvasPistolRig.weaponOrigin.x:(options.spriteAtlas && options.spriteAnchor !== 'canvas'?20:39)),y+(selectedWeaponIndex===0?canvasPistolRig.weaponOrigin.y:-50)+offsetY);
  if(options.spritePose){ctx.translate(options.spritePose.x||0,options.spritePose.y||0);ctx.rotate(options.spritePose.angle||0);}
  ctx.rotate(localAngle);
  const dark='#20282b',edge='#566367',metal='#a6b0ac',wood='#79563b';
  if(player.weaponThrown&&!pickup&&!options.spriteSnapshot){ctx.restore();return;}
  if(selectedWeaponIndex===0){
   // Fully rebuilt Luger P08: octagonal barrel, toggle-knee, side plate, front sight and raked grip.
-  ctx.scale(.665,.665);
+  ctx.scale(canvasPistolRig.weaponScale,canvasPistolRig.weaponScale);
   ctx.fillStyle='#12191d';ctx.beginPath();ctx.moveTo(-12,-6);ctx.lineTo(21,-6);ctx.lineTo(26,-4);ctx.lineTo(26,2);ctx.lineTo(-10,2);ctx.closePath();ctx.fill();
   ctx.fillStyle='#87938f';ctx.fillRect(-11,-8,30,2);ctx.fillRect(19,-7,8,2);ctx.fillStyle='#252f34';ctx.fillRect(24,-5,15,4);ctx.fillRect(38,-4,4,2);
   ctx.fillStyle='#68757a';ctx.fillRect(-9,-4,12,3);ctx.fillStyle='#1b2428';ctx.fillRect(-5,-3,22,4);
@@ -130,9 +131,10 @@ function drawHeldWeaponVector(x,y,offsetY=0,options={}){
   }
   // Legacy Canvas mode paints procedural fingers; full-arm sprite mode already contains both hands.
   if(!options.spriteAtlas){
-   ctx.fillStyle='#c39b79';ctx.beginPath();ctx.ellipse(4,5,5,4,-.2,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#8e6b52';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(1,5);ctx.lineTo(5,7);ctx.moveTo(3,3);ctx.lineTo(7,5);ctx.stroke();
-   // Supporting palm wraps the front of the pistol grip in legacy Canvas mode.
-   if(!pickup){ctx.fillStyle='#3a3028';ctx.beginPath();ctx.ellipse(18,9,5.8,4.2,-.34,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#8c9275';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(14,7);ctx.lineTo(18,8);ctx.lineTo(21,11);ctx.moveTo(15,10);ctx.lineTo(18,12);ctx.stroke();ctx.fillStyle='#6c7658';ctx.fillRect(12,5,4,3);}
+   const triggerHand=PLAYER_WEAPON_HAND_RIG.canvasPistol.triggerHand;
+   ctx.fillStyle='#c39b79';ctx.beginPath();ctx.ellipse(triggerHand.x,triggerHand.y,5,4,-.2,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#8e6b52';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(triggerHand.x-3,triggerHand.y);ctx.lineTo(triggerHand.x+1,triggerHand.y+2);ctx.moveTo(triggerHand.x-1,triggerHand.y-2);ctx.lineTo(triggerHand.x+3,triggerHand.y);ctx.stroke();
+   // Both procedural palms share their wrist coordinates with drawWeaponArms.
+   if(!pickup){const supportHand=PLAYER_WEAPON_HAND_RIG.canvasPistol.supportHand;ctx.fillStyle='#3a3028';ctx.beginPath();ctx.ellipse(supportHand.x,supportHand.y,5.8,4.2,-.34,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#8c9275';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(supportHand.x-4,supportHand.y-2);ctx.lineTo(supportHand.x,supportHand.y-1);ctx.lineTo(supportHand.x+3,supportHand.y+2);ctx.moveTo(supportHand.x-3,supportHand.y+1);ctx.lineTo(supportHand.x,supportHand.y+3);ctx.stroke();ctx.fillStyle='#6c7658';ctx.fillRect(supportHand.x-6,supportHand.y-4,4,3);}
   }
  }else if(selectedWeaponIndex===1){
   ctx.fillStyle=dark;ctx.fillRect(-12,-5,15,5);ctx.fillRect(0,-7,39,10);ctx.fillRect(34,-4,15,4);ctx.fillRect(8,2,8,13);

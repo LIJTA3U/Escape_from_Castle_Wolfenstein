@@ -227,7 +227,7 @@ export function createDeveloperConsole({
 
   api.spawnObstacle = function (kind = 'clockwork_lift', xOffset = 90) {
     const allowed = ['clockwork_lift', 'fortress_lift', 'vertical_platform', 'bonus_platform',
-      'gothic_step', 'sandbag', 'shell_crater', 'barrel', 'jump_barrier', 'gothic_column', 'reliquary_arch', 'mg42_nest'];
+      'gothic_step', 'sandbag', 'shell_crater', 'barrel', 'jump_barrier', 'gothic_column', 'reliquary_arch', 'iron_bunker_pylon', 'armoured_lift_platform', 'mg42_nest'];
     if (!allowed.includes(String(kind))) throw new Error('Unknown obstacle type: ' + kind);
     if (!Number.isFinite(xOffset)) throw new TypeError('obstacle offset must be finite');
     const before = game.covers.length;
@@ -518,7 +518,7 @@ export function createDeveloperConsole({
       id: building.id, type: building.archetype, floors: building.floorYs.length, x: Math.round(building.x)
     })),
     covers: game.covers.map(item => ({ x: Math.round(item.x), w: item.w, h: item.h, kind: item.kind || item.type || 'cover' })),
-    obstacles: ['clockwork_lift', 'fortress_lift', 'vertical_platform', 'bonus_platform', 'jump_barrier', 'barrel',
+    obstacles: ['clockwork_lift', 'fortress_lift', 'armoured_lift_platform', 'vertical_platform', 'bonus_platform', 'jump_barrier', 'barrel', 'iron_bunker_pylon',
       'gothic_step', 'sandbag', 'shell_crater', 'gothic_column', 'reliquary_arch', 'exterior_window', 'mg42_nest'],
     exteriorWindows: game.obstacles.filter(item => item.type === 'exterior_window').map(item => ({
       buildingId: item.buildingId, floor: item.floorIndex, index: item.anchorIndex,
@@ -545,7 +545,7 @@ export function createDeveloperConsole({
     equipWeapon: "WolfGame.equipWeapon('luger'|'mp40'); WolfGame.equipWeapon('tesla', {unlock:true}) // unlock:true is for isolated testing",
     portrait: "WolfGame.triggerPortraitReaction('kill'|'nearMiss'|'secret'|'spotted'|'grenadeThrow')",
     runtime: "WolfGame.getRuntimeSnapshot(); WolfGame.getRunStats(); WolfGame.clearProjectiles(); WolfGame.clearProjectiles({player:false})",
-    spawnObstacle: "WolfGame.spawnJumpBarrier(90); WolfGame.spawnMG42Nest(120); WolfGame.spawnFuelBarrel(150); WolfGame.spawnObstacle('jump_barrier',90) | WolfGame.spawnObstacle('gothic_step', 90) | WolfGame.spawnObstacle('clockwork_lift'|'fortress_lift'|'vertical_platform'|'bonus_platform'|'sandbag'|'shell_crater'|'gothic_column'|'reliquary_arch'|'mg42_nest', 90)",
+    spawnObstacle: "WolfGame.spawnJumpBarrier(90); WolfGame.spawnMG42Nest(120); WolfGame.spawnFuelBarrel(150); WolfGame.spawnObstacle('jump_barrier',90) | WolfGame.spawnObstacle('gothic_step', 90) | WolfGame.spawnObstacle('clockwork_lift'|'fortress_lift'|'vertical_platform'|'bonus_platform'|'sandbag'|'shell_crater'|'gothic_column'|'reliquary_arch'|'iron_bunker_pylon'|'armoured_lift_platform'|'mg42_nest', 90)",
     floors: "WolfGame.spawnPickup('health', 90, {floor:0|1|2})",
     seed: "WolfGame.setSeed(12345); WolfGame.getSeed()",
     records: 'WolfGame.getRecords(); WolfGame.getBestRecord(); WolfGame.clearRecords()',

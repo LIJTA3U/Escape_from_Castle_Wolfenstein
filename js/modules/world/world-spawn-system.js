@@ -1,3 +1,4 @@
+import { isMovingWorldPlatformType } from './world-generation.js';
 /**
  * Owns distance/time driven world spawning and animated obstacle state.
  * All gameplay callbacks and state access are injected by the game coordinator.
@@ -63,7 +64,7 @@ export function createWorldSpawnSystem({ getState, random, rand, spawnEncounter,
     },
     updateObstacleAnimation(dt, obstacles) {
       for (const obstacle of obstacles) {
-        if (obstacle.type === 'vertical_platform' || obstacle.type === 'fortress_lift' || obstacle.type === 'clockwork_lift') {
+        if (isMovingWorldPlatformType(obstacle.type)) {
           if (obstacle.staircase) {
             obstacle.previousPlatformY = obstacle.platformY;
             continue;

@@ -107,9 +107,9 @@ test('player restores the main-build arm anchors and crouch while retaining back
   const source = await readFile(new URL('../js/modules/player/player-renderer.js', import.meta.url), 'utf8');
   assert.match(source, /function drawWeaponArms\(x,y,crouched=false,facing=player\.facing\|\|1,aimAngle=getAimAngle\(\)\)/);
   assert.match(source, /Support forearm reaches the fore-end instead of ending in mid-air/);
-  assert.match(source, /rotatePoint\(pistol\?13:30,pistol\?6:2\)/);
+  assert.match(source, /rotatePoint\(pistol\?rig\.supportWrist\.x:30,pistol\?rig\.supportWrist\.y:2\)/);
   const weaponSource = await readFile(new URL('../js/modules/weapons/weapon-renderer.js', import.meta.url), 'utf8');
-  assert.match(weaponSource, /Supporting palm wraps the front of the pistol grip/);
+  assert.match(weaponSource, /Both procedural palms share their wrist coordinates with drawWeaponArms/);
   assert.match(source, /ctx\.fillRect\(x\+5,y-39,36,22\)/, 'crouch uses the older compressed silhouette');
   assert.match(source, /drawStoneThrowArm\(x,y,t\)/);
   assert.match(source, /drawBackpack\(x,y,crouched\)/);

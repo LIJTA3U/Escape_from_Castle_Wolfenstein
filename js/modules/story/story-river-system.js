@@ -1,6 +1,11 @@
 
 const clamp01 = value => Math.max(0, Math.min(1, Number(value) || 0));
 const BRIDGE_LOWER_SECONDS = 6.2;
+// World distance uses 0.075 campaign metres per world pixel. A 500 m span
+// therefore needs at least 6,667 world pixels, not a viewport-sized stub.
+const BRIDGE_MIN_LENGTH_METRES = 500;
+const WORLD_DISTANCE_PER_PIXEL = .075;
+const bridgeWorldLength = () => Math.ceil(BRIDGE_MIN_LENGTH_METRES / WORLD_DISTANCE_PER_PIXEL);
 
 /** Authored river set-piece using shared world obstacles, platform traversal and CampaignSave. */
 export function createStoryRiverSystem({
@@ -85,8 +90,31 @@ export function createStoryRiverSystem({
     const savedAlternate = existing.get('chapter1-river-maintenance-bypass');
     if (savedGap && savedWater && savedPanel && savedBridge && savedAlternate) {
       riverGap = savedGap; water = savedWater; bridgePanel = savedPanel; bridgeDeck = savedBridge; alternateDeck = savedAlternate;
+      // Upgrade older v1 snapshots in place: the former 850 px span put the far
+      // bank outside the viewport, and its collision top did not match the deck.
+      const restoredGapWidth = Math.max(bridgeWorldLength(), Math.round(width * 5.2));
+      const restoredGapX = Number.isFinite(riverGap.x) ? riverGap.x : width + 250;
+      riverGap.w = restoredGapWidth;
+      riverGap.y = ground - 170;
+      riverGap.h = 270;
+      water.x = restoredGapX - 60;
+      water.y = ground + 8;
+      water.h = 190;
+      water.w = restoredGapWidth + 240;
+      bridgePanel.x = restoredGapX - 180;
+      bridgePanel.y = ground - 112;
+      bridgeDeck.x = restoredGapX - 12;
+      bridgeDeck.y = ground - 18;
+      bridgeDeck.w = restoredGapWidth + 24;
+      bridgeDeck.h = 245;
+      bridgeDeck.transitionRampLength = 180;
+      alternateDeck.x = restoredGapX + 8;
+      alternateDeck.w = restoredGapWidth - 16;
       const restoredProgress = clamp01(campaign().bridgeProgress ?? campaign().bridge?.deckProgress);
-      bridgeDeck.bridgeProgress = restoredProgress; bridgeDeck.active = restoredProgress >= 1 && campaign().bridge?.deckLowered === true;
+      bridgeDeck.bridgeProgress = restoredProgress;
+      bridgeDeck.platformY = ground - 18;
+      bridgeDeck.active = restoredProgress >= 1 && campaign().bridge?.deckLowered === true;
+      alternateDeck.platformY = ground - 74;
       alternateDeck.active = campaign().bridge?.motorAvailable === false;
       game.storyRiverState = { gapId: riverGap.id, bridgeDeckId: bridgeDeck.id, alternateDeckId: alternateDeck.id,
         bridgeProgress: restoredProgress, crossingAccess: bridgeDeck.active || alternateDeck.active, motorAvailable: campaign().bridge?.motorAvailable !== false };
@@ -98,12 +126,14 @@ export function createStoryRiverSystem({
     game.obstacles = (game.obstacles || []).filter(item => !String(item?.id || '').startsWith('chapter1-river-') &&
       item?.id !== 'chapter1-bridge-control-panel' && item?.id !== 'chapter1-bridge-deck');
     const gapX = width + 250;
-    const gapWidth = 850;
+    // Keep the crossing proportionate to the 1280 px world view. The old 850 px
+    // opening pushed the opposite bank off-screen, leaving only water and a stub dock.
+    const gapWidth = Math.max(bridgeWorldLength(), Math.round(width * 5.2));
     const saved = campaign();
     const progress = clamp01(saved.bridgeProgress ?? saved.bridge?.deckProgress);
     water = {
       id: 'chapter1-river-water', type: 'story_river_water',
-      x: gapX - 60, y: ground - 34, w: gapWidth + 120, h: 34,
+      x: gapX - 180, y: ground + 8, w: gapWidth + 360, h: 190,
       floorY: ground, phase: .4, storyRiver: true, decorative: true,
       keepInsideBuilding: true, dead: false
     };
@@ -114,20 +144,20 @@ export function createStoryRiverSystem({
     };
     bridgePanel = {
       id: 'chapter1-bridge-control-panel', type: 'story_bridge_panel',
-      x: gapX - 132, y: ground - 112, w: 54, h: 112, floorY: ground,
+      x: gapX - 180, y: ground - 112, w: 54, h: 112, floorY: ground,
       hp: 5, maxHp: 5, phase: 0, storyRiver: true, keepInsideBuilding: true,
       dead: false, disabled: saved.bridge?.motorAvailable === false
     };
     bridgeDeck = {
       id: 'chapter1-bridge-deck', type: 'bypass_route',
-      x: gapX - 12, y: ground - 100, w: gapWidth + 24, h: 245,
-      platformY: ground - 100, bridgeProgress: progress, phase: .2,
+      x: gapX - 12, y: ground - 18, w: gapWidth + 24, h: 245,
+      platformY: ground - 18, bridgeProgress: progress, phase: .2, transitionRampLength: 180,
       active: progress >= 1, storyBridgeDeck: true, storyRiver: true,
       keepInsideBuilding: true, dead: false
     };
     alternateDeck = {
       id: 'chapter1-river-maintenance-bypass', type: 'bypass_route',
-      x: gapX + 8, y: ground, w: gapWidth - 16, h: 118,
+      x: gapX + 8, y: ground - 18, w: gapWidth - 16, h: 118,
       platformY: ground - 74, phase: 1.4,
       active: saved.bridge?.motorAvailable === false, storyAlternateDeck: true,
       storyRiver: true, keepInsideBuilding: true, dead: false
@@ -142,7 +172,7 @@ export function createStoryRiverSystem({
     lowering = !!saved.bridge?.mechanismActivated && progress < 1 && saved.bridge?.motorAvailable !== false;
     if (progress >= 1 || saved.bridge?.deckLowered) {
       bridgeDeck.active = true;
-      bridgeDeck.platformY = ground - 100;
+      bridgeDeck.platformY = ground - 18;
       game.storyRiverState.bridgeProgress = 1;
     }
     if (alternateDeck.active) setNotice('ПРИВОД МОСТА НЕДОСТУПЕН · ИЩИТЕ ТЕХНИЧЕСКИЙ БЕРЕГОВОЙ ОБХОД', 4.5);
@@ -219,11 +249,11 @@ export function createStoryRiverSystem({
       storyRuntime.debug.dispatch('bridge-progress', { progress: next, source: 'bridge-motor-animation' });
       const current = clamp01(snapshot().bridgeProgress);
       bridgeDeck.bridgeProgress = current;
-      bridgeDeck.platformY = ground - 100;
+      bridgeDeck.platformY = ground - 18;
       bridgeDeck.phase += Math.max(0, dt) * 1.5;
       bridgeDeck.active = current >= 1;
       if (current >= 1) {
-        bridgeDeck.platformY = ground - 100;
+        bridgeDeck.platformY = ground - 18;
         lowering = false;
         setNotice('ПОДЪЁМНЫЙ МОСТ ОПУЩЕН · ПЕРЕПРАВА ОТКРЫТА', 4);
       }
@@ -298,7 +328,7 @@ export function createStoryRiverSystem({
     ambientSoundClock += delta;
     if (ambientSoundClock >= 4.6) {
       ambientSoundClock = 0;
-      const waterX = water ? water.x + water.w * .5 : width;
+      const waterX = water ? Math.max(water.x, Math.min(water.x + water.w, playerCenter())) : width;
       const distance = Math.abs(waterX - playerCenter());
       const gain = Math.max(0, 1 - distance / 980);
       if (gain > .025) { playWaterSound(gain); playWindSound(gain * .72); }
@@ -325,7 +355,7 @@ export function createStoryRiverSystem({
         active: !!activeDeck,
         riverCrossed: state.escape?.riverCrossed === true,
         deck: activeDeck || bridgeDeck || alternateDeck || null,
-        platformY: activeDeck?.platformY ?? bridgeDeck?.platformY ?? ground - 100,
+        platformY: activeDeck?.platformY ?? bridgeDeck?.platformY ?? ground - 18,
         bridgeProgress: clamp01(state.bridgeProgress)
       });
     },
@@ -334,3 +364,4 @@ export function createStoryRiverSystem({
 }
 
 export const STORY_RIVER_BRIDGE_LOWER_SECONDS = BRIDGE_LOWER_SECONDS;
+export const STORY_RIVER_BRIDGE_MIN_LENGTH_METRES = BRIDGE_MIN_LENGTH_METRES;

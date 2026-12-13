@@ -6,7 +6,7 @@ import { PLAYER_WEAPON_HAND_RIG } from '../js/modules/weapons/weapon-sprite-atla
 const read = path => readFile(new URL(path, import.meta.url), 'utf8');
 
 test('R58 weapon sprite grips target the visible Luger and MP40 handles', () => {
-  assert.deepEqual(PLAYER_WEAPON_HAND_RIG.weapons[0].grip, { x: 115, y: 50 });
+  assert.deepEqual(PLAYER_WEAPON_HAND_RIG.weapons[0].grip, { x: 121, y: 50 });
   assert.deepEqual(PLAYER_WEAPON_HAND_RIG.weapons[1].grip, { x: 57, y: 49 });
   for (const rig of PLAYER_WEAPON_HAND_RIG.weapons) {
     assert.ok(Number.isFinite(rig.pivot.x) && Number.isFinite(rig.pivot.y));
@@ -23,7 +23,7 @@ test('R58 keeps the HUD portrait at its original compact width', async () => {
 
 test('R58 scales the complete Blazkowicz sprite around his feet without changing his anchor', async () => {
   const renderer = await read('../js/modules/player/player-renderer.js');
-  assert.match(renderer, /ctx\.translate\(x, y\); ctx\.scale\(0\.99825, 0\.99825\); ctx\.translate\(-x, -y\)/);
+  assert.match(renderer, /ctx\.translate\(x, y\); ctx\.scale\(BLAZKOWICZ_RENDER_SCALE, BLAZKOWICZ_RENDER_SCALE\); ctx\.translate\(-x, -y\)/);
 });
 
 test('R58 provides dedicated achievement symbols in the archive and toast', async () => {

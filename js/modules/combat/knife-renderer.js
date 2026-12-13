@@ -1,4 +1,4 @@
-const knifeSpriteUrl = new URL('../../../assets/sprites/weapons/source/knife_1.png?v=4.56.0', import.meta.url).href;
+const knifeSpriteUrl = new URL('../../../assets/sprites/weapons/source/knife_1.png?v=4.58.0', import.meta.url).href;
 let knifeSprite = null;
 let knifeSpriteFailed = false;
 

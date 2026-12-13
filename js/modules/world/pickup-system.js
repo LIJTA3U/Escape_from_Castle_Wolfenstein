@@ -1,5 +1,6 @@
 import { formatRocketAmmo } from '../weapons/ammo-format.js';
 import { triggerPlayerPortraitReaction } from '../player/player-state.js';
+import { syncSecretArchiveDocuments } from './secret-archive-state.js';
 
 /** Item motion, overlap detection and collection effects. Rewards are unchanged. */
 export function createPickupSystem({
@@ -15,20 +16,7 @@ export function createPickupSystem({
   }
 
   function ensureSecretArchiveDocuments() {
-    for (const building of game.buildings || []) {
-      const room = building.secretRoom;
-      if (!room?.wallDestroyed || room.documentsCollected) continue;
-      const archiveId = room.id;
-      const exists = game.pickups.some(item => item.kind === 'secret_documents' &&
-        item.secretArchiveId === archiveId && !item.dead && !item.gone);
-      if (exists) continue;
-      const floor = Math.max(0, Math.min((building.floorYs?.length || 1) - 1, Number(room.floor) || 0));
-      const floorY = building.floorYs?.[floor] ?? 590;
-      game.pickups.push({ id: `secret-documents-${building.id}`, x: building.x + 115,
-        y: floorY - 84, w: 28, h: 26, kind: 'secret_documents', value: 6000, bob: 0,
-        stayOnSurface: true, buildingId: building.id, floorIndex: floor,
-        secretArchiveId: archiveId, guaranteed: true, onTable: true, dead: false, gone: false });
-    }
+    syncSecretArchiveDocuments(game.buildings || [], game.pickups);
   }
 
   function update({ dt, playerBox } = {}) {

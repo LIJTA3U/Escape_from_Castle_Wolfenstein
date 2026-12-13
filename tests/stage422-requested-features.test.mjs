@@ -60,7 +60,7 @@ test('destroyed Tesla generators remain as harmless wreckage until they scroll o
   });
   update.update({ dt: 1 / 60, scroll: 0 });
   assert.equal(game.obstacles.includes(wreck), true);
-  update.update({ dt: 1 / 60, scroll: 260 });
+  update.update({ dt: 1 / 60, scroll: 1800 });
   assert.equal(game.obstacles.includes(wreck), false);
 });
 

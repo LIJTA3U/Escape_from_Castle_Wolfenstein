@@ -42,8 +42,8 @@ export function fitComicDialogueBubbles(bubbles, { maxFontSize = null, minFontSi
 
 /** One-page six-panel story prologue. It is presentation-only and never mutates game state. */
 export function createComicIntro({ windowRef = globalThis.window, documentRef = globalThis.document,
-  imageUrl = new URL('../../../assets/story/comic-intro.webp?v=4.56.0', import.meta.url).href,
-  storage = null } = {}) {
+  imageUrl = new URL('../../../assets/story/comic-intro.webp?v=4.58.0', import.meta.url).href,
+  storage = null, onDismiss = () => {} } = {}) {
   if (!windowRef || !documentRef?.createElement || !documentRef.body) return null;
   let root = null;
   let dismissed = false;
@@ -68,10 +68,11 @@ export function createComicIntro({ windowRef = globalThis.window, documentRef = 
       try { storage?.setItem(STORAGE_KEY, '1'); } catch { /* storage may be disabled */ }
       seen = true;
     }
+    try { onDismiss({ remember, seen }); } catch { /* presentation callbacks must not block dismissal */ }
     return true;
   };
 
-  const show = ({ force = true } = {}) => {
+  const show = ({ force = true, skipLabel = 'В ГЛАВНОЕ МЕНЮ  ›' } = {}) => {
     if (root) return true;
     if (!force && dismissed) return false;
     root = documentRef.createElement('section');
@@ -106,7 +107,7 @@ export function createComicIntro({ windowRef = globalThis.window, documentRef = 
     const skip = documentRef.createElement('button');
     skip.type = 'button';
     skip.className = 'comicIntroSkip';
-    skip.textContent = 'В ГЛАВНОЕ МЕНЮ  ›';
+    skip.textContent = skipLabel;
     skip.addEventListener('click', () => close());
     footer.append(hint, skip);
     const transcript = documentRef.createElement('section');
@@ -147,6 +148,12 @@ export function createComicIntro({ windowRef = globalThis.window, documentRef = 
 
   // The comic is opened only by an explicit menu action. It must never cover the
   // menu's start buttons during application boot or steal the first click.
-  const api = Object.freeze({ show: () => show({ force: true }), close: () => close(), get visible() { return !!root; }, get seen() { return seen; } });
+  const api = Object.freeze({
+    show: () => show({ force: true }),
+    showOnce: () => show({ force: false, skipLabel: 'ПРОДОЛЖИТЬ  ›' }),
+    close: () => close(),
+    get visible() { return !!root; },
+    get seen() { return seen; }
+  });
   return api;
 }

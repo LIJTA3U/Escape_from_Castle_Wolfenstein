@@ -1,5 +1,6 @@
 import { getEnemyArchetype } from './enemy-archetypes.js';
 import { chooseWithReducedSpawnShare, DOG_SPAWN_CHANCE_REDUCTION } from '../core/encounter-balance.js';
+import { WORLD_PLATFORM_TYPES } from '../world/world-generation.js';
 /** Enemy archetype selection and safe placement. All spawn rules live here. */
 export function createEnemySpawnSystem({
   game, enemyTypes, width = 1280, ground = 590,
@@ -57,8 +58,7 @@ export function createEnemySpawnSystem({
     const box = { x, y: floorY - dimensions.h, w: dimensions.w, h: dimensions.h };
     const overlaps = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x &&
       a.y < b.y + b.h && a.y + a.h > b.y;
-    const nonBlocking = new Set(['bypass_route', 'bonus_platform', 'gothic_step',
-      'vertical_platform', 'fortress_lift', 'clockwork_lift', 'secret_exit']);
+    const nonBlocking = new Set(['bypass_route', ...WORLD_PLATFORM_TYPES, 'secret_exit']);
     for (const obstacle of game.obstacles || []) {
       if (!obstacle || obstacle.dead || obstacle.blocksActors === false || nonBlocking.has(obstacle.type) ||
           ![obstacle.x, obstacle.w, obstacle.h].every(Number.isFinite)) continue;

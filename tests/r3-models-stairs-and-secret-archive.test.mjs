@@ -141,5 +141,7 @@ test('three-storey archive is part of the fortress render cache and open portal 
   assert.match(buildingRenderer, /drawSecretArchivePortal\(ctx,b\)/);
   assert.match(population, /buildingType === 6 && !archiveAlreadySpawned/);
   assert.match(population, /wallDestroyed:\s*false/);
-  assert.match(population, /kind:\s*'secret_documents'[\s\S]*?guaranteed:\s*true/);
+  assert.match(population, /createSecretArchiveDocumentPickup\(building\)/);
+  const archiveState = await readFile(new URL('../js/modules/world/secret-archive-state.js', import.meta.url), 'utf8');
+  assert.match(archiveState, /kind:\s*'secret_documents'[\s\S]*?guaranteed:\s*true/);
 });

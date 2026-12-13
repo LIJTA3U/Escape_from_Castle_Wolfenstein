@@ -202,8 +202,12 @@ test('river approach is physical, bridge starts raised, becomes traversable only
   assert.ok(gap && panel && deck);
   assert.equal(deck.active, false);
   assert.equal(deck.bridgeProgress, 0);
-  assert.equal(deck.platformY, ground - 100, 'raised steel bridge deck must sit clearly above the water surface');
-  assert.equal(deck.y, ground - 100);
+  assert.equal(deck.platformY, ground - 18, 'collision surface must match the visible bridge deck');
+  assert.equal(deck.y, ground - 18);
+  const water = game.obstacles.find(item => item.id === 'chapter1-river-water');
+  assert.ok(water.y > ground, 'river surface must sit below the banks, not under the player feet');
+  assert.ok(deck.transitionRampLength >= 150, 'both bridge approaches must use long transition ramps');
+  assert.ok(gap.w >= Math.ceil(500 / .075), 'the bridge must span at least 500 campaign metres; the far bank is reached by scrolling');
   game.player.x = panel.x + panel.w / 2 - game.player.w / 2;
   game.player.y = ground;
   assert.equal(system.handleInteract(), true);
@@ -211,7 +215,7 @@ test('river approach is physical, bridge starts raised, becomes traversable only
   system.update(6.2);
   assert.equal(state.bridgeProgress, 1);
   assert.equal(deck.active, true, 'deck collision activates only after the deck reaches its safe horizontal state');
-  assert.equal(deck.platformY, ground - 100, 'lowered deck remains a raised crossing above the river waterline');
+  assert.equal(deck.platformY, ground - 18, 'lowered deck collision remains aligned with the visible crossing plane');
   game.player.x = gap.x + 120;
   game.player.y = ground - 10;
   game.player.bypassRouteId = deck.id;

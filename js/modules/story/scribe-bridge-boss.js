@@ -147,8 +147,8 @@ export function createScribeBridgeBossSystem({
     // The lock is calculated from the actual bridge endpoints. game.distance
     // advances by 0.075 units per world pixel, so these bounds follow the deck
     // exactly as the camera scrolls and cannot trap the player before the boss.
-    const leftBound = (Number(deck?.x) || 0) + 38;
-    const rightBound = (Number(deck?.x) || 0) + (Number(deck?.w) || 0) - 38;
+    const leftBound = Math.max((Number(deck?.x) || 0) + 38, playerCenter - 1050);
+    const rightBound = Math.min((Number(deck?.x) || 0) + (Number(deck?.w) || 0) - 38, playerCenter + 1050);
     player().storyBossLock = {
       active: true,
       minDistance: Math.max(0, distance + (leftBound - playerCenter) * WORLD_DISTANCE_PER_PIXEL),
@@ -162,7 +162,9 @@ export function createScribeBridgeBossSystem({
   function createBoss(deck, restored = false) {
     if (actor && !actor.dead && game.enemies.includes(actor)) return actor;
     const saved = bossState();
-    const fx = deck.x + deck.w * .67;
+    // Place the encounter in the first playable section of the long span;
+    // the bridge remains 500 m long, but the boss is not stranded kilometres away.
+    const fx = deck.x + Math.min(1500, Math.max(520, deck.w * .28));
     actor = game.enemies.find(enemy => enemy.storyBossId === BOSS_ID && !enemy.dead) || {
       id: BOSS_ID, storyBossId: BOSS_ID, storyBossManaged: true, storySetPiece: 'chapter1-bridge',
       type: 14, family: 'boss', subtype: 'scribe', role: 'veil-caster',
@@ -472,7 +474,13 @@ export function createScribeBridgeBossSystem({
       }
     }
 
-    if (!fightActive && !save.scribeSpawned && save.preBattleCrateOpened && playerOnDeck(deck)) {
+    const atBridgeEntrance = centerX(player()) >= deck.x - 100 && centerX(player()) <= deck.x + 520;
+    const reachedBossMarker = centerX(player()) >= deck.x + 520 && playerOnDeck(deck);
+    if (!fightActive && !save.scribeSpawned &&
+        ((save.preBattleCrateOpened && (playerOnDeck(deck) || atBridgeEntrance)) || reachedBossMarker)) {
+      // Opening the crate is the intended trigger; the physical entrance marker
+      // is a fail-safe if the player skips supplies or the support-height value
+      // differs by a few pixels after a checkpoint restore.
       createBoss(deck, false);
     }
     if (fightActive && actor && (actor.dead || Number(actor.hp) <= 0)) { defeat(actor); return; }

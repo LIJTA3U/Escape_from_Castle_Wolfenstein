@@ -71,6 +71,16 @@ test('Scribe is a Story-only bridge boss with 60 HP and waits for the lowered br
   assert.throws(() => endless.system.debugSpawn(), /Story Mode only/);
 });
 
+test('Scribe encounter also starts from the authored bridge entrance marker if the supply crate is skipped', () => {
+  const encounter = makeEncounter();
+  encounter.system.update(0);
+  encounter.player.x = encounter.deck.x + 540;
+  encounter.system.update(0);
+  const boss = encounter.game.enemies.find(enemy => enemy.storyBossId === 'chapter1-scribe-boss');
+  assert.ok(boss, 'reaching the bridge encounter marker must not leave the boss encounter permanently dormant');
+  assert.equal(encounter.save.boss.scribeSpawned, true);
+});
+
 test('pre-fight supply crate unlocks Rail Cannon with two charges, ammo belt, one health and armor', () => {
   const encounter = makeEncounter();
   openPreBattleCrate(encounter);

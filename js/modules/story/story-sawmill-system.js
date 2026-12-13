@@ -227,8 +227,10 @@ export function createStorySawmillSystem({
     if (accepted) {
       gestureTimer = 1.25;
       kessler.animationState = 'gesturing';
-      setNotice('КОНТАКТ УСТАНОВЛЕН · СЦЕНА ГОТОВА К ИНИЦИИРОВАНИЮ', 4.2);
       updateHud(snapshot());
+      // The physical interaction is the encounter trigger: do not require a
+      // second key press or an unrelated HUD state refresh to start the scene.
+      if (!onStartKesslerScene()) setNotice('КОНТАКТ УСТАНОВЛЕН · НАЖМИТЕ E ЕЩЁ РАЗ ДЛЯ ПРОДОЛЖЕНИЯ', 3.2);
     }
     return true;
   }

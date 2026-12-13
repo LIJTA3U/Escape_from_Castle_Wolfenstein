@@ -1,5 +1,6 @@
 import { getCoverBounds, findPlayerCover, isCoveredFromEnemy } from '../world/cover-system.js';
 import { getEnemyMovementScale } from './enemy-status-system.js';
+import { WORLD_PLATFORM_TYPES } from '../world/world-generation.js';
 
 /** Infantry and Hunters use a grounded foreground sidestep to pass field cover. */
 export const FLANK_ELIGIBLE_TYPES = Object.freeze([0, 1, 2, 3, 4, 7, 8, 9, 12, 13]);
@@ -12,8 +13,7 @@ const PLAYER_CLEARANCE_X = 13;
 const BODY_WIDTH_FACTOR = 0.50;
 const BODY_HEIGHT_FACTOR = 0.44;
 const NON_FLANKABLE_OBSTACLES = new Set([
-  'bypass_route', 'bonus_platform', 'gothic_step', 'vertical_platform',
-  'fortress_lift', 'clockwork_lift', 'secret_exit', 'exterior_window'
+  'bypass_route', ...WORLD_PLATFORM_TYPES, 'secret_exit', 'exterior_window'
 ]);
 
 function overlaps(a, b) {

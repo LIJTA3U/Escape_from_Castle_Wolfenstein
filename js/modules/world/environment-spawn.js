@@ -1,9 +1,29 @@
 import { isPickupPlacementClear } from './pickup-placement.js';
+import { isMovingWorldPlatformType, isWorldPlatformType } from './world-generation.js';
 import { ensureCoverDurability } from './cover-destruction.js';
 import { chooseWithReducedSpawnShare, rollReducedSpawnChance, DOG_SPAWN_CHANCE_REDUCTION } from '../core/encounter-balance.js';
+import { isStoryPersistentWorldEntity } from './story-world-persistence.js';
 
 /** Minimum clear road distance between independent cover placements (pixels). */
 export const MIN_COVER_GAP = 240;
+
+/** Exclusive probability bands prevent early `roll < threshold` checks from shadowing later set pieces. */
+export const SPECIAL_OBSTACLE_SPAWN_BANDS = Object.freeze([
+  Object.freeze({ type: 'clockwork_lift', minDistance: 1180, minRoll: 0, maxRoll: .028 }),
+  Object.freeze({ type: 'armoured_lift_platform', minDistance: 980, minRoll: .028, maxRoll: .052 }),
+  Object.freeze({ type: 'fortress_lift', minDistance: 820, minRoll: .052, maxRoll: .087 }),
+  Object.freeze({ type: 'mg42_nest', minDistance: 680, minRoll: .087, maxRoll: .117 }),
+  Object.freeze({ type: 'gothic_step', minDistance: 650, minRoll: .117, maxRoll: .145 }),
+  Object.freeze({ type: 'vertical_platform', minDistance: 520, minRoll: .145, maxRoll: .22 }),
+  Object.freeze({ type: 'bonus_platform', minDistance: 430, minRoll: .22, maxRoll: .295 })
+]);
+
+export function selectProceduralObstacleType(distance, roll) {
+  if (!Number.isFinite(distance) || !Number.isFinite(roll)) return null;
+  const sample = Math.max(0, Math.min(1, roll));
+  return SPECIAL_OBSTACLE_SPAWN_BANDS.find(band => distance > band.minDistance &&
+    sample >= band.minRoll && sample < band.maxRoll)?.type ?? null;
+}
 
 /** Runtime population for road-side cover, hazards, set pieces and pickups. */
 export function createEnvironmentSpawnSystem({
@@ -68,18 +88,12 @@ export function createEnvironmentSpawnSystem({
     let type = forcedType;
     if (!type) {
       const roll = random();
-      if (d > 680 && roll < 0.03) type = 'mg42_nest';
-      else if (d > 1180 && roll < 0.028) type = 'clockwork_lift';
-      else if (d > 820 && roll < 0.035) type = 'fortress_lift';
-      else if (d > 650 && roll < 0.045) type = 'gothic_step';
-      // +0.5 percentage points over R26; higher-tier lift bands remain reserved above.
-      else if (d > 520 && roll < 0.075) type = 'vertical_platform';
-      else if (d > 430 && roll < 0.15) type = 'bonus_platform';
-      else {
+      type = selectProceduralObstacleType(d, roll);
+      if (!type) {
         const pool = d < 250
           ? ['barrel', 'debris', 'jump_barrier', 'low_stone_barricade', 'shell_crater', 'barbed', 'mine', 'concrete', 'flame', 'overhang', 'sandbag']
           : ['barrel', 'debris', 'jump_barrier', 'low_stone_barricade', 'shell_crater', 'barbed', 'mine', 'electric', 'concrete', 'flame', 'overhang', 'pillar',
-            'caltrops', 'searchlight', 'searchlight_arc', 'signal_mast', 'halftrack', 'sandbag', 'gothic_column', 'reliquary_arch'];
+            'caltrops', 'searchlight', 'searchlight_arc', 'signal_mast', 'halftrack', 'sandbag', 'gothic_column', 'reliquary_arch', 'iron_bunker_pylon'];
         type = pool[Math.floor(random() * pool.length)];
       }
     }
@@ -94,7 +108,9 @@ export function createEnvironmentSpawnSystem({
     // Each tread is a separate collision surface with its own attached cache.
     if (type === 'vertical_platform' && random() < 0.42) {
       const count = random() < 0.5 ? 3 : 4;
-      const stepX = 112, rise = 48;
+      // Keep the four-tread variant climbable with a normal jump: 96 px run-up
+      // and 38 px rise leave headroom for the final (fourth) tread.
+      const stepX = 96, rise = 38;
       const groupWidth = w + (count - 1) * stepX;
       if (!spawnAreaClear(spawnAt, groupWidth, 12)) return false;
       const groupId = `platform-stairs-${Math.floor(d)}-${game.obstacles.length}`;
@@ -118,20 +134,20 @@ export function createEnvironmentSpawnSystem({
       }
       return true;
     }
-    const isLift = ['vertical_platform', 'fortress_lift', 'clockwork_lift'].includes(type);
-    const platformBaseY = type === 'clockwork_lift' ? ground - 62 : type === 'fortress_lift' ? ground - 48 : ground - 30;
-    const platformTravel = type === 'clockwork_lift' ? 206 : type === 'fortress_lift' ? 174 : 116;
+    const isLift = isMovingWorldPlatformType(type);
+    const platformBaseY = type === 'armoured_lift_platform' ? ground - 72 : type === 'clockwork_lift' ? ground - 62 : type === 'fortress_lift' ? ground - 48 : ground - 30;
+    const platformTravel = type === 'armoured_lift_platform' ? 220 : type === 'clockwork_lift' ? 206 : type === 'fortress_lift' ? 174 : 116;
     const platformY = type === 'bonus_platform' ? ground - 148
       : type === 'gothic_step' ? ground - 154
       : isLift ? platformBaseY - (0.5 + 0.5 * Math.sin(phase)) * platformTravel : null;
     const verticalCover = createVerticalCover(type, spawnAt, [w, h], phase);
     if (verticalCover) { game.covers.push(ensureCoverDurability(verticalCover)); return true; }
-    const isElevatedPlatform = ['bonus_platform', 'gothic_step', 'vertical_platform', 'fortress_lift', 'clockwork_lift'].includes(type);
+    const isElevatedPlatform = isWorldPlatformType(type);
     const placedObstacle = { id: type === 'mg42_nest' ? `mg42-nest-${Math.floor(d)}-${game.obstacles.length}` : isElevatedPlatform ? `platform-${Math.floor(d)}-${game.obstacles.length}` : undefined,
       x: spawnAt, y: ground, w, h, type, platformY,
       platformBaseY: isLift ? platformBaseY : null,
       platformTravel: isLift ? platformTravel : 0,
-      platformSpeed: isLift ? (type === 'clockwork_lift' ? 0.68 : type === 'fortress_lift' ? 0.56 : 0.82) : 0,
+      platformSpeed: isLift ? (type === 'armoured_lift_platform' ? 0.74 : type === 'clockwork_lift' ? 0.68 : type === 'fortress_lift' ? 0.56 : 0.82) : 0,
       phase, active: true, triggered: false,
       hp: type === 'mg42_nest' ? 5 : (type === 'searchlight' || type === 'searchlight_arc') ? 2 : undefined,
       maxHp: type === 'mg42_nest' ? 5 : undefined, dead: false };
@@ -188,8 +204,9 @@ export function createEnvironmentSpawnSystem({
 
     if (type === 'searchlight' || type === 'searchlight_arc' || type === 'signal_mast') {
       const clearL = spawnAt - 245, clearR = spawnAt + w + 245;
-      game.obstacles = game.obstacles.filter(o => o === placedObstacle || o.type === 'bypass_route' || o.x + o.w < clearL || o.x > clearR);
-      game.covers = game.covers.filter(c => c.x + c.w < clearL || c.x > clearR);
+      game.obstacles = game.obstacles.filter(o => o === placedObstacle || o.type === 'bypass_route' ||
+        isStoryPersistentWorldEntity(o) || o.x + o.w < clearL || o.x > clearR);
+      game.covers = game.covers.filter(c => isStoryPersistentWorldEntity(c) || c.x + c.w < clearL || c.x > clearR);
       const routeW = w + 490;
       game.obstacles.push({ id: 'route-' + Math.floor(random() * 1e9), x: spawnAt - 245, y: ground,
         w: routeW, h: 145, type: 'bypass_route', platformY: ground - 145, linkedType: type,

@@ -25,7 +25,7 @@ export function selectScribeSpriteFrame(actor = {}, time = 0) {
 }
 
 export function createScribeSpriteAtlas({ documentRef = globalThis.document,
-  src = new URL('../../../assets/sprites/scribe/scribe-veil-atlas.png?v=4.56.0', import.meta.url).href } = {}) {
+  src = new URL('../../../assets/sprites/scribe/scribe-veil-atlas.png?v=4.58.0', import.meta.url).href } = {}) {
   let image = null, ready = false, failed = false;
   if (documentRef?.createElement) {
     image = documentRef.createElement('img'); image.decoding = 'async';

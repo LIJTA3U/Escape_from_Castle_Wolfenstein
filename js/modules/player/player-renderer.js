@@ -6,6 +6,8 @@ import { createPlayerSpriteAtlas, isBlazkowiczSpritePreviewEnabled,
   selectBlazkowiczSpriteFrame, selectBlazkowiczActionSpriteFrame,
   BLAZKOWICZ_WEAPON_READY_FRAME } from './player-sprite-atlas.js';
 import { PLAYER_WEAPON_HAND_RIG } from '../weapons/weapon-sprite-atlas.js';
+
+export const BLAZKOWICZ_RENDER_SCALE = 1.05;
 /**
  * Resolves the Canvas locomotion pose from the actual horizontal speed.
  * A stationary actor always returns both boots to the shared floor baseline;
@@ -330,10 +332,12 @@ function drawWeaponArms(x,y,crouched=false,facing=player.facing||1,aimAngle=getA
  // Support forearm reaches the fore-end instead of ending in mid-air.
  const pistol=weaponIndex===0;
  const angle=Math.atan2(Math.sin(aimAngle),facing*Math.cos(aimAngle));
- const offsetY=crouched?12:0,scale=pistol?0.7:1;
- const pivotX=x+39,pivotY=y-50+offsetY;
+ const offsetY=crouched?12:0,rig=PLAYER_WEAPON_HAND_RIG.canvasPistol;
+ const scale=pistol?rig.armScale:1;
+ const pivotX=x+(pistol?rig.armPivot.x:39),pivotY=y+(pistol?rig.armPivot.y:-50)+offsetY;
  const rotatePoint=(lx,ly)=>({x:pivotX+(lx*scale)*Math.cos(angle)-(ly*scale)*Math.sin(angle),y:pivotY+(lx*scale)*Math.sin(angle)+(ly*scale)*Math.cos(angle)});
- const supportWrist=rotatePoint(pistol?13:30,pistol?6:2),triggerWrist=rotatePoint(1,6);
+ const supportWrist=rotatePoint(pistol?rig.supportWrist.x:30,pistol?rig.supportWrist.y:2);
+ const triggerWrist=rotatePoint(pistol?rig.triggerWrist.x:1,pistol?rig.triggerWrist.y:6);
  const shoulder=crouched?{x:x+7,y:y-35}:{x:x+7,y:y-58};
  const elbow=crouched?{x:x+18,y:y-39}:{x:x+18,y:y-47};
  const triggerShoulder=crouched?{x:x+36,y:y-38}:{x:x+39,y:y-58};
@@ -371,8 +375,8 @@ function drawExperimentalSpritePlayer(x,y){
  const dx=x-43;
  const spriteTop=y-(frame.groundAnchorY??frame.sh);
  ctx.save();
- // R63 increases the supplied R62 player rig by 10%; hands and weapons share this transform.
- ctx.translate(x, y); ctx.scale(0.99825, 0.99825); ctx.translate(-x, -y);
+ // R64 adds the requested 5% size increment; the enlarged source atlas brings BJ to standard-soldier height.
+ ctx.translate(x, y); ctx.scale(BLAZKOWICZ_RENDER_SCALE, BLAZKOWICZ_RENDER_SCALE); ctx.translate(-x, -y);
  ctx.imageSmoothingEnabled=false;
  if(player.invuln>0&&Math.floor(performance.now()/90)%2)ctx.globalAlpha=.45;
  ctx.translate(x+21,y);ctx.scale(facing,1);ctx.translate(-(x+21),-y);
@@ -443,8 +447,8 @@ function drawPlayer(){
  if(deathPose){ctx.translate(x+25,y-26+deathPose.offsetY);ctx.rotate(deathPose.rotation);ctx.translate(-(x+25),-(y-26));}
  if(!showDeath&&player.invuln>0&&Math.floor(performance.now()/90)%2)ctx.globalAlpha=.45;
  ctx.translate(x+34,0);ctx.scale(facing,1);ctx.translate(-(x+34),0);
- // Keep the 0.99825x body scale anchored at the boot baseline; weapon, hands and knife follow the same rig.
- ctx.translate(x, y); ctx.scale(0.99825, 0.99825); ctx.translate(-x, -y);
+ // Apply the requested +5% player scale around the boot baseline so body, hands and knife stay aligned.
+ ctx.translate(x, y); ctx.scale(BLAZKOWICZ_RENDER_SCALE, BLAZKOWICZ_RENDER_SCALE); ctx.translate(-x, -y);
  if(player.peekState?.active){ctx.translate(x+34,y-26);ctx.rotate(-player.peekState.side*.14);ctx.translate(-(x+34),-(y-26));}
  const crouched=!!player.crouch,meleeActive=player.meleeAnim>0;
  drawBackpack(x,y,crouched);

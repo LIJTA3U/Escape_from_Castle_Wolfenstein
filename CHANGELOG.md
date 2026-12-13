@@ -1,5 +1,24 @@
 # Changelog
 
+## R65 — persistent story world, campaign restore, location transitions and river bridge · runtime 4.58.0
+
+- Story-authored buildings, scenery, objectives, bridge/sawmill pieces, documents and boss set-pieces are now explicitly persistent across procedural searchlight-route cleanup, camera-distance retirement and checkpoint snapshot filtering. Ordinary scenery still uses a wider off-screen grace window before cleanup.
+- The six-panel Russian prologue now opens on the first Story Mode start only. It remains absent from the initial main menu, pauses the new run while visible, resumes gameplay on dismissal and remains manually accessible from the menu/API.
+- Added a smooth 1.8-second crossfade between the perimeter, river valley and sawmill backdrops. The castle stays anchored at its established lower-left skyline position while easing down in scale as the campaign progresses.
+- Rebuilt the river bridge span to fit the 1280 px world view, clarified its abutments, girders, braces, deck plates and railings, and aligned the visible deck plane with its collision surface. Older serialized bridge layouts are normalized when adopted.
+- Campaign restore now accepts snapshot-less 2,000 m autosave metadata, restores its distance/floor/player position and advances stale phase metadata without rewinding committed story facts or overwriting the semantic checkpoint. Campaign storage retries in a compact form when an optional world snapshot exceeds the localStorage quota.
+- Added regression tests for story set-piece retention, route cleanup, story snapshot inclusion, quota fallback, snapshot-less campaign continuation, one-time comic playback, castle recession and bridge geometry. `npm run check` passed: 893/893 tests; 208 JavaScript files syntax-checked; 206 runtime modules loaded with relative imports resolved and no cycles; 17 local resource references resolved; 36 manifest resources have matching checksums; both player animation atlases passed grid/alpha/anchor/bounds validation. Browser visual playthrough was not performed.
+
+## R64 — player scale and weapon grip correction, persistent archive, Wolfenstein vertical set-pieces · runtime 4.57.0
+
+- Increased Blazkowicz's complete Canvas/Sprite render rig by exactly 5% around the boot baseline. The generated full-body atlas remains at its canonical source scale (0.50); the visible player silhouette now measures about 90 px, matching the standard soldier's 91 px gameplay height without inflating the hitbox.
+- Reduced the held Luger sprite bounds to 24×14.5 px and moved its source grip anchor to the centre of the wooden handle. Canvas mode now shares one `canvasPistol` rig for gun origin/scale, wrist endpoints and drawn palms; trigger and support hands resolve to the same coordinates as their arms rather than independently guessed offsets.
+- Made the opened Black Sun archive and its uncollected documents persistent across camera culling and floor transitions. `secret-archive-state.js` owns the reward anchor, recreation, deduplication and retention policy; the folder is re-anchored to its building/floor and is released only after collection.
+- Added `iron_bunker_pylon`, a tall reinforced-concrete bunker obstruction with full actor/projectile/sight blocking, and `armoured_lift_platform`, a moving riveted cargo lift with guide rails, chains and a warning beacon. Both use the shared world geometry/platform registries and have dedicated Wolfenstein-style rendering.
+- Centralized platform type membership in `world-generation.js` and consumed it in collision, landing, pickup carrying, player traversal and enemy flank/navigation rules. Replaced overlapping procedural spawn thresholds with exclusive probability bands; this fixes rare lift/step encounter branches that could previously be shadowed by earlier `roll < threshold` checks.
+- Added regression coverage for pistol hand alignment, player/enemy relative height, archive persistence/recreation/deduplication, the two new vertical set-pieces, platform registration and non-overlapping spawn bands. Documentation remains consolidated in README, ARCHITECTURE and this changelog; no per-release QA/audit documents were added.
+- `npm run check` passed: 886/886 tests; 207 JavaScript files syntax-checked; 205 runtime modules loaded with relative imports resolved and no cycles; 17 local resource references resolved; 36 manifest resources have matching checksums; both player animation atlases passed grid/alpha/anchor/bounds validation. Browser visual playthrough was not performed.
+
 ## R63 — refined player rig, MG 42 emplacement, weapon attachments and audio · runtime 4.56.0
 
 - Switched the in-game overture to `assets/audio/overture.mp3` and removed the obsolete `Black_Sun_Citadel_Siege_Overture.mp3` duplicate.
@@ -237,3 +256,11 @@
 - Added a jumpable 76x62 field barrier and raised MG 42 nest probability to 3%.
 - Added WolfGame spawn commands for deterministic formations, seeded-random enemy sets, MG 42 nests, jump barriers and fuel barrels.
 - Updated release/cache versions. The user-supplied combat_theme.mp3 remains an external local asset and must be present at assets/audio/combat_theme.mp3.
+
+## R66 — Story set-piece reliability
+
+- Kessler's first physical interaction now starts the meeting cutscene immediately; cinematic positioning tolerates stale sawmill actor anchors while retaining floor alignment.
+- River crossing is now a 500 m authored bridge span (6,667+ world pixels), with water below the bank plane and broad stone-to-steel approach ramps.
+- Scribe encounter is positioned in the playable opening section of the long bridge and arena bounds are local to the fight rather than spanning the full bridge.
+- Four-tread vertical-platform staircases use a shorter run and gentler rise so the top tread is reachable with a normal jump.
+- Castle landmark retains its established screen-space anchor.

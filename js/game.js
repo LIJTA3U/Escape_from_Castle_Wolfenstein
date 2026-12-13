@@ -42,6 +42,7 @@ import { createStoryMissionPanel } from './modules/ui/story-mission-panel.js';
 import { getInitialBlazkowiczRenderMode, persistBlazkowiczRenderMode } from './modules/player/player-sprite-atlas.js';
 let activeRuntime = null;
 let gameLifecycle = null;
+let storyComicPausePending = false;
 export function bootstrapGame() {
 'use strict';
 if (activeRuntime) return activeRuntime;
@@ -280,7 +281,14 @@ function updateHudPhase({dt}){
  if(hudTimer<=0){updateHud();hudTimer=.08;}
  if(noticeTimer>0){noticeTimer-=dt;if(noticeTimer<=0){notice='';noticeTimer=0;updateHud();}}
 }
-const performanceProfiler = createPerformanceProfiler({ capacity: 120 }); const comicIntro = createComicIntro({ windowRef: window, documentRef: document });
+const performanceProfiler = createPerformanceProfiler({ capacity: 120 }); const comicIntro = createComicIntro({
+  windowRef: window, documentRef: document,
+  onDismiss: () => {
+    if (!storyComicPausePending) return;
+    storyComicPausePending = false;
+    if (gameLifecycle?.state === 'paused') gameLifecycle.resume();
+  }
+});
 createDeveloperConsole({
   windowRef: window,
   game: gameState,
@@ -416,7 +424,7 @@ replayController = createReplayController({
   getTick: () => gameClock, getInputBus: () => inputCommandBus,
   getLifecycle: () => gameLifecycle, getMenuController: () => menuController,
   setNotice: (message, duration) => { notice = message; noticeTimer = duration; },
-  runtimeVersion: '4.56.0'
+  runtimeVersion: '4.58.0'
 });
 const onPlayerRenderToggleClick = () => togglePlayerRenderMode();
 for (const button of playerRenderToggleButtons) button.addEventListener('click', onPlayerRenderToggleClick);
@@ -477,6 +485,13 @@ const gameRuntime = createGameRuntime({
     setInputLock: locked => inputCommandBus?.setLocked?.(locked), updateHud,
     onStartMode: storyRuntime.debug.selectMode,
     onModeChanged: () => storyMissionPanel.update(),
+    onGameplayStarted: (mode, lifecycle) => {
+      // Keep the new campaign frozen while its first-run prologue is on screen.
+      if (mode === 'story' && comicIntro?.visible) {
+        storyComicPausePending = true;
+        lifecycle?.pause?.();
+      }
+    },
     onAfterStart: (mode, options = {}) => {
       replayController.onRunStart(mode);
       if (mode !== 'story') return true;
@@ -484,6 +499,7 @@ const gameRuntime = createGameRuntime({
       if (!options.newCampaign && hasCampaignProgress(storyRuntime.getCampaignSave()) && !restored) {
         throw new Error('В сохранении обнаружен прогресс, но контрольная точка не восстановилась. Запуск остановлен, чтобы не начать кампанию с пустого состояния.');
       }
+      comicIntro?.showOnce?.();
       return restored;
     }
   }

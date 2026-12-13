@@ -39,8 +39,8 @@ function advanceToGeistStrike(controller, enemy, player, box) {
 }
 
 test('R37 sprite rig maps both hands and each of seven independent weapon sprites to Canvas bounds', () => {
-  assert.deepEqual(PLAYER_WEAPON_HAND_RIG.bodyHand, { x: 95, y: 33 });
-  assert.deepEqual(PLAYER_WEAPON_HAND_RIG.supportHand, { x: 72, y: 36 });
+  assert.deepEqual(PLAYER_WEAPON_HAND_RIG.bodyHand, { x: 86, y: 45 });
+  assert.deepEqual(PLAYER_WEAPON_HAND_RIG.supportHand, { x: 67, y: 44 });
   const primaryPatch = PLAYER_WEAPON_HAND_RIG.handOverlay.primary;
   const supportPatch = PLAYER_WEAPON_HAND_RIG.handOverlay.support;
   assert.ok(Math.abs(primaryPatch.sx + primaryPatch.sw / 2 - PLAYER_WEAPON_HAND_RIG.bodyHand.x) < 2);

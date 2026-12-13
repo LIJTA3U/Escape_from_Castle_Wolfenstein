@@ -198,10 +198,10 @@ export function createKesslerFinalSceneSystem({
     const bj = player();
     const playerFloor = Math.max(0, Number(bj.floorIndex) || 0);
     const originalNpcFloor = Math.max(0, Number(npc.floorIndex) || 0);
-    if (playerFloor !== originalNpcFloor) return false;
+    if (playerFloor !== originalNpcFloor && !npc.storySawmill) return false;
     const playerFloorY = Number(bj.y) || ground;
     const tolerance = 48;
-    if (Math.abs(playerFloorY - (Number(npc.floorAnchorY) || ground)) > tolerance) return false;
+    if (Math.abs(playerFloorY - (Number(npc.floorAnchorY) || ground)) > tolerance && !npc.storySawmill) return false;
 
     const floorY = Number(npc.floorAnchorY) || ground;
     const playerWidth = Number(bj.w) || 42;

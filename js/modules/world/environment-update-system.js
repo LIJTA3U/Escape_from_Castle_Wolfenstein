@@ -1,4 +1,7 @@
 import { createEnvironmentSoundSystem } from './environment-sound-system.js';
+import { shouldRetainSecretArchiveBuilding, shouldRetainSecretArchivePickup, syncSecretArchiveDocuments } from './secret-archive-state.js';
+import { isStoryPersistentWorldEntity } from './story-world-persistence.js';
+export { shouldRetainSecretArchiveBuilding, shouldRetainSecretArchivePickup } from './secret-archive-state.js';
 
 /** Scroll, animate, perceive and retire world-environment entities once per simulation step. */
 export function createEnvironmentUpdateSystem({
@@ -22,6 +25,8 @@ export function createEnvironmentUpdateSystem({
   }
 
   const environmentSoundSystem = createEnvironmentSoundSystem({ game, ground, emitNoise: emitPerceptionEvent });
+  const behindViewGrace = Math.max(640, width * 1.25);
+  const buildingViewGrace = Math.max(900, width * 1.75);
 
   function compactInPlace(items, keep) {
     let write = 0;
@@ -75,6 +80,7 @@ export function createEnvironmentUpdateSystem({
     // Building motion is advanced in a different world phase. Re-anchor after
     // all spawning so windows cannot lag behind a newly spawned/moved facade.
     syncAttachedExteriorWindows();
+    syncSecretArchiveDocuments(game.buildings || [], game.pickups || []);
 
     for (const cover of game.covers) {
       if (cover.hitFlash > 0) cover.hitFlash = Math.max(0, cover.hitFlash - dt * 3.2);
@@ -106,21 +112,24 @@ export function createEnvironmentUpdateSystem({
 
     // Remove out-of-range entities only after all movement/perception work is complete.
     // Compaction preserves collection identity for systems holding the live arrays.
-    compactInPlace(game.covers, cover => cover.x + cover.w > -20);
+    compactInPlace(game.covers, cover => isStoryPersistentWorldEntity(cover) || cover.x + cover.w > -behindViewGrace);
     compactInPlace(game.obstacles, obstacle => {
+      if (isStoryPersistentWorldEntity(obstacle)) return true;
       const player = game.player;
       const playerOnBypass = obstacle.type === 'bypass_route' && player &&
         player.x + (player.w || 0) > obstacle.x - 12 && player.x < obstacle.x + obstacle.w + 12 &&
         Math.abs((player.y || 0) - (obstacle.platformY || 0)) < 14;
       const keepSecretRoom = obstacle.type === 'secret_weak_wall' && obstacle.dead &&
-        game.buildings.some(building => building.secretRoom?.wallDestroyed &&
-          Math.abs((building.x + (building.secretRoom.wallX || 179)) - (player?.x || 0)) < 50 * 5);
+        game.buildings.some(building => building.secretRoom?.wallId === obstacle.id && shouldRetainSecretArchiveBuilding(building));
       return (!obstacle.dead || obstacle.type === 'tesla_generator' || obstacle.type === 'radio_control_center' || obstacle.type === 'secret_weak_wall' || ((obstacle.type === 'exterior_window' || obstacle.type === 'radio_control_center' || obstacle.type === 'secret_weak_wall' || obstacle.type === 'mg42_nest') && obstacle.deadTimer > 0)) &&
-      (playerOnBypass || keepSecretRoom || obstacle.x + obstacle.w > -40) &&
+      (playerOnBypass || keepSecretRoom || obstacle.x + obstacle.w > -behindViewGrace) &&
       (obstacle.keepInsideBuilding || obstacle.type === 'tesla_generator' || obstacle.type === 'exterior_window' || obstacle.type === 'radio_control_center' || obstacle.type === 'secret_weak_wall' || !game.buildings.some(building => obstacle.x < building.x + building.w && obstacle.x + obstacle.w > building.x));
     });
     compactInPlace(game.pickups, pickup => {
-      if (pickup.x + pickup.w > -30) return true;
+      // Quest-critical documents are world-persistent, not camera/floor-local.
+      // Their renderer still filters by floor; compaction must not delete them.
+      if (isStoryPersistentWorldEntity(pickup) || shouldRetainSecretArchivePickup(pickup, game.buildings || [])) return true;
+      if (pickup.x + pickup.w > -behindViewGrace) return true;
       if (!pickup.buildingId) return false;
       const building = game.buildings.find(item => item.id === pickup.buildingId);
       const player = game.player;
@@ -129,10 +138,8 @@ export function createEnvironmentUpdateSystem({
       return playerBox.x + playerBox.w > building.x - 24 && playerBox.x < building.x + building.w + 24;
     });
     compactInPlace(game.buildings, building => {
-      const portalX = building.x + (building.secretRoom?.wallX || 179);
-      const playerX = Number(game.player?.x) || 0;
-      const secretRoomGrace = !!building.secretRoom?.wallDestroyed && Math.abs(portalX - playerX) <= 2500;
-      return building.x + building.w > -width - 200 || secretRoomGrace;
+      const secretRoomGrace = shouldRetainSecretArchiveBuilding(building);
+      return isStoryPersistentWorldEntity(building) || building.x + building.w > -buildingViewGrace || secretRoomGrace;
     });
     syncAttachedExteriorWindows();
   }
