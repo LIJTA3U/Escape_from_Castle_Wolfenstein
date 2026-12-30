@@ -1,6 +1,9 @@
-import { BLAZKOWICZ_HAIR } from '../player/player-visual-palette.js';
+import { BLAZKOWICZ_SKIN } from '../player/player-visual-palette.js';
 
 const HUD_MODE_KEY = 'escape-from-castle-wolfenstein.hud-mode.v1';
+const HUD_BLAZKOWICZ_HAIR = Object.freeze({ base: '#39291f', mid: '#57402e', highlight: '#806044' });
+// Very light five-o'clock shadow only; the portrait must not use the sprite's dark beard pixels.
+const HUD_BLAZKOWICZ_STUBBLE = '#a27e63';
 
 
 /** Pixel-art BJ portrait with live health expression and periodic blinking. */
@@ -36,29 +39,62 @@ export function drawRetroBlazkowiczFace(canvas, { health = 100, time = 0, hurt =
   const painBlink = faceState === 'dead';
   const gaze = Math.sin(time * .82) > .72 ? 1 : 0;
   const irisBlue = '#4f86ae';
+  const browBrown = HUD_BLAZKOWICZ_HAIR.mid;
   const pupil = '#1f2833';
   const pixel = (x, y, pw, ph, color) => { ctx.fillStyle = color; ctx.fillRect(x, y, pw, ph); };
 
-  // Short dark-blond/light-brown crop, using the exact same palette as the in-world sprite.
-  pixel(11, 6, 26, 7, BLAZKOWICZ_HAIR.base);
-  pixel(13, 4, 22, 4, BLAZKOWICZ_HAIR.mid);
-  pixel(16, 3, 17, 3, BLAZKOWICZ_HAIR.highlight);
-  pixel(9, 9, 5, 6, BLAZKOWICZ_HAIR.mid);
-  pixel(32, 8, 6, 7, BLAZKOWICZ_HAIR.base);
-  pixel(12, 10, 24, 25, '#b77f60');
-  pixel(14, 11, 20, 25, '#d6a17b');
-  pixel(12, 16, 3, 14, '#a56f56');
-  pixel(33, 16, 3, 14, '#a56f56');
-  pixel(15, 31, 18, 6, '#9a624e');
-  pixel(17, 35, 14, 3, '#805044');
-  // Ears and neck.
-  pixel(8, 19, 5, 9, '#b77f60'); pixel(35, 19, 5, 9, '#b77f60');
-  pixel(9, 21, 2, 5, '#d6a17b'); pixel(37, 21, 2, 5, '#d6a17b');
-  pixel(18, 37, 12, 7, '#b77f60');
-  pixel(15, 43, 18, 2, '#4d5148');
+  // Front-facing HUD interpretation of the sprite's short, swept-back brown
+  // hair: a raised crown, a visible left part and an uneven fringe. The face is
+  // narrower at the jaw and uses the sprite's warmer, less saturated skin tones.
+  // The atlas shows a short, close-cut dark chestnut style, brushed back from
+  // a shallow side part, with a square brow and a compact beard/stubble line.
+  // Keep the asymmetrical sweep so this reads as the same soldier, not a generic
+  // round-haired front-facing icon.
+  pixel(11, 8, 26, 5, HUD_BLAZKOWICZ_HAIR.base);
+  pixel(13, 5, 22, 4, HUD_BLAZKOWICZ_HAIR.mid);
+  pixel(18, 4, 15, 2, HUD_BLAZKOWICZ_HAIR.highlight);
+  pixel(11, 10, 5, 12, HUD_BLAZKOWICZ_HAIR.base);
+  pixel(13, 10, 6, 3, HUD_BLAZKOWICZ_HAIR.mid);
+  pixel(17, 8, 8, 4, HUD_BLAZKOWICZ_HAIR.base);
+  pixel(21, 8, 10, 3, HUD_BLAZKOWICZ_HAIR.mid);
+  pixel(27, 9, 8, 3, HUD_BLAZKOWICZ_HAIR.base);
+  pixel(32, 11, 5, 8, HUD_BLAZKOWICZ_HAIR.base);
+  pixel(15, 12, 6, 2, HUD_BLAZKOWICZ_HAIR.base);
+  pixel(20, 10, 8, 2, HUD_BLAZKOWICZ_HAIR.highlight);
+  pixel(28, 12, 6, 2, HUD_BLAZKOWICZ_HAIR.base);
+
+  // Sprite-sampled warm skin, with the temples and lower cheek kept darker.
+  pixel(13, 13, 22, 17, BLAZKOWICZ_SKIN.base);
+  pixel(15, 12, 18, 18, BLAZKOWICZ_SKIN.mid);
+  pixel(18, 12, 12, 17, BLAZKOWICZ_SKIN.highlight);
+  pixel(15, 28, 18, 5, BLAZKOWICZ_SKIN.base);
+  pixel(18, 32, 12, 3, '#9a765c');
+  pixel(13, 17, 3, 12, '#8a6048');
+  pixel(32, 17, 3, 12, '#8a6048');
+  pixel(15, 29, 4, 6, '#a0785c');
+  pixel(29, 29, 4, 6, '#a0785c');
+  pixel(17, 31, 14, 5, '#a67c60');
+  pixel(19, 34, 10, 4, '#9a7156');
+  // Ears, square jaw, neck and the upper edge of the field jacket.
+  pixel(9, 19, 5, 9, BLAZKOWICZ_SKIN.base); pixel(34, 19, 5, 9, BLAZKOWICZ_SKIN.base);
+  pixel(10, 21, 2, 4, BLAZKOWICZ_SKIN.highlight); pixel(36, 21, 2, 4, BLAZKOWICZ_SKIN.highlight);
+  pixel(18, 37, 12, 7, BLAZKOWICZ_SKIN.base);
+  pixel(15, 42, 18, 3, '#364034');
+  pixel(17, 40, 4, 3, '#56604b'); pixel(27, 40, 4, 3, '#56604b');
   // Heavy brows, blue eyes, square nose and mouth. Eyes close briefly while idle.
-  pixel(14, 13, 8, 1, low ? '#3d302b' : '#51392e');
-  pixel(25, 13, 8, 1, low ? '#3d302b' : '#51392e');
+  pixel(14, 13, 8, 1, low ? '#241a16' : browBrown);
+  pixel(25, 13, 8, 1, low ? '#241a16' : browBrown);
+
+  // Very light five-o'clock shadow only: no moustache or shaped chin beard.
+  // Sparse, low-contrast pixels preserve the rugged face without a beard silhouette.
+  for (const [sx, sy] of [[15,29],[18,31],[21,32],[25,32],[29,31],[32,29],[17,27],[30,27]]) {
+    pixel(sx, sy, 1, 1, HUD_BLAZKOWICZ_STUBBLE);
+  }
+  // A clear side part separates the swept-back crown into two hair planes.
+  pixel(24, 5, 2, 1, HUD_BLAZKOWICZ_HAIR.highlight);
+  pixel(23, 6, 2, 2, HUD_BLAZKOWICZ_HAIR.base);
+  pixel(25, 7, 5, 2, HUD_BLAZKOWICZ_HAIR.mid);
+
   const pickupGrin = !!newWeapon && !painBlink;
   if (['radio', 'tesla', 'grenade', 'fire', 'reload', 'melee', 'lowAmmo', 'pickup', 'jump', 'impact', 'metal', 'bayonet', 'heal', 'medallion', 'weaponChange', 'dogBite', 'electric', 'explosion', 'damage', 'kill', 'headshot', 'nearMiss', 'spotted', 'secret', 'grenadeThrow', 'stoneThrow'].includes(reaction)) {
     pixel(15, 17, 7, 4, '#e8d9bf'); pixel(26, 17, 7, 4, '#e8d9bf');
@@ -72,7 +108,7 @@ export function drawRetroBlazkowiczFace(canvas, { health = 100, time = 0, hurt =
     if (reaction === 'lowAmmo') { pixel(15, 16, 7, 3, '#ede0c5'); pixel(26, 16, 7, 3, '#ede0c5'); pixel(18, 31, 12, 4, '#2e2022'); pixel(20, 32, 8, 2, '#d0b095'); }
     if (reaction === 'jump') { pixel(15, 16, 7, 3, '#e8d9bf'); pixel(26, 16, 7, 3, '#e8d9bf'); pixel(21, 31, 7, 2, '#9a624e'); }
     if (reaction === 'metal' || reaction === 'impact') { pixel(15, 16, 7, 3, '#e8d9bf'); pixel(26, 16, 7, 3, '#e8d9bf'); pixel(18, 31, 12, 3, '#4b2929'); }
-    if (reaction === 'heal' || reaction === 'medallion') { pixel(15, 17, 7, 4, '#e8d9bf'); pixel(26, 17, 7, 4, '#e8d9bf'); pixel(18, 31, 12, 2, '#75473d'); pixel(21, 33, 7, 2, '#e0b08b'); if(reaction==='medallion'){pixel(36,29,3,3,'#c7d7de');pixel(37,25,2,4,'#e5e9d8');} }
+    if (reaction === 'heal' || reaction === 'medallion') { pixel(15, 17, 7, 4, '#e8d9bf'); pixel(26, 17, 7, 4, '#e8d9bf'); pixel(18, 31, 12, 2, '#75473d'); pixel(21, 33, 7, 2, BLAZKOWICZ_SKIN.light); if(reaction==='medallion'){pixel(36,29,3,3,'#c7d7de');pixel(37,25,2,4,'#e5e9d8');} }
     if (reaction === 'tesla') { pixel(34, 25, 3, 3, '#8cecff'); pixel(37, 21, 2, 3, '#d6ffff'); pixel(20, 30, 8, 5, '#402327'); }
     if (reaction === 'radio') { pixel(22, 30, 7, 5, '#402327'); pixel(24, 31, 3, 2, '#f0d9b8'); }
     if (reaction === 'weaponChange') { pixel(13, 14, 9, 2, '#30231f'); pixel(26, 14, 9, 2, '#30231f'); pixel(35, 26, 4, 4, '#aeb8a6'); }
@@ -100,11 +136,12 @@ export function drawRetroBlazkowiczFace(canvas, { health = 100, time = 0, hurt =
     pixel(17 + gaze, 17, 3, 5, irisBlue); pixel(28 + gaze, 17, 3, 5, irisBlue);
     pixel(18 + gaze, 18, 2, 4, pupil); pixel(29 + gaze, 18, 2, 4, pupil);
   }
-  pixel(23, 21, 3, 8, '#a86d53'); pixel(22, 27, 5, 2, '#d39a76');
+  pixel(23, 21, 3, 8, BLAZKOWICZ_SKIN.shadow); pixel(22, 27, 5, 2, BLAZKOWICZ_SKIN.light);
   pixel(19, 31, 10, 2, low ? '#542f31' : '#75473d');
-  pixel(21, 34, 7, 1, '#e0b08b');
+  pixel(21, 34, 7, 1, BLAZKOWICZ_SKIN.highlight);
   // Fine stubble only; the portrait has no facial scars or permanent marks.
-  for (const [x, y] of [[15,29],[18,33],[20,35],[27,35],[30,33],[32,29],[17,32],[29,31]]) pixel(x, y, 1, 1, '#6c4a3e');
+  for (const [x, y] of [[15,29],[18,33],[20,35],[27,35],[30,33],[32,29],[17,32],[29,31],
+    [16,30],[31,30],[19,32],[28,32],[22,35],[25,35]]) pixel(x, y, 1, 1, HUD_BLAZKOWICZ_STUBBLE);
   // Health-dependent expressions echo Doom's animated status face without
   // adding scars: relaxed -> tense -> grimace -> severe pain -> defeated.
   if (faceState === 'tense') {
@@ -123,7 +160,7 @@ export function drawRetroBlazkowiczFace(canvas, { health = 100, time = 0, hurt =
     pixel(17, 18, 3, 3, irisBlue); pixel(28, 18, 3, 3, irisBlue);
     pixel(18, 19, 2, 2, pupil); pixel(29, 19, 2, 2, pupil);
     pixel(18, 29, 13, 4, '#4b2d2e'); pixel(21, 33, 7, 2, '#c87965');
-    pixel(13, 25, 3, 2, '#a56f56'); pixel(32, 25, 3, 2, '#a56f56');
+    pixel(13, 25, 3, 2, BLAZKOWICZ_SKIN.shadow); pixel(32, 25, 3, 2, BLAZKOWICZ_SKIN.shadow);
   } else if (faceState === 'critical') {
     // Critical health leaves both eyes open; pain is carried by blood and mouth.
     pixel(15, 17, 7, 4, '#e8d9bf'); pixel(26, 17, 7, 4, '#e8d9bf');
@@ -188,7 +225,7 @@ export function drawRetroBlazkowiczFace(canvas, { health = 100, time = 0, hurt =
       pixel(18, 19, 2, 3, pupil); pixel(30, 19, 2, 3, pupil);
       pixel(21, 31, 8, 5, '#321e21');
       if (reaction === 'nearMiss') pixel(36, 22, 2, 5, '#91c7d6');
-      else pixel(11, 28, 3, 2, '#a56f56');
+      else pixel(11, 28, 3, 2, BLAZKOWICZ_SKIN.shadow);
     } else if (reaction === 'grenadeThrow' || reaction === 'stoneThrow') {
       pixel(15, 16, 7, 5, '#eee2cd'); pixel(26, 16, 7, 5, '#eee2cd');
       pixel(17, 17, 3, 4, irisBlue); pixel(28, 17, 3, 4, irisBlue);
@@ -227,7 +264,7 @@ export function drawRetroBlazkowiczFace(canvas, { health = 100, time = 0, hurt =
   const eyeOpen = Math.max(.08, 1 - eyeClose);
   // Repaint a clean skin strip first so older reaction variants cannot leave
   // duplicated eyebrows or mismatched eye whites behind.
-  pixel(13, 12, 22, 12, '#d6a17b');
+  pixel(13, 12, 22, 12, BLAZKOWICZ_SKIN.highlight);
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   const browY = faceState === 'dead' ? 17 : faceState === 'critical' ? 13.5 : faceState === 'hurt' ? 13 : 12.5;
   ctx.strokeStyle = faceState === 'dead' ? '#68453b' : '#51392e';

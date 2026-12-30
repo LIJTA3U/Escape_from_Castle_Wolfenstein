@@ -38,5 +38,7 @@ test('documentation has one changelog and README is an overview plus documentati
   const changelog = await read('../CHANGELOG.md');
   assert.match(readme, /## Основные механики/);
   assert.match(readme, /## Документация/);
+  assert.match(readme, /## Управление/);
+  assert.match(readme, /## Тайминги/);
   assert.match(changelog, /## R61 — Runtime 4\.54\.0/);
 });

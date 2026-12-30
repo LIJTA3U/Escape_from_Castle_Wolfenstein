@@ -174,7 +174,7 @@ function drawObstacle(o){
  // A destroyed secret wall is retained in game.obstacles for the archive's state/cache,
  // but must stop rendering immediately or it continues to cover the opened room.
  if(o?.type==='secret_weak_wall'&&o.dead)return;
- const x=o.x,y=(o.type==='exterior_window'||o.type==='radio_control_center'||o.type==='secret_weak_wall'||o.worldY)?o.y:(Number.isFinite(o.floorY)?o.floorY:GROUND)-o.h;ctx.save();
+ const x=o.x,y=(o.type==='exterior_window'||o.type==='radio_control_center'||o.type==='secret_weak_wall'||o.type==='story_river_water'||o.worldY)?o.y:(Number.isFinite(o.floorY)?o.floorY:GROUND)-o.h;ctx.save();
  if(o.type==='mg42_nest'){
   const health=Math.max(0,Math.min(1,(o.hp??0)/(o.maxHp||5)));
   const facing=o.aimFacing===1?1:-1;
@@ -407,6 +407,17 @@ function drawObstacle(o){
   ctx.fillStyle='#d5c59c';ctx.font='bold 8px Consolas';ctx.textAlign='center';ctx.fillText('FLUSS',x+o.w/2,y+57);
   ctx.fillStyle=`rgba(228,174,94,${.35+.5*pulse})`;ctx.fillRect(x+o.w/2-3,y+69,6,6);
   ctx.strokeStyle='#969b8d';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+5,y+17);ctx.lineTo(x+5,y+o.h-2);ctx.moveTo(x+o.w-5,y+17);ctx.lineTo(x+o.w-5,y+o.h-2);ctx.stroke();
+ }else if(o.type==='scribe_supply_crate'){
+  const pulse=.5+.5*Math.sin((gameClock||0)*2.1);
+  ctx.fillStyle='rgba(0,0,0,.32)';ctx.beginPath();ctx.ellipse(x+o.w*.5,(Number.isFinite(o.floorY)?o.floorY:GROUND)-2,34,8,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#242b2a';ctx.fillRect(x+2,y+8,o.w-4,o.h-8);
+  ctx.fillStyle='#596252';ctx.fillRect(x+4,y+2,o.w-8,16);
+  ctx.fillStyle='#79816b';ctx.fillRect(x+7,y+4,o.w-14,4);
+  ctx.fillStyle='#303b34';ctx.fillRect(x+10,y+18,o.w-20,o.h-25);
+  ctx.strokeStyle='#9e9a7a';ctx.lineWidth=2;ctx.strokeRect(x+3,y+7,o.w-6,o.h-9);
+  ctx.fillStyle='#bd9d5c';ctx.fillRect(x+o.w*.5-8,y+12,16,5);
+  ctx.fillStyle='#d5ba7b';ctx.font='bold 6px Consolas';ctx.textAlign='center';ctx.fillText('FIELD KIT',x+o.w*.5,y+31);
+  ctx.fillStyle=`rgba(114,222,239,${.35+.35*pulse})`;ctx.fillRect(x+o.w*.5-10,y+o.h-5,20,2);
  }else if(o.type==='story_river_water'){
   const t=(gameClock||0)*.46+(o.phase||0);
   const gradient=ctx.createLinearGradient(0,y,0,y+o.h+38);
@@ -552,6 +563,17 @@ function drawObstacle(o){
   for(let i=0;i<count;i++){const bx=x+i*34+2,by=y+Math.max(0,o.h-43);ctx.fillStyle='#7d2422';ctx.beginPath();ctx.roundRect(bx,by,29,39,7);ctx.fill();ctx.fillStyle='#b8322b';ctx.fillRect(bx+3,by+5,23,29);ctx.fillStyle='#e05a48';ctx.fillRect(bx+5,by+7,4,25);ctx.fillStyle='#6e2725';ctx.fillRect(bx+1,by+11,27,3);ctx.fillRect(bx+1,by+27,27,3);ctx.fillStyle='#b8aaa0';ctx.fillRect(bx+12,by+1,7,3);ctx.fillStyle='#e5c27c';ctx.font='bold 5px Consolas';ctx.textAlign='center';ctx.fillText('FUEL',bx+14.5,by+22);ctx.strokeStyle='#e8a08b';ctx.lineWidth=1;ctx.strokeRect(bx+1,by+1,27,37);}
  }else if(o.type==='debris'){
   ctx.fillStyle='#77746a';ctx.fillRect(x,y,o.w,o.h);ctx.fillStyle='#9a9384';ctx.fillRect(x+8,y+5,o.w-16,5);ctx.fillStyle='#4c5353';ctx.beginPath();ctx.moveTo(x+8,y+o.h);ctx.lineTo(x+25,y+4);ctx.lineTo(x+39,y+o.h);ctx.fill();
+ }else if(o.type==='runup_vault_wall'){
+  const top=GROUND-o.h, mid=x+o.w*.5, pulse=.5+.5*Math.sin((o.phase||0)*2.1+(gameClock||0)*.7);
+  ctx.fillStyle='rgba(0,0,0,.36)';ctx.beginPath();ctx.ellipse(mid,GROUND-2,o.w*.72,12,0,0,Math.PI*2);ctx.fill();
+  // Tall broken basalt/fortress slab: vertical silhouette deliberately exceeds a standing jump.
+  ctx.fillStyle='#252f30';ctx.beginPath();ctx.moveTo(x+3,GROUND-2);ctx.lineTo(x+8,top+25);ctx.lineTo(x+27,top+5);ctx.lineTo(x+48,top+12);ctx.lineTo(x+70,top);ctx.lineTo(x+o.w-9,top+19);ctx.lineTo(x+o.w-3,GROUND-2);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#56615d';ctx.beginPath();ctx.moveTo(x+10,GROUND-5);ctx.lineTo(x+14,top+30);ctx.lineTo(x+30,top+13);ctx.lineTo(x+48,top+22);ctx.lineTo(x+71,top+10);ctx.lineTo(x+o.w-13,top+28);ctx.lineTo(x+o.w-10,GROUND-5);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#727b71';ctx.fillRect(x+16,top+37,8,o.h-54);ctx.fillRect(x+o.w-26,top+44,8,o.h-61);ctx.fillRect(x+31,top+28,o.w-57,7);
+  ctx.fillStyle='#394544';ctx.fillRect(x+26,top+66,o.w-52,88);
+  ctx.strokeStyle='#9a8b6a';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x+32,GROUND-12);ctx.lineTo(x+45,top+25);ctx.lineTo(x+58,GROUND-12);ctx.moveTo(x+o.w-32,GROUND-12);ctx.lineTo(x+o.w-46,top+34);ctx.lineTo(x+o.w-60,GROUND-12);ctx.stroke();
+  ctx.fillStyle='#9a8b6a';ctx.fillRect(mid-31,top+92,62,18);ctx.fillStyle='#394544';ctx.fillRect(mid-25,top+97,50,3);ctx.fillStyle='#b9a67c';ctx.fillRect(mid-18,top+103,36,2);
+  ctx.globalAlpha=.35+.45*pulse;ctx.strokeStyle='#c89c58';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+12,GROUND-20);ctx.lineTo(x+25,GROUND-20);ctx.moveTo(x+o.w-25,GROUND-20);ctx.lineTo(x+o.w-12,GROUND-20);ctx.stroke();ctx.globalAlpha=1;
  }else if(o.type==='jump_barrier'){
   // Waist-high timber-and-steel field barrier: readable as a sprint-jump obstacle.
   ctx.fillStyle='#353b39';ctx.fillRect(x+5,GROUND-13,o.w-10,11);
@@ -559,7 +581,7 @@ function drawObstacle(o){
   ctx.fillStyle='#8a7150';ctx.fillRect(x+13,GROUND-o.h+14,o.w-26,4);
   for(const px of [x+15,x+o.w-21]){ctx.fillStyle='#3d4140';ctx.fillRect(px,GROUND-o.h+5,7,o.h-8);ctx.fillStyle='#8a9690';ctx.fillRect(px+2,GROUND-o.h+8,2,o.h-14);}
   ctx.strokeStyle='#a8a18a';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+19,GROUND-o.h+19);ctx.lineTo(x+o.w-19,GROUND-o.h+19);ctx.stroke();
-  ctx.fillStyle='#c0a36b';ctx.font='bold 7px Consolas';ctx.textAlign='center';ctx.fillText('SPRINT / JUMP',x+o.w/2,GROUND-24);
+  ctx.fillStyle='#b6a17a';ctx.fillRect(x+o.w*.5-8,GROUND-25,16,2);ctx.fillRect(x+o.w*.5-3,GROUND-30,6,2);
  }else if(o.type==='low_stone_barricade'){
   // Waist-low fractured masonry: a deliberate, ordinary-jump obstacle.
   ctx.fillStyle='#454f50';ctx.beginPath();ctx.moveTo(x+2,GROUND-2);ctx.lineTo(x+8,GROUND-o.h+9);ctx.lineTo(x+26,GROUND-o.h+3);ctx.lineTo(x+41,GROUND-o.h+7);ctx.lineTo(x+55,GROUND-o.h);ctx.lineTo(x+75,GROUND-o.h+8);ctx.lineTo(x+o.w-3,GROUND-o.h+5);ctx.lineTo(x+o.w,GROUND-2);ctx.closePath();ctx.fill();
@@ -638,52 +660,80 @@ function drawObstacle(o){
    ctx.strokeStyle='#b9a17a';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+72,GROUND-58);ctx.lineTo(x+83,GROUND-74);ctx.lineTo(x+91,GROUND-60);ctx.stroke();
    ctx.fillStyle='#a7a293';ctx.globalAlpha=.3+.16*Math.sin(o.phase*3);ctx.beginPath();ctx.arc(x+91,GROUND-77,9,0,Math.PI*2);ctx.arc(x+103,GROUND-85,12,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;
     }else if(o.storyBridgeDeck){
-   const progress=Math.max(0,Math.min(1,Number(o.bridgeProgress)||0)),angle=0,pulse=.5+.5*Math.sin((o.phase||0)*2.4+(gameClock||0)*.6);
-   // The long span lowers as a coherent drawbridge: raised 140 px at the
-   // start, then easing down to the exact collision plane over 6.2 seconds.
-   const hingeY=GROUND-7-(1-progress)*140,deckW=o.w-24;
-   // Stone abutments and roller housings connect the steel span to both banks.
-   ctx.fillStyle='#303a39';ctx.fillRect(x-18,GROUND-31,44,31);ctx.fillRect(x+o.w-28,GROUND-31,46,31);
-   ctx.fillStyle='#69736a';ctx.fillRect(x-21,GROUND-34,49,7);ctx.fillRect(x+o.w-31,GROUND-34,51,7);
-   // Broad stone-to-steel transition ramps sit on the river banks. They make
-   // the deck visibly meet solid ground instead of appearing to float in water.
-   const ramp = Math.max(90, Math.min(180, Number(o.transitionRampLength) || 150));
-   const deckTop=GROUND-18-(1-progress)*140;
-   ctx.fillStyle='#303a39';ctx.beginPath();ctx.moveTo(x-ramp,GROUND+2);ctx.lineTo(x+12,deckTop);ctx.lineTo(x+12,GROUND+8);ctx.closePath();ctx.fill();
-   ctx.beginPath();ctx.moveTo(x+o.w-12,deckTop);ctx.lineTo(x+o.w+ramp,GROUND+2);ctx.lineTo(x+o.w-12,GROUND+8);ctx.closePath();ctx.fill();
-   ctx.fillStyle='#69736a';ctx.fillRect(x-ramp,GROUND, ramp+12,5);ctx.fillRect(x+o.w-12,GROUND,ramp+12,5);
-   ctx.fillStyle='#171f23';ctx.fillRect(x-3,GROUND-22,18,8);ctx.fillRect(x+o.w-20,GROUND-22,18,8);
-   // The deck top is exactly GROUND-18 when lowered; platformY uses the same plane.
-   ctx.save();ctx.translate(x+12,hingeY);ctx.rotate(-angle);
-   ctx.fillStyle='#111a20';ctx.fillRect(-7,-8,deckW+14,21);
-   ctx.fillStyle='#35434a';ctx.fillRect(-4,-11,deckW+8,15);
-   ctx.fillStyle='#758078';ctx.fillRect(-3,-11,deckW+6,4);
-   ctx.fillStyle='#202b30';ctx.fillRect(0,4,deckW,9);
-   // Riveted transverse plates and individually readable timber/steel deck panels.
-   for(let bx=12;bx<deckW-4;bx+=28){
-    ctx.fillStyle=(Math.floor(bx/28)%2)?'#59645e':'#687268';ctx.fillRect(bx,-7,22,9);
-    ctx.strokeStyle='#b09a70';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(bx+2,-6);ctx.lineTo(bx+2,1);ctx.moveTo(bx+19,-6);ctx.lineTo(bx+19,1);ctx.stroke();
+   const progress=Math.max(0,Math.min(1,Number(o.bridgeProgress)||0));
+   const deckTop=Number.isFinite(o.platformY)?o.platformY:GROUND-100;
+   const ramp=Math.max(120,Number(o.transitionRampLength)||420);
+   const deckStart=x+ramp,deckEnd=x+o.w-ramp,deckWidth=Math.max(0,deckEnd-deckStart);
+   const waterTop=GROUND+56,pulse=.5+.5*Math.sin((o.phase||0)*2.4+(gameClock||0)*.6);
+   // Raised 1,250 m steel truss bridge. The deck top is read from the same
+   // platformY consumed by movement/collision; no separate visual floor exists.
+   ctx.save();
+   // Bank-to-deck ramps use the same smoothstep profile as player collision,
+   // so the visible roadway never floats above or cuts through the actor's feet.
+   const smoothRamp=t=>{const q=Math.max(0,Math.min(1,t));return q*q*(3-2*q);};
+   const drawRamp=(start,end,descending,fill)=>{
+    const steps=24;ctx.fillStyle=fill;ctx.beginPath();
+    const topAt=t=>GROUND+(deckTop-GROUND)*(descending?1-smoothRamp(t):smoothRamp(t));
+    ctx.moveTo(start,topAt(0));
+    for(let i=1;i<=steps;i++){const t=i/steps;ctx.lineTo(start+(end-start)*t,topAt(t));}
+    for(let i=steps;i>=0;i--){const t=i/steps,depth=21+21*(descending?1-smoothRamp(t):smoothRamp(t));ctx.lineTo(start+(end-start)*t,topAt(t)+depth);}
+    ctx.closePath();ctx.fill();
+    ctx.strokeStyle='#a5a18a';ctx.lineWidth=4;ctx.beginPath();
+    for(let i=0;i<=steps;i++){const t=i/steps,px=start+(end-start)*t;if(i===0)ctx.moveTo(px,topAt(t));else ctx.lineTo(px,topAt(t));}ctx.stroke();
+   };
+   drawRamp(x,deckStart,false,'#303a39');
+   drawRamp(deckEnd,x+o.w,true,'#59645c');
+   // Abutments and the broad, doubled-up deck slab.
+   ctx.fillStyle='#2d3838';ctx.fillRect(deckStart-28,deckTop+9,56,48);ctx.fillRect(deckEnd-28,deckTop+9,56,48);
+   ctx.fillStyle='#70796e';ctx.fillRect(deckStart-35,deckTop+5,70,10);ctx.fillRect(deckEnd-35,deckTop+5,70,10);
+   ctx.fillStyle='#101a20';ctx.fillRect(deckStart,deckTop+5,deckWidth,42);
+   ctx.fillStyle='#344349';ctx.fillRect(deckStart+4,deckTop+1,deckWidth-8,23);
+   ctx.fillStyle='#77847b';ctx.fillRect(deckStart+4,deckTop+1,deckWidth-8,5);
+   ctx.fillStyle='#202b30';ctx.fillRect(deckStart+4,deckTop+24,deckWidth-8,19);
+   // Visible roadway plates: repeat only over the onscreen segment of the long span.
+   const visibleStart=Math.max(0,Math.floor((-deckStart-60)/40)*40);
+   const visibleEnd=Math.min(deckWidth,W-deckStart+60);
+   for(let bx=visibleStart;bx<visibleEnd;bx+=40){
+    const px=deckStart+bx;
+    ctx.fillStyle=(Math.floor(bx/40)%2)?'#59645e':'#69746a';ctx.fillRect(px,deckTop+4,34,13);
+    ctx.strokeStyle='#b09a70';ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(px+4,deckTop+5);ctx.lineTo(px+4,deckTop+16);ctx.moveTo(px+30,deckTop+5);ctx.lineTo(px+30,deckTop+16);ctx.stroke();
    }
-   // Twin longitudinal girders and diagonal cross-bracing make the underside legible.
-   ctx.fillStyle='#26353b';ctx.fillRect(8,10,deckW-16,9);
-   ctx.strokeStyle='#77847b';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(18,13);ctx.lineTo(deckW-18,13);ctx.moveTo(24,18);ctx.lineTo(deckW*.42,9);ctx.moveTo(deckW-24,18);ctx.lineTo(deckW*.58,9);ctx.stroke();
-   for(const side of [12,deckW-12]){
-    ctx.strokeStyle='#65716c';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(side, -8);ctx.lineTo(side, -48);ctx.stroke();
-    ctx.strokeStyle='#b19a6c';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(side-2,-47);ctx.lineTo(side+2,-47);ctx.stroke();
+   // The doubled truss is nearly twice the former depth, with X braces and a rail.
+   ctx.fillStyle='#25343a';ctx.fillRect(deckStart,deckTop+42,deckWidth,126);
+   ctx.fillStyle='#53615e';ctx.fillRect(deckStart,deckTop+42,deckWidth,14);
+   ctx.strokeStyle='#87938a';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(deckStart,deckTop+164);ctx.lineTo(deckEnd,deckTop+164);ctx.stroke();
+   const trussStart=Math.max(0,Math.floor((-deckStart-100)/120)*120);
+   for(let bx=trussStart;bx<visibleEnd+120;bx+=120){
+    const px=deckStart+bx;
+    ctx.strokeStyle='#8c978c';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(px,deckTop+50);ctx.lineTo(px+120,deckTop+164);ctx.moveTo(px,deckTop+164);ctx.lineTo(px+120,deckTop+50);ctx.stroke();
+    ctx.fillStyle='#b3a078';ctx.fillRect(px-3,deckTop+48,6,8);ctx.fillRect(px+117,deckTop+160,6,8);
    }
-   ctx.strokeStyle='#a18e68';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(12,-47);ctx.lineTo(deckW-12,-47);ctx.stroke();
-   ctx.strokeStyle='#737f78';ctx.lineWidth=2;for(let bx=48;bx<deckW-24;bx+=56){ctx.beginPath();ctx.moveTo(bx,-8);ctx.lineTo(bx+13,-47);ctx.moveTo(bx+13,-47);ctx.lineTo(bx+28,-8);ctx.stroke();}
-   ctx.fillStyle='#a48d61';for(const side of [12,deckW-12]){ctx.beginPath();ctx.arc(side,-8,4,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#d0b782';ctx.lineWidth=1.5;ctx.stroke();}
-   ctx.globalAlpha=.22+.24*pulse;ctx.fillStyle='#d4a467';ctx.fillRect(deckW*.5-30,-14,60,2);
+   // Two continuous rail lines and upright posts make the raised surface readable.
+   ctx.strokeStyle='#b2a17a';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(deckStart,deckTop-140);ctx.lineTo(deckEnd,deckTop-140);ctx.stroke();
+   ctx.strokeStyle='#66756f';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(deckStart,deckTop-4);ctx.lineTo(deckStart,deckTop-140);ctx.moveTo(deckEnd,deckTop-4);ctx.lineTo(deckEnd,deckTop-140);ctx.stroke();
+   for(let bx=Math.max(0,Math.floor((-deckStart)/72)*72);bx<visibleEnd+72;bx+=72){
+    const px=deckStart+bx;ctx.strokeStyle='#77847b';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(px,deckTop-3);ctx.lineTo(px,deckTop-140);ctx.stroke();
+   }
+   // Massive piers descend to the low water plane. They are drawn behind the deck
+   // but in the same object pass, so the water remains visibly below the roadway.
+   const pierStart=Math.max(0,Math.floor((-deckStart)/260)*260);
+   for(let bx=pierStart;bx<visibleEnd+260;bx+=260){
+    const px=deckStart+bx;
+    ctx.fillStyle='#263338';ctx.beginPath();ctx.moveTo(px-30,deckTop+166);ctx.lineTo(px-20,waterTop-9);ctx.lineTo(px+22,waterTop-9);ctx.lineTo(px+34,deckTop+166);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#59645e';ctx.fillRect(px-20,deckTop+168,42,Math.max(0,waterTop-deckTop-177));
+    ctx.fillStyle='#81887a';ctx.fillRect(px-34,deckTop+162,68,12);
+    ctx.strokeStyle='#a0a18a';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(px-10,deckTop+174);ctx.lineTo(px+10,waterTop-12);ctx.moveTo(px+10,deckTop+174);ctx.lineTo(px-10,waterTop-12);ctx.stroke();
+   }
+   // Raised position remains visually clear until progress reaches one; supports
+   // and access ramps follow the same animated platformY throughout the lowering.
+   ctx.globalAlpha=.24+.28*pulse;ctx.fillStyle='#c9a56d';ctx.fillRect(deckStart+16,deckTop+19,Math.min(80,deckWidth-32),2);
    ctx.restore();ctx.globalAlpha=1;
-   // Upright bearing towers support the deck only after it has landed.
-   if(progress>=.98){ctx.fillStyle='#303b3c';ctx.fillRect(x+46,GROUND-18,16,18);ctx.fillRect(x+o.w-62,GROUND-18,16,18);ctx.fillStyle='#879087';ctx.fillRect(x+42,GROUND-20,24,4);ctx.fillRect(x+o.w-66,GROUND-20,24,4);}
  }else if(o.storyAlternateDeck){
    const py=o.platformY,pulse=.5+.4*Math.sin((gameClock||0)*2.3);
    ctx.globalAlpha=o.active?1:.45;
    ctx.fillStyle='#202b30';ctx.fillRect(x+8,py+12,o.w-16,GROUND-py-10);
    ctx.fillStyle='#5e6b67';ctx.fillRect(x+2,py+4,o.w-4,10);ctx.fillStyle='#a09270';ctx.fillRect(x+5,py,o.w-10,4);
-   ctx.strokeStyle='#819089';ctx.lineWidth=3;for(const sx of [x+24,x+o.w-24]){ctx.beginPath();ctx.moveTo(sx,GROUND-3);ctx.lineTo(sx,py+8);ctx.stroke();}
+   ctx.strokeStyle='#819089';ctx.lineWidth=3;for(const sx of [x+24,x+o.w-24]){ctx.beginPath();ctx.moveTo(sx,GROUND+80);ctx.lineTo(sx,py+8);ctx.stroke();}
    ctx.strokeStyle='#8c805f';ctx.lineWidth=2;ctx.setLineDash([4,5]);ctx.lineDashOffset=-(gameClock||0)*6;ctx.beginPath();ctx.moveTo(x+26,py+9);ctx.lineTo(x+o.w-26,py+9);ctx.stroke();ctx.setLineDash([]);
    ctx.fillStyle=`rgba(203,164,101,${.34+.3*pulse})`;ctx.fillRect(x+18,py+1,o.w-36,2);ctx.globalAlpha=1;
  }else if(o.type==='bypass_route'){const py=o.platformY,pulse=.5+.5*Math.sin(o.phase*2);

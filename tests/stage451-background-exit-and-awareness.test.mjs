@@ -59,7 +59,7 @@ test('Endless retains the original distant fortress landmark while Story swaps t
   assert.match(source, /drawStoryPerimeterBackdrop/);
   assert.match(source, /drawStoryRiverBackdrop/);
   assert.match(source, /drawStorySawmillBackdrop/);
-  assert.match(source, /drawCastle\(i\*1320\+160,GROUND,1\.08\)/,
+  assert.match(source, /drawCastleLandmark\(i\*1320\+160,GROUND,1\.08\)/,
     'the original castle landmark remains in the legacy Endless background');
   assert.doesNotMatch(source, /Deep footing overlaps the ridge top/);
 });

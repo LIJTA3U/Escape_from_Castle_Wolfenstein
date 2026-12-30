@@ -1,6 +1,21 @@
 import { BUILDING_FLOOR_SPACING, BUILDING_DOOR_HEIGHT, BUILDING_DOOR_WIDTH } from './building-geometry.js';
 import { findExteriorWindowCrossing } from './exterior-window-system.js';
 import { WORLD_PLATFORM_TYPES, isMovingWorldPlatformType } from './world-generation.js';
+
+const clamp01 = value => Math.max(0, Math.min(1, Number(value) || 0));
+const smoothStep = value => { const t = clamp01(value); return t * t * (3 - 2 * t); };
+
+/** Shared bridge/catwalk surface function used by player support and route tests. */
+export function getBypassRouteSurfaceY(route, worldX, ground = 590) {
+  const platformY = Number.isFinite(route?.platformY) ? route.platformY : ground;
+  const ramp = Math.max(1, Number(route?.transitionRampLength) || 118);
+  const along = Number(worldX) - (Number(route?.x) || 0);
+  const span = Math.max(0, Number(route?.w) || 0);
+  let lift = 1;
+  if (along < ramp) lift = smoothStep(along / ramp);
+  else if (along > span - ramp) lift = smoothStep((span - along) / ramp);
+  return { surfaceY: ground + (platformY - ground) * lift, lift };
+}
 /** Building motion, player support and vertical traversal integration for one world step. */
 export function createBuildingUpdateSystem({
   game,
@@ -337,38 +352,54 @@ export function createBuildingUpdateSystem({
     const standingOnBuildingFloor = player.onGround && buildings.some(building =>
       player.x + player.w > building.x + 24 && player.x < building.x + building.w - 24 &&
       (building.floorYs || []).some(floorY => Math.abs(player.y - floorY) < 3));
+    const routeOverlap = obstacle => obstacle.type === 'bypass_route' && obstacle.active !== false && !obstacle.dead &&
+      obstacle.x < player.x + player.w && obstacle.x + obstacle.w > player.x;
     const routeCandidates = playerTraversing || standingOnBuildingFloor || (Number(player.dropThroughTimer) || 0) > 0 ? [] : obstacles.filter(obstacle =>
-      obstacle.type === 'bypass_route' && obstacle.active !== false && obstacle.storyEvacuationRoute === true &&
-      obstacle.x < player.x + player.w && obstacle.x + obstacle.w > player.x);
+      routeOverlap(obstacle) && obstacle.storyEvacuationRoute === true);
     let bypass = null;
     if (routeCandidates.length > 1) {
       const prefersUpper = Number(player.y) < ground - 42 || (player.floorIndex || 0) > 0;
       bypass = routeCandidates.find(item => (item.storyRouteLevel === 'upper') === prefersUpper) || routeCandidates[0];
     } else if (routeCandidates.length === 1) bypass = routeCandidates[0];
     if (!bypass && !playerTraversing && !standingOnBuildingFloor) {
-      bypass = obstacles.find(obstacle => obstacle.type === 'bypass_route' && obstacle.active !== false &&
-        obstacle.storyEvacuationRoute !== true && obstacle.x < player.x + player.w && obstacle.x + obstacle.w > player.x) || null;
+      // Story bridge/maintenance decks take priority over generic world routes.
+      bypass = obstacles.find(obstacle => routeOverlap(obstacle) && obstacle.storyBridgeDeck) ||
+        obstacles.find(obstacle => routeOverlap(obstacle) && obstacle.storyAlternateDeck) ||
+        obstacles.find(obstacle => routeOverlap(obstacle) && obstacle.storyEvacuationRoute !== true) || null;
     }
-    if (bypass && !playerTraversing && !( !player.onGround && player.vy < 0 )) {
-      if (player.bypassRouteId !== bypass.id) onPlatformLand(bypass);
-      if (bypass.storyEvacuationRoute) player.storyEvacRouteId = bypass.storyEvacRouteId;
-      const along = player.x + player.w * 0.5 - bypass.x;
-      const ramp = 118;
-      const span = bypass.w;
-      let lift = 1;
-      if (along < ramp) {
-        const t = Math.max(0, Math.min(1, along / ramp));
-        lift = t * t * (3 - 2 * t);
-      } else if (along > span - ramp) {
-        const t = Math.max(0, Math.min(1, (span - along) / ramp));
-        lift = t * t * (3 - 2 * t);
+    const riverGap = obstacles.find(item => item?.id === game.storyRiverState?.gapId && !item.dead);
+    const inRiverGap = !!riverGap && (player.x + player.w * .5) >= riverGap.x &&
+      (player.x + player.w * .5) <= riverGap.x + riverGap.w;
+    let supportedByBridge = false;
+    if (bypass && !playerTraversing) {
+      const route = getBypassRouteSurfaceY(bypass, player.x + player.w * .5, ground);
+      const surfaceY = route.surfaceY;
+      const sameRoute = player.onGround && player.bypassRouteId === bypass.id && Math.abs(player.y - surfaceY) <= 22;
+      const enteringFromBank = player.onGround && Math.abs(player.y - surfaceY) <= 17;
+      const landingFromJump = !player.onGround && player.vy >= 0 && previousPlayerY <= surfaceY && player.y >= surfaceY;
+      // Rising jumps never attach to a platform. A falling actor lands only
+      // after crossing the actual interpolated ramp/deck top, not its bounding box.
+      if (sameRoute || enteringFromBank || landingFromJump) {
+        if (player.bypassRouteId !== bypass.id) onPlatformLand(bypass);
+        if (bypass.storyEvacuationRoute) player.storyEvacRouteId = bypass.storyEvacRouteId;
+        player.y = surfaceY;
+        player.onGround = true;
+        player.vy = 0;
+        player.floorIndex = (bypass.storyBridgeDeck || bypass.storyAlternateDeck) ? 0
+          : route.lift > 0.45 ? Math.max(1, Math.round((ground - player.y) / BUILDING_FLOOR_SPACING)) : 0;
+        player.bypassRouteId = bypass.id;
+        supportedByBridge = true;
       }
-      player.y = ground - lift * (ground - bypass.platformY);
-      player.onGround = true;
-      player.vy = 0;
-      player.floorIndex = lift > 0.45 ? Math.max(1, Math.round((ground - player.y) / BUILDING_FLOOR_SPACING)) : 0;
-      player.bypassRouteId = bypass.id;
-    } else if (!playerTraversing && player.bypassRouteId && !bypass) {
+    }
+    // The river gap is a real absence of terrain. If no raised route supports
+    // the player, remove ground contact so gravity carries them into the water.
+    if (inRiverGap && !supportedByBridge && player.onGround && !playerTraversing) {
+      player.onGround = false;
+      player.vy = Math.max(1.2, Number(player.vy) || 0);
+      player.bypassRouteId = null;
+      player.verticalPlatformId = null;
+    }
+    if (!playerTraversing && player.bypassRouteId && !bypass && !inRiverGap) {
       player.y = ground;
       player.onGround = true;
       player.vy = 0;
@@ -383,7 +414,7 @@ export function createBuildingUpdateSystem({
     // the target landing. Ordinary floor collision must not snap a descending
     // player back onto the upper slab midway through the climb.
     if (player.climbTargetY === null && !player.stairBuildingId && !player.climbBuildingId && !player.stairTravel && !player.onGround && player.vy >= 0) {
-      let landing = ground;
+      let landing = inRiverGap ? Number.POSITIVE_INFINITY : ground;
       let landingPlatformId = null;
       let landingObstacle = null;
       for (const building of buildings) {

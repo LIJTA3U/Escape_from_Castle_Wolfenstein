@@ -39,8 +39,9 @@ export function createScribeBridgeBossSystem({
   let orbTimer = 0;
   let doubleOrbTimer = 0;
   let blackSunEnergy = 0;
-  let quoteTimer = 0;
-  let quoteIndex = 0;
+  let lastVoiceAt = -Infinity;
+  const playedVoiceLines = new Set();
+  let firstVeilShiftVoicePlayed = false;
   let afterimageTimer = 0;
   let elapsed = 0;
   let disposed = false;
@@ -71,14 +72,23 @@ export function createScribeBridgeBossSystem({
   });
 
   function ensurePreBattleCrate(deck) {
-    if (!deck?.active || bossState().preBattleCrateOpened || preBattleCrate) return;
-    preBattleCrate = game.obstacles.find(item => item.id === CRATE_BEFORE_ID) ||
-      makeCrate(CRATE_BEFORE_ID, deck.x + 82, 'RAIL CANNON', deck.platformY ?? ground - 100);
-    if (!game.obstacles.includes(preBattleCrate)) game.obstacles.push(preBattleCrate);
+    if (!deck?.active || bossState().preBattleCrateOpened) return;
+    const ramp = Number(deck.transitionRampLength) || 420;
+    const floor = deck.platformY ?? ground - 100;
+    if (!preBattleCrate || preBattleCrate.dead || !game.obstacles.includes(preBattleCrate)) {
+      preBattleCrate = game.obstacles.find(item => item.id === CRATE_BEFORE_ID && !item.dead) ||
+        makeCrate(CRATE_BEFORE_ID, deck.x + ramp + 96, 'RAIL CANNON', floor);
+      preBattleCrate.x = deck.x + ramp + 96;
+      preBattleCrate.y = floor - preBattleCrate.h;
+      preBattleCrate.floorY = floor;
+      preBattleCrate.dead = false;
+      if (!game.obstacles.includes(preBattleCrate)) game.obstacles.push(preBattleCrate);
+    }
   }
 
   function ensureBlackSunCrate(deck) {
-    if (!deck?.active || bossState().blackSunCrateOpened || blackSunCrate) return;
+    if (!deck?.active || bossState().blackSunCrateOpened) return;
+    if (blackSunCrate && !blackSunCrate.dead && game.obstacles.includes(blackSunCrate)) return;
     const px = clamp(player().x + 112, deck.x + 80, deck.x + deck.w - 118);
     blackSunCrate = game.obstacles.find(item => item.id === CRATE_BLACKSUN_ID) ||
       makeCrate(CRATE_BLACKSUN_ID, px, 'TESLA GUN', deck.platformY ?? ground - 100);
@@ -142,6 +152,10 @@ export function createScribeBridgeBossSystem({
   }
 
   function setArenaLock(deck = bridge().deck) {
+    if (!deck || !Number.isFinite(deck.x) || !Number.isFinite(deck.w) || deck.w <= 0) {
+      player().storyBossLock = null;
+      return false;
+    }
     const distance = Math.max(0, Number(game.distance) || 0);
     const playerCenter = centerX(player());
     // The lock is calculated from the actual bridge endpoints. game.distance
@@ -157,36 +171,55 @@ export function createScribeBridgeBossSystem({
       rightWorldX: rightBound,
       bossId: BOSS_ID
     };
+    return true;
   }
 
   function createBoss(deck, restored = false) {
     if (actor && !actor.dead && game.enemies.includes(actor)) return actor;
     const saved = bossState();
-    // Place the encounter in the first playable section of the long span;
-    // the bridge remains 500 m long, but the boss is not stranded kilometres away.
-    const fx = deck.x + Math.min(1500, Math.max(520, deck.w * .28));
-    actor = game.enemies.find(enemy => enemy.storyBossId === BOSS_ID && !enemy.dead) || {
+    // Place the encounter in the first playable section of the 1,250 m span.
+    const savedActor = game.enemies.find(enemy => enemy.type === 14 && enemy.storyBossId === BOSS_ID &&
+      (enemy.id === BOSS_ID || enemy.storyBossManaged === true) && !enemy.dead) || null;
+    const fx = restored
+      ? clamp(centerX(player()) + 420, deck.x + 130, deck.x + deck.w - 160)
+      : clamp(deck.x + Number(deck.transitionRampLength || 420) + 700,
+        centerX(player()) + 320, centerX(player()) + 620);
+    actor = savedActor || {
       id: BOSS_ID, storyBossId: BOSS_ID, storyBossManaged: true, storySetPiece: 'chapter1-bridge',
       type: 14, family: 'boss', subtype: 'scribe', role: 'veil-caster',
       x: fx, y: deck.platformY ?? ground - 100, floorY: deck.platformY ?? ground - 100,
-      w: 88, h: 166, hp: Number.isFinite(saved.scribeHp) ? saved.scribeHp : BOSS_MAX_HP,
+      w: 88, h: 166, hp: clamp(Number.isFinite(saved.scribeHp) ? saved.scribeHp : BOSS_MAX_HP, 1, BOSS_MAX_HP),
       maxHp: BOSS_MAX_HP, dead: false, deathProcessed: false, hit: 0, stun: 0,
       facingPlayer: true, aim: 0, attackPhase: 0, runPhase: 0, walkBlend: 0,
       scribeCastTimer: 0, scribePhaseShiftActive: false, scribeShieldActive: false,
       scribeAfterimageTimer: 0, scribeDialogue: '', dialogueTimer: 0,
       scribeSummonIndex: 0, scribeBossDamageSource: null
     };
-    actor.x = clamp(Number(actor.x) || fx, deck.x + 130, deck.x + deck.w - 160);
+    actor.x = restored
+      ? clamp(savedActor ? Number(actor.x) || fx : fx, centerX(player()) + 190, centerX(player()) + 680)
+      : clamp(Number(actor.x) || fx, deck.x + 130, deck.x + deck.w - 160);
     actor.y = deck.platformY ?? ground - 100;
     actor.floorY = deck.platformY ?? ground - 100;
+    actor.hp = clamp(Number(actor.hp) || saved.scribeHp || BOSS_MAX_HP, 1, BOSS_MAX_HP);
+    actor.maxHp = BOSS_MAX_HP;
+    actor.dead = false;
+    actor.deathProcessed = false;
+    actor.hit = 0;
+    actor.stun = 0;
+    actor.scribePhaseShiftActive = false;
+    actor.scribePhaseShiftTimer = 0;
+    actor.scribeAfterimageTimer = 0;
+    actor.scribeAnimationState = 'idle';
     actor.storyBossManaged = true;
     actor.storyBossId = BOSS_ID;
+    actor.family = 'boss'; actor.subtype = 'scribe'; actor.role = 'veil-caster';
     if (!game.enemies.includes(actor)) game.enemies.push(actor);
     persist({ scribeSpawned: true, scribeHp: clamp(actor.hp, 0, BOSS_MAX_HP) });
     fightActive = true;
     if (!endlessDebugActive) setArenaLock(deck);
     if (!restored) {
-      setNotice('КНИЖНИК: «UMBRA VIGILAT». ПЕРЕПРАВА ЗАПЕЧАТАНА ДО ПОБЕДЫ.');
+      setNotice('КНИЖНИК: «Du bist weit gekommen, Blazkowicz. Doch diese Brücke wird dein Grab.»');
+      speak(actor, 0, true);
       tone(96, .34, 'sawtooth', .065);
       addParticles(actor.x + actor.w * .5, actor.y - 80, '#5ccfff', 28);
     }
@@ -194,24 +227,25 @@ export function createScribeBridgeBossSystem({
   }
 
   const scribeLines = Object.freeze([
-    Object.freeze({ line: 'UMBRA VIGILAT.', voice: 0, german: false }),
-    Object.freeze({ line: 'SCUTUM TENEBRIS!', voice: 1, german: false }),
-    Object.freeze({ line: 'NON TRANSIBIS.', voice: 2, german: false }),
-    Object.freeze({ line: 'Knie nieder.', voice: 3, german: true }),
-    Object.freeze({ line: 'Du gehörst mir.', voice: 4, german: true }),
-    Object.freeze({ line: 'Haltet die Stellung!', voice: 5, german: true })
+    Object.freeze({ line: 'Du bist weit gekommen, Blazkowicz. Doch diese Brücke wird dein Grab.', voice: 0 }),
+    Object.freeze({ line: 'Du wirst diese Brücke niemals lebend verlassen.', voice: 1 }),
+    Object.freeze({ line: 'Knie nieder! Die Nachtsonne erwacht!', voice: 2 }),
+    Object.freeze({ line: 'UMBRA VIGILAT.', voice: 3 }),
+    Object.freeze({ line: 'SCUTUM TENEBRIS!', voice: 4 }),
+    Object.freeze({ line: 'NON TRANSIBIS.', voice: 5 })
   ]);
-  let germanQuoteIndex = 0;
-
-  function speak(actorRef, forceGerman = false) {
-    if (!actorRef) return;
-    const line = forceGerman
-      ? scribeLines[3 + (germanQuoteIndex++ % 3)]
-      : scribeLines[quoteIndex++ % scribeLines.length];
+  const MIN_VOICE_GAP = 7.5;
+  function speak(actorRef, index = 0, force = false) {
+    const lineIndex = clamp(index, 0, scribeLines.length - 1);
+    if (!actorRef || playedVoiceLines.has(lineIndex) || (!force && elapsed - lastVoiceAt < MIN_VOICE_GAP)) return false;
+    const line = scribeLines[lineIndex];
+    playedVoiceLines.add(lineIndex);
+    lastVoiceAt = elapsed;
     actorRef.scribeDialogue = line.line;
-    actorRef.dialogueTimer = 2.6;
+    actorRef.dialogueTimer = 4.1;
     playVoice(line.voice);
     game.notice = `КНИЖНИК: «${line.line}»`;
+    return true;
   }
 
   function shieldNearbyAllies() {
@@ -230,16 +264,15 @@ export function createScribeBridgeBossSystem({
       if (shielded >= 3) break;
     }
     if (shielded) {
-      speak(actor);
       actor.scribeShieldActive = true;
       actor.scribeShieldTimer = 1.65;
       game.visualFx.push({ kind: 'scribeShieldPulse', x: center, y: actor.y - 80, life: .42, max: .42, radius: 115 });
       addParticles(center, actor.y - 78, '#67c9ff', 16);
+      if (!playedVoiceLines.has(4)) speak(actor, 4);
       tone(420, .18, 'triangle', .04);
     } else {
       actor.scribeShieldActive = true;
       actor.scribeShieldTimer = 2.25;
-      speak(actor);
       game.visualFx.push({ kind: 'scribeShieldPulse', x: center, y: actor.y - 80, life: .42, max: .42, radius: 80 });
       tone(460, .16, 'triangle', .04);
     }
@@ -264,7 +297,7 @@ export function createScribeBridgeBossSystem({
       toX: nextX + actorRef.w * .5, life: .32, max: .32, radius: 38 });
     addParticles(oldX + actorRef.w * .5, actorRef.y - 78, '#66d5ff', 18);
     addParticles(nextX + actorRef.w * .5, actorRef.y - 78, '#a7ecff', 18);
-    speak(actorRef);
+    if (!firstVeilShiftVoicePlayed && speak(actorRef, 3)) firstVeilShiftVoicePlayed = true;
     tone(640, .13, 'sawtooth', .04);
   }
 
@@ -284,8 +317,8 @@ export function createScribeBridgeBossSystem({
       w: 20, h: 20, r: 10, damage: 1.5, floorY: actorRef.floorY ?? floorY(),
       life: 3.2, dead: false
     });
+    if (!playedVoiceLines.has(1)) speak(actorRef, 1);
     actorRef.scribeCastTimer = .75;
-    speak(actorRef);
     game.visualFx.push({ kind: 'scribeSpellCast', x: startX, y: startY, life: .35, max: .35, radius: 30 });
     addParticles(startX, startY, '#69caff', 9);
     tone(310, .11, 'triangle', .035);
@@ -309,8 +342,8 @@ export function createScribeBridgeBossSystem({
         life: 3.2, dead: false, leavesTrail: true
       });
     }
+    if (!playedVoiceLines.has(5)) speak(actorRef, 5);
     actorRef.scribeCastTimer = .95;
-    speak(actorRef, true);
     game.visualFx.push({ kind: 'scribeDualCast', x: startX, y: startY, life: .42, max: .42, radius: 42 });
     addParticles(startX, startY, '#8a72e8', 16);
     tone(250, .18, 'triangle', .05);
@@ -375,7 +408,7 @@ export function createScribeBridgeBossSystem({
     actorRef.x = clamp(player().x + 330, deck.x + 120, deck.x + deck.w - actorRef.w - 120);
     actorRef.scribeShieldActive = true;
     actorRef.scribeShieldTimer = 2.6;
-    speak(actorRef, true);
+    speak(actorRef, 2, true);
     game.visualFx.push({ kind: 'scribeBlackSunOpen', x: player().x + 100, y: actorRef.y - 90, life: 1.8, max: 1.8, radius: 520 });
     addParticles(player().x + 100, actorRef.y - 90, '#5db9e8', 42);
     tone(72, .6, 'sawtooth', .055);
@@ -454,6 +487,9 @@ export function createScribeBridgeBossSystem({
     elapsed += delta;
     const scene = bridge();
     const save = bossState();
+    // The carried medallion is campaign progress, not transient player-only state.
+    // Rehydrate it after a checkpoint/refresh before trying to respawn the reward.
+    if (save.scribeMedallionCollected) player().hasThulianMedallion = true;
     if (save.scribeDefeated && !save.scribeMedallionCollected) ensureThulianMedallion();
     if (player().hasThulianMedallion && !save.scribeMedallionCollected) persist({ scribeMedallionCollected: true });
     if (!scene.active || scene.riverCrossed || save.scribeDefeated) return;
@@ -463,7 +499,7 @@ export function createScribeBridgeBossSystem({
     ensurePreBattleCrate(deck);
 
     // Rehydrate an active boss from CampaignSave after a reload/respawn.
-    if (!actor && save.scribeSpawned && !save.scribeDefeated && playerOnDeck(deck)) {
+    if (!actor && save.scribeSpawned && !save.scribeDefeated) {
       createBoss(deck, true);
       if (save.phaseTwoStarted && !save.phaseTwoCompleted) {
         phaseTwoTimer = BLACK_SUN_DURATION;
@@ -488,17 +524,34 @@ export function createScribeBridgeBossSystem({
 
     const scroll = (Number(game.worldSpeed) || 0) * 60 * delta;
     actor.x -= scroll;
+    actor.hit = Math.max(0, (Number(actor.hit) || 0) - delta);
+    actor.stun = Math.max(0, (Number(actor.stun) || 0) - delta);
     actor.y = deck.platformY ?? floorY();
     actor.floorY = actor.y;
     actor.attackPhase = (Number(actor.attackPhase) || 0) + delta;
     actor.scribeAfterimageTimer = Math.max(0, (Number(actor.scribeAfterimageTimer) || 0) - delta);
     actor.dialogueTimer = Math.max(0, (Number(actor.dialogueTimer) || 0) - delta);
     if (actor.dialogueTimer <= 0) actor.scribeDialogue = '';
+    if (!actor.scribePhaseShiftActive && !actor.scribeBlackSunAbsorbing && delta > 0) {
+      const playerCenter = centerX(player());
+      const actorCenter = centerX(actor);
+      const side = actorCenter >= playerCenter ? 1 : -1;
+      const targetX = playerCenter + side * 300 - actor.w * .5;
+      const stride = clamp(targetX - actor.x, -78 * delta, 78 * delta);
+      const minWalkX = deck.x + (Number(deck.transitionRampLength) || 420) + 36;
+      const maxWalkX = deck.x + deck.w - (Number(deck.transitionRampLength) || 420) - actor.w - 36;
+      actor.x = clamp(actor.x + stride, minWalkX, maxWalkX);
+      actor.walkBlend = Math.abs(stride) > .4 ? 1 : 0;
+      if (actor.walkBlend) actor.runPhase = (Number(actor.runPhase) || 0) + delta * 6.4;
+      actor.facingPlayer = actorCenter > playerCenter;
+    } else actor.walkBlend = 0;
     actor.scribeCastTimer = Math.max(0, (Number(actor.scribeCastTimer) || 0) - delta);
     actor.scribeShieldTimer = Math.max(0, (Number(actor.scribeShieldTimer) || 0) - delta);
     actor.scribeShieldActive = actor.scribeShieldTimer > 0;
     actor.scribePhaseShiftTimer = Math.max(0, (Number(actor.scribePhaseShiftTimer) || 0) - delta);
     actor.scribePhaseShiftActive = actor.scribePhaseShiftTimer > 0;
+    actor.scribeAnimationState = actor.scribePhaseShiftActive || actor.scribeCastTimer > 0 || actor.scribeShieldActive || actor.scribeBlackSunAbsorbing
+      ? 'cast' : Number(actor.hit) > 0 || Number(actor.stun) > 0 ? 'hit' : Number(actor.walkBlend) > .12 ? 'walk' : 'idle';
     for (const ally of game.enemies) {
       if (!ally.storyBossSummon || ally.dead) continue;
       ally.scribeShieldTimer = Math.max(0, (Number(ally.scribeShieldTimer) || 0) - delta);
@@ -562,12 +615,6 @@ export function createScribeBridgeBossSystem({
     if (bossState().phaseTwoCompleted && actor.scribeEmpowered && doubleOrbTimer <= 0 && !actor.scribePhaseShiftActive) {
       launchDoubleShadowOrbs(actor);
       doubleOrbTimer = 3.25;
-    }
-
-    quoteTimer -= delta;
-    if (quoteTimer <= 0) {
-      if (Math.random() < .24) speak(actor, true);
-      quoteTimer = 6.8;
     }
 
     if (Number(actor.hp) < Number(save.scribeHp) || Math.round(Number(actor.hp)) !== Math.round(Number(save.scribeHp))) {
@@ -645,7 +692,10 @@ export function createScribeBridgeBossSystem({
     fightActive = false;
     phaseTwoTimer = 0;
     teleportTimer = 0;
-    quoteIndex = 0;
+    lastVoiceAt = -Infinity;
+    playedVoiceLines.clear();
+    firstVeilShiftVoicePlayed = false;
+    elapsed = 0;
     player().storyBossLock = null;
     player().blackSunPhaseActive = false;
     player().blackSunPhaseRemaining = 0;

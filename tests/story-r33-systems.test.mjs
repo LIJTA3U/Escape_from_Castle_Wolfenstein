@@ -202,12 +202,12 @@ test('river approach is physical, bridge starts raised, becomes traversable only
   assert.ok(gap && panel && deck);
   assert.equal(deck.active, false);
   assert.equal(deck.bridgeProgress, 0);
-  assert.equal(deck.platformY, ground - 18, 'collision surface must match the visible bridge deck');
-  assert.equal(deck.y, ground - 18);
+  assert.equal(deck.platformY, ground - 300, 'the raised 160 px deck begins 140 px above its lowered position');
+  assert.equal(deck.y, ground - 300);
   const water = game.obstacles.find(item => item.id === 'chapter1-river-water');
-  assert.ok(water.y > ground, 'river surface must sit below the banks, not under the player feet');
+  assert.ok(water.y >= ground + 50, 'river surface must sit deep below the bank and bridge deck');
   assert.ok(deck.transitionRampLength >= 150, 'both bridge approaches must use long transition ramps');
-  assert.ok(gap.w >= Math.ceil(500 / .075), 'the bridge must span at least 500 campaign metres; the far bank is reached by scrolling');
+  assert.ok(gap.w >= Math.ceil(1250 / .075), 'the redesigned bridge spans 1,250 campaign metres (2.5x the former 500 m span)');
   game.player.x = panel.x + panel.w / 2 - game.player.w / 2;
   game.player.y = ground;
   assert.equal(system.handleInteract(), true);
@@ -215,13 +215,14 @@ test('river approach is physical, bridge starts raised, becomes traversable only
   system.update(6.2);
   assert.equal(state.bridgeProgress, 1);
   assert.equal(deck.active, true, 'deck collision activates only after the deck reaches its safe horizontal state');
-  assert.equal(deck.platformY, ground - 18, 'lowered deck collision remains aligned with the visible crossing plane');
+  assert.equal(deck.platformY, ground - 160, 'lowered deck collision remains aligned with the visible raised crossing plane');
   game.player.x = gap.x + 120;
-  game.player.y = ground - 10;
+  game.player.y = ground - 160;
   game.player.bypassRouteId = deck.id;
   system.update(0);
   assert.equal(system.getSnapshot().crossingStarted, true);
-  game.player.x = gap.x + gap.w + 20;
+  game.player.x = deck.x + deck.w + 20;
+  game.player.y = ground;
   system.update(0);
   assert.equal(state.escape.riverCrossed, true);
   system.update(0);
@@ -241,12 +242,12 @@ test('damaged bridge motor activates the physical maintenance bypass without tel
   assert.equal(alternate.active, true);
   assert.equal(deck.active, false);
   game.player.x = alternate.x + 140;
-  game.player.y = alternate.platformY;
+  { const t = Math.max(0, Math.min(1, 140 / alternate.transitionRampLength)); const eased = t*t*(3-2*t); game.player.y = ground + (alternate.platformY-ground)*eased; }
   game.player.bypassRouteId = alternate.id;
   system.update(0);
   assert.equal(state.escape.alternateRouteStarted, true);
-  game.player.x = game.obstacles.find(item => item.id === 'chapter1-river-gap').x +
-    game.obstacles.find(item => item.id === 'chapter1-river-gap').w + 20;
+  game.player.x = alternate.x + alternate.w + 20;
+  game.player.y = ground;
   system.update(0);
   assert.equal(state.escape.riverCrossed, true);
   assert.equal(state.escape.alternateRouteCompleted, true);

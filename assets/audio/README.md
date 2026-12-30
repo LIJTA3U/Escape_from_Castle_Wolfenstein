@@ -34,3 +34,8 @@ The battle music director starts this cue after more than five seconds with at l
 
 
 The active battle-music URL is `assets/audio/combat_theme.mp3`. The audio master must be present at that exact path in the local project. If an archive is transferred without this user-supplied file, copy the existing master into `assets/audio/combat_theme.mp3` before launching.
+
+
+# Scribe voice bank
+
+The Scribe encounter uses the current user-supplied MP3 files in `assets/audio/scribe/`. The superseded Scribe WAV bank has been removed. The six runtime lines are mapped in `js/modules/audio/audio-manager.js`; the additional timestamped MP3 remains included as a supplied source asset but is not assigned to a dialogue line because its intended text is not identified by its filename.

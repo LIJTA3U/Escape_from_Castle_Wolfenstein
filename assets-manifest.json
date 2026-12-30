@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-12T20:14:18.031Z",
-  "count": 36,
+  "generatedAt": "2026-12-16T19:52:21.589Z",
+  "count": 42,
   "assets": [
     {
       "path": "assets/audio/combat_theme.mp3",
@@ -20,38 +20,53 @@
     },
     {
       "path": "assets/audio/README.md",
-      "bytes": 2564,
-      "sha256": "7bb54ddbfe987c06cd93d98e2f27740d2aed027ef1c6356121ea7b6e661a3fb4"
+      "bytes": 2973,
+      "sha256": "342fed8043f501bc22e253cfc036b383680a17db90f3676636931352eaf301bd"
     },
     {
-      "path": "assets/audio/scribe/du-gehoerst-mir.wav",
-      "bytes": 90828,
-      "sha256": "e8286e36322746a6e78a85e9e530ba292ec5b826f965ec21583a6ce95474cf88"
+      "path": "assets/audio/scribe/Du bist weit gekommen, Blazkowicz. Doch diese Br├╝cke wird dein Grab.mp3",
+      "bytes": 112172,
+      "sha256": "c92496222bb17e9fc4b32a3ec0a8383e37849433bd747baf29ae931dd655e821"
     },
     {
-      "path": "assets/audio/scribe/haltet-die-stellung.wav",
-      "bytes": 100076,
-      "sha256": "d09980da1d4b29c011013c0b4940f87e149b699416bee90d869826f194b4cf7a"
+      "path": "assets/audio/scribe/Du bist weit gekommen, Blazkowicz. Doch diese Brücke wird dein Grab.mp3",
+      "bytes": 112172,
+      "sha256": "c92496222bb17e9fc4b32a3ec0a8383e37849433bd747baf29ae931dd655e821"
     },
     {
-      "path": "assets/audio/scribe/knie-nieder.wav",
-      "bytes": 76766,
-      "sha256": "fc969f89f3393a6abf2ef1f82e60449fd4f421856a9d833d559424993ba3d76c"
+      "path": "assets/audio/scribe/Du wirst diese Br├╝cke niemals lebend verlassen..mp3",
+      "bytes": 74156,
+      "sha256": "531d1f67391d1be6c566d275234ffcb9ed003a97ea7cd55ba1a2a7917a58dc41"
     },
     {
-      "path": "assets/audio/scribe/non-transibis.wav",
-      "bytes": 106734,
-      "sha256": "9881435b56c16c8f1600384bb7f1ab86abf014cbde98fabe9f6a4998e78245d1"
+      "path": "assets/audio/scribe/Du wirst diese Brücke niemals lebend verlassen..mp3",
+      "bytes": 74156,
+      "sha256": "531d1f67391d1be6c566d275234ffcb9ed003a97ea7cd55ba1a2a7917a58dc41"
     },
     {
-      "path": "assets/audio/scribe/scutum-tenebris.wav",
-      "bytes": 117444,
-      "sha256": "39fff2e819e37963ff45c505c22418cfdfd125667b091e092f4932952588ccba"
+      "path": "assets/audio/scribe/Knie nieder! Die Nachtsonne erwacht!.mp3",
+      "bytes": 69932,
+      "sha256": "25653a40bf222fff5337adf9428d54dc0fbb809d1d932e9ec8b99e5911dd26a8"
     },
     {
-      "path": "assets/audio/scribe/umbra-vigilat.wav",
-      "bytes": 109356,
-      "sha256": "42869e98c955be9f7d900868e166edcff8b9e7d8e49f4474f4f4411362c9ff5d"
+      "path": "assets/audio/scribe/non-transibis.mp3",
+      "bytes": 43052,
+      "sha256": "39c1f310c990ed5c7c637011a1673864442995f7d7e5d911103d6a42289358d2"
+    },
+    {
+      "path": "assets/audio/scribe/scutum-tenebris.mp3",
+      "bytes": 49964,
+      "sha256": "02bd280e8a720e8bbd0f8228c0da3205237da87f636a296751fadbe2be6e3e47"
+    },
+    {
+      "path": "assets/audio/scribe/ttsMP3.com_VoiceText_2026-12-14_19-39-8.mp3",
+      "bytes": 42284,
+      "sha256": "9f8343cb9dd1c910fd9724fbfb833bba34e7ec91469d8c273161411798eaf288"
+    },
+    {
+      "path": "assets/audio/scribe/umbra-vigilat.mp3",
+      "bytes": 47276,
+      "sha256": "3f32e0a9850e1a9877614652039606dbb7ff54f4d6fcd61069fab73911e9df8e"
     },
     {
       "path": "assets/sprites/blazkowicz/blazkowicz-action-atlas.png",
@@ -94,6 +109,21 @@
       "sha256": "da78ae015bd0d6a7072a779e093535e2a43bcf9a33fcc735edc50b5e96238ac9"
     },
     {
+      "path": "assets/sprites/castle/castle-detailed.png",
+      "bytes": 14203,
+      "sha256": "d7b5a66b0810e22cad03064559d6dd44599c68d9fccbeb6c9d3cf7ee01aa9cbf"
+    },
+    {
+      "path": "assets/sprites/castle/castle-distant.png",
+      "bytes": 7943,
+      "sha256": "159bcdf0e0b6417a3548e15fa081c8204d64860f6229d700768c083b15702b23"
+    },
+    {
+      "path": "assets/sprites/castle/README.md",
+      "bytes": 2466,
+      "sha256": "86c968a2555b17a030e11d4f8376c3fd655a6aa309327d30feb44a6ffc62f987"
+    },
+    {
       "path": "assets/sprites/geist/geist-atlas.png",
       "bytes": 351675,
       "sha256": "a972d9655b57c99b530abeb6d4ad73194eb7dab8d89818a0ed25c39247a3e7e5"
@@ -130,8 +160,8 @@
     },
     {
       "path": "assets/sprites/scribe/README.md",
-      "bytes": 667,
-      "sha256": "24bb79fa8d187d2047d09f78c0fc8e98888b64a6d0e4b486def7e035b7e3c2b6"
+      "bytes": 942,
+      "sha256": "9545f409b5c39e0f987ba01b6f3c85f1809a43fe1f8ac25aced4bc89e57a67b8"
     },
     {
       "path": "assets/sprites/scribe/scribe-veil-atlas.png",

@@ -1,4 +1,51 @@
+## R72 — balanced castle wings, mirrored masonry details and German Empire banners · runtime 4.65.0
+
+- Corrected the right curtain-wall support-height calculation so the left and right walls now follow matching mirrored height steps. Matched the flanking tower dimensions, palette and opposing light/shadow treatment; aligned the facade bays, shoulder towers, watchtowers and parapet details around the central axis.
+- Added paired historical German Empire black-white-red horizontal tricolour banners to both outer tower groups. The banners carry no crest, emblem or additional political insignia. The procedural Canvas backdrop retains its existing matching tricolour banners; Canvas drawing and the shared Sprite/Canvas toggle were not replaced.
+- Increased the detailed sprite masonry pass with mirrored arrow slits, stone joints, recessed panels, frost ledges and symmetrical buttress details. Regenerated the transparent 832×584 detailed and distant PNGs from the deterministic pixel-art generator.
+- Bumped the active runtime/cache version to 4.65.0 and regenerated the asset manifest.
+
+## R71 — Castle sprite rebuilt from the Old Blood frontal approach · runtime 4.64.0
+
+- Replaced the previous generic, too-symmetrical fantasy-keep treatment with a new composition grounded in the actual frontal Castle Wolfenstein approach: one dominant central keep, a tall ribbed crown, two flanking tower groups, curtain walls running out toward the valley, snowy Alpine cliff shoulders and the foreground cable-car support with suspended lines.
+- Rebuilt both transparent 832×584 RGBA LODs from the same deterministic pixel-art generator. The distant version retains the same distinctive three-part tower skyline and cable-car valley while reducing fine masonry detail.
+- Left the procedural Canvas `drawCastle()` untouched. The shared player render-mode toggle still selects the PNG castle only in Sprite mode, with the original Canvas draw path retained as fallback and as the active Canvas-mode version.
+- Updated castle asset cache version, runtime/package version to 4.64.0, and regenerated the asset manifest.
+
 # Changelog
+
+## R70 — Old Blood-reference castle LOD redraw and sprite-matched BJ portrait facial hair · runtime 4.63.0
+
+- Re-searched Castle Wolfenstein in *Wolfenstein: The Old Blood* and redrew both transparent pixel-art LODs from the actual architectural silhouette: monumental squared keep, very strong vertical buttresses, tall square bastions, defensive curtain walls, narrow recessed windows and cold Alpine stone/snow highlights. The earlier conical-roof/fairytale castle emphasis is removed. Both images remain 832×584 RGBA with a shared bottom baseline.
+- Kept the shared render-mode wiring intact: `getWorldRenderMode` reads `renderRuntime.player.getRenderMode()`. Sprite mode selects the detailed/distant PNG; Canvas mode continues to call the original procedural `drawCastle()` unchanged. The sprite-loading fallback still uses Canvas. The existing Story/Endless `(160, GROUND)` anchor and Endless parallax are untouched.
+- Rebuilt the Canvas-only HUD portrait details using colours sampled from the full-body Blazkowicz sprite atlas: chestnut swept hair, sprite-matched skin tones, sideburns, a short moustache and compact jaw/chin facial hair. The original Canvas size, eyes, brow animation, blink, damage, death and action-reaction layers are preserved.
+- Added tests for actual PNG dimensions/alpha and separate LOD files, exact shared render-mode wiring and preserved Canvas fallback, sprite-sampled face palette and visible moustache/beard pixels. `npm run check` passed: 921/921 tests; 212 JavaScript files syntax-checked; 210 runtime modules loaded with relative imports resolved and no cycles; 19 local resource references resolved; 40 manifest resources have matching checksums; both player animation atlases passed grid/alpha/anchor/bounds validation. Browser visual playthrough remains a separate acceptance step.
+
+## R69 — dual pixel-art castle renderer, continuous environment layers and resumable cinematic director · runtime 4.62.0
+
+- Added two original transparent 832×584 RGBA pixel-art castle assets: detailed fortress and simplified distant silhouette. Both share baseline y=584. A new renderer reads the same render-mode toggle as the player: Sprite mode uses the PNG LODs; Canvas mode keeps the procedural castle unchanged. Endless retains the existing repeating parallax positions; Story uses the same x=160/GROUND anchor, with distance affecting only scale/opacity.
+- Refined the Canvas-only Blazkowicz HUD portrait hair silhouette, facial proportions and sprite-matched skin/hair tones. Existing eyes, gaze, brows, blink, damage masks, death and action reactions remain in the Canvas draw path at the same size.
+- Added continuous environment blend weights for castle/perimeter/river/sawmill, with independent terrain, vegetation, distant architecture, light and atmospheric layers. A Story-only audio director follows the same blend and schedules local ambience cues; it is silent in Endless and while paused.
+- Extracted reusable camera/actor/audio presentation into `cinematic-director.js`. The Kessler scene uses per-beat actor animation, eased camera framing, one-shot audio cues and a controlled music mix. The typewriter dialogue and scene step/line/elapsed timeline are saved at roughly one-second intervals; Continue reconstructs the sawmill actor and resumes the saved beat rather than aborting the in-progress scene. Skip and normal completion share the same CampaignSave commit path.
+- Added castle PNG generation documentation and regression coverage for sprite-vs-Canvas selection, shared baseline, detailed/distant LOD, normalized location blend, sound gating, cinematic director snapshots and Kessler scene resume. `npm run check` passed: 919/919 tests; 212 JavaScript files syntax-checked; 210 runtime modules loaded with relative imports resolved and no cycles; 19 local resource references resolved; 40 manifest resources have matching checksums; both player animation atlases passed grid/alpha/anchor/bounds validation. Browser visual playthrough is not recorded as completed.
+
+## R68 — unified castle anchor, sprite-matched HUD hair, gameplay reference and run-up vault wall · runtime 4.61.0
+
+- Story Mode now draws the castle landmark at the same screen-space anchor and ground baseline as Endless Mode; the campaign can retain distance-based recession without a different initial placement.
+- Centralized Blazkowicz hair tones sampled from the full-body Sprite atlas and shared the same palette between the Canvas world rig and the Canvas-only retro HUD portrait. The HUD still uses a 2D canvas context and does not embed or draw the Sprite atlas.
+- Replaced the short README with a code-derived gameplay reference: input map, movement/jump rules, weapon parameters, player damage, enemy archetypes, stealth and perception, dog AI, building/platform/world systems, story progression, boss/Kessler timings, saving, audio and milestone rewards. Timing fields that are configuration coefficients rather than seconds are explicitly identified.
+- Added `runup_vault_wall` (104×214) to later-run procedural obstacle selection and developer tools. Passing it requires at least 0.55 s of run charge, speed 13.2 or higher and the dedicated stronger −17.3 run-up jump; a standing/ordinary jump is stopped at the wall. The passed-wall token prevents repeated collision on the far side.
+- Completed the Scribe medallion state contract: drop and collection flags are present in the default CampaignSave schema, the post-defeat reward is unique, and a collected medallion is restored to the player after loading without creating a duplicate reward.
+- Added regression coverage for common castle placement, Canvas portrait palette, run-up wall generation/physics and Scribe medallion drop/collection/save rehydration. `npm run check` passed: 913/913 tests; 208 JavaScript files syntax-checked; 206 runtime modules loaded with relative imports resolved and no cycles; 17 local resource references resolved; 37 manifest resources have matching checksums; both player animation atlases passed grid/alpha/anchor/bounds validation. Browser visual playthrough remains a separate acceptance step.
+
+## R67 — raised 1,250 m river bridge, Scribe encounter/audio and projectile physics · runtime 4.60.0
+
+- Rebuilt the Chapter I river as an actual gorge: the continuous ground slab is removed over the channel, only the two banks retain terrain, and the water plane sits below the elevated bridge. The 1,250 m span has 420 px approach/exit ramps, a deeper truss, high guard rails and piers descending toward the water. Bridge and water rendering now use full entity bounds for viewport culling so a long structure does not disappear when its left edge passes the camera.
+- Bridge rendering, ramp landing, river collision and crossing completion share one surface profile. Unsupported movement over the gap removes ordinary ground support and leads to the lower water; landing on the bridge is allowed while jumping. Castle baseline is lowered while its screen-space anchor remains stable. Story environment backgrounds blend continuously over distance bands.
+- Connected the supplied six Scribe dialogue MP3s and removed the deprecated Scribe WAV bank. The additional timestamped MP3 remains included but is not assigned to a line because its filename does not identify its text. Voice playback is serialized and each line is limited to one occurrence per encounter/cooldown.
+- Scribe projectiles use dedicated Veil orbs/trails, Scribe animation states explicitly select idle/walk/cast/hit/defeat cells, and a restored encounter selects only the type-14 Scribe actor—not its summoned allies. The pre-fight supply crate is recreated until opened; the boss arena applies forward and reverse movement clamps.
+- Tesla beam tracing stops before opaque world geometry; ballistic projectile motion integrates gravity consistently across frame sizes. The Tesla Gun itself remains an instantaneous electrical ray rather than a gravity-driven bullet.
+- Added regression coverage for river terrain gap, long-span culling, ramp geometry, water collision, arena bounds, save rehydration, MP3 mapping, dialogue rate limits, animation states, line-of-sight and projectile gravity. `npm run check` passed: 908/908 tests; 208 JavaScript files syntax-checked; 206 runtime modules loaded with relative imports resolved and no cycles; 17 local resource references resolved; 37 manifest resources have matching checksums; both player animation atlases passed grid/alpha/anchor/bounds validation. Browser visual playthrough was not performed.
 
 ## R65 — persistent story world, campaign restore, location transitions and river bridge · runtime 4.58.0
 
@@ -264,3 +311,14 @@
 - Scribe encounter is positioned in the playable opening section of the long bridge and arena bounds are local to the fight rather than spanning the full bridge.
 - Four-tread vertical-platform staircases use a shorter run and gentler rise so the top tread is reachable with a normal jump.
 - Castle landmark retains its established screen-space anchor.
+
+## R73 — Castle, lighting, Totenkopf and weapon-impact fixes
+
+- Rebuilt the lower castle sprite foundation so the curtain walls and keep visibly connect to the Alpine ridge; retained the shared Story/Endless landmark anchor.
+- Clipped the lower procedural castle plinth in Story Mode while leaving Endless presentation unchanged.
+- Updated the HUD portrait to a clean side-parted hairstyle and sparse five-o'clock shadow without a beard or moustache silhouette.
+- Added a dedicated shattering animation and electrical/glass sound cue when searchlights and interior fixtures are destroyed, including Tesla and Panzerfaust impact paths.
+- Made Rail Cannon stop on radio bunkers as well as Tesla generators so their damage handlers receive the hit; added radio-bunker targeting to Tesla Gun.
+- Added reserve V2 silhouettes inside the Totenkopf launch shaft and a player-triggered V2 destruction blast that updates the shaft's persistent destroyed presentation.
+- Added regression coverage for objective impacts, Rail Cannon blocking and V2 destruction.
+- Full release checks: 926 tests pass; asset manifest and animation atlases validate.

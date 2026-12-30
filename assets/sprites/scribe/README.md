@@ -10,3 +10,7 @@
 - Row 4: hit recoil and defeat.
 - Runtime selection and image loading: `js/modules/enemies/scribe-sprite-atlas.js`.
 - Canvas fallback remains active while the sprite is loading or if loading fails.
+
+## Animation runtime
+
+The runtime explicitly selects idle, walk, Veil-cast/phase-shift, hit-recoil and defeat frames. The boss controller advances hit/stun timers and a short repositioning stride so the hit and walk rows are played rather than remaining unreachable states.

@@ -55,15 +55,16 @@ export function createWorldCollisionSystem({ game, ground = 590, pointBlockedByC
     return false;
   }
 
-  function pointBlockedByBuildingGeometry(x, y, halfWidth = 0, halfHeight = 0, buildings = game.buildings, windowsByBuilding = null) {
+  function pointBlockedByBuildingGeometry(x, y, halfWidth = 0, halfHeight = 0, buildings = game.buildings, windowsByBuilding = null, ignoreExteriorShellId = null) {
     objectChecks++;
     for (const building of buildings) {
       const top = building.top ?? ground - 250, upper = building.floorYs?.[1];
       if (y < top || y > ground || x + halfWidth < building.x - 1 || x - halfWidth > building.x + building.w + 1) continue;
+      const ignoreExteriorShell = ignoreExteriorShellId != null && building.id === ignoreExteriorShellId;
       const wall = building.geometry?.outerWall ?? 28;
       // Match the visible horizontal roof slab; projectiles and sight rays cannot pass through it.
       const insideRoofSpan = x + halfWidth >= building.x + 16 && x - halfWidth <= building.x + building.w - 16;
-      if (insideRoofSpan && y + halfHeight >= top + 18 && y - halfHeight <= top + 30) return true;
+      if (!ignoreExteriorShell && insideRoofSpan && y + halfHeight >= top + 18 && y - halfHeight <= top + 30) return true;
       if (y >= top + 8) {
         const atLeftWall = x + halfWidth >= building.x && x - halfWidth <= building.x + wall;
         const atRightWall = x + halfWidth >= building.x + building.w - wall && x - halfWidth <= building.x + building.w;
@@ -100,7 +101,7 @@ export function createWorldCollisionSystem({ game, ground = 590, pointBlockedByC
             const verticalOverlap = y + halfHeight >= opening.y - 2 && y - halfHeight <= opening.y + opening.h + 2;
             return horizontalOverlap && verticalOverlap;
           });
-          if (!inOpenOuterDoor && !inExteriorWindowPortal) return true;
+          if (!ignoreExteriorShell && !inOpenOuterDoor && !inExteriorWindowPortal) return true;
         }
       }
       if (upper != null) {
@@ -127,7 +128,7 @@ export function createWorldCollisionSystem({ game, ground = 590, pointBlockedByC
   }
 
   function traceWorldImpact(x1, y1, x2, y2, floorY = ground, halfWidth = 0, halfHeight = 0,
-    excludeObstacle = null, ignoredObjects = null) {
+    excludeObstacle = null, ignoredObjects = null, ignoreBuildingId = null) {
     const length = Math.hypot(x2 - x1, y2 - y1), steps = Math.max(2, Math.ceil(length / 5));
     const ignored = ignoredObjects instanceof Set ? ignoredObjects
       : Array.isArray(ignoredObjects) && ignoredObjects.length ? new Set(ignoredObjects) : EMPTY_SET;
@@ -210,15 +211,15 @@ export function createWorldCollisionSystem({ game, ground = 590, pointBlockedByC
       if (activeBuildings.length && pointBlockedByClosedDoor(x, y, floorY, activeBuildings)) {
         return { x, y, kind: 'door', object: null };
       }
-      if (activeBuildings.length && pointBlockedByBuildingGeometry(x, y, halfWidth, halfHeight, activeBuildings, windowsByBuilding)) {
+      if (activeBuildings.length && pointBlockedByBuildingGeometry(x, y, halfWidth, halfHeight, activeBuildings, windowsByBuilding, ignoreBuildingId)) {
         return { x, y, kind: 'building', object: null };
       }
     }
     return null;
   }
 
-  const segmentBlockedByWorld = (x1, y1, x2, y2, floorY, excludeObstacle = null, ignoredObjects = null, halfWidth = 0, halfHeight = 0) =>
-    !!traceWorldImpact(x1, y1, x2, y2, floorY, halfWidth, halfHeight, excludeObstacle, ignoredObjects);
+  const segmentBlockedByWorld = (x1, y1, x2, y2, floorY, excludeObstacle = null, ignoredObjects = null, halfWidth = 0, halfHeight = 0, ignoreBuildingId = null) =>
+    !!traceWorldImpact(x1, y1, x2, y2, floorY, halfWidth, halfHeight, excludeObstacle, ignoredObjects, ignoreBuildingId);
 
   return Object.freeze({ pointBlockedByClosedDoor, segmentBlockedByClosedDoor,
     pointBlockedByBuildingGeometry, traceWorldImpact, segmentBlockedByWorld,

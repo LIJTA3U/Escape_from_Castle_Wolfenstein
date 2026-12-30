@@ -8,9 +8,10 @@ import { createEnemyProjectileSystem } from '../js/modules/enemies/enemy-project
 import { createCampaignSaveSystem, CAMPAIGN_SAVE_VERSION } from '../js/modules/story/campaign-save.js';
 import { createProgressionSystem } from '../js/modules/progression/progression-system.js';
 import { getEnemyArchetype } from '../js/modules/enemies/enemy-archetypes.js';
+import { createPickupSystem } from '../js/modules/world/pickup-system.js';
 
 const overlaps = (a, b) => !!a && !!b && a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
-function makeEncounter(mode = 'story', { progressionSystem = null, onAchievementUnlocked = () => {} } = {}) {
+function makeEncounter(mode = 'story', { progressionSystem = null, onAchievementUnlocked = () => {}, playVoice = () => {} } = {}) {
   const save = { boss: { scribeSpawned: false, scribeDefeated: false, phaseTwoStarted: false,
     phaseTwoCompleted: false, scribeHp: 60, preBattleCrateOpened: false,
     blackSunCrateOpened: false, ghostsSpawned: 0 } };
@@ -35,14 +36,16 @@ function makeEncounter(mode = 'story', { progressionSystem = null, onAchievement
   const system = createScribeBridgeBossSystem({ game, storyRuntime, river, spawnEnemy,
     playerBox: () => ({ x: player.x, y: player.y - player.h, w: player.w, h: player.h }),
     rectHit: overlaps, addParticles: (...args) => game.particles.push(args), tone: () => {},
-    setNotice: message => { game.notice = message; }, ground: 590, progressionSystem, onAchievementUnlocked });
-  return { game, save, player, deck, system, spawned };
+    setNotice: message => { game.notice = message; }, ground: 590, progressionSystem, onAchievementUnlocked, playVoice });
+  return { game, save, player, deck, system, spawned, storyRuntime, river, spawnEnemy };
 }
 
 function openPreBattleCrate(encounter) {
   encounter.system.update(0);
   const crate = encounter.game.obstacles.find(item => item.id === 'chapter1-scribe-prebattle-supplies');
   assert.ok(crate, 'pre-fight supply crate appears on the lowered bridge');
+  encounter.player.x = crate.x + crate.w * .5 - encounter.player.w * .5;
+  encounter.player.y = crate.floorY;
   assert.equal(encounter.system.handleInteract(), true);
   assert.equal(encounter.save.boss.preBattleCrateOpened, true);
   return crate;
@@ -59,7 +62,7 @@ test('Scribe is a Story-only bridge boss with 60 HP and waits for the lowered br
   assert.equal(boss.maxHp, 60);
   assert.equal(story.player.storyBossLock.active, true);
   assert.ok(story.player.storyBossLock.maxDistance - story.player.storyBossLock.minDistance > 50,
-    'the full 850px bridge arena remains playable; the lock is derived from deck endpoints');
+    'the complete long bridge arena remains playable; the lock is derived from deck endpoints');
   assert.equal(story.player.storyBossLock.leftWorldX, story.deck.x + 38);
   assert.equal(story.player.storyBossLock.rightWorldX, story.deck.x + story.deck.w - 38);
   assert.ok(getEnemyHitboxes(boss).body && getEnemyHitboxes(boss).head, 'boss is hittable by the shared projectile hitbox pipeline');
@@ -79,6 +82,47 @@ test('Scribe encounter also starts from the authored bridge entrance marker if t
   const boss = encounter.game.enemies.find(enemy => enemy.storyBossId === 'chapter1-scribe-boss');
   assert.ok(boss, 'reaching the bridge encounter marker must not leave the boss encounter permanently dormant');
   assert.equal(encounter.save.boss.scribeSpawned, true);
+});
+
+test('an active Scribe is rehydrated into the visible bridge scene after a save reload', () => {
+  const encounter = makeEncounter();
+  openPreBattleCrate(encounter);
+  encounter.system.update(0);
+  const original = encounter.game.enemies.find(enemy => enemy.type === 14 && enemy.storyBossId === 'chapter1-scribe-boss');
+  assert.ok(original);
+  assert.equal(encounter.save.boss.scribeSpawned, true);
+  assert.equal(encounter.save.boss.scribeDefeated, false);
+  original.hp = 37;
+  encounter.save.boss.scribeHp = 37;
+  encounter.game.enemies = encounter.game.enemies.filter(enemy => enemy !== original);
+  // Simulate Continue restoring the player to the normal camera anchor while
+  // the authored bridge set-piece and CampaignSave boss flags remain present.
+  encounter.player.x = 210;
+  encounter.player.y = encounter.deck.platformY;
+  const restored = createScribeBridgeBossSystem({ game: encounter.game,
+    storyRuntime: encounter.storyRuntime, river: encounter.river, spawnEnemy: encounter.spawnEnemy,
+    playerBox: () => ({ x: encounter.player.x, y: encounter.player.y - encounter.player.h,
+      w: encounter.player.w, h: encounter.player.h }), rectHit: overlaps,
+    addParticles: () => {}, tone: () => {}, setNotice: message => { encounter.game.notice = message; }, ground: 590 });
+  restored.update(0);
+  const boss = encounter.game.enemies.find(enemy => enemy.type === 14 && enemy.storyBossId === 'chapter1-scribe-boss');
+  assert.ok(boss, 'restore must rebuild the story-managed Scribe actor if the world snapshot omitted it');
+  assert.equal(boss.hp, 37);
+  assert.ok(boss.x >= 0 && boss.x < 1280, `rehydrated Scribe must be in the camera view (x=${boss.x})`);
+  assert.equal(boss.dead, false);
+  assert.equal(encounter.player.storyBossLock?.active, true);
+});
+
+test('Scribe voice lines are unique per encounter and never fire as a rapid repeating loop', () => {
+  const voiceEvents = [];
+  const encounter = makeEncounter('story', { playVoice: index => voiceEvents.push(index) });
+  openPreBattleCrate(encounter);
+  encounter.system.update(0);
+  // Let shield, orb, teleport and dual-orb attack cycles run several times.
+  for (let frame = 0; frame < 240; frame += 1) encounter.system.update(1 / 12);
+  assert.ok(voiceEvents.length > 0);
+  assert.equal(new Set(voiceEvents).size, voiceEvents.length, 'each authored line is spoken at most once per encounter');
+  assert.ok(voiceEvents.length <= 6, 'voice events are bounded by the six authored MP3 lines');
 });
 
 test('pre-fight supply crate unlocks Rail Cannon with two charges, ammo belt, one health and armor', () => {
@@ -106,8 +150,13 @@ test('Scribe attacks with Veil orbs, shields itself and allies, and uses tempora
   encounter.system.update(2.4);
   assert.equal(boss.scribePhaseShiftActive, true);
   assert.ok(boss.scribeAfterimageTimer > 0);
-  assert.ok(['UMBRA VIGILAT.', 'SCUTUM TENEBRIS!', 'NON TRANSIBIS.',
-    'Knie nieder.', 'Du gehörst mir.', 'Haltet die Stellung!'].includes(boss.scribeDialogue));
+  assert.equal(boss.dialogueTimer, 0, 'dialogue UI expires instead of leaving stale lines on screen');
+  encounter.system.update(3);
+  assert.ok([
+    'Du bist weit gekommen, Blazkowicz. Doch diese Brücke wird dein Grab.',
+    'Du wirst diese Brücke niemals lebend verlassen.', 'Knie nieder! Die Nachtsonne erwacht!',
+    'UMBRA VIGILAT.', 'SCUTUM TENEBRIS!', 'NON TRANSIBIS.'
+  ].includes(boss.scribeDialogue), 'a new unique line can play after the minimum voice gap');
 });
 
 test('Scribe shield blocks ordinary damage, Rail Cannon pierces it, and Veil phase blocks even Rail', () => {
@@ -183,12 +232,41 @@ test('boss death clears the bridge arena lock and removes controlled summons and
   encounter.game.enemyBullets.push({ ownerId: 'chapter1-scribe-boss', dead: false, life: 3 });
   encounter.system.update(0);
   assert.equal(encounter.save.boss.scribeDefeated, true);
-  assert.ok(encounter.game.pickups.some(pickup => pickup.kind === 'thulian_medallion'),
-    'Story boss defeat drops the empty Thulian medallion');
+  const medallions = encounter.game.pickups.filter(pickup => pickup.kind === 'thulian_medallion');
+  assert.equal(medallions.length, 1, 'Story boss defeat drops exactly one empty Thulian medallion');
+  assert.equal(medallions[0].id, 'chapter1-scribe-thulian-medallion');
+  assert.equal(encounter.save.boss.scribeMedallionDropped, true, 'the campaign records the one-time drop');
   assert.equal(encounter.player.storyBossLock, null);
   assert.equal(encounter.player.blackSunPhaseActive, false);
   assert.equal(encounter.game.enemyBullets.some(item => item.ownerId === 'chapter1-scribe-boss'), false);
   assert.ok(encounter.game.enemies.filter(enemy => enemy.storyBossId === 'chapter1-scribe-boss' && enemy !== boss).every(enemy => enemy.dead));
+});
+
+test('the dropped Thulian medallion can be collected once and its ownership survives a boss-runtime reload', () => {
+  const encounter = makeEncounter();
+  openPreBattleCrate(encounter); encounter.system.update(0);
+  const boss = encounter.game.enemies.find(enemy => enemy.storyBossId === 'chapter1-scribe-boss');
+  boss.scribeShieldActive = false; boss.scribePhaseShiftActive = false;
+  const death = createEnemyDeathSystem({ awardDeathRewards: () => {} });
+  death.damageEnemy(boss, 60, 'rail');
+  encounter.system.update(0);
+  const medallion = encounter.game.pickups.find(item => item.kind === 'thulian_medallion');
+  assert.ok(medallion);
+  const pickup = createPickupSystem({ game: encounter.game, rectHit: overlaps,
+    applyAmmoPickup: () => ({ added: 0 }), collectWeaponPickup: () => false });
+  pickup.update({ dt: 0, playerBox: { x: medallion.x, y: medallion.y, w: medallion.w, h: medallion.h } });
+  assert.equal(encounter.player.hasThulianMedallion, true);
+  assert.equal(encounter.game.pickups.some(item => item.kind === 'thulian_medallion'), false);
+  encounter.system.update(0);
+  assert.equal(encounter.save.boss.scribeMedallionCollected, true);
+
+  // Simulate a fresh player object after checkpoint restoration; campaign state is authoritative.
+  encounter.player.hasThulianMedallion = false;
+  encounter.system.resetForRun();
+  encounter.system.update(0);
+  assert.equal(encounter.player.hasThulianMedallion, true);
+  assert.equal(encounter.game.pickups.some(item => item.kind === 'thulian_medallion'), false,
+    'a collected medallion is never dropped a second time');
 });
 
 test('shared Rail Cannon pickup now grants two charges rather than one', () => {
@@ -288,16 +366,28 @@ test('Scribe shadow orb uses shared projectile collision and applies the explici
 });
 
 
-test('Scribe dialogue lines map one-to-one to the six bundled voice files', async () => {
-  const { readFile } = await import('node:fs/promises');
+test('Scribe dialogue lines map to the supplied MP3 voice bank and the old WAV bank is retired', async () => {
+  const { readFile, readdir } = await import('node:fs/promises');
   const boss = await readFile(new URL('../js/modules/story/scribe-bridge-boss.js', import.meta.url), 'utf8');
   const audio = await readFile(new URL('../js/modules/audio/audio-manager.js', import.meta.url), 'utf8');
-  for (const [line, index] of [
-    ['UMBRA VIGILAT.', 0], ['SCUTUM TENEBRIS!', 1], ['NON TRANSIBIS.', 2],
-    ['Knie nieder.', 3], ['Du gehörst mir.', 4], ['Haltet die Stellung!', 5]
-  ]) {
+  const lines = [
+    ['Du bist weit gekommen, Blazkowicz. Doch diese Brücke wird dein Grab.', 0],
+    ['Du wirst diese Brücke niemals lebend verlassen.', 1],
+    ['Knie nieder! Die Nachtsonne erwacht!', 2],
+    ['UMBRA VIGILAT.', 3], ['SCUTUM TENEBRIS!', 4], ['NON TRANSIBIS.', 5]
+  ];
+  for (const [line, index] of lines) {
     assert.match(boss, new RegExp(`line: '${line.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}', voice: ${index}`));
   }
-  assert.match(audio, /umbra-vigilat\.wav', 'scutum-tenebris\.wav', 'non-transibis\.wav'/);
-  assert.match(audio, /knie-nieder\.wav', 'du-gehoerst-mir\.wav', 'haltet-die-stellung\.wav'/);
+  for (const file of [
+    'Du bist weit gekommen, Blazkowicz. Doch diese Brücke wird dein Grab.mp3',
+    'Du wirst diese Brücke niemals lebend verlassen..mp3',
+    'Knie nieder! Die Nachtsonne erwacht!.mp3', 'umbra-vigilat.mp3',
+    'scutum-tenebris.mp3', 'non-transibis.mp3'
+  ]) assert.ok(audio.includes(file), `audio manager must map ${file}`);
+  assert.doesNotMatch(audio, /assets\/audio\/scribe\/[^'`]+\.wav/i);
+  const files = await readdir(new URL('../assets/audio/scribe/', import.meta.url));
+  assert.ok(files.filter(file => file.toLowerCase().endsWith('.wav')).length === 0,
+    'the Scribe asset directory must contain no legacy WAV voice files');
+  assert.ok(files.filter(file => file.toLowerCase().endsWith('.mp3')).length >= 6);
 });

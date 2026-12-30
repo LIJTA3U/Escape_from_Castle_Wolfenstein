@@ -524,6 +524,30 @@ function drawEnemyProjectile(b){
   else if(b.type==='shotgunPellet'){ctx.shadowColor='#ffc77e';ctx.shadowBlur=8;ctx.fillStyle='#ffcf89';ctx.beginPath();ctx.arc(0,0,3.5,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff4d7';ctx.fillRect(-1,-1,3,2);}
   else if(b.type==='shieldRicochet'){ctx.rotate(Math.atan2(b.vy,b.vx));ctx.shadowColor=b.returnedToPlayer?'#ff6c4e':'#ffd27a';ctx.shadowBlur=12;ctx.fillStyle='#d9ded3';ctx.fillRect(-5,-2,10,4);ctx.fillStyle='#fff2bd';ctx.fillRect(1,-1,4,2);ctx.strokeStyle='#f5b760';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(-2,-5);ctx.lineTo(2,5);ctx.stroke();}
   else if(b.type==='teslaPulse'){const r=170*Math.min(1,(b.age||0)/(b.maxLife||.46));ctx.strokeStyle='#9af6ff';ctx.lineWidth=5;ctx.globalAlpha=Math.max(0,b.life/(b.maxLife||.46));ctx.beginPath();ctx.ellipse(0,(b.floorY??GROUND)-b.y,r*.55,18,0,Math.PI,Math.PI*2);ctx.stroke();ctx.strokeStyle='#e8ffff';ctx.lineWidth=2;ctx.beginPath();for(let i=0;i<7;i++){const px=-r+i*r/3;ctx.moveTo(px,GROUND-b.y-8);ctx.lineTo(px+rand(-7,7),GROUND-b.y-rand(16,34));ctx.lineTo(px+rand(-10,10),GROUND-b.y-4);}ctx.stroke();}
+  else if(b.type==='scribeShadow'||b.type==='scribeShadowTrail'){
+   const trail=b.type==='scribeShadowTrail',pulse=.72+.28*Math.sin(gameClock*13+(Number(b.phase)||0));
+   const radius=trail?16:12;
+   // Veil energy is a rotating, layered occult projectile, not a ballistic bullet.
+   ctx.shadowColor=trail?'#8f68f2':'#4bcfff';ctx.shadowBlur=trail?24:19;
+   const aura=ctx.createRadialGradient(-3,-4,1,0,0,radius*1.65);
+   aura.addColorStop(0,trail?'rgba(234,216,255,.98)':'rgba(208,248,255,.98)');
+   aura.addColorStop(.24,trail?'rgba(150,100,235,.96)':'rgba(65,177,226,.96)');
+   aura.addColorStop(.62,'rgba(39,31,86,.88)');aura.addColorStop(1,'rgba(9,12,30,0)');
+   ctx.fillStyle=aura;ctx.beginPath();ctx.arc(0,0,radius*1.65,0,Math.PI*2);ctx.fill();
+   ctx.shadowBlur=0;ctx.fillStyle=trail?'#24153f':'#101d35';ctx.beginPath();ctx.arc(0,0,radius*.72,0,Math.PI*2);ctx.fill();
+   ctx.strokeStyle=trail?'#c3a1ff':'#8deeff';ctx.lineWidth=trail?2.3:1.8;
+   for(let ring=0;ring<2;ring++){
+    ctx.globalAlpha=.72-ring*.18;ctx.beginPath();ctx.ellipse(0,0,radius*(.82+ring*.34),radius*(.54+ring*.2),gameClock*(trail?2.6:1.9)*(ring? -1:1),.2,Math.PI*1.85);ctx.stroke();
+   }
+   ctx.globalAlpha=.85;ctx.strokeStyle=trail?'#e4d7ff':'#dcfbff';ctx.lineWidth=1.5;
+   for(let i=0;i<5;i++){
+    const a=gameClock*4.2+i*Math.PI*2/5,reach=radius*(.95+.2*Math.sin(gameClock*9+i));
+    ctx.beginPath();ctx.moveTo(Math.cos(a)*radius*.48,Math.sin(a)*radius*.48);
+    ctx.quadraticCurveTo(Math.cos(a+.35)*reach*1.2,Math.sin(a-.2)*reach*.8,Math.cos(a+.7)*reach,Math.sin(a+.7)*reach);ctx.stroke();
+   }
+   ctx.globalAlpha=1;ctx.fillStyle='#f3fbff';ctx.beginPath();ctx.arc(-2,-3,trail?3.5:2.8,0,Math.PI*2);ctx.fill();
+   if(trail){ctx.globalAlpha=.32*pulse;ctx.strokeStyle='#8c68df';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(-radius*.7,0);ctx.quadraticCurveTo(-28,10,-39,3);ctx.stroke();}
+  }
   else if(b.type==='geist'){ctx.fillStyle='#9ee9df';ctx.beginPath();ctx.arc(0,0,8,0,Math.PI*2);ctx.fill();ctx.fillStyle='#effffb';ctx.beginPath();ctx.arc(-2,-2,3,0,Math.PI*2);ctx.fill();}
  else{ctx.fillStyle='#ffca73';ctx.fillRect(-5,-2,10,5);ctx.fillStyle='#fff1bb';ctx.fillRect(-2,-2,4,2);}
  ctx.restore();

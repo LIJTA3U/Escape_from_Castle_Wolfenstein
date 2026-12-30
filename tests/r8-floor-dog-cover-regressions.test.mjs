@@ -157,7 +157,8 @@ test('Grenadier renderer has prominent layered armour shells on both shoulders',
   const changelog = await readFile(new URL('../CHANGELOG.md', import.meta.url), 'utf8');
   assert.match(readme, /## Основные механики/);
   assert.match(readme, /## Документация/);
-  assert.doesNotMatch(readme, /## Управление/);
+  assert.match(readme, /## Управление/);
+  assert.match(readme, /## Скрытность, восприятие и тревога/);
   assert.match(changelog, /R61/);
   assert.match(changelog, /R63/);
   assert.doesNotMatch(changelog, /QA_REPORT|AUDIT_REPORT|IMPLEMENTATION_STATUS/);

@@ -41,7 +41,23 @@ export function createPlayerProjectileImpactSystem({
       radius: 310, intensity: .8, life: 2.4, buildingId: building?.id ?? object.buildingId ?? null,
       floorIndex: Math.max(0, Math.floor(Number(object.floor) || 0)) });
     game.notice = 'СВЕТИЛЬНИК РАЗБИТ';
-    tone(115, .055, 'triangle', .025);
+    tone(128, .075, 'triangle', .032); tone(760, .035, 'square', .012);
+    return true;
+  }
+
+  function destroyTotenkopfRocket(rocket, impact) {
+    if (!rocket || rocket.type !== 'totenkopf_v2' || rocket.destroyed) return false;
+    rocket.destroyed = true; rocket.dead = true; rocket.hp = 0;
+    const building = (game.buildings || []).find(item => item.id === rocket.buildingId);
+    if (building?.storyRocketSilo) building.storyRocketSilo.rocketDestroyed = true;
+    const x = impact?.x ?? rocket.x + rocket.w * .5;
+    const y = impact?.y ?? rocket.y + rocket.h * .62;
+    game.score = (game.score || 0) + 500;
+    game.notice = 'РАКЕТА V2 УНИЧТОЖЕНА';
+    game.visualFx.push({ kind: 'totenkopfRocketBlast', x, y, life: .95, max: .95, radius: 172 });
+    addParticles(x, y, '#f2d59b', 34); addParticles(x, y - 38, '#59636a', 24); addParticles(x, y - 58, '#e58a48', 18);
+    game.shake = Math.max(game.shake || 0, 9); game.flash = Math.max(game.flash || 0, .12);
+    tone(58, .38, 'sawtooth', .075); tone(740, .08, 'square', .025);
     return true;
   }
 
@@ -54,11 +70,18 @@ export function createPlayerProjectileImpactSystem({
       projectile.y = impact.y;
       if (['searchlight','searchlight_arc'].includes(object?.type) && !object.dead) {
         object.hp = 0;
-        object.dead = true;
+        object.dead = true; object.deadTimer = 1.2;
         game.score += 35;
         game.notice = 'ПРОЖЕКТОР УНИЧТОЖЕН';
+        const lx = object.x + object.w * .5, ly = Number.isFinite(object.y) ? object.y + object.h * .42 : ground - object.h * .56;
+        addParticles(lx, ly, '#ffe3a0', 18); addParticles(lx, ly, '#8b9690', 10);
+        game.visualFx.push({ kind: 'searchlightBreak', x: lx, y: ly, life: .62, max: .62, radius: 52 });
+        tone(92, .19, 'sawtooth', .045); tone(740, .055, 'triangle', .025);
       }
       if (object?.type === 'barrel' && !object.dead) object.dead = true;
+      if (object?.type === 'totenkopf_v2' && !object.destroyed) {
+        destroyTotenkopfRocket(object, impact);
+      }
       if (object?.type === 'tesla_generator' && !object.dead) {
         damageTeslaGenerator(object, projectile, { suppressEnemyBlast: true });
       }
@@ -87,7 +110,9 @@ export function createPlayerProjectileImpactSystem({
       game.visualFx.push({kind:'metalImpactSparks',x:impact.x,y:impact.y,life:.32,max:.32,radius:14+intensity*8,count:8+Math.round(intensity*3),rotation:Math.atan2(projectile.vy||0,projectile.vx||1),material:surfaceMaterial.id});
       addParticles(impact.x,impact.y,surfaceMaterial.impactColor,4+Math.round(intensity*3)); sfxMetalImpact(intensity);
     }
-    if (object?.type === 'interior_light') {
+    if (object?.type === 'totenkopf_v2' && !object.destroyed) {
+      destroyTotenkopfRocket(object, impact);
+    } else if (object?.type === 'interior_light') {
       breakInteriorLight(object, impact);
     } else if (object?.type === 'tesla_generator' && !object.dead) {
       damageTeslaGenerator(object, projectile);
@@ -107,9 +132,10 @@ export function createPlayerProjectileImpactSystem({
         object.dead = true;
         game.score += 35;
         game.notice = 'ПРОЖЕКТОР УНИЧТОЖЕН';
-        addParticles(object.x + object.w * .5, ground - object.h + 25, '#ffcf78', 24);
-        game.visualFx.push({ kind: 'blast', x: object.x + object.w * .5, y: ground - object.h + 25, life: .42, max: .42, radius: 58 });
-        tone(75, .2, 'sawtooth', .05);
+        const lx = object.x + object.w * .5, ly = Number.isFinite(object.y) ? object.y + object.h * .42 : ground - object.h * .56;
+        addParticles(lx, ly, '#ffcf78', 20); addParticles(lx, ly, '#7d8988', 12);
+        game.visualFx.push({ kind: 'searchlightBreak', x: lx, y: ly, life: .62, max: .62, radius: 52 });
+        tone(92, .19, 'sawtooth', .045); tone(740, .055, 'triangle', .025);
       }
     } else if (object?.type === 'barrel' && !object.dead) {
       detonateBarrel(object);

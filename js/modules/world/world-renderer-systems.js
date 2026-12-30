@@ -1,18 +1,25 @@
+import { createCastleSpriteRenderer } from './castle-sprite-renderer.js';
+import { getStoryEnvironmentBlend } from '../story/story-environment-progression.js';
+
 /** Stable screen-space castle landmark that shrinks as the campaign travels away. */
 export function getStoryCastlePresentation(worldDistance = 0, ground = 590) {
  const distanceValue = Math.max(0, Number(worldDistance) || 0);
  const smooth = value => { const t=Math.max(0,Math.min(1,Number(value)||0)); return t*t*(3-2*t); };
  const recession = smooth(distanceValue / 12000);
  const fade = smooth((distanceValue - 9000) / 5000);
- // Keep the castle's original horizontal anchor and restore its lower ridge baseline.
+ // Story and Endless share the exact same screen-space castle anchor/baseline.
  return Object.freeze({ x: 160, y: ground, scale: 1.08 * (1 - .86 * recession), opacity: 1 - .48 * fade });
 }
 
 /** Canvas-only renderer. It reads the live game view and owns no gameplay state. */
-export function createWorldRendererSystems({ ctx: canvasContext, game, width = 1280, height = 720, ground = 590, playerX = 210, documentRef = globalThis.document, rand = (a,b)=>a+Math.random()*(b-a), getAimAngle = ()=>0, getSearchlightPose = null, isHidden = ()=>false, drawUberMutantSprite = null }) {
+export function createWorldRendererSystems({ ctx: canvasContext, game, width = 1280, height = 720, ground = 590, playerX = 210, documentRef = globalThis.document, rand = (a,b)=>a+Math.random()*(b-a), getAimAngle = ()=>0, getSearchlightPose = null, isHidden = ()=>false, drawUberMutantSprite = null, getWorldRenderMode = () => 'canvas' }) {
   let ctx = canvasContext;
   const W = width, H = height, GROUND = ground, PLAYER_X = playerX;
   const document = documentRef;
+  const castleSprites = createCastleSpriteRenderer({ ctx: canvasContext, documentRef, getRenderMode: getWorldRenderMode });
+  const drawCastleLandmark = (x, baseY, scale = 1) => {
+    if (!castleSprites.draw(x, baseY, scale)) drawCastle(x, baseY, scale);
+  };
   let player;
   let enemies;
   let covers;
@@ -328,7 +335,6 @@ function drawStoryPerimeterBackdrop(){
  drawStorySky('#111b22','#52636a');
  drawMountain([[0,410],[72,324],[144,374],[220,268],[305,362],[392,246]],'#34464e',.07);
  drawMountain([[0,432],[120,348],[210,388],[342,301],[465,390]],'#263a40',.12);
- drawStoryForestLine(0,'#2b3931');
  // A distant perimeter wall, two watch towers and a checkpoint floodlight
  // identify the outer compound while the small fixed-anchor castle recedes beyond it.
  ctx.fillStyle='#273239';ctx.fillRect(0,GROUND-142,W,142);
@@ -349,44 +355,74 @@ function drawStoryRiverBackdrop(){
  drawStorySky('#101a27','#52616b');
  drawMountain([[0,420],[65,330],[134,382],[224,268],[304,362],[400,249]],'#344650',.06);
  drawMountain([[0,432],[96,345],[194,386],[304,294],[420,405]],'#293a43',.1);
- drawStoryForestLine(120,'#233c36');
- // Muddy banks frame the actual authored river gap. The visible water opening
- // follows the same world obstacle used by bridge collision and crossing.
- ctx.fillStyle='#3f443a';ctx.fillRect(0,GROUND-38,W,38);
- ctx.fillStyle='#59604c';ctx.fillRect(0,GROUND-38,W,7);
- ctx.fillStyle='#262e2d';ctx.fillRect(0,GROUND,W,H-GROUND);
- let water = obstacles.find(item=>item?.id==='chapter1-river-water'&&!item.dead);
- let gap = obstacles.find(item=>item?.id==='chapter1-river-gap'&&!item.dead);
- const fallbackX=W*.66, waterX=water?.x??fallbackX, waterW=water?.w??Math.min(520,W*.42);
- // The river basin extends below the shallow water surface; no stone causeway
- // is painted underneath the gap, making a false continuous road impossible.
- const riverTop=water?.y??GROUND-34;
- const waterGradient=ctx.createLinearGradient(0,riverTop,0,H);waterGradient.addColorStop(0,'#29414b');waterGradient.addColorStop(.23,'#1c3440');waterGradient.addColorStop(1,'#0b1b25');
- ctx.fillStyle=waterGradient;ctx.fillRect(waterX,riverTop,waterW,H-riverTop);
- ctx.fillStyle='#657060';ctx.fillRect(waterX-34,GROUND-39,34,8);ctx.fillRect(waterX+waterW,GROUND-39,34,8);
- // Rock shelves and reeds are placed only on the two banks, never in the gap.
- for(let i=0;i<10;i++){
-  const side=i<5?0:1,idx=i%5;
-  const rx=side===0?waterX-90+idx*17:waterX+waterW+18+idx*17;
-  ctx.fillStyle=idx%2?'#5c6251':'#77705c';ctx.beginPath();ctx.moveTo(rx,GROUND-29);ctx.lineTo(rx+8,GROUND-44-(idx%3)*6);ctx.lineTo(rx+20,GROUND-28);ctx.closePath();ctx.fill();
-  ctx.strokeStyle='#66764d';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(rx+7,GROUND-32);ctx.lineTo(rx+3,GROUND-65);ctx.moveTo(rx+11,GROUND-32);ctx.lineTo(rx+15,GROUND-59);ctx.stroke();
+ const gap = obstacles.find(item=>item?.id==='chapter1-river-gap'&&!item.dead);
+ const water = obstacles.find(item=>item?.id==='chapter1-river-water'&&!item.dead);
+ const gapLeft = gap?.x ?? W*.62;
+ const gapRight = gap ? gap.x + gap.w : W*.99;
+ const waterTop = water?.y ?? GROUND + 84;
+ // A deep, open gorge replaces the old continuous road slab. Solid earth is
+ // drawn only on the banks; there is no ground polygon above the water channel.
+ // Do not paint a full-width ground slab beneath the player: that was the
+ // invisible road which made Blazkowicz appear to run across the river. The
+ // channel is open air down to the lower water plane; only the two banks get soil.
+ const bankFill=(left,right)=>{
+  const a=Math.max(0,left),b=Math.min(W,right);
+  if(b<=a)return;
+  ctx.fillStyle='#3f443a';ctx.fillRect(a,GROUND-38,b-a,38);
+  ctx.fillStyle='#59604c';ctx.fillRect(a,GROUND-38,b-a,7);
+  ctx.fillStyle='#202a29';ctx.fillRect(a,GROUND,b-a,H-GROUND);
+  ctx.fillStyle='#6b7058';ctx.fillRect(a,GROUND-4,b-a,4);
+ };
+ bankFill(-Infinity,gapLeft);
+ bankFill(gapRight,Infinity);
+ // The cliff walls descend below the road line into a dark, rocky basin.
+ const drawCliff=(edge,near)=>{
+  if(edge < -100 || edge > W+100)return;
+  const direction=near?1:-1;
+  const base=edge+direction*138;
+  ctx.fillStyle='#343b39';ctx.beginPath();ctx.moveTo(edge,GROUND-38);
+  ctx.lineTo(edge+direction*28,GROUND+18);ctx.lineTo(edge+direction*48,waterTop+42);
+  ctx.lineTo(base,waterTop+76);ctx.lineTo(base, H);ctx.lineTo(edge,H);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#566052';ctx.beginPath();ctx.moveTo(edge,GROUND-38);ctx.lineTo(edge+direction*28,GROUND+18);
+  ctx.lineTo(edge+direction*38,GROUND+26);ctx.lineTo(edge+direction*9,GROUND-34);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='#7d8069';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(edge,GROUND-35);ctx.lineTo(edge+direction*24,GROUND+14);ctx.stroke();
+  for(let i=0;i<5;i++){
+   const rx=edge+direction*(42+i*17),ry=GROUND+56+i*29;
+   ctx.fillStyle=i%2?'#555b50':'#444d49';ctx.beginPath();ctx.moveTo(rx,ry);ctx.lineTo(rx+direction*12,ry-15);ctx.lineTo(rx+direction*31,ry+8);ctx.closePath();ctx.fill();
+  }
+ };
+ drawCliff(gapLeft,true);drawCliff(gapRight,false);
+ if(water){
+  const gx=Math.max(0,water.x),gw=Math.max(0,Math.min(W,water.x+water.w)-gx);
+  if(gw>0){
+   const waterGradient=ctx.createLinearGradient(0,waterTop,0,H);
+   waterGradient.addColorStop(0,'#1b303a');waterGradient.addColorStop(.18,'#193440');waterGradient.addColorStop(.6,'#102733');waterGradient.addColorStop(1,'#071720');
+   ctx.fillStyle=waterGradient;ctx.fillRect(gx,waterTop,gw,H-waterTop);
+   // Reflections are confined to the low water plane, far beneath the deck.
+   const t=(gameClock||0)*.32;
+   for(let layer=0;layer<5;layer++){
+    ctx.globalAlpha=.22-layer*.028;ctx.strokeStyle=layer%2?'#64838c':'#a0a9a0';ctx.lineWidth=layer===4?1:1.6;ctx.beginPath();
+    const begin=Math.max(gx,water.x-20),finish=Math.min(gx+gw,water.x+water.w+20);
+    for(let x=begin;x<=finish;x+=24){const y=waterTop+12+layer*13+Math.sin((x-water.x)*.014-t*(1+layer*.12)+layer)*3;if(x===begin)ctx.moveTo(x,y);else ctx.lineTo(x,y);}ctx.stroke();
+   }
+   ctx.globalAlpha=1;
+  }
  }
- // Layered current, pale cold reflections and long broken light strips.
- const t=(gameClock||0)*.32;
- for(let layer=0;layer<4;layer++){
-  ctx.globalAlpha=.26-layer*.045;ctx.strokeStyle=layer%2?'#7d9297':'#b0a88b';ctx.lineWidth=layer===3?1:1.6;ctx.beginPath();
-  for(let x=waterX-20;x<=waterX+waterW+20;x+=26){const y=riverTop+12+layer*11+Math.sin((x-waterX)*.018-t*(1+layer*.15)+layer)*3;if(x===waterX-20)ctx.moveTo(x,y);else ctx.lineTo(x,y);}ctx.stroke();
+ // Scattered stone, roots and reeds remain strictly on the upper bank lips.
+ for(const edge of [gapLeft,gapRight]) if(edge>=-80&&edge<=W+80){
+  for(let i=0;i<9;i++){
+   const sign=edge===gapLeft?-1:1,rx=edge+sign*(18+i*13);
+   if(rx < -35 || rx > W+35)continue;
+   const ry=GROUND-28-(i%3)*3;
+   ctx.fillStyle=i%2?'#5c6251':'#77705c';ctx.beginPath();ctx.moveTo(rx,ry+4);ctx.lineTo(rx+sign*7,ry-12);ctx.lineTo(rx+sign*20,ry+6);ctx.closePath();ctx.fill();
+   ctx.strokeStyle='#66764d';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(rx+sign*7,ry+4);ctx.lineTo(rx+sign*3,ry-25);ctx.moveTo(rx+sign*11,ry+4);ctx.lineTo(rx+sign*15,ry-18);ctx.stroke();
+  }
  }
- ctx.globalAlpha=1;
- // A broken timber/stone landing on the near bank and low bridge approach lamps.
- ctx.fillStyle='#3e4540';ctx.fillRect(waterX-84,GROUND-55,62,12);ctx.fillStyle='#8c7958';ctx.fillRect(waterX-86,GROUND-58,65,4);
- for(const lx of [waterX-64,waterX+waterW+44]){ctx.fillStyle='#1b282b';ctx.fillRect(lx,GROUND-102,6,54);ctx.fillStyle='#d59c55';ctx.fillRect(lx-2,GROUND-108,10,7);}
 }
 
 function drawStorySawmillBackdrop(){
  drawStorySky('#101821','#4b5a56');
  drawMountain([[0,430],[88,360],[176,392],[272,326],[390,410]],'#293c37',.055);
- drawStoryForestLine(260,'#263f31');
  // The mountain castle is replaced by a remote sawmill roofline, stacks of
  // lumber, a chimney plume and isolated amber work lights.
  ctx.fillStyle='#3a4038';ctx.fillRect(0,GROUND-36,W,36);ctx.fillStyle='#252b28';ctx.fillRect(0,GROUND,W,H-GROUND);
@@ -427,43 +463,121 @@ function renderStoryBackdropLayer(zone){
   storyBackdropLayers.set(zone,layer);
  }
  const mainContext=ctx;ctx=layer.context;
+ // Repaint the reusable layer each frame: the river edges/water and parallax
+ // foliage move with world scroll, so a first-use-only cache becomes stale.
  ctx.save();ctx.globalAlpha=1;ctx.clearRect(0,0,W,H);drawStoryBackdrop(zone);ctx.restore();
  ctx=mainContext;
  return layer.canvas;
+}
+
+function mixHexColor(a,b,t){
+ const parse=v=>[1,3,5].map(i=>parseInt(v.slice(i,i+2),16));
+ const aa=parse(a),bb=parse(b),u=clamp01(t);
+ return '#'+aa.map((v,i)=>Math.round(v+(bb[i]-v)*u).toString(16).padStart(2,'0')).join('');
+}
+function drawStoryTransitionVegetation(blend){
+ const forest=clamp01(blend.perimeter*.75+blend.river*.95+blend.sawmill*.58);
+ const density=Math.round(3+forest*10);
+ const sawmillFade=1-blend.sawmill*.42;
+ const dark=mixHexColor('#273a3b','#24372f',clamp01(blend.sawmill));
+ ctx.save();ctx.globalAlpha=.12+forest*.46;
+ for(let i=0;i<density;i++){
+  const x=((i*151-worldOffset*.13+73)%(W+150)+W+150)%(W+150)-75;
+  const h=(46+(i%5)*15)*sawmillFade,base=GROUND-5,top=base-h;
+  ctx.fillStyle='#182326';ctx.fillRect(x-2,top+h*.52,4,h*.48);
+  for(let tier=0;tier<4;tier++){
+   const yy=top+8+tier*h*.19,half=9+tier*5;
+   ctx.fillStyle=(i+tier)%3===0?'#405344':dark;
+   ctx.beginPath();ctx.moveTo(x,yy-12);ctx.lineTo(x-half,yy+15);ctx.lineTo(x-half*.55,yy+12);ctx.lineTo(x-half*.9,yy+25);ctx.lineTo(x+half*.9,yy+25);ctx.lineTo(x+half*.55,yy+12);ctx.lineTo(x+half,yy+15);ctx.closePath();ctx.fill();
+  }
+ }
+ // Wet-bank reeds emerge as the river gains weight; they recede after crossing.
+ const reedAlpha=blend.river*.72;
+ if(reedAlpha>.01){ctx.globalAlpha=reedAlpha;ctx.strokeStyle='#788363';ctx.lineWidth=2;
+  for(let i=0;i<15;i++){const x=((i*89-worldOffset*.23)%(W+100)+W+100)%(W+100)-50;const y=GROUND-10+(i%3)*3;ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x-3,y-18,x+(i%2?7:-6),y-34-(i%4)*4);ctx.stroke();ctx.fillStyle='#687953';ctx.fillRect(x+(i%2?6:-7),y-38-(i%4)*4,3,7);}}
+ ctx.restore();
+}
+function drawStoryTransitionTerrain(blend){
+ const cold=blend.castle+blend.perimeter*.72+blend.river*.44;
+ const warm=blend.sawmill;
+ const gravel=mixHexColor('#343d3a','#51483a',warm);
+ ctx.save();ctx.globalAlpha=.16+Math.min(.2,blend.river*.16+warm*.14);
+ ctx.fillStyle=gravel;ctx.fillRect(0,GROUND-2,W,14);
+ // Fine stone/dirt fragments transition from wet gravel to sawdust without
+ // moving the shared walkable ground baseline.
+ for(let i=0;i<44;i++){
+  const x=((i*67-worldOffset*.76)%(W+70)+W+70)%(W+70)-35;
+  const y=GROUND-1+(i%4)*3;
+  ctx.fillStyle=i%2?'#8a8067':cold>.5?'#737b78':'#b28b58';
+  ctx.fillRect(x,y,2+(i%3),1+(i%2));
+ }
+ ctx.restore();
+}
+function drawStoryTransitionArchitecture(blend){
+ // Separate distant silhouettes let the border towers and the sawmill's roofline
+ // appear over several hundred metres rather than popping with their base layer.
+ if(blend.perimeter>.02){
+  ctx.save();ctx.globalAlpha=blend.perimeter*.26;ctx.fillStyle='#26353b';ctx.strokeStyle='#667376';ctx.lineWidth=2;
+  for(let i=0;i<3;i++){const x=120+i*430-worldOffset*.035;ctx.fillRect(x,GROUND-224,24,224);ctx.fillRect(x-7,GROUND-234,38,10);ctx.beginPath();ctx.moveTo(x-5,GROUND-234);ctx.lineTo(x+12,GROUND-275);ctx.lineTo(x+31,GROUND-234);ctx.closePath();ctx.fill();ctx.stroke();}
+  ctx.restore();
+ }
+ if(blend.sawmill>.02){
+  ctx.save();ctx.globalAlpha=blend.sawmill*.25;ctx.fillStyle='#273331';ctx.strokeStyle='#6b7166';ctx.lineWidth=2;
+  for(let i=0;i<3;i++){const x=210+i*390-worldOffset*.045;ctx.fillRect(x,GROUND-132,104,132);ctx.beginPath();ctx.moveTo(x-18,GROUND-132);ctx.lineTo(x+48,GROUND-182);ctx.lineTo(x+120,GROUND-132);ctx.closePath();ctx.fill();ctx.stroke();ctx.fillRect(x+76,GROUND-248,12,116);}
+  ctx.restore();
+ }
+}
+function drawStoryTransitionLighting(blend){
+ const blue=blend.castle*.30+blend.perimeter*.22+blend.river*.35;
+ const amber=blend.sawmill*.28;
+ if(blue+amber<.01)return;
+ ctx.save();
+ const tint=ctx.createLinearGradient(0,0,0,H);
+ tint.addColorStop(0,`rgba(31,53,72,${blue*.12})`);
+ tint.addColorStop(.64,`rgba(39,70,78,${blue*.05})`);
+ tint.addColorStop(1,`rgba(115,91,61,${amber*.16})`);
+ ctx.fillStyle=tint;ctx.fillRect(0,0,W,H);
+ if(amber>.01){
+  const glow=ctx.createRadialGradient(W*.72,GROUND-130,8,W*.72,GROUND-130,Math.max(W,H)*.55);
+  glow.addColorStop(0,`rgba(224,155,79,${amber*.19})`);glow.addColorStop(1,'rgba(224,155,79,0)');
+  ctx.fillStyle=glow;ctx.fillRect(0,0,W,H);
+ }
+ // A low valley haze follows the river weight and gently gives way to sawmill smoke.
+ const haze=blend.river*.095+blend.sawmill*.065;
+ if(haze>.005){const fog=ctx.createLinearGradient(0,GROUND-180,0,GROUND+18);fog.addColorStop(0,'rgba(154,174,174,0)');fog.addColorStop(.8,`rgba(154,174,174,${haze})`);fog.addColorStop(1,'rgba(154,174,174,0)');ctx.fillStyle=fog;ctx.fillRect(0,GROUND-180,W,198);}
+ ctx.restore();
 }
 
 function drawStoryCastleLandmark(){
  const presentation = getStoryCastlePresentation(distance, GROUND);
  ctx.save();
  ctx.globalAlpha *= presentation.opacity;
- // The landmark's authored baseline is 12 px below the former camera anchor;
- drawCastle(presentation.x, presentation.y + 12, presentation.scale);
+ // Match the Endless landmark anchor exactly; only its authored scale/opacity recede.
+ if (getWorldRenderMode() === 'canvas') {
+  // Story presentation hides the procedural plinth/undercroft that Endless
+  // deliberately exposes below the ridge line.
+  ctx.beginPath(); ctx.rect(0, 0, W, Math.max(0, GROUND - 18)); ctx.clip();
+ }
+ drawCastleLandmark(presentation.x, presentation.y, presentation.scale);
  ctx.restore();
 }
 
 function drawStoryBackground(){
- const zone=selectStoryBackgroundZone(mode,distance,game.storyRiverState);
- const clock=Number(gameClock)||0;
- if(previousStoryZone===null) previousStoryZone=zone;
- else if(zone!==previousStoryZone){
-  // Interrupt a transition from the more visible side rather than flashing to
-  // a third location when a save/rewind crosses a zone boundary mid-fade.
-  const from = storyZoneTransition && storyZoneTransition.progress < .5
-    ? storyZoneTransition.from : (storyZoneTransition?.to || previousStoryZone);
-  storyZoneTransition={from,to:zone,startedAt:clock,progress:0};
-  previousStoryZone=zone;
+ const d=Math.max(0,Number(distance)||0);
+ const blend=getStoryEnvironmentBlend(d,game?.storyRiverState||{});
+ // The location transition is a blend of independent layers, not a single
+ // threshold swap: terrain palette, canopy density, distant architecture,
+ // atmospheric haze and local illumination continue evolving between zones.
+ const layers=[['castle',blend.castle],['perimeter',blend.perimeter],['river',blend.river],['sawmill',blend.sawmill]];
+ for(const [zone,alpha] of layers){
+  if(alpha<=.002)continue;
+  const layer=renderStoryBackdropLayer(zone);
+  ctx.save();ctx.globalAlpha=alpha;ctx.drawImage(layer,0,0);ctx.restore();
  }
- if(storyZoneTransition){
-  const progress=clamp01((clock-storyZoneTransition.startedAt)/1.8);
-  storyZoneTransition.progress=progress;
-  const fromLayer=renderStoryBackdropLayer(storyZoneTransition.from);
-  const toLayer=renderStoryBackdropLayer(storyZoneTransition.to);
-  ctx.save();ctx.globalAlpha=1-progress;ctx.drawImage(fromLayer,0,0);ctx.restore();
-  ctx.save();ctx.globalAlpha=progress;ctx.drawImage(toLayer,0,0);ctx.restore();
-  if(progress>=1) storyZoneTransition=null;
- }else drawStoryBackdrop(zone);
- // The fortress remains at its established lower-left skyline anchor. Only its
- // apparent scale changes, so it recedes into the valley instead of jumping.
+ drawStoryTransitionVegetation(blend);
+ drawStoryTransitionTerrain(blend);
+ drawStoryTransitionArchitecture(blend);
+ drawStoryTransitionLighting(blend);
  drawStoryCastleLandmark();
 }
 
@@ -477,7 +591,7 @@ function drawBackground(){
   drawMountain([[0,400],[95,240],[170,348],[275,190],[370,400]],'#61727f',.085);
   drawMountain([[0,420],[120,280],[210,360],[340,220],[390,420]],'#3a4b59',.14);
   // Endless mode retains its repeating, fixed-scale fortress parallax.
-  ctx.save();ctx.translate(-worldOffset*.022,0);for(let i=-1;i<4;i++)drawCastle(i*1320+160,GROUND,1.08);ctx.restore();
+  ctx.save();ctx.translate(-worldOffset*.022,0);for(let i=-1;i<4;i++)drawCastleLandmark(i*1320+160,GROUND,1.08);ctx.restore();
   drawCloudsAndFoliage();
  }
  if(player?.blackSunPhaseActive){
@@ -552,8 +666,12 @@ function drawSnifferShadow(x,baseY,w,altitude=0,phase=0,state='sniff',opacity=.5
 }
   return Object.freeze({ beginFrame() { frameActive = false; sync(); frameActive = true; }, endFrame() { frameActive = false; },      drawMountain( ...args ) { sync(); return drawMountain(...args); },
     drawCastle( ...args ) { sync(); return drawCastle(...args); },
+    drawCastleLandmark( ...args ) { sync(); return drawCastleLandmark(...args); },
+    getCastleSpriteState: variant => castleSprites.getState(variant),
+    dispose: () => castleSprites.dispose(),
     selectStoryBackgroundZone,
     getStoryCastlePresentation,
+    getStoryEnvironmentBlend,
     drawBackgroundStatic( ...args ) { sync(); return drawBackgroundStatic(...args); },
     buildBackgroundCache( ...args ) { sync(); return buildBackgroundCache(...args); },
     drawBackground( ...args ) { sync(); return drawBackground(...args); },

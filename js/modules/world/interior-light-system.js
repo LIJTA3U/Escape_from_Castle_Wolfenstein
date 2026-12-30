@@ -59,6 +59,7 @@ export function createInteriorLightSystem({ game, getPlayer = () => game?.player
       floorY: anchor?.floorY ?? game.player?.y ?? 590, radius: 310, intensity: .8, life: 2.4,
       buildingId: building?.id ?? null, floorIndex });
     game.notice = 'ВНУТРЕННИЙ СВЕТИЛЬНИК РАЗБИТ';
+    tone(128, .075, 'triangle', .032); tone(760, .035, 'square', .012);
     return true;
   }
 

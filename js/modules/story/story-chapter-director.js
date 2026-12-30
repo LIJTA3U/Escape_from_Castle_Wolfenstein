@@ -325,6 +325,8 @@ export function createStoryChapterDirector({
           draft.ending.sceneInProgress = true;
           draft.ending.sceneState = 'approach';
           draft.ending.sceneLineIndex = 0;
+          draft.ending.sceneElapsed = 0;
+          draft.ending.sceneLineElapsed = 0;
         });
         setPhase('kesslerScene', payload);
         record('kessler-scene-started', payload);
@@ -336,16 +338,25 @@ export function createStoryChapterDirector({
         const previousIndex = SCENE_STATE_INDEX.get(state.ending.sceneState) ?? -1;
         const nextIndex = SCENE_STATE_INDEX.get(payload.state);
         const nextLine = Math.max(0, Math.min(20, Math.floor(Number(payload.lineIndex) || 0)));
+        const nextElapsed = Math.max(0, Math.min(120, Number(payload.elapsed) || 0));
+        const nextLineElapsed = Math.max(0, Math.min(90, Number(payload.lineElapsed) || 0));
         const forward = payload.fastForward === true;
+        const samePosition = nextIndex === previousIndex && nextLine === state.ending.sceneLineIndex;
+        const timelineForward = payload.timeline === true && samePosition &&
+          (nextElapsed > (Number(state.ending.sceneElapsed) || 0) + .45 ||
+           nextLineElapsed > (Number(state.ending.sceneLineElapsed) || 0) + .45);
         if ((!forward && (nextIndex < previousIndex || nextIndex > previousIndex + 1)) ||
-            (nextIndex === previousIndex && !forward && nextLine !== state.ending.sceneLineIndex + 1) ||
+            (nextIndex === previousIndex && !forward && !samePosition && nextLine !== state.ending.sceneLineIndex + 1) ||
             (nextIndex > previousIndex && nextLine !== 0)) return false;
-        if (payload.state === state.ending.sceneState && nextLine === state.ending.sceneLineIndex) return false;
+        if (samePosition && !timelineForward && !forward) return false;
         campaignSave.commit(draft => {
           draft.ending.sceneState = payload.state;
           draft.ending.sceneLineIndex = nextLine;
+          draft.ending.sceneElapsed = nextElapsed;
+          draft.ending.sceneLineElapsed = nextLineElapsed;
         });
-        record('kessler-scene-state-changed', { state: payload.state, lineIndex: nextLine, fastForward: forward });
+        record('kessler-scene-state-changed', { state: payload.state, lineIndex: nextLine,
+          elapsed: nextElapsed, lineElapsed: nextLineElapsed, timeline: timelineForward, fastForward: forward });
         return true;
       }
       case 'kessler-scene-aborted':
@@ -354,6 +365,8 @@ export function createStoryChapterDirector({
           draft.ending.sceneInProgress = false;
           draft.ending.sceneState = 'idle';
           draft.ending.sceneLineIndex = 0;
+          draft.ending.sceneElapsed = 0;
+          draft.ending.sceneLineElapsed = 0;
         });
         if (current().phase === 'kesslerScene') setPhase('sawmillApproach', { recovered: true, reason: payload.reason || 'aborted' });
         record('kessler-scene-aborted', { reason: payload.reason || 'aborted' });

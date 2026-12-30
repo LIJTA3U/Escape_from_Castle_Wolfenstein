@@ -1,5 +1,12 @@
 import { BUILDING_FLOOR_SPACING } from './building-geometry.js';
 import { drawPlayerDamageFeedback } from '../player/player-damage-feedback-renderer.js';
+/** Horizontal world entities remain visible while any part intersects the camera. */
+export function intersectsWorldViewport(entity, width, margin = 120) {
+  const left = Number(entity?.x);
+  const span = Math.max(0, Number(entity?.w) || 0);
+  return Number.isFinite(left) && left + span > -margin && left < width + margin;
+}
+
 /** Coordinates independent Canvas renderers in the established draw order. */
 export function createWorldRenderer({ ctx, game, world, buildings, player, weapons, enemies, environment, effects, lighting = null, width = 1280, height = 720, ground = 590, rand = (a,b)=>a+Math.random()*(b-a) }) {
   const W = width, H = height, GROUND = ground;
@@ -34,8 +41,16 @@ export function createWorldRenderer({ ctx, game, world, buildings, player, weapo
       for (const building of currentBuildings) {
         if (building.secretRoom?.wallDestroyed) buildings.drawSecretArchivePortal?.(building);
       }
-      // Height-aware contact shadows preserve the existing depth cues for actors and scenery.
-      for (const obstacle of obstacles) if (obstacle.type !== 'exterior_window' && obstacle.x > -100 && obstacle.x < W + 100) world.drawDynamicShadow(obstacle.x, GROUND, obstacle.w, obstacle.h * .12, .2);
+      // Height-aware shadows are limited to compact props. Long bridge/water spans
+      // can be tens of screens wide: cull by their full bounds for drawing, but do
+      // not allocate a single enormous radial-gradient shadow for the entire span.
+      for (const obstacle of obstacles) {
+        if (obstacle.type !== 'exterior_window' && !obstacle.storyBridgeDeck && obstacle.type !== 'story_river_water' &&
+            (Number(obstacle.w) || 0) <= W * 1.5 && intersectsWorldViewport(obstacle, W, 100)) {
+          world.drawDynamicShadow(obstacle.x, Number.isFinite(obstacle.floorY) ? obstacle.floorY : GROUND,
+            obstacle.w, obstacle.h * .12, .2);
+        }
+      }
       for (const cover of covers) if (cover.x > -100 && cover.x < W + 100) world.drawDynamicShadow(cover.x, GROUND, cover.w, cover.h * .15, .22);
       for (const enemy of currentEnemies) if (enemy.x > -120 && enemy.x < W + 120) {
         const baseY = enemy.type === 10 ? enemy.y + 38 : (enemy.floorY ?? GROUND);
@@ -51,7 +66,7 @@ export function createWorldRenderer({ ctx, game, world, buildings, player, weapo
       const playerFloor = currentPlayer.climbTargetY != null || currentPlayer.stairBuildingId ? currentPlayer.y
         : GROUND - Math.max(0, Number(currentPlayer.floorIndex) || 0) * BUILDING_FLOOR_SPACING;
       world.drawDynamicShadow(currentPlayer.x, playerFloor, currentPlayer.w, Math.max(0, playerFloor - currentPlayer.y), .38);
-      for (const obstacle of obstacles) if (obstacle.x > -120 && obstacle.x < W + 120) environment.drawObstacle(obstacle);
+      for (const obstacle of obstacles) if (intersectsWorldViewport(obstacle, W, 120)) environment.drawObstacle(obstacle);
       for (const cover of covers) if (cover.x > -120 && cover.x < W + 120) environment.drawCover(cover);
       for (const pickup of pickups) if (pickup.x > -40 && pickup.x < W + 40) environment.drawPickup(pickup);
       for (const enemy of currentEnemies) if (enemy.x > -120 && enemy.x < W + 120) enemies.drawSoldier(enemy);

@@ -111,7 +111,7 @@ test('retro HUD is wired into the live browser update and offers a visible toggl
   assert.match(html, /rightHudStack/);
   assert.match(html, /classicHudControls[\s\S]*?retroHudModeToggle[\s\S]*?classicPlayerRenderToggle/);
   assert.doesNotMatch(html, /retroSprint[\s\S]*?retroHudModeToggle/);
-  assert.match(html, /application-version" content="4\.58\.0"/);
+  assert.match(html, /application-version" content="4\.65\.0"/);
 });
 
 test('current records interface is local history, not an online or top-ten leaderboard', async () => {
@@ -125,6 +125,6 @@ test('current records interface is local history, not an online or top-ten leade
 test('castle uses the historical 4.5.9 placement and scale, not the undersized raised variant', async () => {
   const source = await readFile(new URL('../js/modules/world/world-renderer-systems.js', import.meta.url), 'utf8');
   assert.match(source, /ctx\.translate\(-worldOffset\*\.022,0\)/);
-  assert.match(source, /drawCastle\(i\*1320\+160,GROUND,1\.08\)/);
+  assert.match(source, /drawCastleLandmark\(i\*1320\+160,GROUND,1\.08\)/);
   assert.doesNotMatch(source, /drawCastle\(i\*1820\+160,GROUND-88,\.56\)/);
 });

@@ -28,9 +28,9 @@ test('ordinary projectile damages and destroys a searchlight through the impact 
   assert.equal(light.dead, true);
   assert.equal(game.score, 35);
   assert.equal(game.notice, 'ПРОЖЕКТОР УНИЧТОЖЕН');
-  assert.equal(game.visualFx.length, 3, 'metal object impact adds a dedicated sparks effect');
-  assert.equal(particles.length, 3, 'metal impacts add a spark burst alongside the existing searchlight debris');
-  assert.equal(tones.length, 1);
+  assert.equal(game.visualFx.length, 3, 'metal impact sparks and dedicated searchlight-break animation are retained');
+  assert.equal(particles.length, 4, 'metal sparks and the dedicated fixture shatter burst are emitted');
+  assert.equal(tones.length, 2);
 });
 
 test('Panzer rocket records impact coordinates and detonates once through callback', () => {
@@ -58,4 +58,35 @@ test('missing impact is a no-op and invalid dependencies are rejected', () => {
   const { system } = makeSystem();
   assert.equal(system.resolveWorldImpact({}, null), false);
   assert.throws(() => createPlayerProjectileImpactSystem({}), /requires game state/);
+});
+
+test('direct player impacts damage radio bunkers and Tesla generators', () => {
+  const damaged = [];
+  const { system } = makeSystem({
+    damageTeslaGenerator: (target, projectile) => { damaged.push([target.type, projectile.kind]); return true; },
+    damageRadioControlCenter: (target, projectile) => { damaged.push([target.type, projectile.kind]); return true; }
+  });
+  const radio = { type: 'radio_control_center', dead: false };
+  const generator = { type: 'tesla_generator', dead: false };
+  system.resolveWorldImpact({ kind: 'rail', life: 1, damage: 7 }, { x: 10, y: 10, object: radio, kind: 'obstacle' });
+  system.resolveWorldImpact({ kind: 'rail', life: 1, damage: 7 }, { x: 20, y: 10, object: generator, kind: 'obstacle' });
+  assert.deepEqual(damaged, [['radio_control_center', 'rail'], ['tesla_generator', 'rail']]);
+});
+
+test('a player can destroy the visible Totenkopf V2 and its shaft changes to the destroyed state', () => {
+  const building = { id: 'rocket-hall', storyRocketSilo: { rocketDestroyed: false } };
+  const game = { score: 0, notice: '', visualFx: [], buildings: [building], shake: 0, flash: 0 };
+  const tones = [];
+  const system = createPlayerProjectileImpactSystem({
+    game, ground: 600, detonatePanzerRocket: () => {}, detonateBarrel: () => {},
+    addParticles: () => {}, tone: (...args) => tones.push(args)
+  });
+  const rocket = { type: 'totenkopf_v2', buildingId: 'rocket-hall', x: 100, y: 120, w: 84, h: 300, destroyed: false, dead: false };
+  system.resolveWorldImpact({ kind: 'bullet', life: 1 }, { x: 142, y: 310, object: rocket, kind: 'obstacle' });
+  assert.equal(rocket.destroyed, true);
+  assert.equal(rocket.dead, true);
+  assert.equal(building.storyRocketSilo.rocketDestroyed, true);
+  assert.equal(game.score, 500);
+  assert.equal(game.visualFx[0].kind, 'totenkopfRocketBlast');
+  assert.equal(tones.length, 2);
 });

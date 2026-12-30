@@ -4,10 +4,32 @@ import { resolveSurfaceMaterial } from '../world/surface-materials.js';
 import { WORLD_PLATFORM_TYPES } from '../world/world-generation.js';
 
 export const PLAYER_NORMAL_JUMP_VELOCITY = -14.8;
+export const PLAYER_RUNUP_JUMP_VELOCITY = -17.3;
+export const PLAYER_RUNUP_CHARGE_REQUIRED = .55;
+export const PLAYER_RUNUP_SPEED_REQUIRED = 13.2;
 // With the game's 34px/s² gravity and 60Hz movement scale this produces a
 // compact ~60px hop, enough to reach a broken upper-storey pane while keeping
 // the crouched 44px collision profile.
 export const PLAYER_CROUCH_JUMP_VELOCITY = -8.2;
+
+/** Clamp forward/reverse world scroll to the active Scribe bridge arena bounds. */
+export function clampWorldSpeedToStoryBossArena(game, dt, metresPerPixel = .075) {
+  if (!game || typeof game !== 'object' || !Number.isFinite(dt) || dt < 0 ||
+      !Number.isFinite(metresPerPixel) || metresPerPixel <= 0) {
+    throw new TypeError('Arena movement clamp requires game state and a non-negative frame delta');
+  }
+  const lock = game.player?.storyBossLock;
+  if (lock?.active !== true || lock.bossId !== 'chapter1-scribe-boss') return game.worldSpeed;
+  const distance = Number(game.distance) || 0;
+  const scale = 60 * dt * metresPerPixel;
+  const projectedDistance = distance + (Number(game.worldSpeed) || 0) * scale;
+  if (game.worldSpeed > 0 && Number.isFinite(lock.maxDistance) && projectedDistance > lock.maxDistance) {
+    game.worldSpeed = scale > 0 ? Math.max(0, (lock.maxDistance - distance) / scale) : 0;
+  } else if (game.worldSpeed < 0 && Number.isFinite(lock.minDistance) && projectedDistance < lock.minDistance) {
+    game.worldSpeed = scale > 0 ? Math.min(0, (lock.minDistance - distance) / scale) : 0;
+  }
+  return game.worldSpeed;
+}
 
 /**
  * Player-owned movement, physics and timers for one simulation step.
@@ -179,10 +201,13 @@ export function createPlayerUpdateSystem({
     else {
       if (input.jump) {
         if (player.onGround) {
-          const dropThrough = (player.verticalPlatformId != null || player.bypassRouteId != null ||
+          const standingOnPlatform = player.verticalPlatformId != null || player.bypassRouteId != null ||
             (Array.isArray(game.obstacles) ? game.obstacles : []).some(obstacle => (WORLD_PLATFORM_TYPES.includes(obstacle.type) || obstacle.type === 'bypass_route') &&
               obstacle.active !== false && !obstacle.dead && Number.isFinite(obstacle.platformY) &&
-              player.x + player.w > obstacle.x + 8 && player.x < obstacle.x + obstacle.w - 8 && Math.abs(player.y - obstacle.platformY) < 4));
+              player.x + player.w > obstacle.x + 8 && player.x < obstacle.x + obstacle.w - 8 && Math.abs(player.y - obstacle.platformY) < 24);
+          // Jump is always a jump. Down+crouch plus jump is the deliberate
+          // drop-through gesture; standing on a platform alone never disables jumping.
+          const dropThrough = !!input.crouch && standingOnPlatform;
           player.verticalPlatformId = null;
           player.bypassRouteId = null;
           player.storyEvacRouteId = null;
@@ -193,7 +218,16 @@ export function createPlayerUpdateSystem({
           player.climbBuildingId = null;
           player.dropThroughTimer = dropThrough ? .42 : 0;
           player.crouchJump = !dropThrough && !!player.crouch;
-          player.vy = dropThrough ? 2.4 : player.crouchJump ? PLAYER_CROUCH_JUMP_VELOCITY : PLAYER_NORMAL_JUMP_VELOCITY;
+          const runupCharge = Math.max(0, Number(game.runCharge) || 0);
+          const runupSpeed = Math.abs(Number(game.worldSpeed) || 0);
+          const hasRunup = !dropThrough && !player.crouchJump &&
+            runupCharge >= PLAYER_RUNUP_CHARGE_REQUIRED && runupSpeed >= PLAYER_RUNUP_SPEED_REQUIRED;
+          player.runupJumping = hasRunup;
+          player.runupJumpTimer = hasRunup ? 1.15 : 0;
+          player.runupJumpCharge = hasRunup ? runupCharge : 0;
+          player.runupJumpSpeed = hasRunup ? runupSpeed : 0;
+          player.vy = dropThrough ? 2.4 : player.crouchJump ? PLAYER_CROUCH_JUMP_VELOCITY
+            : hasRunup ? PLAYER_RUNUP_JUMP_VELOCITY : PLAYER_NORMAL_JUMP_VELOCITY;
           player.onGround = false;
           if (!dropThrough) { player.jumpAnimPhase = 'up'; triggerPlayerPortraitReaction(player, 'jump', .22); }
           tone(dropThrough ? 190 : player.crouchJump ? 360 : 300, .12, 'square', .04);
@@ -202,14 +236,21 @@ export function createPlayerUpdateSystem({
         }
       }
       if (!player.onGround) {
+        if (player.runupJumpTimer > 0) player.runupJumpTimer = Math.max(0, player.runupJumpTimer - dt);
         if (player.jumpAnimPhase === 'up' && player.vy >= -1.6) player.jumpAnimPhase = 'apex';
         if (player.vy >= 1.8) player.jumpAnimPhase = 'down';
         player.vy += 34 * dt;
         player.y += player.vy * 60 * dt;
+      } else {
+        player.runupJumping = false;
+        player.runupJumpTimer = 0;
+        player.runupJumpCharge = 0;
+        player.runupJumpSpeed = 0;
       }
     }
 
     if (player.stairBuildingId || player.climbTargetY !== null) game.worldSpeed = 0;
+    clampWorldSpeedToStoryBossArena(game, dt);
     const scroll = game.worldSpeed * 60 * dt;
     game.worldOffset += scroll * .075;
     if (scroll > 0) {

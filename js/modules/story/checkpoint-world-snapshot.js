@@ -69,7 +69,8 @@ export function captureCampaignWorldSnapshot(game, { width = 1280, seed = null }
   // this snapshot so the caller can use the deterministic legacy rebuild path.
   try {
     if (JSON.stringify(encoded).length > 650_000) {
-      encoded.arrays.enemies = (encoded.arrays.enemies || []).filter(enemy => enemy.buildingId || enemy.storyWaveId);
+      encoded.arrays.enemies = (encoded.arrays.enemies || []).filter(enemy =>
+        isStoryPersistentWorldEntity(enemy) || enemy.buildingId || enemy.storyWaveId);
       if (JSON.stringify(encoded).length > 650_000) return null;
     }
   } catch { return null; }

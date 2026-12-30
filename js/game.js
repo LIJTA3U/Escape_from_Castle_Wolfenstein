@@ -347,7 +347,7 @@ const playerActions = createPlayerActions({
  randomRange: rand, visualRandomRange: visualRand,
  getPlayerBox: playerBox, getBuildingFloorY,
  segmentBlockedByWorld,
- damageEnemy, damageTeslaGenerator, killEnemy,
+ damageEnemy, damageTeslaGenerator, damageRadioControlCenter, killEnemy,
  sfxLauncher, sfxPanzerLoad, sfxRocketFlight, sfxRailCannon, sfxShot, sfxSuppressedShot,
  sfxReloadStart, sfxEmptyClick, sfxTesla, sfxGeist,
  sfxKnifeDraw, sfxKnifeSwing, sfxKnifeHit, sfxBayonetSwing, sfxBayonetHit,
@@ -368,7 +368,8 @@ const wolfensteinHudController = createWolfensteinHudController({ game: gameStat
 const updateHud = () => { hudController.update(); wolfensteinHudController.update(); storyMissionPanel.update(); };
 const rendererOptions = { ctx, game: gameState, enemyTypes, width: W, height: H, ground: GROUND,
   playerX: PLAYER_X, rand: visualRand, getAimAngle, getSearchlightPose,
-  getLightingState: () => stealthLightingSystem.getState(), isHidden, drawUberMutantSprite };
+  getLightingState: () => stealthLightingSystem.getState(), isHidden, drawUberMutantSprite,
+  getWorldRenderMode: () => renderRuntime.player.getRenderMode() };
 const renderRuntime = createRenderRuntime(rendererOptions);
 const playerRenderModeStorage = (() => { try { return window.localStorage; } catch { return null; } })();
 const initialPlayerRenderMode = getInitialBlazkowiczRenderMode(window.location?.search || '', playerRenderModeStorage);
@@ -424,7 +425,7 @@ replayController = createReplayController({
   getTick: () => gameClock, getInputBus: () => inputCommandBus,
   getLifecycle: () => gameLifecycle, getMenuController: () => menuController,
   setNotice: (message, duration) => { notice = message; noticeTimer = duration; },
-  runtimeVersion: '4.58.0'
+  runtimeVersion: '4.65.0'
 });
 const onPlayerRenderToggleClick = () => togglePlayerRenderMode();
 for (const button of playerRenderToggleButtons) button.addEventListener('click', onPlayerRenderToggleClick);

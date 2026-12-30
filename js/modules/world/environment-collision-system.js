@@ -1,4 +1,13 @@
 import { WORLD_PLATFORM_TYPES } from './world-generation.js';
+import { PLAYER_RUNUP_CHARGE_REQUIRED, PLAYER_RUNUP_SPEED_REQUIRED } from '../player/player-update-system.js';
+import { getPlayerLogicalFloorY } from '../player/player-floor-utils.js';
+const SOLID_PLAYER_OBSTACLES = new Set([
+  'jump_barrier', 'low_stone_barricade', 'runup_vault_wall', 'debris', 'barbed',
+  'concrete', 'pillar', 'sandbag', 'halftrack', 'overhang', 'signal_mast',
+  'stone_sentinel', 'searchlight', 'searchlight_arc', 'gothic_column',
+  'reliquary_arch', 'iron_bunker_pylon', 'mg42_nest', 'tesla_generator'
+]);
+
 /** Player-versus-hazard world collision phase. Runs after environment motion and enemy AI. */
 export function createEnvironmentCollisionSystem({ game, ground = 590, rectHit, hurt, detonateBarrel,
   destroyObstacle = null, addParticles, tone } = {}) {
@@ -13,22 +22,49 @@ export function createEnvironmentCollisionSystem({ game, ground = 590, rectHit, 
     }
     const player = game.player;
     const obstacles = game.obstacles;
+    const playerFloorY = getPlayerLogicalFloorY(player, ground);
     let secretWallOverlap = false;
     const riverGap = game.storyRiverState?.gapId
       ? obstacles.find(item => item.id === game.storyRiverState.gapId) : null;
-    if (riverGap && (player.floorIndex || 0) === 0 && game.worldSpeed > 0 &&
-        playerBox.x + playerBox.w > riverGap.x && playerBox.x < riverGap.x + riverGap.w) {
-      const validRoute = obstacles.some(item => item.active !== false &&
-        (item.storyBridgeDeck || item.storyAlternateDeck) && item.id === player.bypassRouteId);
-      if (!validRoute) {
+    const inRiverSpan = !!riverGap && (player.floorIndex || 0) === 0 &&
+      playerBox.x + playerBox.w > riverGap.x && playerBox.x < riverGap.x + riverGap.w;
+    if (inRiverSpan) {
+      const route = obstacles.find(item => item.active !== false && !item.dead &&
+        (item.storyBridgeDeck || item.storyAlternateDeck) &&
+        playerBox.x + playerBox.w > item.x && playerBox.x < item.x + item.w);
+      const feet = playerBox.y + playerBox.h;
+      let routeSurface = Number.isFinite(route?.platformY) ? route.platformY : ground;
+      if (route) {
+        const ramp = Math.max(1, Number(route.transitionRampLength) || 420);
+        const along = playerBox.x + playerBox.w * .5 - route.x;
+        const span = route.w;
+        const t = Math.max(0, Math.min(1, along < ramp ? along / ramp : along > span - ramp ? (span - along) / ramp : 1));
+        const eased = t * t * (3 - 2 * t);
+        routeSurface = ground + (route.platformY - ground) * eased;
+      }
+      // A jump over the bridge is still inside the arena route even though the
+      // jump command clears bypassRouteId until the descending landing occurs.
+      const aboveRoute = !!route && feet <= routeSurface + 28;
+      if (!aboveRoute && game.worldSpeed > 0) {
         game.worldSpeed = 0;
         player.vx = 0;
         game.storyRiverState.blockedAtBank = true;
-      } else {
+      } else if (aboveRoute) {
         game.storyRiverState.blockedAtBank = false;
       }
+      const water = obstacles.find(item => item.type === 'story_river_water' && !item.dead &&
+        playerBox.x + playerBox.w > item.x && playerBox.x < item.x + item.w);
+      const submerged = !!water && (!aboveRoute || feet > routeSurface + 28) && feet > water.y + 42;
+      if (submerged && !player.riverDrowned && game.damageCooldown <= 0 && !game.deathSequence) {
+        game.notice = 'БЛАСКОВИЦ УТОНУЛ · ПЕРЕПРАВА ТРЕБУЕТ ПОДНЯТОГО МОСТА';
+        player.riverDrowned = hurt(Math.max(1, Number(player.hp) || 1), 'drowning') === true;
+      }
+    } else {
+      player.riverDrowned = false;
+      if (game.storyRiverState) game.storyRiverState.blockedAtBank = false;
     }
     for (const obstacle of obstacles) {
+      if (obstacle.noticeCooldown > 0) obstacle.noticeCooldown = Math.max(0, obstacle.noticeCooldown - 1 / 60);
       if (obstacle.type === 'secret_weak_wall') {
         if (!obstacle.dead && (player.floorIndex || 0) === (obstacle.floorIndex || 0)
           && rectHit(playerBox, { x: obstacle.x, y: obstacle.y, w: obstacle.w, h: obstacle.h })) {
@@ -50,12 +86,51 @@ export function createEnvironmentCollisionSystem({ game, ground = 590, rectHit, 
         }
         continue;
       }
-      if (obstacle.decorative || obstacle.type === 'exterior_window' || obstacle.type === 'tesla_generator' || player.floorIndex === 1 || WORLD_PLATFORM_TYPES.includes(obstacle.type) || obstacle.type === 'bypass_route' || obstacle.type === 'secret_exit') continue;
+      if (obstacle.decorative || obstacle.type === 'exterior_window' || WORLD_PLATFORM_TYPES.includes(obstacle.type) || obstacle.type === 'bypass_route' || obstacle.type === 'secret_exit') continue;
+      const owningBuilding = obstacle.buildingId != null
+        ? (game.buildings || []).find(building => building.id === obstacle.buildingId) : null;
+      const obstacleFloorY = Number.isFinite(obstacle.floorY) ? obstacle.floorY
+        : Number.isFinite(obstacle.floorIndex) && obstacle.floorIndex > 0
+          ? (owningBuilding?.floorYs?.[obstacle.floorIndex] ?? ground - 160 * obstacle.floorIndex)
+          : obstacle.worldY ? obstacle.y + obstacle.h : ground;
+      // Obstacles are evaluated only on the floor the player actually occupies.
+      // In particular, upper-floor collisions are no longer globally disabled.
+      if (Math.abs(obstacleFloorY - playerFloorY) > 58) continue;
       const box = obstacle.type === 'overhang'
-        ? { x: obstacle.x, y: ground - 148, w: obstacle.w, h: 54 }
-        : obstacle.type === 'exterior_window'
+        ? { x: obstacle.x, y: obstacleFloorY - 148, w: obstacle.w, h: 54 }
+        : obstacle.worldY
           ? { x: obstacle.x, y: obstacle.y, w: obstacle.w, h: obstacle.h }
-          : { x: obstacle.x, y: ground - obstacle.h, w: obstacle.w, h: obstacle.h };
+          : { x: obstacle.x, y: obstacleFloorY - obstacle.h, w: obstacle.w, h: obstacle.h };
+      if (obstacle.type === 'runup_vault_wall') {
+        const horizontalOverlap = playerBox.x + playerBox.w > obstacle.x && playerBox.x < obstacle.x + obstacle.w;
+        if (obstacle.runupPassedByPlayer) {
+          if (obstacle.x + obstacle.w < playerBox.x + 2) obstacle.runupPassedByPlayer = false;
+          else continue;
+        }
+        if (horizontalOverlap) {
+          const qualifiedRunup = player.runupJumping === true && (Number(player.runupJumpTimer) || 0) > 0 &&
+            (Number(player.runupJumpCharge) || 0) >= PLAYER_RUNUP_CHARGE_REQUIRED &&
+            (Number(player.runupJumpSpeed) || 0) >= PLAYER_RUNUP_SPEED_REQUIRED;
+          const feet = playerBox.y + playerBox.h;
+          const wallTop = obstacleFloorY - obstacle.h;
+          if (qualifiedRunup && feet <= wallTop + 8) {
+            obstacle.runupPassedByPlayer = true;
+            continue;
+          }
+        }
+        if (!rectHit(playerBox, box)) continue;
+        // A non-run-up jump reaches the wall but cannot clear its top. Stop the
+        // scroll and kill only upward velocity; the player falls back naturally.
+        game.worldSpeed = 0;
+        player.vx = 0;
+        if (player.vy < 0) player.vy = 0;
+        obstacle.contactFlash = Math.max(obstacle.contactFlash || 0, .14);
+        if (!obstacle.noticeCooldown || obstacle.noticeCooldown <= 0) {
+          game.notice = 'ПРЕПЯТСТВИЕ: НУЖЕН РАЗБЕГ И ПРЫЖОК';
+          obstacle.noticeCooldown = .8;
+        }
+        continue;
+      }
       if (!rectHit(playerBox, box)) continue;
       if (obstacle.type === 'barrel') {
         detonateBarrel(obstacle);
@@ -63,7 +138,16 @@ export function createEnvironmentCollisionSystem({ game, ground = 590, rectHit, 
       }
       if ((obstacle.type === 'electric' || obstacle.type === 'flame') && !obstacle.active) continue;
       if (obstacle.type === 'overhang' && player.crouch) continue;
-      // jump_barrier is crossed by clearing its 62px collision silhouette; no special trigger is needed.
+      const solidForPlayer = obstacle.blocksActors === true || SOLID_PLAYER_OBSTACLES.has(obstacle.type) ||
+        (obstacle.type === 'electric' && obstacle.active === true);
+      if (solidForPlayer) {
+        // A solid prop stops the scenery scroll at contact. Low barriers remain
+        // jumpable because their box is below the airborne player's feet.
+        game.worldSpeed = 0;
+        player.vx = 0;
+        obstacle.contactFlash = Math.max(obstacle.contactFlash || 0, .1);
+        continue;
+      }
       if (obstacle.type === 'mine') {
         if (!obstacle.triggered) {
           obstacle.triggered = true;

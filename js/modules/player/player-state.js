@@ -31,7 +31,7 @@ export function triggerPlayerPortraitReaction(player, reaction, duration = 0.55)
 export function createPlayerState({ x = 210, y = 590, width = 42, height = 86 } = {}) {
   return {
     x, y, w: width, h: height, vy: 0, knockbackVelocity: 0, knockbackTime: 0, onGround: true, crouch: false,
-    crouchJump: false, windowExitTransit: null,
+    crouchJump: false, runupJumping: false, runupJumpTimer: 0, runupJumpCharge: 0, runupJumpSpeed: 0, windowExitTransit: null,
     spriteRunPhase: 0, spriteWalkPhase: 0, spriteCrouchWalkPhase: 0, spriteRunActive: false,
     panzerLoadTimer: 0, peekState: null, hp: 3, maxHp: 5, armor: 0, maxArmor: 100,
     invuln: 0, walk: 0, facing: 1, backpedal: false, meleeAnim: 0, meleeCooldownAnim: 0,

@@ -57,11 +57,12 @@ test('jumpable barrier is a low, solid obstacle with a dedicated renderer', asyn
   assert.match(renderer, /o\.type==='low_stone_barricade'/);
 });
 
-test('ordinary jump input drops through a raised platform without requiring crouch', async () => {
+test('ordinary jump remains a jump; crouch+Space is the explicit drop-through action', async () => {
   const source = await read('../js/modules/player/player-update-system.js');
-  const branch = source.slice(source.indexOf('const dropThrough ='), source.indexOf('player.verticalPlatformId = null'));
-  assert.doesNotMatch(branch, /input\.crouch/);
+  const branch = source.slice(source.indexOf('const standingOnPlatform'), source.indexOf('if (!player.onGround)'));
   assert.match(branch, /player\.verticalPlatformId != null \|\| player\.bypassRouteId != null/);
+  assert.match(branch, /const dropThrough = !!input\.crouch && standingOnPlatform/);
+  assert.match(branch, /dropThrough \? 2\.4 : player\.crouchJump \? PLAYER_CROUCH_JUMP_VELOCITY[\s\S]*?hasRunup \? PLAYER_RUNUP_JUMP_VELOCITY : PLAYER_NORMAL_JUMP_VELOCITY/);
 });
 
 

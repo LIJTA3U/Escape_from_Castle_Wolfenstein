@@ -138,6 +138,24 @@ export function createTotenkopfBaseSystem({
         addParticles(blastX, blastY, '#f2d59b', 34);
         addParticles(blastX, blastY - 38, '#59636a', 24);
         addParticles(blastX, blastY - 58, '#e58a48', 18);
+        // The two reserve V2 silhouettes are rendered deeper in the same shaft.
+        // Detonate them independently so all three rockets visibly erupt during
+        // the player's self-destruct sequence rather than simply disappearing.
+        const silo = commandBuilding?.storyRocketSilo;
+        if (silo) {
+          const st = silo.topY, sb = silo.bottomY, sx = silo.left, sw = silo.width;
+          const reserves = [
+            { x: sx + 62 + 14, y: (st + 104 + sb - 82) * .5, radius: 104 },
+            { x: sx + sw - 90 + 14, y: (st + 132 + sb - 92) * .5, radius: 98 }
+          ];
+          for (const reserve of reserves) {
+            game.visualFx.push({ kind: 'totenkopfRocketBlast', x: reserve.x, y: reserve.y,
+              life: .82, max: .82, radius: reserve.radius });
+            addParticles(reserve.x, reserve.y, '#f2d59b', 18);
+            addParticles(reserve.x, reserve.y - 22, '#59636a', 14);
+            addParticles(reserve.x, reserve.y - 34, '#e58a48', 12);
+          }
+        }
         game.shake = Math.max(game.shake || 0, 9);
         game.flash = Math.max(game.flash || 0, .12);
         playExplosion();

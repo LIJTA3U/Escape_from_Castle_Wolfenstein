@@ -45,7 +45,7 @@ export function createStoryGameplayRuntime({
   playWaterSound = () => {}, playWindSound = () => {}, playChainSound = () => {},
   playSawmillWood = () => {}, playSawmillMechanism = () => {},
   playAchievementSound = () => {}, playScribeVoice = () => {}, setInputLock = () => {}, setSceneMix = () => {},
-  pauseGame = () => {}, onChapterResults = () => {}, isPositionSafe = () => true,
+  pauseGame = () => {}, onChapterResults = () => {}, playCinematicCue = () => {}, updateStoryAudio = () => {}, isPositionSafe = () => true,
   hasLineOfSight = () => true
 } = {}) {
   let waves = null;
@@ -156,7 +156,7 @@ export function createStoryGameplayRuntime({
   let sawmill = null;
   const finalScene = createKesslerFinalSceneSystem({
     game, storyRuntime, getKessler: () => sawmill?.getKessler?.() || null,
-    getPlayerBox: playerBox, isPositionSafe, hasLineOfSight, setInputLock, setSceneMix,
+    getPlayerBox: playerBox, isPositionSafe, hasLineOfSight, setInputLock, setSceneMix, playCinematicCue,
     pauseGame, onChapterResults, onNotice: setNotice, documentRef, width, ground
   });
   sawmill = createStorySawmillSystem({ game, storyRuntime, width, ground, getPlayerBox: playerBox, rectHit,
@@ -168,10 +168,12 @@ export function createStoryGameplayRuntime({
 
   function update(dt = 0) {
     if (finalScene.active) { finalScene.update(dt); return; }
+    if (finalScene.resumePending && finalScene.resume()) { finalScene.update(dt); return; }
     base.update(dt);
     river.update(dt);
     scribeBoss.update(dt);
     sawmill.update(dt);
+    updateStoryAudio(dt);
     waves.update();
   }
   function updateCinematic(dt = 0) { finalScene.update(dt); }
@@ -229,6 +231,7 @@ export function createStoryGameplayRuntime({
         sawmill.adoptRestoredWorld();
         sawmill.update(0);
         waves.update();
+        finalScene.resume();
         return true;
       }
       // R30–R32 stored campaign facts/checkpoint IDs but not a serialized world.
@@ -245,6 +248,7 @@ export function createStoryGameplayRuntime({
         sawmill.adoptRestoredWorld();
         sawmill.update(0);
         waves.update();
+        finalScene.resume();
         return true;
       }
     }
@@ -262,6 +266,7 @@ export function createStoryGameplayRuntime({
     sawmill.adoptRestoredWorld();
     sawmill.update(0);
     waves.update();
+    finalScene.resume();
     const emergencyLightingActive = ['FULL_ALERT', 'EVACUATION'].includes(save.alertState);
     if (emergencyLightingActive) applyFullAlertLockdown();
     return true;

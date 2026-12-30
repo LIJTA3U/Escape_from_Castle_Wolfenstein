@@ -17,6 +17,7 @@ import { enemyTypes } from '../js/modules/core/game-config.js';
 import { createPlayerState } from '../js/modules/player/player-state.js';
 import { createBuildingUpdateSystem } from '../js/modules/world/building-update-system.js';
 import { createPlayerTraversalSystem } from '../js/modules/player/player-traversal-system.js';
+import { canRailPenetrateWorldImpact } from '../js/modules/weapons/rail-cannon.js';
 
 const GROUND = 590;
 const quiet = () => {};
@@ -333,4 +334,14 @@ test('broken-window exit state is discarded when a stair/ladder traversal owns t
   assert.equal(player.onGround, true);
   assert.equal(player.windowExitTransit, null);
   assert.equal(player.stairBuildingId, building.id);
+});
+
+
+test('Rail Cannon stops on radio bunkers and Tesla generators so the impact resolver can damage them', () => {
+  const projectile = { kind: 'rail', railObstaclePenetrations: 2, railPiercedObjects: [] };
+  for (const type of ['radio_control_center', 'tesla_generator']) {
+    assert.equal(canRailPenetrateWorldImpact({ kind: 'obstacle', object: { type } }, projectile), false, `${type} must receive the rail impact`);
+  }
+  assert.equal(canRailPenetrateWorldImpact({ kind: 'obstacle', object: { type: 'barrel' } }, projectile), true,
+    'ordinary destructible obstacles retain the existing rail penetration behavior');
 });

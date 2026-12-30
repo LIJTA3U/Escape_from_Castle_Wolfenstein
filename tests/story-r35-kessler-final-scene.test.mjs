@@ -142,7 +142,7 @@ test('R35 scene plays the explicit state sequence and commits chapter completion
   assert.deepEqual(calls.input, [true, false]);
   const progressedEvents = storyEvents.filter(event => event.type === 'kessler-scene-state-changed');
   const progressedStates = [...new Set(progressedEvents.map(event => event.payload.state))];
-  assert.deepEqual(progressedStates, system.states.slice(1));
+  assert.deepEqual(progressedStates, system.states, 'periodic cutscene timeline persistence also records the initial beat');
   assert.ok(progressedEvents.some(event => event.payload.state === 'identityCheck' && event.payload.lineIndex === 1));
   assert.ok(progressedEvents.some(event => event.payload.state === 'wesleyReference' && event.payload.lineIndex === 1));
   assert.ok(progressedEvents.some(event => event.payload.state === 'folderHandoff' && event.payload.lineIndex === 1));
@@ -170,27 +170,35 @@ test('R35 skip fast-forwards to the same committed finale and unlocks chapter1 a
   assert.equal(system.skip(), false);
 });
 
-test('R35 reload during scene safely aborts the partial sequence so E can restart it', () => {
+test('R35 reload resumes the saved Kessler beat and typewriter position instead of aborting the scene', () => {
   const first = createReadyHarness();
   assert.equal(first.system.start(), true);
-  first.system.update(.1);
+  for (let frame = 0; frame < 10; frame += 1) first.system.update(.1);
   assert.equal(first.campaignSave.getState().ending.sceneInProgress, true);
+  assert.ok(first.campaignSave.getState().ending.sceneElapsed >= .7);
+  assert.ok(first.campaignSave.getState().ending.sceneLineElapsed >= .7);
   const reloadedSave = createCampaignSaveSystem({ storage: first.storage });
   const reloadedDirector = createStoryChapterDirector({ campaignSave: reloadedSave, progressionSystem: first.progressionSystem });
   const reloadedGame = { ...first.game, mode: 'story' };
+  const inputLocks = [];
   const reloaded = createKesslerFinalSceneSystem({
     game: reloadedGame,
     storyRuntime: { getCampaignSave: () => reloadedSave.getState(), debug: {
       getSnapshot: () => reloadedDirector.getSnapshot(), dispatch: (name, payload) => reloadedDirector.dispatch(name, payload)
     } },
-    getKessler: () => first.npc, documentRef: null
+    getKessler: () => first.npc, documentRef: null, setInputLock: locked => inputLocks.push(locked)
   });
-  assert.equal(reloadedSave.getState().ending.sceneInProgress, false);
-  assert.equal(reloadedSave.getState().ending.sceneState, 'idle');
-  assert.equal(reloadedSave.getState().phase, 'sawmillApproach');
-  assert.equal(reloaded.start(), true);
+  assert.equal(reloadedSave.getState().ending.sceneInProgress, true);
+  assert.equal(reloadedSave.getState().ending.sceneState, 'approach');
+  assert.equal(reloaded.resumePending, true);
+  assert.equal(reloaded.resume(), true);
+  assert.equal(reloaded.active, true);
+  assert.equal(reloaded.getSnapshot().state, 'approach');
+  assert.ok(reloaded.getSnapshot().lineElapsed >= .7, 'the visible dialogue resumes near its saved typewriter position');
+  assert.deepEqual(inputLocks, [true]);
   reloaded.skip();
   assert.equal(reloadedSave.getState().ending.chapterComplete, true);
+  assert.deepEqual(inputLocks, [true, false]);
 });
 
 test('R35 scene error always attempts input unlock and clears cinematic lock', () => {

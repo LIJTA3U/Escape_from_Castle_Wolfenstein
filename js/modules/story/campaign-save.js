@@ -49,7 +49,8 @@ export const DEFAULT_CAMPAIGN_SAVE = Object.freeze({
   boss: Object.freeze({
     scribeSpawned: false, scribeDefeated: false, scribeHp: 60,
     preBattleCrateOpened: false, blackSunCrateOpened: false,
-    phaseTwoStarted: false, phaseTwoCompleted: false, ghostsSpawned: 0
+    phaseTwoStarted: false, phaseTwoCompleted: false, ghostsSpawned: 0,
+    scribeMedallionDropped: false, scribeMedallionCollected: false
   }),
   ending: Object.freeze({
     kesslerSceneStarted: false,
@@ -58,6 +59,8 @@ export const DEFAULT_CAMPAIGN_SAVE = Object.freeze({
     sceneInProgress: false,
     sceneState: 'idle',
     sceneLineIndex: 0,
+    sceneElapsed: 0,
+    sceneLineElapsed: 0,
     completedAt: null
   }),
   completedObjectives: Object.freeze([]),
@@ -218,6 +221,8 @@ function normalizeState(input) {
       sceneInProgress: raw.ending?.sceneInProgress === true,
       sceneState: typeof raw.ending?.sceneState === 'string' ? raw.ending.sceneState : 'idle',
       sceneLineIndex: Math.max(0, Math.min(20, Math.floor(Number(raw.ending?.sceneLineIndex) || 0))),
+      sceneElapsed: Math.max(0, Math.min(120, Number(raw.ending?.sceneElapsed) || 0)),
+      sceneLineElapsed: Math.max(0, Math.min(90, Number(raw.ending?.sceneLineElapsed) || 0)),
       completedAt: typeof raw.ending?.completedAt === 'string' ? raw.ending.completedAt : null
     },
     completedObjectives: safeStringArray(raw.completedObjectives),
@@ -412,7 +417,8 @@ export function createCampaignSaveSystem({ storage, now = () => new Date() } = {
     setBossState: patch => commit(draft => {
       if (!patch || typeof patch !== 'object') return false;
       const allowed = ['scribeSpawned', 'scribeDefeated', 'scribeHp', 'preBattleCrateOpened',
-        'blackSunCrateOpened', 'phaseTwoStarted', 'phaseTwoCompleted', 'ghostsSpawned'];
+        'blackSunCrateOpened', 'phaseTwoStarted', 'phaseTwoCompleted', 'ghostsSpawned',
+        'scribeMedallionDropped', 'scribeMedallionCollected'];
       let changed = false;
       for (const key of allowed) {
         if (!(key in patch)) continue;

@@ -174,9 +174,40 @@ export function createPlayerProjectileSystem({
         ? getRailEnemyHits({ projectile, sweptBox, enemies: candidateEnemies, classifyEnemyHit,
           floorY: projectile.floorY ?? ground })
         : [];
+      const ignoredWorldObjects = projectile.kind === 'rail' ? (projectile.railPiercedObjects || []) : null;
       let worldHit = traceWorldImpact(previousX, previousY, projectile.x, projectile.y,
         projectile.floorY ?? ground, projectile.w * .5, projectile.h * .5,
-        null, projectile.kind === 'rail' ? (projectile.railPiercedObjects || []) : null);
+        null, ignoredWorldObjects);
+      // Radio command centres and Tesla generators are mounted inside their
+      // facility shells. Retry the swept trace with only that target's own
+      // building geometry omitted; doors, covers, other obstacles and other
+      // buildings still stop the projectile normally.
+      const objectiveTargets = (game.obstacles || []).filter(target => {
+        if (!target || target.dead || target.hp <= 0 ||
+            !['tesla_generator', 'radio_control_center'].includes(target.type) ||
+            Math.abs((target.floorY ?? ground) - (projectile.floorY ?? ground)) > 76) return false;
+        const targetBox = target.type === 'radio_control_center' || target.worldY
+          ? { x: target.x, y: target.y, w: target.w, h: target.h }
+          : { x: target.x, y: (target.floorY ?? ground) - target.h, w: target.w, h: target.h };
+        return rectanglesIntersect(sweptBox, targetBox);
+      }).sort((a, b) => {
+        const ax = a.x + a.w * .5, bx = b.x + b.w * .5;
+        const ay = a.type === 'radio_control_center' || a.worldY ? a.y + a.h * .5 : (a.floorY ?? ground) - a.h * .54;
+        const by = b.type === 'radio_control_center' || b.worldY ? b.y + b.h * .5 : (b.floorY ?? ground) - b.h * .54;
+        const ap = (ax - previousX) * projectile.vx + (ay - previousY) * projectile.vy;
+        const bp = (bx - previousX) * projectile.vx + (by - previousY) * projectile.vy;
+        return ap - bp;
+      });
+      for (const target of objectiveTargets) {
+        if (target.buildingId == null) continue;
+        const objectiveHit = traceWorldImpact(previousX, previousY, projectile.x, projectile.y,
+          projectile.floorY ?? ground, projectile.w * .5, projectile.h * .5,
+          null, ignoredWorldObjects, target.buildingId);
+        if (objectiveHit?.object === target) {
+          worldHit = objectiveHit;
+          break;
+        }
+      }
       let blockedByWorld = false;
       let thrownWeaponTarget = null;
       if (projectile.kind === 'thrownWeapon') {

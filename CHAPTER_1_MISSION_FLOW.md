@@ -1,6 +1,6 @@
-# Текущий статус миссии — R65 / runtime 4.58.0
+# Текущий статус миссии — R68 / runtime 4.61.0
 
-Chapter I is the only implemented story chapter. R65 keeps the Chapter I finale, retains CampaignSave schema v5 and legacy migrations v1–v4, and adds resilient snapshot-less 2,000 m autosave continuation, persistent story set-pieces, first-launch comic playback and smooth 1.8-second location crossfades. The castle recedes while keeping its established screen-space anchor; the river bridge now fits the 1280 px view and has matching visual/collision deck height. Distance places authored encounters but does not complete physical objectives. Chapter II and a separate map UI are not implemented. See `CHANGELOG.md` for current release history and automated verification. Sections labelled R36/R35/R34 below remain historical implementation notes.
+Chapter I is the only implemented story chapter. R68 retains the R67 river gorge, 1,250 m raised bridge, lower water and matching ramp/landing/drowning rules. It aligns the Story castle anchor with Endless, synchronizes HUD hair colour to the sprite palette without leaving Canvas portrait rendering, adds a run-up-only high vault wall and verifies unique Scribe medallion persistence across saves. README is now the consolidated runtime mechanics/timing reference. CampaignSave schema v5 and legacy migrations v1–v4 remain unchanged. Distance places authored encounters but does not complete physical objectives. Chapter II and a separate map UI are not implemented. See `CHANGELOG.md` for current release history and automated verification. Sections labelled R36/R35/R34 below remain historical implementation notes.
 
 # R36 — regression/balance update
 
@@ -51,12 +51,19 @@ R34 documents the sawmill arrival and scene-ready event below. R33 documents the
 
 **Visual reference limitation:** the checked-in 4×6 RGBA atlas is an anonymous technical blockout with six animation cycles, not a confirmed visual match. An accessible, inspected Old Blood in-game render/model turnaround is still required before the NPC can pass likeness QA. Do not substitute RTCW or Wolfenstein (2009) designs.
 
-## R65 presentation and world-retention details
+## R67 river and Scribe behavior
+
+- River channel has no full-width ground polygon. Upper ground exists only on the two banks; the water plane begins at `ground + 56` and is below the bridge. Falling without an active bridge/maintenance route removes ground support and can end in drowning.
+- Bridge main span is at least 1,250 m (16,667 world px); two 420 px access ramps extend its authored object width. Rendering, support and crossing checks use a shared smoothstep surface; viewport culling uses full `x..x+w` bounds so the bridge remains visible after its left edge scrolls away.
+- The pre-battle supply crate is ensured until opened. The type-14 Scribe is rehydrated independently of summoned allies, the arena clamps movement in both directions, MP3 voice lines are serialized/rate-limited and Veil orbs have their own visual/projectile path.
+- The Tesla Gun is implemented as an instant ray; it terminates before the first opaque blocker. Ballistic projectile systems integrate gravity independent of frame step size.
+
+## R65 historical presentation and world-retention details (superseded where noted by R67)
 
 - The six-frame intro comic is shown on the first Story Mode launch, not on application boot. Gameplay stays paused while the comic is open; dismissal starts the run. The existing manual intro action can replay it later.
 - Perimeter, river and sawmill backdrops crossfade rather than flash-cut. The castle landmark remains at its established lower-left anchor and shrinks gradually with distance.
 - Story facilities, bridge pieces, sawmill scenery/logs, objectives and boss-owned set-pieces are retained even when off-screen. Generic props are still retired after a larger behind-camera grace interval.
-- The river span is 420–520 px, with the opposite bank kept within the game view. The collision surface and visible bridge deck share one height, and older serialized bridge geometry is upgraded on load.
+- Historical R65 bridge span was 420–520 px. R67 supersedes it with a 1,250 m elevated crossing through a deep gorge, with lower water and 420 px approach/exit ramps.
 
 ## Flow
 

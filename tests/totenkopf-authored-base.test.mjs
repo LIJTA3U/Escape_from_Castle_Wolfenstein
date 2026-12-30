@@ -110,6 +110,10 @@ test('Main Control Room is discovered by proximity; V2 sabotage can be interrupt
   assert.equal(director.getSnapshot().main.rocketLaunchPrevented, true);
   assert.equal(game.obstacles.find(item => item.type === 'totenkopf_v2').destroyed, true);
   assert.equal(game.buildings.find(item => item.storyRole === 'rocket-command').storyRocketSilo.rocketDestroyed, true);
+  assert.equal(game.visualFx.filter(effect => effect.kind === 'totenkopfRocketBlast').length, 2,
+    'the two reserve rockets in the visible shaft each produce their own explosion');
+  assert.equal(game.visualFx.filter(effect => effect.kind === 'blast').length, 1,
+    'the primary V2 also explodes during player sabotage');
   assert.equal(alarms.length, 1);
   assert.deepEqual(unlocked, ['rocket_system_destroyed']);
   base.dispose();

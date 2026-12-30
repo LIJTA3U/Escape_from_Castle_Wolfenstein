@@ -202,6 +202,20 @@ function drawVisualFx(){
     ctx.strokeStyle='#e2e9df';ctx.lineWidth=3;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(-29,8);ctx.lineTo(-12,-13-t*7);ctx.moveTo(29,8);ctx.lineTo(12,-13-t*7);ctx.stroke();
     ctx.strokeStyle='#ffb96a';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(0,2,12+t*19,Math.PI*.08,Math.PI*.92);ctx.stroke();ctx.restore();
   }
+  else if(fx.kind==='totenkopfRocketBlast'){
+    const t=1-k,r=12+t*(fx.radius||172);ctx.save();ctx.globalAlpha=k;
+    const glow=ctx.createRadialGradient(fx.x,fx.y,2,fx.x,fx.y,r);glow.addColorStop(0,'#fff4c4');glow.addColorStop(.18,'#ffb35d');glow.addColorStop(.48,'#bd5938');glow.addColorStop(1,'rgba(48,57,58,0)');
+    ctx.fillStyle=glow;ctx.beginPath();ctx.arc(fx.x,fx.y,r,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='#f7d39a';ctx.lineWidth=3+3*k;ctx.beginPath();ctx.arc(fx.x,fx.y,10+t*(fx.radius||172),0,Math.PI*2);ctx.stroke();
+    ctx.strokeStyle='#b9c0b5';ctx.lineWidth=2;for(let i=0;i<12;i++){const a=i*Math.PI/6+t*.35;ctx.beginPath();ctx.moveTo(fx.x+Math.cos(a)*r*.35,fx.y+Math.sin(a)*r*.35);ctx.lineTo(fx.x+Math.cos(a)*(r*.72),fx.y+Math.sin(a)*(r*.72));ctx.stroke();}ctx.restore();
+  }
+  else if(fx.kind==='searchlightBreak'){
+    const t=1-k;ctx.save();ctx.translate(fx.x,fx.y);ctx.globalAlpha=k;
+    const glow=ctx.createRadialGradient(0,0,1,0,0,18+t*48);glow.addColorStop(0,'rgba(255,244,190,.9)');glow.addColorStop(.28,'rgba(255,174,79,.42)');glow.addColorStop(1,'rgba(255,174,79,0)');
+    ctx.fillStyle=glow;ctx.beginPath();ctx.arc(0,0,18+t*48,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='#ffe7a4';ctx.lineWidth=2;for(let i=0;i<10;i++){const a=i*Math.PI/5+t*.7;const r=8+t*38;ctx.beginPath();ctx.moveTo(Math.cos(a)*r,Math.sin(a)*r);ctx.lineTo(Math.cos(a)*(r+5),Math.sin(a)*(r+5));ctx.stroke();}
+    ctx.strokeStyle='#9aa5a0';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-9-t*8,-3-t*4);ctx.lineTo(5+t*8,6+t*7);ctx.moveTo(7+t*6,-8-t*5);ctx.lineTo(-4-t*5,8+t*5);ctx.stroke();ctx.restore();
+  }
   else if(fx.kind==='uberObstacleBreak'){
     const t=1-k;ctx.save();ctx.translate(fx.x,fx.y);ctx.strokeStyle='#d9ccb1';ctx.lineWidth=2+3*k;
     for(let i=0;i<9;i++){const a=i*Math.PI*2/9+t*.6;ctx.beginPath();ctx.moveTo(Math.cos(a)*8,Math.sin(a)*8);ctx.lineTo(Math.cos(a)*(fx.radius||54)*(.5+t*.5),Math.sin(a)*(fx.radius||54)*(.5+t*.5));ctx.stroke();}

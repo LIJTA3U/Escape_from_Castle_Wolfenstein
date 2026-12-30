@@ -192,7 +192,7 @@ test('story castle remains at its established anchor while gradually shrinking i
   assert.equal(near.x, 160);
   assert.equal(middle.x, 160);
   assert.equal(far.x, 160);
-  assert.equal(near.y, GROUND);
+  assert.equal(near.y, GROUND, 'Story castle shares the Endless ground baseline');
   assert.equal(far.y, GROUND);
   assert.ok(near.scale > middle.scale && middle.scale > far.scale);
   assert.ok(far.scale > 0);

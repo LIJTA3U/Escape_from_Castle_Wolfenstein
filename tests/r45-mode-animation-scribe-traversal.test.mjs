@@ -85,20 +85,27 @@ test('Scribe uses a dedicated 4x4 animated sprite atlas with stable floor anchor
   assert.match(renderer, /scribeSpriteAtlas\?\.ready/);
 });
 
-test('Space alone drops through an elevated service step without reattaching on the same frame', async () => {
-  const player = createPlayerState({ x: 120, y: 460 });
-  player.onGround = true;
-  player.verticalPlatformId = 'watchtower-step';
-  const game = { player, gameClock: 0, worldSpeed: 0, worldOffset: 0, distance: 0, score: 0,
-    obstacles: [{ id: 'watchtower-step', type: 'gothic_step', x: 100, w: 160, platformY: 460 }],
-    keys: { forward: false, backward: false, crouch: false, shift: false, jump: true, climb: false } };
-  const system = createPlayerUpdateSystem({ game, keys: game.keys, ground: 590, tryClimb() {}, advanceLadderTraversal() {}, tone() {} });
-  system.updateMotion({ dt: 1 / 60 });
-  assert.equal(player.onGround, false);
-  assert.ok(player.vy > 0);
-  assert.ok(player.dropThroughTimer > 0);
-  assert.equal(player.verticalPlatformId, null);
-  assert.equal(player.bypassRouteId, null);
+test('Space on an elevated service step is a normal upward jump; crouch+Space is explicit drop-through', async () => {
+  const makeGame = ({ crouch = false } = {}) => {
+    const player = createPlayerState({ x: 120, y: 460 });
+    player.onGround = true; player.verticalPlatformId = 'watchtower-step';
+    const keys = { forward: false, backward: false, crouch, shift: false, jump: true, climb: false };
+    const game = { player, gameClock: 0, worldSpeed: 0, worldOffset: 0, distance: 0, score: 0,
+      obstacles: [{ id: 'watchtower-step', type: 'gothic_step', x: 100, w: 160, platformY: 460 }], keys };
+    const system = createPlayerUpdateSystem({ game, keys, ground: 590, tryClimb() {}, advanceLadderTraversal() {}, tone() {} });
+    system.updateMotion({ dt: 1 / 60 });
+    return { player, game };
+  };
+  const jumped = makeGame();
+  assert.equal(jumped.player.onGround, false);
+  assert.ok(jumped.player.vy < 0, 'jump velocity must be upward on platforms');
+  assert.equal(jumped.player.dropThroughTimer, 0);
+  assert.equal(jumped.player.verticalPlatformId, null);
+  assert.equal(jumped.game.keys.jump, false);
+  const dropped = makeGame({ crouch: true });
+  assert.equal(dropped.player.onGround, false);
+  assert.ok(dropped.player.vy > 0, 'crouch+Space remains the deliberate drop-through gesture');
+  assert.ok(dropped.player.dropThroughTimer > 0);
   const building = await read('../js/modules/world/building-update-system.js');
   assert.match(building, /dropThroughTimer\) \|\| 0\) > 0 \? \[\]/);
 });

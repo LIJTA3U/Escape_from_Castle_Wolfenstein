@@ -120,7 +120,7 @@ export function createBuildingRenderer({ ctx: canvasContext, game, width = 1280,
   const W = width, H = height, GROUND = ground, PLAYER_X = playerX;
   const document = documentRef;
   const strassePortraitImage = typeof Image === 'function' ? new Image() : null;
-  if (strassePortraitImage) strassePortraitImage.src = new URL('../../../assets/sprites/portraits/wilhelm-strasse-tno-pixel.png?v=4.58.0', import.meta.url).href;
+  if (strassePortraitImage) strassePortraitImage.src = new URL('../../../assets/sprites/portraits/wilhelm-strasse-tno-pixel.png?v=4.65.0', import.meta.url).href;
   let player;
   let enemies;
   let covers;
@@ -481,6 +481,19 @@ function drawTotenkopfRocketCommandHall(building) {
  ctx.moveTo(sx-34,st-24);ctx.lineTo(sx+sw+34,st-24);ctx.stroke();
  ctx.strokeStyle='#b18b5b';ctx.lineWidth=2;
  ctx.beginPath();ctx.moveTo(cx-35,st-17);ctx.lineTo(cx-35,st+42);ctx.moveTo(cx+35,st-17);ctx.lineTo(cx+35,st+42);ctx.stroke();
+ // Two reserve missiles sit deeper in the launch hall, behind the main V2.
+ // Their narrow silhouettes remain visible through the shaft and vanish in the
+ // same blast state when the player destroys the launch payload.
+ if(!silo.rocketDestroyed){
+  for(const reserve of [{x:sx+62,top:st+104,bottom:sb-82,w:28},{x:sx+sw-90,top:st+132,bottom:sb-92,w:28}]){
+   const rh=reserve.bottom-reserve.top;
+   ctx.fillStyle='#344247';ctx.fillRect(reserve.x,reserve.top+13,reserve.w,rh-13);
+   ctx.fillStyle='#78837b';ctx.fillRect(reserve.x+5,reserve.top+18,5,rh-25);
+   ctx.fillStyle='#9b8057';ctx.fillRect(reserve.x,reserve.top+rh*.34,reserve.w,4);
+   ctx.fillStyle='#65736d';ctx.beginPath();ctx.moveTo(reserve.x,reserve.top+15);ctx.lineTo(reserve.x+reserve.w*.5,reserve.top);ctx.lineTo(reserve.x+reserve.w,reserve.top+15);ctx.closePath();ctx.fill();
+   ctx.fillStyle='#4b5958';ctx.beginPath();ctx.moveTo(reserve.x,reserve.bottom-28);ctx.lineTo(reserve.x-8,reserve.bottom-5);ctx.lineTo(reserve.x+reserve.w,reserve.bottom-5);ctx.lineTo(reserve.x+reserve.w,reserve.bottom-28);ctx.closePath();ctx.fill();
+  }
+ }
  // Rocket body is drawn inside the shaft rather than freestanding in the yard.
  if(!silo.rocketDestroyed){
   const noseY=st+24,bodyTop=noseY+58,bodyBottom=sb-68,bodyH=Math.max(150,bodyBottom-bodyTop),rw=68;

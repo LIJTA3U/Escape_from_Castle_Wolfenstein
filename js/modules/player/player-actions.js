@@ -22,6 +22,33 @@ export function getTeslaDamageMultiplier(enemy, definitions = DEFAULT_ENEMY_TYPE
   if (REDUCED_TESLA_DAMAGE_KINDS.has(kind)) return 0.7;
   return 1;
 }
+
+/** Trace a Tesla ray to the last unobstructed point before a world blocker. */
+export function traceTeslaRayEndpoint(originX, originY, angle, maxDistance, isBlocked, stepSize = 10) {
+  if (![originX, originY, angle, maxDistance, stepSize].every(Number.isFinite) ||
+      maxDistance < 0 || stepSize <= 0 || typeof isBlocked !== 'function') {
+    throw new TypeError('Tesla ray tracing requires finite geometry and a blocker callback');
+  }
+  const pointAt = distance => ({ x: originX + Math.cos(angle) * distance, y: originY + Math.sin(angle) * distance });
+  let clearDistance = 0;
+  for (let distance = Math.min(stepSize, maxDistance); distance <= maxDistance + 1e-6; distance = Math.min(maxDistance, distance + stepSize)) {
+    const point = pointAt(distance);
+    if (isBlocked(point.x, point.y)) {
+      let low = clearDistance, high = distance;
+      for (let i = 0; i < 10; i += 1) {
+        const mid = (low + high) * .5;
+        const probe = pointAt(mid);
+        if (isBlocked(probe.x, probe.y)) high = mid;
+        else low = mid;
+      }
+      const safeDistance = Math.max(0, low - 3);
+      return Object.freeze({ ...pointAt(safeDistance), distance: safeDistance, blocked: true });
+    }
+    clearDistance = distance;
+    if (distance >= maxDistance) break;
+  }
+  return Object.freeze({ ...pointAt(maxDistance), distance: maxDistance, blocked: false });
+}
 export function createPlayerActions({
   game,
   enemyTypes = DEFAULT_ENEMY_TYPES,
@@ -42,6 +69,7 @@ export function createPlayerActions({
   segmentBlockedByWorld = () => false,
   damageEnemy = () => {},
   damageTeslaGenerator = () => false,
+  damageRadioControlCenter = () => false,
   killEnemy = () => {},
   sfxLauncher = () => {},
   sfxPanzerLoad = () => {},
@@ -158,11 +186,13 @@ export function createPlayerActions({
       .sort((a, b) => a.projection - b.projection);
 
     const generatorCandidates = (game.obstacles || [])
-      .filter(obstacle => obstacle.type === 'tesla_generator' && !obstacle.dead &&
+      .filter(obstacle => ['tesla_generator', 'radio_control_center'].includes(obstacle.type) && !obstacle.dead &&
         Math.abs((obstacle.floorY ?? ground) - floor) < 65)
       .map(generator => {
         const tx = generator.x + generator.w * .5;
-        const ty = ground - (generator.h || 108) * .54;
+        const ty = generator.type === 'radio_control_center'
+          ? generator.y + generator.h * .5
+          : (generator.floorY ?? ground) - (generator.h || 108) * .54;
         const dx = tx - originX, dy = ty - originY;
         const dist = Math.hypot(dx, dy);
         const projection = dx * Math.cos(angle) + dy * Math.sin(angle);
@@ -170,7 +200,7 @@ export function createPlayerActions({
         return { generator, tx, ty, dist, projection, perp };
       })
       .filter(item => item.dist < 370 && item.projection > 10 && item.perp < 72 &&
-        !segmentBlockedByWorld(originX, originY, item.tx, item.ty, floor, item.generator))
+        !segmentBlockedByWorld(originX, originY, item.tx, item.ty, floor, item.generator, null, 0, 0, item.generator.buildingId))
       .sort((a, b) => a.projection - b.projection);
 
     const lightCandidates = (game.obstacles || [])
@@ -198,14 +228,14 @@ export function createPlayerActions({
       game.score += 35; game.notice = 'ПРОЖЕКТОР УНИЧТОЖЕН ТЕСЛА-РАЗРЯДОМ';
       addParticles(firstLight.tx, firstLight.ty, '#8deeff', 22);
       addParticles(firstLight.tx, firstLight.ty, '#f6d08a', 9);
-      game.visualFx.push({ kind: 'searchlightSpark', x: firstLight.tx, y: firstLight.ty, life: .45, max: .45 },
-        { kind: 'blast', x: firstLight.tx, y: firstLight.ty, life: .34, max: .34, radius: 34 });
+      game.visualFx.push({ kind: 'searchlightBreak', x: firstLight.tx, y: firstLight.ty, life: .62, max: .62, radius: 52 });
       sfxTesla(); return;
     }
     const generatorFirst = !!firstGenerator && firstGenerator.projection <= (candidates[0]?.projection ?? Infinity);
     if (generatorFirst) {
       makeTeslaArc(originX, originY, firstGenerator.tx, firstGenerator.ty);
-      damageTeslaGenerator(firstGenerator.generator, { kind: 'tesla', damage: weapons[6].damage });
+      if (firstGenerator.generator.type === 'radio_control_center') damageRadioControlCenter(firstGenerator.generator, { kind: 'tesla', damage: weapons[6].damage });
+      else damageTeslaGenerator(firstGenerator.generator, { kind: 'tesla', damage: weapons[6].damage });
       addParticles(firstGenerator.tx, firstGenerator.ty, '#8deeff', 9);
       sfxTesla();
       return;
@@ -234,9 +264,13 @@ export function createPlayerActions({
 
     let from = { x: originX, y: originY };
     if (!chain.length) {
-      const end = { x: originX + Math.cos(angle) * 230, y: originY + Math.sin(angle) * 230 };
+      const end = traceTeslaRayEndpoint(originX, originY, angle, 230,
+        (x, y) => segmentBlockedByWorld(originX, originY, x, y, floor), 8);
+      // A beam stops a few pixels in front of opaque geometry. It never paints
+      // an electrical arc through masonry, closed doors or solid machinery.
       makeTeslaArc(from.x, from.y, end.x, end.y);
-      addParticles(originX, originY, '#8deeff', 5);
+      addParticles(end.x, end.y, end.blocked ? '#d5e0dc' : '#8deeff', end.blocked ? 3 : 5);
+      if (end.blocked) game.visualFx.push({ kind: 'teslaArcImpact', x: end.x, y: end.y, life: .12, max: .12, radius: 9 });
     }
     chain.forEach((target, index) => {
       const path = target.chainPath || (index === 0 ? target.conductivePath : null);

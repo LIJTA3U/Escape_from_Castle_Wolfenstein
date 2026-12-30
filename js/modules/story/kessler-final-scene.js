@@ -1,32 +1,34 @@
+import { createCinematicDirector } from './cinematic-director.js';
+
 const SCENE_STEPS = Object.freeze([
-  Object.freeze({ state: 'approach', duration: 2.4, focus: 'both', zoom: 1.02, lines: [
+  Object.freeze({ state: 'approach', duration: 2.4, focus: 'both', zoom: 1.02, audioCue: 'wind-bed', mix: .78, lines: [
     Object.freeze({ speaker: '', text: 'Шум погони остаётся далеко позади. Во дворе лесопилки слышен только ветер.' })
   ] }),
-  Object.freeze({ state: 'cameraFocusBJ', duration: 2.1, focus: 'player', zoom: 1.14, lines: [] }),
-  Object.freeze({ state: 'kesslerReveal', duration: 6.2, focus: 'kessler', zoom: 1.12, animation: 'alert', lines: [
+  Object.freeze({ state: 'cameraFocusBJ', duration: 2.1, focus: 'player', zoom: 1.14, audioCue: 'camera-focus', mix: .76, lines: [] }),
+  Object.freeze({ state: 'kesslerReveal', duration: 6.2, focus: 'kessler', zoom: 1.12, animation: 'alert', audioCue: 'kessler-reveal', mix: .72, lines: [
     Object.freeze({ speaker: 'Людвиг Кесслер', text: 'Стойте. Не подходите ближе. Кто вас направил?' })
   ] }),
-  Object.freeze({ state: 'identityCheck', duration: 10.4, focus: 'both', zoom: 1.08, animation: 'talking', lines: [
+  Object.freeze({ state: 'identityCheck', duration: 10.4, focus: 'both', zoom: 1.08, animation: 'talking', audioCue: 'dialogue-room', mix: .74, lines: [
     Object.freeze({ speaker: 'Б.Дж. Бласковиц', text: 'Ричард Уэсли. Он поручил мне найти вас у лесопилки.' }),
     Object.freeze({ speaker: 'Людвиг Кесслер', text: 'Ричард… Значит, вы и есть тот, кого он отправил.' })
   ] }),
-  Object.freeze({ state: 'wesleyReference', duration: 10.2, focus: 'both', zoom: 1.06, animation: 'talking', lines: [
+  Object.freeze({ state: 'wesleyReference', duration: 10.2, focus: 'both', zoom: 1.06, animation: 'talking', audioCue: 'paper-reveal', mix: .72, lines: [
     Object.freeze({ speaker: 'Людвиг Кесслер', text: 'Он умел видеть дальше остальных. И редко просил о помощи без причины.' }),
     Object.freeze({ speaker: 'Б.Дж. Бласковиц', text: 'Он не успел рассказать всего. Но оставил мне это.' }),
     Object.freeze({ speaker: 'Б.Дж. Бласковиц', text: 'И ещё я нашёл странный Тулийский медальон. Он пуст — без кристаллов. Вы знаете, что это?', requiresMedallion: true }),
     Object.freeze({ speaker: 'Людвиг Кесслер', text: 'Тулийский?.. Покажите. Не трогайте его больше голыми руками. Я никогда не видел такого.', requiresMedallion: true })
   ] }),
-  Object.freeze({ state: 'folderHandoff', duration: 10.8, focus: 'both', zoom: 1.1, animation: 'gesturing', lines: [
+  Object.freeze({ state: 'folderHandoff', duration: 10.8, focus: 'both', zoom: 1.1, animation: 'gesturing', audioCue: 'folder-handoff', mix: .74, lines: [
     Object.freeze({ speaker: 'Б.Дж. Бласковиц', text: 'Здесь собранные сведения о ракетной базе.' }),
     Object.freeze({ speaker: 'Людвиг Кесслер', text: 'Дайте взглянуть. Такие документы нельзя оставлять на виду.' })
   ] }),
-  Object.freeze({ state: 'missionContext', duration: 6.6, focus: 'kessler', zoom: 1.07, animation: 'talking', lines: [
+  Object.freeze({ state: 'missionContext', duration: 6.6, focus: 'kessler', zoom: 1.07, animation: 'talking', audioCue: 'sawmill-machinery', mix: .7, lines: [
     Object.freeze({ speaker: 'Людвиг Кесслер', text: 'Сначала разберём бумаги. Затем решим, кому и как их передать. Здесь слишком открыто.' })
   ] }),
-  Object.freeze({ state: 'shelterInvitation', duration: 7.0, focus: 'both', zoom: 1.0, animation: 'gesturing', lines: [
+  Object.freeze({ state: 'shelterInvitation', duration: 7.0, focus: 'both', zoom: 1.0, animation: 'gesturing', audioCue: 'sawmill-winddown', mix: .76, lines: [
     Object.freeze({ speaker: 'Людвиг Кесслер', text: 'Пойдёмте внутрь. Там безопаснее. Ричард заслужил, чтобы его поручение было выполнено.' })
   ] }),
-  Object.freeze({ state: 'sceneComplete', duration: 1.8, focus: 'both', zoom: .98, animation: 'idle', lines: [] })
+  Object.freeze({ state: 'sceneComplete', duration: 1.8, focus: 'both', zoom: .98, animation: 'idle', audioCue: 'scene-resolve', mix: .84, lines: [] })
 ]);
 
 const REQUIRED_OBJECTIVES = Object.freeze([
@@ -40,7 +42,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 export function createKesslerFinalSceneSystem({
   game, storyRuntime, getKessler = () => null, getPlayerBox = () => null,
   isPositionSafe = () => true, hasLineOfSight = () => true,
-  setInputLock = () => {}, setSceneMix = () => {}, pauseGame = () => {},
+  setInputLock = () => {}, setSceneMix = () => {}, playCinematicCue = () => {}, pauseGame = () => {},
   onChapterResults = () => {}, onNotice = () => {}, documentRef = globalThis.document,
   width = 1280, ground = 590
 } = {}) {
@@ -61,6 +63,7 @@ export function createKesslerFinalSceneSystem({
   let continueButton = null;
   let currentError = null;
   let inputLocked = false;
+  let timelinePersistTimer = .75;
 
   const campaign = () => storyRuntime.getCampaignSave() || {};
   const step = () => SCENE_STEPS[stepIndex] || SCENE_STEPS[SCENE_STEPS.length - 1];
@@ -68,6 +71,9 @@ export function createKesslerFinalSceneSystem({
   const line = () => linesForStep()[lineIndex] || null;
   const actor = () => getKessler();
   const player = () => game.player || {};
+  const cinematicDirector = createCinematicDirector({ game, width,
+    getActors: () => ({ player: player(), kessler: actor() }),
+    setSceneMix, playAudioCue: (cue, context) => playCinematicCue(cue, context) });
   const playerBox = () => getPlayerBox() || {
     x: Number(player().x) || 0, y: (Number(player().y) || ground) - 70,
     w: Number(player().w) || 42, h: Number(player().h) || 70
@@ -181,8 +187,8 @@ export function createKesslerFinalSceneSystem({
   }
 
   function snapshot() {
-    return Object.freeze({ active, state: step().state, lineIndex, stepIndex, elapsed: stepElapsed, visibleCharacters,
-      chapterComplete: !!campaign().ending?.chapterComplete, error: currentError?.message || null });
+    return Object.freeze({ active, state: step().state, lineIndex, stepIndex, elapsed: stepElapsed, lineElapsed, visibleCharacters,
+      cinematic: cinematicDirector.snapshot(), chapterComplete: !!campaign().ending?.chapterComplete, error: currentError?.message || null });
   }
 
   function prerequisites() {
@@ -237,31 +243,28 @@ export function createKesslerFinalSceneSystem({
   }
 
   function setCameraFocus(dt = 1 / 60) {
-    const npc = actor();
-    const bj = player();
-    if (!game.cinematicCamera) game.cinematicCamera = { active: false, offsetX: 0, zoom: 1 };
-    const focus = step().focus;
-    let x = width * .5;
-    if (focus === 'player') x = (bj.x || 0) + (bj.w || 42) * .5;
-    else if (focus === 'kessler' && npc) x = npc.x + (npc.w || 62) * .5;
-    else if (npc) x = ((bj.x || 0) + (bj.w || 42) * .5 + npc.x + (npc.w || 62) * .5) * .5;
-    const camera = game.cinematicCamera;
-    const targetOffset = width * .5 - x;
-    const blend = 1 - Math.exp(-Math.max(0, Number(dt) || 0) * 8);
-    camera.offsetX = lerp(Number(camera.offsetX) || 0, targetOffset, blend);
-    camera.zoom = lerp(Number(camera.zoom) || 1, step().zoom, blend);
-    camera.active = true;
+    const current = step();
+    const currentLine = line();
+    const cue = currentLine?.audioCue || current.audioCue || null;
+    const cueKey = currentLine?.audioCue ? `${current.state}:line:${lineIndex}` : `${current.state}:stage`;
+    let kesslerAnimation = current.animation || 'idle';
+    if (currentLine?.speaker === 'Людвиг Кесслер') kesslerAnimation = 'talking';
+    else if (current.state === 'cameraFocusBJ') kesslerAnimation = 'turning';
+    else if (current.state === 'folderHandoff') kesslerAnimation = 'gesturing';
+    else if (current.state === 'kesslerReveal') kesslerAnimation = stepElapsed < 1.4 ? 'alert' : 'talking';
+    cinematicDirector.applyShot({ focus: current.focus, zoom: current.zoom,
+      actorAnimations: { kessler: kesslerAnimation }, animation: kesslerAnimation,
+      mix: current.state === 'approach'
+        ? lerp(.84, .48, clamp01(stepElapsed / current.duration)) : (current.mix ?? .74),
+      cue, cueKey, dt });
   }
 
   function applyStagePresentation(cameraDelta = 1 / 60) {
     const current = step();
     const npc = actor();
     if (npc) {
-      npc.animationState = current.animation || (current.state === 'identityCheck' || current.state === 'wesleyReference' || current.state === 'missionContext' ? 'talking' : 'idle');
-      npc.animationTime = game.gameClock || 0;
       const bjCenter = (player().x || 0) + (player().w || 42) * .5;
       npc.facing = bjCenter < npc.x + npc.w * .5 ? -1 : 1;
-      npc.lookAtPlayer = true;
       npc.cinematicSpotlight = true;
     }
     if (player()) player().cinematicSpotlight = true;
@@ -281,10 +284,18 @@ export function createKesslerFinalSceneSystem({
 
   function persistStep({ fastForward = false } = {}) {
     const accepted = storyRuntime.debug.dispatch('kessler-scene-state-changed', {
-      state: step().state, lineIndex, sequenceIndex: stepIndex, fastForward
+      state: step().state, lineIndex, sequenceIndex: stepIndex, elapsed: stepElapsed, lineElapsed, fastForward
     });
     if (!accepted) throw new Error(`Не удалось сохранить состояние сцены: ${step().state}`);
     applyStagePresentation();
+  }
+
+  function persistTimeline() {
+    const accepted = storyRuntime.debug.dispatch('kessler-scene-state-changed', {
+      state: step().state, lineIndex, sequenceIndex: stepIndex,
+      elapsed: stepElapsed, lineElapsed, timeline: true
+    });
+    if (!accepted) throw new Error(`Не удалось сохранить таймлайн сцены: ${step().state}`);
   }
 
   function setCinematicInputLock(locked) {
@@ -302,7 +313,10 @@ export function createKesslerFinalSceneSystem({
   function releaseRuntime({ restoreMix = true } = {}) {
     active = false;
     game.storyCinematicActive = false;
-    if (game.cinematicCamera) { game.cinematicCamera.active = false; game.cinematicCamera.offsetX = 0; game.cinematicCamera.zoom = 1; }
+    try { cinematicDirector.end({ restoreMix }); } catch {
+      if (game.cinematicCamera) { game.cinematicCamera.active = false; game.cinematicCamera.offsetX = 0; game.cinematicCamera.zoom = 1; }
+      if (restoreMix) { try { setSceneMix(1); } catch { /* Audio recovery is best-effort. */ } }
+    }
     if (game.cinematicFolder) game.cinematicFolder.active = false;
     const npc = actor();
     if (npc) { npc.animationState = 'idle'; npc.lookAtPlayer = false; npc.cinematicSpotlight = false; }
@@ -311,7 +325,7 @@ export function createKesslerFinalSceneSystem({
     // Unlock and restore audio independently: one failing adapter must never leave
     // the player permanently frozen after an error path.
     try { setCinematicInputLock(false); } catch { inputLocked = false; /* best-effort unlock */ }
-    if (restoreMix) { try { setSceneMix(1); } catch { /* audio recovery is non-blocking */ } }
+    // CinematicDirector restores the audio mix together with the camera.
   }
 
   function complete() {
@@ -363,11 +377,10 @@ export function createKesslerFinalSceneSystem({
     if (player()) { player().cinematicUnarmed = true; player().cinematicSpotlight = true; }
     currentError = null;
     stepIndex = 0; stepElapsed = 0; lineIndex = 0; lineElapsed = 0;
-    game.cinematicCamera = { active: true, offsetX: 0, zoom: 1 };
     game.cinematicFolder = { active: false, x: 0, y: ground - 78, progress: 0 };
     try {
+      cinematicDirector.begin({ initialZoom: 1, initialOffsetX: 0, initialMix: .84 });
       setCinematicInputLock(true);
-      setSceneMix(.84);
       showOverlay(true);
       applyStagePresentation();
       onNotice('', 0);
@@ -383,10 +396,10 @@ export function createKesslerFinalSceneSystem({
   function moveNext() {
     const current = step();
     if (lineIndex + 1 < current.lines.length) {
-      lineIndex += 1; lineElapsed = 0; visibleCharacters = 0; persistStep(); return;
+      lineIndex += 1; lineElapsed = 0; visibleCharacters = 0; timelinePersistTimer = 1.0; persistStep(); return;
     }
     if (stepIndex + 1 >= SCENE_STEPS.length) { complete(); return; }
-    stepIndex += 1; stepElapsed = 0; lineIndex = 0; lineElapsed = 0; visibleCharacters = 0;
+    stepIndex += 1; stepElapsed = 0; lineIndex = 0; lineElapsed = 0; visibleCharacters = 0; timelinePersistTimer = 1.0;
     persistStep();
   }
 
@@ -395,6 +408,11 @@ export function createKesslerFinalSceneSystem({
     const delta = Math.min(.1, Math.max(0, dt));
     game.gameClock = (Number(game.gameClock) || 0) + delta;
     stepElapsed += delta; lineElapsed += delta;
+    timelinePersistTimer -= delta;
+    if (timelinePersistTimer <= 0) {
+      try { persistTimeline(); } catch (error) { currentError = error; }
+      timelinePersistTimer = 1.0;
+    }
     const current = step();
     if (current.state === 'folderHandoff' && game.cinematicFolder) {
       const progress = clamp01(stepElapsed / current.duration);
@@ -404,7 +422,6 @@ export function createKesslerFinalSceneSystem({
       const npcCenter = (npc?.x || bjCenter + 100) + (npc?.w || 62) * .5;
       game.cinematicFolder.x = lerp(bjCenter + 12, npcCenter - 14, progress);
     }
-    if (current.state === 'approach') setSceneMix(lerp(.84, .48, clamp01(stepElapsed / current.duration)));
     const currentLine = line();
     if (currentLine) {
       visibleCharacters = Math.min(currentLine.text.length, Math.floor(lineElapsed * 16));
@@ -430,11 +447,51 @@ export function createKesslerFinalSceneSystem({
     }
   }
 
-  // A reload during an unfinished scene restarts safely from the NPC interaction.
-  const savedEnding = campaign().ending || {};
-  if (savedEnding.sceneInProgress && !savedEnding.chapterComplete && !savedEnding.kesslerScenePlayed) {
-    storyRuntime.debug.dispatch('kessler-scene-aborted', { reason: 'reload-restart-from-beginning' });
+  // Restore an unfinished cutscene from its saved beat, line and typewriter
+  // time. Actor/camera state is reconstructed from the authored timeline.
+  function resume() {
+    if (disposed || active) return false;
+    const savedEnding = campaign().ending || {};
+    if (!savedEnding.sceneInProgress || savedEnding.chapterComplete || savedEnding.kesslerScenePlayed) return false;
+    const npc = actor();
+    if (!npc || npc.dead || npc.storyNpcId !== 'ludwig-kessler') return false;
+    const restoredStep = SCENE_STEPS.findIndex(item => item.state === savedEnding.sceneState);
+    if (restoredStep < 0) return false;
+    // Preserve restored positions when they are already safe; only re-place the
+    // participants through the existing collision-aware search when required.
+    const pBox = playerBox();
+    const nBox = actorBox(npc);
+    const alreadySafe = isPositionSafe(pBox, player()) && isPositionSafe(nBox, npc) &&
+      hasLineOfSight(pBox.x + pBox.w*.5, pBox.y + pBox.h*.5, nBox.x + nBox.w*.5, nBox.y + nBox.h*.5, npc.floorY || ground);
+    if (!alreadySafe && !positionActors(npc)) return false;
+    active = true;
+    currentError = null;
+    stepIndex = restoredStep;
+    lineIndex = Math.max(0, Math.min(Math.max(0, linesForStep().length - 1), Number(savedEnding.sceneLineIndex) || 0));
+    stepElapsed = Math.min(step().duration, Math.max(0, Number(savedEnding.sceneElapsed) || 0));
+    lineElapsed = Math.max(0, Number(savedEnding.sceneLineElapsed) || 0);
+    visibleCharacters = Math.min(line()?.text?.length || 0, Math.floor(lineElapsed * 16));
+    timelinePersistTimer = 1.0;
+    game.storyCinematicActive = true;
+    if (player()) { player().cinematicUnarmed = true; player().cinematicSpotlight = true; }
+    game.cinematicFolder = { active: false, x: 0, y: ground - 78, progress: 0 };
+    try {
+      cinematicDirector.restore({ mix: .74, camera: { offsetX: 0, zoom: step().zoom } });
+      setCinematicInputLock(true);
+      showOverlay(true);
+      applyStagePresentation();
+      onNotice('', 0);
+      return true;
+    } catch (error) {
+      currentError = error;
+      try { storyRuntime.debug.dispatch('kessler-scene-aborted', { reason: 'restore-error' }); } catch { /* release below */ }
+      releaseRuntime({ restoreMix: true });
+      return false;
+    }
   }
+
+  const savedEnding = campaign().ending || {};
+  const resumePending = () => !!campaign().ending?.sceneInProgress && !active;
 
   function dispose() {
     if (disposed) return;
@@ -448,6 +505,6 @@ export function createKesslerFinalSceneSystem({
     overlay = speakerNode = subtitleNode = skipButton = continueButton = null;
   }
 
-  return Object.freeze({ start, update, skip, dispose, getSnapshot: snapshot,
+  return Object.freeze({ start, resume, update, skip, dispose, getSnapshot: snapshot, get resumePending() { return resumePending(); },
     get active() { return active; }, get states() { return SCENE_STEPS.map(item => item.state); } });
 }

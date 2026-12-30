@@ -42,7 +42,7 @@ export function fitComicDialogueBubbles(bubbles, { maxFontSize = null, minFontSi
 
 /** One-page six-panel story prologue. It is presentation-only and never mutates game state. */
 export function createComicIntro({ windowRef = globalThis.window, documentRef = globalThis.document,
-  imageUrl = new URL('../../../assets/story/comic-intro.webp?v=4.58.0', import.meta.url).href,
+  imageUrl = new URL('../../../assets/story/comic-intro.webp?v=4.65.0', import.meta.url).href,
   storage = null, onDismiss = () => {} } = {}) {
   if (!windowRef || !documentRef?.createElement || !documentRef.body) return null;
   let root = null;

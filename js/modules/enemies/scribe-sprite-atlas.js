@@ -12,10 +12,12 @@ export const SCRIBE_SPRITE_LAYOUT = Object.freeze({
 });
 
 export function selectScribeSpriteFrame(actor = {}, time = 0) {
-  const animation = actor.dead || actor.hp <= 0 ? 'defeat'
-    : Number(actor.hit) > 0 || Number(actor.stun) > 0 ? 'hit'
-      : Number(actor.scribeCastTimer) > 0 || actor.scribeShieldActive ? 'cast'
-        : Number(actor.walkBlend) > .12 ? 'walk' : 'idle';
+  const requested = actor.scribeAnimationState;
+  const animation = actor.dead || actor.hp <= 0 || requested === 'defeat' ? 'defeat'
+    : Number(actor.hit) > 0 || Number(actor.stun) > 0 || requested === 'hit' ? 'hit'
+      : Number(actor.scribeCastTimer) > 0 || actor.scribeShieldActive ||
+        actor.scribePhaseShiftActive || actor.scribeBlackSunAbsorbing || requested === 'cast' ? 'cast'
+        : Number(actor.walkBlend) > .12 || requested === 'walk' ? 'walk' : 'idle';
   const descriptor = SCRIBE_SPRITE_LAYOUT.animations[animation];
   const frame = Math.floor(Math.max(0, Number(time) || 0) * descriptor.fps) % descriptor.indices.length;
   const index = descriptor.indices[frame];
@@ -25,7 +27,7 @@ export function selectScribeSpriteFrame(actor = {}, time = 0) {
 }
 
 export function createScribeSpriteAtlas({ documentRef = globalThis.document,
-  src = new URL('../../../assets/sprites/scribe/scribe-veil-atlas.png?v=4.58.0', import.meta.url).href } = {}) {
+  src = new URL('../../../assets/sprites/scribe/scribe-veil-atlas.png?v=4.65.0', import.meta.url).href } = {}) {
   let image = null, ready = false, failed = false;
   if (documentRef?.createElement) {
     image = documentRef.createElement('img'); image.decoding = 'async';

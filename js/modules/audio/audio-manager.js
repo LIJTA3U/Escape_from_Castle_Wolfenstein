@@ -13,8 +13,8 @@ export function createAudioManager({
   isEnabled = () => true,
   visualRandomRange = (min, max) => min + Math.random() * (max - min),
   musicUrl = new URL('../../../assets/audio/overture.mp3', import.meta.url).href,
-  battleMusicUrl = new URL('../../../assets/audio/combat_theme.mp3?v=4.59.0', import.meta.url).href,
-  menuMusicUrl = new URL('../../../assets/audio/main_menu_theme.mp3?v=4.59.0', import.meta.url).href,
+  battleMusicUrl = new URL('../../../assets/audio/combat_theme.mp3?v=4.65.0', import.meta.url).href,
+  menuMusicUrl = new URL('../../../assets/audio/main_menu_theme.mp3?v=4.65.0', import.meta.url).href,
   musicVolume = .34,
   createMusicElement = null
 } = {}) {
@@ -380,22 +380,37 @@ export function createAudioManager({
     tone(310, .045, 'metal', .006 * level, .11);
   }
 
+  // Current user-supplied AI voice assets. The previous WAV bank is retired.
   const scribeVoiceFiles = [
-    'umbra-vigilat.wav', 'scutum-tenebris.wav', 'non-transibis.wav',
-    'knie-nieder.wav', 'du-gehoerst-mir.wav', 'haltet-die-stellung.wav'
+    'Du bist weit gekommen, Blazkowicz. Doch diese Brücke wird dein Grab.mp3',
+    'Du wirst diese Brücke niemals lebend verlassen..mp3',
+    'Knie nieder! Die Nachtsonne erwacht!.mp3',
+    'umbra-vigilat.mp3', 'scutum-tenebris.mp3', 'non-transibis.mp3'
   ];
   const scribeVoices = new Map();
+  let activeScribeVoice = null;
   function sfxScribeVoice(index = 0) {
-    if (!enabled()) return;
+    if (!enabled()) return false;
     const file = scribeVoiceFiles[Math.max(0, Math.min(scribeVoiceFiles.length - 1, Math.floor(Number(index) || 0)))];
-    const url = new URL(`../../../assets/audio/scribe/${file}?v=4.59.0`, import.meta.url).href;
+    const url = new URL(`../../../assets/audio/scribe/${file}?v=4.65.0`, import.meta.url).href;
     let voice = scribeVoices.get(file);
     if (!voice) {
       const AudioCtor = globalThis.Audio || globalThis.window?.Audio;
-      if (typeof AudioCtor !== 'function') return;
-      try { voice = new AudioCtor(url); voice.preload = 'auto'; scribeVoices.set(file, voice); } catch { return; }
+      if (typeof AudioCtor !== 'function') return false;
+      try { voice = new AudioCtor(url); voice.preload = 'auto'; scribeVoices.set(file, voice); } catch { return false; }
     }
-    try { voice.pause?.(); voice.currentTime = 0; voice.volume = .48; const result = voice.play?.(); result?.catch?.(() => {}); } catch { /* voice playback is optional */ }
+    try {
+      if (activeScribeVoice && activeScribeVoice !== voice) {
+        activeScribeVoice.pause?.();
+        activeScribeVoice.currentTime = 0;
+      }
+      voice.pause?.(); voice.currentTime = 0; voice.volume = .54;
+      activeScribeVoice = voice;
+      const clearActive = () => { if (activeScribeVoice === voice) activeScribeVoice = null; };
+      voice.onended = clearActive; voice.onerror = clearActive;
+      const result = voice.play?.(); result?.catch?.(() => { clearActive(); });
+      return true;
+    } catch { activeScribeVoice = null; return false; }
   }
 
   function sfxRadioChatter() {

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { BLAZKOWICZ_HAIR } from '../js/modules/player/player-visual-palette.js';
+import { BLAZKOWICZ_HAIR, BLAZKOWICZ_SKIN, BLAZKOWICZ_FACIAL_HAIR } from '../js/modules/player/player-visual-palette.js';
 import { drawRetroBlazkowiczFace, drawRetroWeaponIcon, createWolfensteinHudController } from '../js/modules/ui/wolfenstein-retro-hud.js';
 import { drawMutantModel } from '../js/modules/enemies/rendering/enemy-renderer-mutants.js';
 import { createWeaponRenderer } from '../js/modules/weapons/weapon-renderer.js';
@@ -52,10 +52,31 @@ test('in-world Blazkowicz and retro portrait use one hair palette, and his face 
   ]);
   assert.match(playerSource, /import \{ BLAZKOWICZ_HAIR \}/);
   assert.match(playerSource, /fillStyle=BLAZKOWICZ_HAIR\.base/);
-  assert.match(hudSource, /BLAZKOWICZ_HAIR\.base/);
-  assert.match(hudSource, /BLAZKOWICZ_HAIR\.mid/);
-  assert.match(hudSource, /BLAZKOWICZ_HAIR\.highlight/);
-  assert.equal(BLAZKOWICZ_HAIR.base, '#59402b');
+  assert.match(hudSource, /HUD_BLAZKOWICZ_HAIR\.base/);
+  assert.match(hudSource, /HUD_BLAZKOWICZ_HAIR\.mid/);
+  assert.match(hudSource, /HUD_BLAZKOWICZ_HAIR\.highlight/);
+  assert.match(hudSource, /base: '#39291f', mid: '#57402e', highlight: '#806044'/,
+    'HUD hair is a little lighter and warmer than the world sprite palette');
+  assert.deepEqual(BLAZKOWICZ_HAIR, { base: '#1d110d', mid: '#312118', highlight: '#52382c' });
+  assert.equal(BLAZKOWICZ_SKIN.base, '#a17759');
+  assert.equal(BLAZKOWICZ_SKIN.highlight, '#e7b487');
+  assert.equal(BLAZKOWICZ_FACIAL_HAIR.base, '#070303');
+  assert.match(hudSource, /HUD_BLAZKOWICZ_STUBBLE/);
+  assert.match(hudSource, /Very light five-o'clock shadow only/i);
+  assert.match(hudSource, /HUD_BLAZKOWICZ_STUBBLE = '#a27e63'/,
+    'HUD stubble is a faint skin-brown tone rather than the near-black world facial-hair palette');
+  const portrait = canvasRecorder();
+  drawRetroBlazkowiczFace(portrait, { health: 100, time: 1 });
+  const hasCanvasPixel = (x, y, width, height, color) => portrait.calls.some((call, index) =>
+    call[0] === 'fillRect' && call[1] === x && call[2] === y && call[3] === width && call[4] === height &&
+    portrait.calls.slice(Math.max(0, index - 2), index).some(previous =>
+      previous[0] === 'set' && previous[1] === 'fillStyle' && previous[2] === color));
+  assert.ok(portrait.calls.some(call => call[0] === 'fillRect' && call[3] === 1 && call[4] === 1),
+    'Canvas portrait uses sparse single-pixel stubble rather than a beard or moustache block');
+
+  assert.match(hudSource, /getContext/ , 'the HUD portrait remains Canvas-only');
+  assert.doesNotMatch(hudSource, /createElement\(['"]img['"]\)|drawImage\([^)]*blazkowicz-full-atlas/i,
+    'the HUD does not insert or blit a sprite image into the portrait');
   assert.doesNotMatch(playerSource, /healed scar at the cheek|draw.*scar/i);
   assert.doesNotMatch(hudSource, /scar pixel|draw.*scar/i);
 });

@@ -4,7 +4,7 @@ import { createDeterministicReplay } from './deterministic-replay.js';
 export function createReplayController({
   getSeed = () => 0, applySeed = () => {}, getState = () => 'start', getTick = () => 0,
   getInputBus = () => null, getLifecycle = () => null, getMenuController = () => null,
-  setNotice = () => {}, runtimeVersion = '4.58.0',
+  setNotice = () => {}, runtimeVersion = '4.65.0',
 } = {}) {
   let inputHistory = [], inputHistorySeed = null, inputHistoryMode = 'endless';
   let playbackSession = null, playbackActive = false, lastLog = null;

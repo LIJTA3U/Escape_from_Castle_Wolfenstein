@@ -116,7 +116,7 @@ test('menu exposes a standalone records screen and its progression API',async()=
 
 test('gothic bypass route is a traversable sloped alternative to jumping onto the platform',async()=>{
   const {createBuildingUpdateSystem}=await import('../js/modules/world/building-update-system.js');
-  const route={id:'test-bypass',type:'bypass_route',x:100,y:590,w:382,h:145,platformY:445,linkedType:'gothic_step'};
+  const route={id:'test-bypass',type:'bypass_route',x:100,y:590,w:382,h:145,platformY:445,transitionRampLength:382,linkedType:'gothic_step'};
   const player={x:145,y:590,w:42,h:80,vy:0,onGround:true,floorIndex:0,stairBuildingId:null,
     climbTargetY:null,bypassRouteId:null,verticalPlatformId:null};
   const game={player,buildings:[],obstacles:[route]};

@@ -134,7 +134,7 @@ test('PC main menu is a dedicated fullscreen entry with separate Story and Endle
   assert.match(menu, /startBtn/);
   assert.match(menu, /recordsBtn/);
   assert.match(menu, /introReplayBtn/);
-  assert.match(menu, /assets\/ui\/escape-from-castle-wolfenstein-logo\.svg\?v=4\.58\.0/);
+  assert.match(menu, /assets\/ui\/escape-from-castle-wolfenstein-logo\.svg\?v=4\.65\.0/);
   assert.match(menu, /getGameLifecycle\(\)\?\.toMenu\?\.\(\)/);
   assert.match(menu, /recordsBtn[\s\S]*?showOverlay\('records'\)/);
   assert.match(menu, /Мёртвая голова готовит запуск ракеты V2/);
