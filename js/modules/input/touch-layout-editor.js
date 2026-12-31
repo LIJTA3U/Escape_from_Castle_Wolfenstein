@@ -13,7 +13,7 @@ const stick = byId('touchStick');
 const aim = byId('touchAim');
 if (!actionPad || !stick) throw new Error('Touch layout anchors are missing');
 const buttons = [...actionPad.querySelectorAll('button[data-action]')];
-const elements = new Map([['touchStick', stick], ['touchAim', aim], ['weaponWheelPanel', byId('weaponWheel')], ...buttons.map(b => [b.dataset.action, b])].filter(([,el]) => !!el));
+const elements = new Map([['touchStick', stick], ['weaponWheelPanel', byId('weaponWheel')], ...buttons.map(b => [b.dataset.action, b])].filter(([,el]) => !!el));
 const styleElement = (id, value) => {
   const el = elements.get(id); if (!el) return;
   el.style.left = `${value.x}%`; el.style.top = `${value.y}%`;
@@ -29,24 +29,25 @@ const editButton = document.createElement('button');
 editButton.id = 'editControlsButton'; editButton.type = 'button'; editButton.textContent = 'EDIT CONTROLS';
 editButton.className = 'touchEditEntry';
 document.body.append(editButton);
-const menuButtons = document.createElement('button');
-menuButtons.type = 'button'; menuButtons.textContent = 'EDIT CONTROLS';
-menuButtons.className = 'touchEditMenuEntry';
-const menuPanel = document.querySelector('#overlay .panel');
-if (menuPanel) menuPanel.append(menuButtons);
-if (menuPanel && typeof MutationObserver === 'function') {
-  const menuObserver = new MutationObserver(() => {
-    if (menuPanel.querySelector('.touchEditMenuEntry')) return;
-    const isPaused = menuPanel.classList.contains('pausedPanel');
-    const isMain = menuPanel.classList.contains('pcMainMenu');
-    if (!isPaused && !isMain) return;
-    const entry = document.createElement('button');
-    entry.type = 'button'; entry.textContent = 'EDIT CONTROLS'; entry.className = 'touchEditMenuEntry';
-    entry.addEventListener('click', openEditor);
-    const target = isPaused ? menuPanel.querySelector('.actions') : menuPanel.querySelector('.pcMenuToolsActions');
-    target?.append(entry);
-  });
-  menuObserver.observe(menuPanel, { childList: true, attributes: true, attributeFilter: ['class'] });
+const menuPanel = byId('menuPanel');
+const ensureMenuEditorEntry = () => {
+  if (!menuPanel) return;
+  const isPaused = menuPanel.classList.contains('pausedPanel');
+  const isMain = menuPanel.classList.contains('pcMainMenu');
+  const target = isPaused ? menuPanel.querySelector('.actions')
+    : isMain ? menuPanel.querySelector('.pcMenuToolsActions') : null;
+  if (!target || target.querySelector('.touchEditMenuEntry')) return;
+  const entry = document.createElement('button');
+  entry.type = 'button'; entry.textContent = 'EDIT CONTROLS'; entry.className = 'touchEditMenuEntry';
+  entry.addEventListener('click', openEditor);
+  target.append(entry);
+};
+if (menuPanel) {
+  ensureMenuEditorEntry();
+  if (typeof MutationObserver === 'function') {
+    const menuObserver = new MutationObserver(ensureMenuEditorEntry);
+    menuObserver.observe(menuPanel, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+  }
 }
 const editor = document.createElement('section');
 editor.id = 'touchLayoutEditor'; editor.hidden = true;
@@ -64,7 +65,7 @@ const select = editor.querySelector('#touchSelected');
 const sizeInput = editor.querySelector('#touchSize');
 const opacityInput = editor.querySelector('#touchOpacity');
 const list = editor.querySelector('#touchEditorList');
-const labels = {touchStick:'JOYSTICK',touchAim:'AIM AREA',weaponWheelPanel:'WEAPON WHEEL PANEL',fire:'FIRE',jump:'JUMP',crouch:'CROUCH',melee:'MELEE',knife:'KNIFE',reload:'RELOAD',grenade:'GRENADE',interact:'USE / INTERACT',throw:'DROP WEAPON',peek:'PEEK',weaponWheel:'WEAPON WHEEL'};
+const labels = {touchStick:'JOYSTICK',weaponWheelPanel:'WEAPON WHEEL PANEL',fire:'FIRE',jump:'JUMP',crouch:'CROUCH',melee:'MELEE',knife:'KNIFE',reload:'RELOAD',grenade:'GRENADE',interact:'USE / INTERACT',throw:'DROP WEAPON',peek:'PEEK',weaponWheel:'WEAPON WHEEL'};
 for (const [id,label] of Object.entries(labels)) {
  if (!elements.has(id)) continue;
  const option=document.createElement('option'); option.value=id; option.textContent=label; select.append(option);
@@ -99,7 +100,7 @@ function save(){saveTouchLayout(layout);closeEditor(true);}
 editor.addEventListener('click',e=>{
  const action=e.target.closest('[data-editor]')?.dataset.editor;
  if(action==='save')save();
- if(action==='reset'){layout=clone(DEFAULTS);apply();refreshEditor();}
+ if(action==='reset'){layout=clone(DEFAULT_TOUCH_LAYOUT);apply();refreshEditor();}
  if(action==='cancel'||action==='exit')closeEditor(false);
 });
 const startDrag=e=>{
@@ -127,8 +128,6 @@ for(const el of elements.values()){
  el.addEventListener('pointercancel',endDrag,true);
 }
 editButton.addEventListener('click',openEditor);
-menuButtons.addEventListener('click',openEditor);
-document.querySelectorAll('.touchEditMenuEntry').forEach(b=>b.addEventListener('click',openEditor));
 window.addEventListener('orientationchange',()=>{if(!editing)apply();});
 window.addEventListener('blur',()=>{drag=null;});
 

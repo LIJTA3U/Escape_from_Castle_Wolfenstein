@@ -1,3 +1,12 @@
+## R77 — landscape-only touch controls, compact mobile HUD and castle foreground layers · runtime 4.76.0
+
+- Mobile gameplay is landscape-only. Portrait phones display an orientation gate rather than rotating the game shell or compressing the playfield.
+- Touching the gameplay canvas aims at the touch point and fires; dragging the captured pointer updates the aim direction. The redundant right aim stick is hidden.
+- Repositioned action controls into separated thumb rows with a fixed upper-left pause button; the left movement stick stays in the lower-left.
+- Reduced the mobile retro HUD to a narrow centered strip and hid secondary indicators so most of the road and enemy lanes remain visible. Added mobile control guidance to the main menu and pause screen.
+- Story and Endless now use one clipped castle-background pass. Castle sprites and masonry supports stop above the grass lip, leaving grass and road foreground layers unobstructed.
+- Bumped the stored touch-layout version so older overlapping button positions are replaced with the new landscape defaults. Fixed the editor's dynamic menu insertion and reset defaults; added touch aim/fire, viewport-orientation and castle clipping regression tests.
+
 ## R76 — mobile viewport HUD, radial weapon selector and weapon scale · runtime 4.74.0
 
 - Increased held Panzerfaust, Rail Cannon and Tesla Gun render scale by 20% in both vector and sprite-atlas rendering, preserving the grip anchor.

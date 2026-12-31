@@ -531,29 +531,35 @@ test('secret archive portal is redrawn from live floor state outside cached buil
 });
 
 
-test('mobile viewport resize rounds sub-pixel jitter and skips duplicate layout writes', () => {
+test('mobile viewport resize keeps portrait screens upright and blocks gameplay until landscape', () => {
   let writes = 0;
   const styleValues = {};
   const style = new Proxy(styleValues, {
-    set(target, property, value) {
-      writes += 1;
-      target[property] = value;
-      return true;
-    }
+    set(target, property, value) { writes += 1; target[property] = value; return true; }
   });
   const listeners = new Map();
-  const makeEvents = () => ({
-    addEventListener(type, callback) { listeners.set(type, callback); },
-    removeEventListener(type) { listeners.delete(type); }
+  const mediaListeners = new Map();
+  const makeEvents = store => ({
+    addEventListener(type, callback) { store.set(type, callback); },
+    removeEventListener(type) { store.delete(type); }
   });
-  const viewport = { ...makeEvents(), width: 390.4, height: 844.4 };
-  const windowRef = { ...makeEvents(), innerWidth: 390, innerHeight: 844, visualViewport: viewport };
-  const controller = createViewportController({ shell: { style }, windowRef });
+  const classes = new Set();
+  const shell = { style, classList: {
+    toggle(name, enabled) { if (enabled) classes.add(name); else classes.delete(name); }
+  } };
+  const viewport = { ...makeEvents(listeners), width: 390.4, height: 844.4 };
+  const windowRef = {
+    ...makeEvents(listeners), innerWidth: 390, innerHeight: 844, visualViewport: viewport,
+    matchMedia: () => ({ matches: true, ...makeEvents(mediaListeners) })
+  };
+  const controller = createViewportController({ shell, windowRef });
   const dispose = controller.bind();
   const initialWrites = writes;
   assert.ok(initialWrites > 0);
-  assert.equal(style.width, '844px');
-  assert.equal(style.height, '390px');
+  assert.equal(style.width, '390px');
+  assert.equal(style.height, '844px');
+  assert.equal(style.transform, 'none');
+  assert.ok(classes.has('game-portrait-blocked'));
 
   controller.resize();
   viewport.width = 390.49;
@@ -568,44 +574,59 @@ test('mobile viewport resize rounds sub-pixel jitter and skips duplicate layout 
   dispose();
   dispose();
   assert.equal(listeners.size, 0, 'event listeners are disposed once without leaks');
+  assert.equal(mediaListeners.size, 0, 'pointer capability listener is disposed');
 });
 
-test('portrait main menu and archive remain upright while gameplay rotates to landscape', () => {
+test('mobile viewport stays upright in every app state and unlocks only in landscape', () => {
   const listeners = new Map();
   const resizeEvents = new Map();
-  let observerCallback = null;
-  let observerDisconnected = false;
-  class FakeMutationObserver {
-    constructor(callback) { observerCallback = callback; }
-    observe() {}
-    disconnect() { observerDisconnected = true; }
-  }
+  const mediaListeners = new Map();
+  const classes = new Set(['pcMenuOverlay']);
+  const style = {};
+  const shell = { style, classList: {
+    toggle(name, enabled) { if (enabled) classes.add(name); else classes.delete(name); }
+  } };
   const viewport = {
     width: 390, height: 844,
     addEventListener(type, callback) { resizeEvents.set(type, callback); },
     removeEventListener(type) { resizeEvents.delete(type); }
   };
-  const classes = new Set(['pcMenuOverlay']);
-  const overlay = { classList: { contains: name => classes.has(name) } };
-  const style = {};
-  const shell = { style, querySelector: selector => selector === '#overlay' ? overlay : null };
   const windowRef = {
     innerWidth: 390, innerHeight: 844, visualViewport: viewport,
-    MutationObserver: FakeMutationObserver,
     addEventListener(type, callback) { listeners.set(type, callback); },
-    removeEventListener(type) { listeners.delete(type); }
+    removeEventListener(type) { listeners.delete(type); },
+    matchMedia: () => ({ matches: true,
+      addEventListener(type, callback) { mediaListeners.set(type, callback); },
+      removeEventListener(type) { mediaListeners.delete(type); }
+    })
   };
   const controller = createViewportController({ shell, windowRef });
   const dispose = controller.bind();
   assert.equal(style.transform, 'none', 'title screen stays upright in portrait');
-  classes.delete('pcMenuOverlay');
-  observerCallback();
-  assert.match(style.transform, /rotate\(90deg\)/, 'active gameplay keeps the landscape playfield');
+  assert.ok(classes.has('game-portrait-blocked'));
   classes.add('archiveOverlay');
-  observerCallback();
-  assert.equal(style.transform, 'none', 'standalone archive returns to the portrait UI layout');
+  controller.resize();
+  assert.ok(classes.has('game-portrait-blocked'), 'archive stays blocked in portrait too');
+  classes.delete('pcMenuOverlay');
+  classes.delete('archiveOverlay');
+  viewport.width = 844;
+  viewport.height = 390;
+  controller.resize();
+  assert.equal(style.transform, 'none', 'landscape uses the native viewport without rotation');
+  assert.ok(!classes.has('game-portrait-blocked'), 'landscape removes the rotation gate');
   dispose();
-  assert.equal(observerDisconnected, true);
   assert.equal(listeners.size, 0);
   assert.equal(resizeEvents.size, 0);
+  assert.equal(mediaListeners.size, 0);
+});
+
+test('castle sprites and supports are clipped behind the grass lip and road in both modes', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const source = await readFile(new URL('../js/modules/world/world-renderer-systems.js', import.meta.url), 'utf8');
+  const helper = source.slice(source.indexOf('function drawCastleBackgroundLandmark'), source.indexOf('function drawStoryCastleLandmark'));
+  assert.match(helper, /ctx\.rect\(0,0,W,Math\.max\(0,GROUND-8\)\)/);
+  assert.match(helper, /drawCastleLandmark\(x,baseY,scale\)/);
+  assert.match(helper, /drawCastleSideSupport\(x,scale,1\)/);
+  assert.match(source, /drawCastleBackgroundLandmark\(presentation\.x,\s*presentation\.y\s*\+\s*spriteSink,\s*presentation\.scale\)/);
+  assert.match(source, /drawCastleBackgroundLandmark\(castleX,GROUND\+STORY_CASTLE_SPRITE_SINK\*castleScale,castleScale\)/);
 });

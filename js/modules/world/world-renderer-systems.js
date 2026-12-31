@@ -760,6 +760,22 @@ function drawCastleSideSupport(x, scale, side){
  ctx.restore();
 }
 
+/**
+ * Draw the distant fortress behind the final ground/road lip. The lower edge
+ * of the sprite can sink into the terrain without painting over its grass,
+ * road stones or playable lane.
+ */
+function drawCastleBackgroundLandmark(x, baseY, scale = 1){
+ ctx.save();
+ ctx.beginPath();
+ ctx.rect(0,0,W,Math.max(0,GROUND-8));
+ ctx.clip();
+ drawCastleLandmark(x,baseY,scale);
+ drawCastleSideSupport(x,scale,1);
+ drawCastleSideSupport(x,scale,-1);
+ ctx.restore();
+}
+
 function drawStoryCastleLandmark(environmentBlend = null){
  const basePresentation = getStoryCastlePresentation(distance, GROUND);
  const storyFade = environmentBlend ? 1 - Math.max(0, Math.min(1, Number(environmentBlend.sawmill) || 0)) : 1;
@@ -771,16 +787,10 @@ function drawStoryCastleLandmark(environmentBlend = null){
  const spriteMode = getWorldRenderMode() === 'sprite';
  ctx.save();
  ctx.globalAlpha *= presentation.opacity;
- // Paint the fortress first, then its terrain shoulders. The shoulders and
- // subsequent landscape passes occlude the landmark naturally, keeping it
- // one compositing layer farther back in both Canvas and Sprite modes.
- ctx.beginPath(); ctx.rect(0, 0, W, GROUND); ctx.clip();
+ // Keep the last eight pixels of the ground edge and the entire road surface
+ // in front of the fortress. The same clipping rule is used by Endless mode.
  const spriteSink = spriteMode ? STORY_CASTLE_SPRITE_SINK * presentation.scale : 0;
- drawCastleLandmark(presentation.x, presentation.y + spriteSink, presentation.scale);
- if (spriteMode) {
-  drawCastleSideSupport(presentation.x, presentation.scale, 1);
-  drawCastleSideSupport(presentation.x, presentation.scale, -1);
- }
+ drawCastleBackgroundLandmark(presentation.x, presentation.y + spriteSink, presentation.scale);
  ctx.restore();
  return presentation;
 }
@@ -822,9 +832,7 @@ function drawBackground(){
   ctx.save();ctx.translate(-worldOffset*.022,0);
   for(let i=-1;i<4;i++){
    const castleX=i*1320+160, castleScale=1.08;
-   drawCastleLandmark(castleX,GROUND+STORY_CASTLE_SPRITE_SINK*castleScale,castleScale);
-   drawCastleSideSupport(castleX,castleScale,1);
-   drawCastleSideSupport(castleX,castleScale,-1);
+   drawCastleBackgroundLandmark(castleX,GROUND+STORY_CASTLE_SPRITE_SINK*castleScale,castleScale);
 
   }
   ctx.restore();

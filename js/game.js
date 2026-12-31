@@ -426,7 +426,7 @@ replayController = createReplayController({
   getTick: () => gameClock, getInputBus: () => inputCommandBus,
   getLifecycle: () => gameLifecycle, getMenuController: () => menuController,
   setNotice: (message, duration) => { notice = message; noticeTimer = duration; },
-  runtimeVersion: '4.75.0'
+  runtimeVersion: '4.76.0'
 });
 const onPlayerRenderToggleClick = () => togglePlayerRenderMode();
 for (const button of playerRenderToggleButtons) button.addEventListener('click', onPlayerRenderToggleClick);

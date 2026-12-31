@@ -110,7 +110,7 @@ test('PC main menu and WolfGame story-spawn API have explicit dedicated entry po
   assert.match(menu, /continueStoryBtn/);
   assert.match(menu, /newCampaignBtn/);
   assert.match(menu, /introReplayBtn/);
-  assert.match(menu, /assets\/ui\/escape-from-castle-wolfenstein-logo\.svg\?v=4\.75\.0/);
+  assert.match(menu, /assets\/ui\/escape-from-castle-wolfenstein-logo\.svg\?v=4\.76\.0/);
   assert.match(html, /id="storyMissionToggle"/);
   assert.match(html, /id="hudModeToggle"/);
   assert.match(html, /id="playerRenderToggle"/);

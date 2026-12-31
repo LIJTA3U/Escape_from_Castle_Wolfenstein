@@ -1,6 +1,6 @@
 const CASTLE_SPRITE_URLS = Object.freeze({
-  detailed: new URL('../../../assets/sprites/castle/castle-detailed.png?v=4.75.0', import.meta.url).href,
-  distant: new URL('../../../assets/sprites/castle/castle-distant.png?v=4.75.0', import.meta.url).href
+  detailed: new URL('../../../assets/sprites/castle/castle-detailed.png?v=4.76.0', import.meta.url).href,
+  distant: new URL('../../../assets/sprites/castle/castle-distant.png?v=4.76.0', import.meta.url).href
 });
 export const CASTLE_SPRITE_SIZE = Object.freeze({ width: 832, height: 584, baselineY: 584 });
 

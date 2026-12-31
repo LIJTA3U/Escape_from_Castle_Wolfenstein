@@ -1,20 +1,22 @@
 /** Versioned persistence for user-customized mobile touch controls. */
-export const TOUCH_LAYOUT_VERSION = 1;
+export const TOUCH_LAYOUT_VERSION = 2;
 export const TOUCH_LAYOUT_STORAGE_KEY = 'wolfenstein.touch-layout';
 export const DEFAULT_TOUCH_LAYOUT = Object.freeze({
-  touchStick: Object.freeze({ x: 8, y: 76, size: 132, opacity: .48 }),
-  touchAim: Object.freeze({ x: 82, y: 76, size: 112, opacity: .25 }),
-  fire: Object.freeze({ x: 84, y: 56, size: 68, opacity: .72 }),
-  jump: Object.freeze({ x: 73, y: 70, size: 48, opacity: .58 }),
-  crouch: Object.freeze({ x: 92, y: 73, size: 46, opacity: .58 }),
-  melee: Object.freeze({ x: 73, y: 85, size: 46, opacity: .58 }),
-  knife: Object.freeze({ x: 91, y: 86, size: 44, opacity: .58 }),
-  reload: Object.freeze({ x: 61, y: 86, size: 44, opacity: .58 }),
-  grenade: Object.freeze({ x: 61, y: 70, size: 44, opacity: .58 }),
-  interact: Object.freeze({ x: 50, y: 88, size: 44, opacity: .58 }),
-  throw: Object.freeze({ x: 50, y: 72, size: 44, opacity: .58 }),
-  peek: Object.freeze({ x: 39, y: 87, size: 44, opacity: .58 }),
-  weaponWheel: Object.freeze({ x: 39, y: 71, size: 48, opacity: .62 }),
+  touchStick: Object.freeze({ x: 8, y: 77, size: 116, opacity: .48 }),
+  // Weapon aim is now controlled directly by tapping/dragging on the world.
+  // Keep the old aim-area setting for saved-layout compatibility, but hide it.
+  touchAim: Object.freeze({ x: 82, y: 76, size: 96, opacity: .15 }),
+  fire: Object.freeze({ x: 94, y: 60, size: 52, opacity: .84 }),
+  jump: Object.freeze({ x: 82, y: 76, size: 42, opacity: .68 }),
+  crouch: Object.freeze({ x: 76, y: 76, size: 42, opacity: .62 }),
+  melee: Object.freeze({ x: 70, y: 76, size: 42, opacity: .62 }),
+  knife: Object.freeze({ x: 64, y: 76, size: 40, opacity: .58 }),
+  reload: Object.freeze({ x: 94, y: 76, size: 42, opacity: .62 }),
+  grenade: Object.freeze({ x: 82, y: 60, size: 42, opacity: .62 }),
+  interact: Object.freeze({ x: 76, y: 60, size: 42, opacity: .62 }),
+  throw: Object.freeze({ x: 70, y: 60, size: 40, opacity: .58 }),
+  peek: Object.freeze({ x: 64, y: 60, size: 40, opacity: .58 }),
+  weaponWheel: Object.freeze({ x: 88, y: 60, size: 42, opacity: .68 }),
   weaponWheelPanel: Object.freeze({ x: 82, y: 48, size: 196, opacity: .94 })
 });
 const clone = value => JSON.parse(JSON.stringify(value));
@@ -24,7 +26,7 @@ export function loadTouchLayout(storage = undefined) {
   try {
     const target = storage ?? globalThis.localStorage;
     const saved = JSON.parse(target?.getItem(TOUCH_LAYOUT_STORAGE_KEY) || 'null');
-    if (!saved || !saved.layout || !Number.isFinite(saved.version) || saved.version > TOUCH_LAYOUT_VERSION) {
+    if (!saved || !saved.layout || !Number.isFinite(saved.version) || saved.version !== TOUCH_LAYOUT_VERSION) {
       return clone(DEFAULT_TOUCH_LAYOUT);
     }
     const result = clone(DEFAULT_TOUCH_LAYOUT);

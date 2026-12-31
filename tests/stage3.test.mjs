@@ -385,8 +385,20 @@ test('keyboard and mouse adapters route discrete and held controls through the c
   assert.equal(aimActive, true);
   mouseEvents.get('pointerdown')({ pointerType: 'mouse', button: 0 });
   assert.equal(received.at(-1), 'fire');
-  mouseEvents.get('pointerleave')();
+  mouseEvents.get('pointerleave')({ pointerType: 'mouse' });
   assert.equal(aimActive, false);
+
+  const beforeTouch = received.length;
+  mouseEvents.get('pointerdown')({ pointerType: 'touch', pointerId: 7, button: 0, clientX: 420, clientY: 230, preventDefault() {} });
+  assert.deepEqual(aim, { x: 640, y: 360 }, 'touch press maps screen coordinates to the game world');
+  assert.equal(received.length, beforeTouch + 1);
+  assert.equal(received.at(-1), 'fire', 'a touch press aims and fires');
+  mouseEvents.get('pointermove')({ pointerType: 'touch', pointerId: 7, clientX: 460, clientY: 230 });
+  assert.deepEqual(aim, { x: 720, y: 360 }, 'dragging the captured touch changes aim');
+  mouseEvents.get('pointerleave')({ pointerType: 'touch' });
+  assert.equal(aimActive, true, 'leaving the canvas does not cancel captured touch aim');
+  mouseEvents.get('pointerup')({ pointerId: 7 });
+  assert.equal(aimActive, false, 'releasing the finger ends active touch aim');
   unbindMouse();
   assert.equal(mouseEvents.size, 0);
 });
