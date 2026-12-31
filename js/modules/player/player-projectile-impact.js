@@ -1,4 +1,5 @@
 import { resolveSurfaceMaterial } from '../world/surface-materials.js';
+import { createInteriorLightBreakEffect } from '../world/interior-light-fixtures.js';
 
 /**
  * Player projectile world-impact resolution.
@@ -34,7 +35,7 @@ export function createPlayerProjectileImpactSystem({
     const y = impact?.y ?? object.worldY ?? object.y ?? ground - 80;
     addParticles(x, y, '#e5c27b', 8);
     addParticles(x, y, '#6c7776', 5);
-    game.visualFx.push({ kind: 'interiorLightBreak', x, y, life: .34, max: .34, radius: 30 });
+    game.visualFx.push(createInteriorLightBreakEffect(object, x, y));
     const building = (game.buildings || []).find(item => item.interiorLayout?.decor?.includes(object));
     emitNoise({ type: 'noise', source: 'player', kind: 'light-shatter', x, y,
       floorY: building?.floorYs?.[object.floor] ?? game.player?.y ?? ground,
@@ -75,7 +76,7 @@ export function createPlayerProjectileImpactSystem({
         game.notice = 'ПРОЖЕКТОР УНИЧТОЖЕН';
         const lx = object.x + object.w * .5, ly = Number.isFinite(object.y) ? object.y + object.h * .42 : ground - object.h * .56;
         addParticles(lx, ly, '#ffe3a0', 18); addParticles(lx, ly, '#8b9690', 10);
-        game.visualFx.push({ kind: 'searchlightBreak', x: lx, y: ly, life: .62, max: .62, radius: 52 });
+        game.visualFx.push({ kind: 'searchlightBreak', x: lx, y: ly, life: .82, max: .82, radius: 64, fixtureKind: object.type });
         tone(92, .19, 'sawtooth', .045); tone(740, .055, 'triangle', .025);
       }
       if (object?.type === 'barrel' && !object.dead) object.dead = true;
@@ -134,7 +135,7 @@ export function createPlayerProjectileImpactSystem({
         game.notice = 'ПРОЖЕКТОР УНИЧТОЖЕН';
         const lx = object.x + object.w * .5, ly = Number.isFinite(object.y) ? object.y + object.h * .42 : ground - object.h * .56;
         addParticles(lx, ly, '#ffcf78', 20); addParticles(lx, ly, '#7d8988', 12);
-        game.visualFx.push({ kind: 'searchlightBreak', x: lx, y: ly, life: .62, max: .62, radius: 52 });
+        game.visualFx.push({ kind: 'searchlightBreak', x: lx, y: ly, life: .82, max: .82, radius: 64, fixtureKind: object.type });
         tone(92, .19, 'sawtooth', .045); tone(740, .055, 'triangle', .025);
       }
     } else if (object?.type === 'barrel' && !object.dead) {

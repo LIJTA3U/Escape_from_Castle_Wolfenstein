@@ -138,6 +138,6 @@ test('pickup renderer has distinct silhouettes and menu exposes the knife toggle
   assert.match(renderer, /induction coils/);
   assert.match(menu, /переключить кулаки \/ боевой нож/);
   assert.match(menu, /покинул казематы/);
-  assert.match(html, /data-touch="knife"/);
+  assert.match(html, /data-action="knife"/);
   assert.match(html, /НАЧАТЬ ОТХОД/);
 });

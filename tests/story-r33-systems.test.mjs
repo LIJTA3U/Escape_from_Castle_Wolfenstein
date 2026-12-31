@@ -205,7 +205,7 @@ test('river approach is physical, bridge starts raised, becomes traversable only
   assert.equal(deck.platformY, ground - 300, 'the raised 160 px deck begins 140 px above its lowered position');
   assert.equal(deck.y, ground - 300);
   const water = game.obstacles.find(item => item.id === 'chapter1-river-water');
-  assert.ok(water.y >= ground + 50, 'river surface must sit deep below the bank and bridge deck');
+  assert.equal(water.y, ground + 24, 'river surface sits close beneath the raised bridge so its waves remain visible');
   assert.ok(deck.transitionRampLength >= 150, 'both bridge approaches must use long transition ramps');
   assert.ok(gap.w >= Math.ceil(1250 / .075), 'the redesigned bridge spans 1,250 campaign metres (2.5x the former 500 m span)');
   game.player.x = panel.x + panel.w / 2 - game.player.w / 2;

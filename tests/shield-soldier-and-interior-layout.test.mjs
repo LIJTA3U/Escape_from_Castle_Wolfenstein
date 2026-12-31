@@ -94,6 +94,23 @@ test('front projectile strikes the shield plate beyond the body and ricochets wi
   assert.equal(game.enemyBullets[0].returnedToPlayer, true);
 });
 
+test('empowered Scribe reflects front-facing player bullets after returning from Black Sun', () => {
+  const boss = { id: 'scribe-reflection-test', storyBossManaged: true, storyBossId: 'chapter1-scribe-boss',
+    type: 14, x: 100, y: GROUND, w: 88, h: 166, floorY: GROUND, hp: 30, maxHp: 60,
+    dead: false, facingPlayer: true, scribeEmpowered: true, scribeShieldActive: true,
+    scribeReflectiveShield: true, shieldFlash: 0 };
+  const bullet = { x: 90, y: GROUND - 74, vx: 12, vy: 0, w: 8, h: 4, life: 1,
+    damage: 2, floorY: GROUND, color: '#fff', kind: 'bullet' };
+  const { game, system, damage } = createProjectileSystemForShield(boss, bullet, () => 0);
+  system.update(.1);
+  assert.equal(damage.length, 0, 'a frontal bullet is not applied to the empowered boss');
+  assert.equal(game.bullets.length, 0);
+  assert.equal(game.enemyBullets.length, 1);
+  assert.equal(game.enemyBullets[0].type, 'shieldRicochet');
+  assert.equal(game.enemyBullets[0].returnedToPlayer, true);
+  assert.ok(game.visualFx.some(effect => effect.kind === 'scribeShieldRicochet'));
+});
+
 test('a precise frontal headshot damages a shield soldier above its frontal plate', () => {
   const enemy = { x: 100, y: GROUND, w: 82, h: 126, type: 12, floorY: GROUND, shieldVisualScale: 0.8,
     hp: 7, maxHp: 7, lookDir: -1, shieldFacingVisual: -1, runPhase: 0.85, dead: false, fireCooldown: 1 };

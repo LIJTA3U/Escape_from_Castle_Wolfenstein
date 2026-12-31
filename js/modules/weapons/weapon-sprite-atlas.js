@@ -41,9 +41,9 @@ export const PLAYER_WEAPON_CANVAS_BOUNDS = Object.freeze([
   Object.freeze({ width: 24, height: 14.5 }),  // Luger P08: compact field-pistol scale; the source grip is attached to the trigger hand.
   Object.freeze({ width: 62, height: 32 }),  // MP40.
   Object.freeze({ width: 78, height: 24 }),  // Breach Shotgun.
-  Object.freeze({ width: 83, height: 34 }),  // MP-43.
-  Object.freeze({ width: 136, height: 56 }), // Panzerfaust.
-  Object.freeze({ width: 94, height: 37 }),  // Rail Cannon.
+  Object.freeze({ width: 44, height: 18 }),  // MP-43: compact run-scale silhouette; both grips stay anchored.
+  Object.freeze({ width: 42, height: 17 }), // Panzerfaust: shortened projection so the launcher no longer dominates the body.
+  Object.freeze({ width: 44, height: 18 }),  // Rail Cannon: compact heavy-weapon projection around the hand pivots.
   Object.freeze({ width: 94, height: 41 })   // Tesla Gun.
 ]);
 export const PLAYER_WEAPON_SPRITE_ALPHA_BOUNDS = Object.freeze([
@@ -162,7 +162,7 @@ export function selectPlayerWeaponSpriteFrame({
 /** Load one local PNG once; drawing then uses source rectangles from that image. */
 export function createWeaponSpriteAtlas({
   documentRef = globalThis.document,
-  src = new URL('../../../assets/sprites/weapons/weapons-atlas.png?v=4.65.0', import.meta.url).href
+  src = new URL('../../../assets/sprites/weapons/weapons-atlas.png?v=4.75.0', import.meta.url).href
 } = {}) {
   let image = null;
   let requested = false;

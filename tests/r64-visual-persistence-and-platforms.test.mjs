@@ -15,12 +15,26 @@ import { selectProceduralObstacleType, SPECIAL_OBSTACLE_SPAWN_BANDS } from '../j
 
 const read = path => readFile(new URL(path, import.meta.url), 'utf8');
 
-test('R64 Blazkowicz matches regular soldier height and receives the requested five-percent render increment', async () => {
-  assert.equal(BLAZKOWICZ_RENDER_SCALE, 1.05);
+test('Blazkowicz Sprite silhouette is approximately five-percent taller than Kessler and weapon scales with body', async () => {
+  assert.equal(BLAZKOWICZ_RENDER_SCALE, 1.15);
   const generator = await read('../scripts/generate-player-full-atlas.py');
   assert.match(generator, /UNIFORM_SOURCE_SCALE = 0\.50/);
   const renderer = await read('../js/modules/player/player-renderer.js');
   assert.equal((renderer.match(/ctx\.scale\(BLAZKOWICZ_RENDER_SCALE, BLAZKOWICZ_RENDER_SCALE\)/g) || []).length, 2);
+});
+
+test('MP-43, Panzerfaust and Rail Cannon sprite bounds are reduced without moving hand pivots', () => {
+  assert.deepEqual(PLAYER_WEAPON_CANVAS_BOUNDS[3], { width: 44, height: 18 });
+  assert.deepEqual(PLAYER_WEAPON_CANVAS_BOUNDS[4], { width: 42, height: 17 });
+  assert.deepEqual(PLAYER_WEAPON_CANVAS_BOUNDS[5], { width: 44, height: 18 });
+  for (const index of [3, 4, 5]) {
+    const rig = PLAYER_WEAPON_HAND_RIG.weapons[index];
+    const supportX = rig.pivot.x + (rig.secondaryGrip.x - rig.grip.x) * rig.scaleX;
+    const supportY = rig.pivot.y + (rig.secondaryGrip.y - rig.grip.y) * rig.scaleY;
+    assert.ok(Math.abs(rig.pivot.x - PLAYER_WEAPON_HAND_RIG.bodyHand.x) < .001);
+    assert.ok(Math.abs(supportX - PLAYER_WEAPON_HAND_RIG.supportHand.x) < .02);
+    assert.ok(Math.abs(supportY - PLAYER_WEAPON_HAND_RIG.supportHand.y) < .02);
+  }
 });
 
 test('Luger silhouette is smaller and its grip pivot sits on the measured trigger hand', () => {

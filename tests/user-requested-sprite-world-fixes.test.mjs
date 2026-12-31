@@ -507,7 +507,7 @@ test('aiming behind the player updates body and gun facing, while explosive Canv
     'horizontal aim decides which way the player sprite faces');
   assert.match(playerRenderer, /Math\.abs\(horizontal\) > \.22/,
     'near-vertical aim preserves the previous facing instead of flickering');
-  assert.match(playerRenderer, /drawHeldWeapon\(x,y,0,\{spriteAtlas:true,facing,aimAngle\}\)/,
+  assert.match(playerRenderer, /drawHeldWeapon\(x,y,0,\{spriteAtlas:true,facing,aimAngle(?:,rigOverride:motionRig,bodyFrameOrigin)?\}\)/,
     'the equipped sprite weapon receives the same resolved facing as the body');
   assert.match(weaponRenderer, /const facing = options\.facing \?\? \(player\.facing \|\| 1\)/,
     'the weapon renderer uses the body-facing override');

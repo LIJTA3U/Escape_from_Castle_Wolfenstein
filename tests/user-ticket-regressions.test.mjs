@@ -114,33 +114,37 @@ test('Tesla Gun can target generators and radio centres through their own exteri
 function makeEnvironmentCollision(obstacle, player, playerBox) {
   const game = { player, obstacles: [obstacle], buildings: [], worldSpeed: 14,
     damageCooldown: 0, secretWallBlocked: false, shake: 0 };
-  let hurtCount = 0;
+  const hurtCalls = [];
   const system = createEnvironmentCollisionSystem({
     game, ground: GROUND,
     rectHit: (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y,
-    hurt: () => { hurtCount += 1; }, detonateBarrel: quiet,
+    hurt: (...args) => { hurtCalls.push(args); }, detonateBarrel: quiet,
     addParticles: quiet, tone: quiet
   });
   system.update({ playerBox });
-  return { game, hurtCount };
+  return { game, hurtCount: hurtCalls.length, hurtCalls };
 }
 
-test('solid obstacles stop the player on ground and upper floors, while a clean jump clears a low barrier', () => {
+test('solid obstacles damage the player without braking movement, while a clean jump clears a low barrier', () => {
   const ground = makeEnvironmentCollision(
     { type: 'jump_barrier', x: 100, w: 76, h: 62, floorY: GROUND },
     { x: 100, y: GROUND, vx: 7, vy: 0, floorIndex: 0 },
     { x: 100, y: 520, w: 42, h: 70 }
   );
-  assert.equal(ground.game.worldSpeed, 0);
-  assert.equal(ground.game.player.vx, 0);
-  assert.equal(ground.hurtCount, 0, 'a solid barrier blocks movement without acting like a damaging hazard');
+  assert.equal(ground.game.worldSpeed, 14, 'ground obstacles do not slow world scroll');
+  assert.equal(ground.game.player.vx, 7, 'ground obstacles preserve player momentum');
+  assert.equal(ground.hurtCount, 1, 'a field barrier damages the player on contact');
+  assert.deepEqual(ground.hurtCalls, [[1, 'field-barrier']]);
+  assert.match(ground.game.notice, /ЭЛЕКТРИЧЕСКИМ ПОЛЕМ/);
 
   const upper = makeEnvironmentCollision(
     { type: 'low_stone_barricade', x: 100, w: 76, h: 62, floorY: 430 },
     { x: 100, y: 430, vx: 7, vy: 0, floorIndex: 1 },
     { x: 100, y: 360, w: 42, h: 70 }
   );
-  assert.equal(upper.game.worldSpeed, 0, 'upper-floor obstacles are no longer skipped');
+  assert.equal(upper.game.worldSpeed, 14, 'upper-floor obstacles damage without slowing movement');
+  assert.equal(upper.hurtCount, 1, 'solid barricades damage on contact just like field barriers');
+  assert.deepEqual(upper.hurtCalls, [[1, 'obstacle-contact']]);
 
   const jumped = makeEnvironmentCollision(
     { type: 'jump_barrier', x: 100, w: 76, h: 62, floorY: GROUND },
@@ -148,4 +152,30 @@ test('solid obstacles stop the player on ground and upper floors, while a clean 
     { x: 100, y: 450, w: 42, h: 60 }
   );
   assert.equal(jumped.game.worldSpeed, 14, 'the collision box remains below an airborne player who cleared it');
+});
+
+
+test('obstacle contact policy centralizes damage and allows authored harmless scenery', async () => {
+  const { resolveObstacleContactPolicy } = await import('../js/modules/world/obstacle-contact-policy.js');
+  assert.deepEqual(resolveObstacleContactPolicy({ type: 'jump_barrier', contactDamage: 2 }),
+    { damaging: true, damage: 2, cause: 'field-barrier', barrier: true });
+  assert.deepEqual(resolveObstacleContactPolicy({ type: 'low_stone_barricade' }),
+    { damaging: true, damage: 1, cause: 'obstacle-contact', barrier: false });
+  assert.equal(resolveObstacleContactPolicy({ type: 'decorative_crate', damageOnContact: false }).damaging, false);
+});
+
+test('player projectiles pass through open exterior and interior door portals', () => {
+  const building = { id: 'open-door-test', x: 100, w: 360, top: 300, floorYs: [GROUND],
+    doors: [{ x: 14, floor: 0, outer: true, open: true, width: 64, height: 120 },
+      { x: 180, floor: 0, outer: false, open: true, width: 72, height: 120 }],
+    lowerDividers: [180], upperDividers: [] };
+  const game = { buildings: [building], covers: [], obstacles: [], player: { x: 0, y: GROUND, w: 42, h: 86 } };
+  const world = createWorldCollisionSystem({ game, ground: GROUND, pointBlockedByCover: () => false });
+  assert.equal(world.segmentBlockedByWorld(88, 520, 132, 520, GROUND), false,
+    'an open exterior doorway is a projectile portal');
+  assert.equal(world.segmentBlockedByWorld(260, 520, 300, 520, GROUND), false,
+    'an open interior doorway cuts a gap in its divider');
+  building.doors[1].open = false;
+  assert.equal(world.segmentBlockedByWorld(260, 520, 300, 520, GROUND), true,
+    'closed interior doors continue to block shots');
 });

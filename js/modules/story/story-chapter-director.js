@@ -277,6 +277,14 @@ export function createStoryChapterDirector({
         campaignSave.commit(draft => {
           draft.escape.riverCrossed = true;
           draft.river.crossed = true;
+          // Preserve the actual far-bank crossing distance. The renderer uses
+          // this durable anchor to blend the river into the Black Forest over
+          // the following 520 m; falling back to the current distance on every
+          // update made the transition restart perpetually and kept alpine peaks
+          // visible behind the sawmill.
+          const crossedAt = Math.max(0, Number(payload.distance) || Number(state.lastDistance) || 0);
+          draft.escape.riverCrossedDistance = crossedAt;
+          draft.river.riverCrossedDistance = crossedAt;
           if (alternateSafe) {
             draft.escape.alternateRouteCompleted = true;
             draft.river.alternateRouteCompleted = true;

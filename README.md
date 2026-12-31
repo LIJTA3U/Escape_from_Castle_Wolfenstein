@@ -1,8 +1,10 @@
 # Escape from Castle Wolfenstein
 
+**Current release: 4.75.0** — mobile HUD and editable touch controls.
+
 **Браузерный side-scrolling action / stealth.** Игрок управляет Уильямом «Б.Дж.» Бласковицем, проникает на укреплённые объекты, ведёт бой с гарнизонами, использует укрытия, свет и шум, исследует многоэтажные здания и проходит сюжетную главу I.
 
-> **Версия справочника:** runtime 4.65.0 / R72. Значения ниже сведены непосредственно из текущих runtime-модулей и игровых конфигураций. Там, где код хранит условный коэффициент, а не физическую единицу или секунды, это явно отмечено. Таймеры отдельных визуальных частиц и одноразовых эффектов не перечисляются, если они не влияют на механику.
+> **Версия справочника:** runtime 4.66.0 / R73. Значения ниже сведены непосредственно из текущих runtime-модулей и игровых конфигураций. Там, где код хранит условный коэффициент, а не физическую единицу или секунды, это явно отмечено. Таймеры отдельных визуальных частиц и одноразовых эффектов не перечисляются, если они не влияют на механику.
 
 ## Основные механики
 
@@ -12,7 +14,7 @@
 
 The Sprite render mode has two dedicated transparent castle assets (`assets/sprites/castle/castle-detailed.png` and `castle-distant.png`). The design is based on the frontal approach to Castle Wolfenstein in *Wolfenstein: The Old Blood*: a monumental central keep with a high ribbed tower crown, two flanking tower groups, outward-running curtain walls, snowy Alpine cliffs and the foreground cable-car support.
 
-Both PNGs are 832×584 RGBA and share a fixed baseline at y=584. The detailed version is used at scales ≥0.68; the simplified silhouette is used below 0.68. The castle sprite renderer consumes the exact same `renderRuntime.player.getRenderMode()` value as the player toggle: `sprite` selects the PNG pair and `canvas` continues to use the original procedural `drawCastle()` unchanged. Sprite loading failure also falls back to the original Canvas drawing. Endless retains the current repeated parallax positions; Story uses the same x=160/GROUND anchor as Endless. Mountains, clouds, foliage, ground, architecture and atmospheric lighting remain separate layers.
+Both PNGs are 832×584 RGBA and share a fixed baseline at y=584. Sprite mode now keeps the full base visible and adds a deeper stepped footing beneath lower transparent pockets so the castle meets the terrain. The detailed version is used at scales ≥0.68; the simplified silhouette is used below 0.68. The castle sprite renderer consumes the exact same `renderRuntime.player.getRenderMode()` value as the player toggle: `sprite` selects the PNG pair and `canvas` continues to use the original procedural `drawCastle()` unchanged. Sprite loading failure also falls back to the original Canvas drawing. Endless retains the current repeated parallax positions; Story uses the same x=160/GROUND anchor as Endless. Mountains, clouds, foliage, ground, architecture and atmospheric lighting remain separate layers.
 
 The portrait remains a Canvas-only 48×48 authored grid (96×96 backing canvas). Its short swept-back dark chestnut hair, warmer sprite-sampled skin, sideburns, moustache and compact jaw beard use the palettes exported by `player-visual-palette.js`. Existing animated eyes, brows, blink, damage expressions, death and action reactions stay in the same Canvas drawing path.
 

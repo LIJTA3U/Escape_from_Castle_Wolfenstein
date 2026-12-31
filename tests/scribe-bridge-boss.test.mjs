@@ -9,6 +9,9 @@ import { createCampaignSaveSystem, CAMPAIGN_SAVE_VERSION } from '../js/modules/s
 import { createProgressionSystem } from '../js/modules/progression/progression-system.js';
 import { getEnemyArchetype } from '../js/modules/enemies/enemy-archetypes.js';
 import { createPickupSystem } from '../js/modules/world/pickup-system.js';
+import { getTeslaHitDamage } from '../js/modules/player/player-actions.js';
+import { createPlayerProjectiles } from '../js/modules/player/player-combat.js';
+import { clampWorldSpeedToStoryBossArena } from '../js/modules/player/player-update-system.js';
 
 const overlaps = (a, b) => !!a && !!b && a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 function makeEncounter(mode = 'story', { progressionSystem = null, onAchievementUnlocked = () => {}, playVoice = () => {} } = {}) {
@@ -113,6 +116,42 @@ test('an active Scribe is rehydrated into the visible bridge scene after a save 
   assert.equal(encounter.player.storyBossLock?.active, true);
 });
 
+test('Scribe arena movement bounds follow the scrolling bridge instead of freezing the player', () => {
+  const encounter = makeEncounter();
+  openPreBattleCrate(encounter);
+  encounter.system.update(0);
+  const first = { ...encounter.player.storyBossLock };
+  // Move the deck left by 100 world pixels while the camera advances the
+  // matching 7.5 metres. Its world-distance boundaries must remain stable.
+  encounter.deck.x -= 100;
+  encounter.game.distance += 7.5;
+  encounter.game.worldSpeed = 5;
+  encounter.system.update(1 / 60);
+  const refreshed = encounter.player.storyBossLock;
+  assert.ok(Math.abs(refreshed.minDistance - first.minDistance) < 1e-8);
+  assert.ok(Math.abs(refreshed.maxDistance - first.maxDistance) < 1e-8);
+  clampWorldSpeedToStoryBossArena(encounter.game, 1 / 60);
+  assert.equal(encounter.game.worldSpeed, 5, 'the stale arena clamp no longer zeros valid forward movement');
+});
+
+test('resetting the Scribe encounter clears summon cadence and the next Sniffer still spawns beyond the viewport', () => {
+  const encounter = makeEncounter();
+  openPreBattleCrate(encounter);
+  encounter.system.update(0);
+  assert.equal(encounter.spawned[0]?.type, 13);
+  encounter.system.update(1.4);
+  encounter.system.resetForRun();
+  encounter.storyRuntime.debug.setBossState({ scribeSpawned: false, scribeDefeated: false,
+    phaseTwoStarted: false, phaseTwoCompleted: false, scribeHp: 60, preBattleCrateOpened: false,
+    blackSunCrateOpened: false, ghostsSpawned: 0 });
+  openPreBattleCrate(encounter);
+  encounter.system.update(0);
+  const nextSniffer = encounter.spawned.at(-1);
+  assert.equal(nextSniffer.type, 13);
+  assert.equal(nextSniffer.allowVisibleSpawn, false);
+  assert.ok(nextSniffer.x > 1280, `the reset encounter summon is beyond the viewport (x=${nextSniffer.x})`);
+});
+
 test('Scribe voice lines are unique per encounter and never fire as a rapid repeating loop', () => {
   const voiceEvents = [];
   const encounter = makeEncounter('story', { playVoice: index => voiceEvents.push(index) });
@@ -125,9 +164,11 @@ test('Scribe voice lines are unique per encounter and never fire as a rapid repe
   assert.ok(voiceEvents.length <= 6, 'voice events are bounded by the six authored MP3 lines');
 });
 
-test('pre-fight supply crate unlocks Rail Cannon with two charges, ammo belt, one health and armor', () => {
+test('pre-fight supply crate is enlarged and unlocks Rail Cannon with two charges, ammo belt, health and armor', () => {
   const encounter = makeEncounter();
-  openPreBattleCrate(encounter);
+  const crate = openPreBattleCrate(encounter);
+  assert.equal(crate.w, 88);
+  assert.equal(crate.h, 62);
   assert.equal(encounter.game.unlocked[5], true);
   assert.equal(encounter.game.weapons[5].ammo, 2);
   assert.equal(encounter.game.weaponIndex, 5);
@@ -140,9 +181,22 @@ test('Scribe attacks with Veil orbs, shields itself and allies, and uses tempora
   openPreBattleCrate(encounter);
   encounter.system.update(0);
   const boss = encounter.game.enemies.find(enemy => enemy.storyBossId === 'chapter1-scribe-boss');
-  assert.ok(encounter.game.enemies.some(enemy => enemy.storyBossSummon && enemy.type === 13), 'a Sniffer is summoned from behind the player');
+  assert.ok(encounter.game.enemies.some(enemy => enemy.storyBossSummon && enemy.type === 13), 'a Sniffer is summoned for the encounter');
+  const summonMeta = encounter.spawned[0];
+  assert.equal(summonMeta.allowVisibleSpawn, false, 'the spawn request forbids placement in the visible viewport');
+  assert.ok(summonMeta.x > 1280, 'the Sniffer enters from beyond the right edge rather than popping behind the Scribe');
+  assert.equal(boss.aim, 0, 'the neutral attack bar is idle until a telegraph begins');
   assert.equal(boss.scribeShieldActive, true, 'Scribe can shield itself even before a nearby ally is present');
+  encounter.system.update(.85);
+  assert.equal(boss.scribeAttackWarning?.kind, 'shadow-orb', 'the Scribe displays a countdown before casting its first orb');
+  assert.ok(boss.scribeAttackWarning.remaining > 0 && boss.scribeAttackWarning.remaining <= 1.55);
+  assert.ok(boss.aim > 0 && boss.aim <= 3, 'Scribe warning state drives the same generic progress meter used by other enemies');
+  // The initial Sniffer appears at encounter start; the next controlled ally is scheduled at 3.25s.
   encounter.system.update(2.5);
+  const looperSummon = encounter.spawned.find(enemy => enemy.type === 9);
+  assert.ok(looperSummon, 'the next summon is a Looper');
+  assert.equal(looperSummon.allowVisibleSpawn, false);
+  assert.ok(looperSummon.x > 1280, 'Looper placement is behind the invisible screen boundary, not beside the boss');
   const shadowOrb = encounter.game.enemyBullets.find(bullet => bullet.type === 'scribeShadow' && bullet.ownerId === 'chapter1-scribe-boss');
   assert.ok(shadowOrb);
   assert.equal(shadowOrb.r, 10, 'projectile collision radius matches its 20x20 shadow orb visual');
@@ -159,7 +213,7 @@ test('Scribe attacks with Veil orbs, shields itself and allies, and uses tempora
   ].includes(boss.scribeDialogue), 'a new unique line can play after the minimum voice gap');
 });
 
-test('Scribe shield blocks ordinary damage, Rail Cannon pierces it, and Veil phase blocks even Rail', () => {
+test('Scribe shield blocks ordinary rounds but Rail, Tesla and Panzerfaust damage it; Veil phase blocks all', () => {
   const encounter = makeEncounter();
   openPreBattleCrate(encounter); encounter.system.update(0);
   const boss = encounter.game.enemies.find(enemy => enemy.storyBossId === 'chapter1-scribe-boss');
@@ -170,11 +224,20 @@ test('Scribe shield blocks ordinary damage, Rail Cannon pierces it, and Veil pha
   assert.equal(boss.hp, 60);
   const rail = death.damageEnemy(boss, 12, 'rail');
   assert.equal(rail.applied, 12);
-  assert.equal(boss.hp, 48);
+  const tesla = death.damageEnemy(boss, 1.25, 'tesla');
+  assert.equal(tesla.applied, 1.25);
+  const panzerfaust = death.damageEnemy(boss, 2.5, 'panzerfaust');
+  assert.equal(panzerfaust.applied, 2.5);
+  assert.equal(boss.hp, 44.25);
   boss.scribePhaseShiftActive = true;
   const phaseBlocked = death.damageEnemy(boss, 12, 'rail');
   assert.equal(phaseBlocked.blocked, 'phase-shift');
-  assert.equal(boss.hp, 48);
+  assert.equal(boss.hp, 44.25);
+  boss.scribePhaseShiftActive = false; boss.scribeBlackSunAbsorbing = true;
+  const chargingBlocked = death.damageEnemy(boss, 12, 'rail');
+  assert.equal(chargingBlocked.blocked, 'black-sun-charge', 'Black Sun charging is fully invulnerable to every weapon class');
+  assert.equal(boss.hp, 44.25);
+  assert.equal(getTeslaHitDamage(boss, 1.7), 1.25, 'Tesla Gun applies exactly 1.25 HP per hit against the Scribe');
 });
 
 test('at half health Scribe moves to the Black Sun dimension for 15 seconds and spawns exactly 15 Geists', () => {
@@ -204,6 +267,8 @@ test('at half health Scribe moves to the Black Sun dimension for 15 seconds and 
   assert.equal(encounter.save.boss.phaseTwoCompleted, true);
   assert.equal(encounter.player.blackSunPhaseActive, false);
   assert.ok(boss.scribeEmpowered, 'the Scribe retains energy gathered under the shield');
+  assert.equal(boss.scribeShieldActive, true, 'the Scribe keeps a directional shield after returning');
+  assert.equal(boss.scribeReflectiveShield, true, 'the empowered shield is configured to reflect front-facing bullets');
   for (let i = 0; i < 6; i += 1) encounter.system.update(.55);
   assert.equal(encounter.game.enemyBullets.filter(bullet => bullet.type === 'scribeShadowTrail').length, 2,
     'the empowered phase opens with a paired shadow volley after its reposition window');
@@ -256,6 +321,8 @@ test('the dropped Thulian medallion can be collected once and its ownership surv
     applyAmmoPickup: () => ({ added: 0 }), collectWeaponPickup: () => false });
   pickup.update({ dt: 0, playerBox: { x: medallion.x, y: medallion.y, w: medallion.w, h: medallion.h } });
   assert.equal(encounter.player.hasThulianMedallion, true);
+  assert.match(encounter.player.medallionPickupLine, /Туллийский медальон/);
+  assert.ok(encounter.player.medallionPickupLineTimer >= 5);
   assert.equal(encounter.game.pickups.some(item => item.kind === 'thulian_medallion'), false);
   encounter.system.update(0);
   assert.equal(encounter.save.boss.scribeMedallionCollected, true);
@@ -390,4 +457,37 @@ test('Scribe dialogue lines map to the supplied MP3 voice bank and the old WAV b
   assert.ok(files.filter(file => file.toLowerCase().endsWith('.wav')).length === 0,
     'the Scribe asset directory must contain no legacy WAV voice files');
   assert.ok(files.filter(file => file.toLowerCase().endsWith('.mp3')).length >= 6);
+});
+
+
+test('Rail Cannon and Panzerfaust projectiles inherit the raised bridge floor instead of floorIndex zero', () => {
+  const player = { x: 210, y: 490, w: 42, h: 72, floorIndex: 0, onGround: true,
+    bypassRouteId: 'chapter1-river-bridge', storyRouteFloorY: 490 };
+  const make = (weaponIndex, kind) => createPlayerProjectiles({
+    weapon: { speed: 20, spread: 0, damage: 7, color: '#fff', kind },
+    weaponIndex, player, angle: 0, groundY: 590, randomRange: () => 0
+  })[0];
+  assert.equal(make(5, 'rail').floorY, 490);
+  assert.equal(make(4, 'rocket').floorY, 490);
+});
+
+test('the Thulian medallion reward is a 48 px crystal-free engraved disc and its pickup dialogue is rendered', async () => {
+  const encounter = makeEncounter();
+  openPreBattleCrate(encounter); encounter.system.update(0);
+  const boss = encounter.game.enemies.find(enemy => enemy.storyBossId === 'chapter1-scribe-boss');
+  boss.scribeShieldActive = false; boss.scribePhaseShiftActive = false;
+  const death = createEnemyDeathSystem({ awardDeathRewards: () => {} });
+  death.damageEnemy(boss, 60, 'rail'); encounter.system.update(0);
+  const medallion = encounter.game.pickups.find(item => item.kind === 'thulian_medallion');
+  assert.equal(medallion.w, 48);
+  assert.equal(medallion.h, 48);
+  const renderer = await (await import('node:fs/promises')).readFile(new URL('../js/modules/world/environment-renderer.js', import.meta.url), 'utf8');
+  assert.match(renderer, /Crystal-free Thule relic/);
+  assert.match(renderer, /there is deliberately no crystal/);
+  const playerRenderer = await (await import('node:fs/promises')).readFile(new URL('../js/modules/player/player-renderer.js', import.meta.url), 'utf8');
+  assert.match(playerRenderer, /drawMedallionPickupDialogue/);
+  assert.match(playerRenderer, /medallionPickupLineTimer/);
+  const bossRenderer = await (await import('node:fs/promises')).readFile(new URL('../js/modules/enemies/rendering/enemy-renderer-bosses.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(bossRenderer, /drawScribeAttackWarning|warningVisible|warning\.label/);
+  assert.match(bossRenderer, /drawScribeModel/);
 });

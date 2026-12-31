@@ -53,7 +53,15 @@ function createTestWorld() {
 test('Story Mode spawns one authored four-building Totenkopf facility at 6000 m, not before', () => {
   const { runtime } = createStoryHarness();
   const { game, spawnBuilding } = createTestWorld();
-  const base = createTotenkopfBaseRuntime({ game, spawnBuilding, storyRuntime: runtime, ground: 590, documentRef: null });
+  let guardSerial = 0;
+  const spawnEnemy = (_offset, type, meta = {}) => {
+    const enemy = { id: `test-command-guard-${++guardSerial}`, type, x: meta.x ?? 0,
+      y: meta.floorY ?? 590, floorY: meta.floorY ?? 590, floorIndex: meta.floorIndex ?? 0,
+      w: 42, h: 78, buildingId: meta.buildingId ?? null, dead: false };
+    game.enemies.push(enemy);
+    return enemy;
+  };
+  const base = createTotenkopfBaseRuntime({ game, spawnBuilding, spawnEnemy, storyRuntime: runtime, ground: 590, documentRef: null });
   base.update(.016);
   assert.equal(base.getSnapshot().spawned, false);
   assert.equal(game.buildings.length, 0);
@@ -69,6 +77,11 @@ test('Story Mode spawns one authored four-building Totenkopf facility at 6000 m,
   const command = game.buildings.find(item => item.storyRole === 'rocket-command');
   const missile = game.obstacles.find(item => item.type === 'totenkopf_v2');
   assert.ok(command.storyRocketSilo, 'rocket command must own its authored missile shaft');
+  assert.equal(command.top, 222, 'the command hall roof is raised to make the building taller');
+  assert.equal(game.enemies.filter(enemy => enemy.storyCommandGuard).length, 5,
+    'five additional alert guards occupy the command hall');
+  assert.ok(game.enemies.filter(enemy => enemy.storyCommandGuard).every(enemy =>
+    enemy.buildingId === command.id && enemy.floorY === 430));
   assert.ok(command.storyRocketSilo.topY < command.top, 'silo rises above the ordinary roofline');
   assert.equal(missile.renderedInBuilding, true, 'missile is rendered as part of the launch hall, not in the service yard');
   assert.equal(missile.buildingId, command.id);
@@ -114,6 +127,7 @@ test('Main Control Room is discovered by proximity; V2 sabotage can be interrupt
     'the two reserve rockets in the visible shaft each produce their own explosion');
   assert.equal(game.visualFx.filter(effect => effect.kind === 'blast').length, 1,
     'the primary V2 also explodes during player sabotage');
+  assert.equal(game.storyRocketYardDestroyed, true, 'the persistent rocket-yard backdrop switches to wrecked missiles');
   assert.equal(alarms.length, 1);
   assert.deepEqual(unlocked, ['rocket_system_destroyed']);
   base.dispose();
@@ -139,6 +153,9 @@ test('outer compound objective is confirmed only after V2 is destroyed and only 
   const routes = game.obstacles.filter(item => item.storyEvacuationRoute === true);
   assert.deepEqual(routes.map(route => route.storyEvacRouteId).sort(), ['north-wall', 'service-ditch']);
   assert.ok(game.obstacles.some(item => item.type === 'story_outer_wall'));
+  const northWall = game.obstacles.find(item => item.type === 'story_outer_wall');
+  assert.ok(northWall.x > game.player.x + game.player.w + 250,
+    'the north wall is constructed well ahead of the exit trigger, not around the player');
   assert.ok(game.obstacles.some(item => item.type === 'story_outer_tower'));
   const gate = game.obstacles.find(item => item.type === 'story_outer_compound_gate');
   game.player.x = gate.x + gate.w * .5 - game.player.w * .5;

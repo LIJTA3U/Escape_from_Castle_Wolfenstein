@@ -33,6 +33,7 @@ export const DEFAULT_CAMPAIGN_SAVE = Object.freeze({
     routeId: null,
     riverApproachReached: false,
     riverCrossed: false,
+    riverCrossedDistance: 0,
     alternateRouteStarted: false,
     alternateRouteCompleted: false
   }),
@@ -42,7 +43,7 @@ export const DEFAULT_CAMPAIGN_SAVE = Object.freeze({
   }),
   reinforcementWaves: Object.freeze({ launched: Object.freeze([]), completed: Object.freeze([]), cancelled: Object.freeze([]) }),
   lockdown: Object.freeze({ doors: Object.freeze([]), searchlightsActive: false, emergencyLighting: false }),
-  river: Object.freeze({ approachReached: false, crossed: false, alternateRouteStarted: false, alternateRouteCompleted: false }),
+  river: Object.freeze({ approachReached: false, crossed: false, riverCrossedDistance: 0, alternateRouteStarted: false, alternateRouteCompleted: false }),
   bridgeProgress: 0,
   bridge: Object.freeze({ mechanismActivated: false, deckProgress: 0, deckLowered: false, motorAvailable: true }),
   sawmill: Object.freeze({ approachReached: false, encounterSpawned: false, kesslerSpawned: false, kesslerEncounterAvailable: false, kesslerSceneReady: false }),
@@ -169,6 +170,7 @@ function normalizeState(input) {
       routeId: typeof raw.escape?.routeId === 'string' ? raw.escape.routeId : null,
       riverApproachReached: raw.escape?.riverApproachReached === true || raw.river?.approachReached === true,
       riverCrossed: raw.escape?.riverCrossed === true || raw.river?.crossed === true,
+      riverCrossedDistance: Math.max(0, Number(raw.escape?.riverCrossedDistance) || Number(raw.river?.riverCrossedDistance) || 0),
       alternateRouteStarted: raw.escape?.alternateRouteStarted === true || raw.river?.alternateRouteStarted === true,
       alternateRouteCompleted: raw.escape?.alternateRouteCompleted === true || raw.river?.alternateRouteCompleted === true
     },
@@ -185,6 +187,7 @@ function normalizeState(input) {
     river: {
       approachReached: raw.river?.approachReached === true || raw.escape?.riverApproachReached === true,
       crossed: raw.river?.crossed === true || raw.escape?.riverCrossed === true,
+      riverCrossedDistance: Math.max(0, Number(raw.river?.riverCrossedDistance) || Number(raw.escape?.riverCrossedDistance) || 0),
       alternateRouteStarted: raw.river?.alternateRouteStarted === true || raw.escape?.alternateRouteStarted === true,
       alternateRouteCompleted: raw.river?.alternateRouteCompleted === true || raw.escape?.alternateRouteCompleted === true
     },

@@ -1,4 +1,4 @@
-import { INTERIOR_LIGHT_KIND_SET, INTERIOR_SWITCHABLE_LIGHT_KIND_SET, getInteriorLightWorldPosition } from './interior-light-fixtures.js';
+import { INTERIOR_LIGHT_KIND_SET, INTERIOR_SWITCHABLE_LIGHT_KIND_SET, getInteriorLightWorldPosition, createInteriorLightBreakEffect } from './interior-light-fixtures.js';
 const LIGHT_KINDS = INTERIOR_LIGHT_KIND_SET;
 const SWITCHABLE_LIGHT_KINDS = INTERIOR_SWITCHABLE_LIGHT_KIND_SET;
 
@@ -54,7 +54,7 @@ export function createInteriorLightSystem({ game, getPlayer = () => game?.player
     const anchor = building ? getInteriorLightWorldPosition(building, fixture) : null;
     const x = Number.isFinite(impact?.x) ? impact.x : (anchor?.x ?? fixture.x);
     const y = Number.isFinite(impact?.y) ? impact.y : (anchor?.y ?? fixture.y);
-    game.visualFx?.push({ kind: 'interiorLightBreak', x, y, life: .34, max: .34, radius: 28 });
+    game.visualFx?.push(createInteriorLightBreakEffect(fixture, x, y));
     emitNoise({ type: 'noise', kind: 'light-shatter', source: 'player', x, y,
       floorY: anchor?.floorY ?? game.player?.y ?? 590, radius: 310, intensity: .8, life: 2.4,
       buildingId: building?.id ?? null, floorIndex });

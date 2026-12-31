@@ -208,6 +208,11 @@ export function createPlayerUpdateSystem({
           // Jump is always a jump. Down+crouch plus jump is the deliberate
           // drop-through gesture; standing on a platform alone never disables jumping.
           const dropThrough = !!input.crouch && standingOnPlatform;
+          if (standingOnPlatform && Number.isFinite(player.storyRouteFloorY)) {
+            // A jump may clear platform IDs, but combat must still target the
+            // surface the player launched from until the next landing.
+            player.storyRouteFloorY = player.y;
+          }
           player.verticalPlatformId = null;
           player.bypassRouteId = null;
           player.storyEvacRouteId = null;
@@ -267,6 +272,8 @@ export function createPlayerUpdateSystem({
     const player = game.player;
 
     player.emptyClickCooldown = Math.max(0, (player.emptyClickCooldown || 0) - dt);
+    player.rocketJumpCooldown = Math.max(0, (Number(player.rocketJumpCooldown) || 0) - dt);
+    player.rocketJumpActiveTimer = Math.max(0, (Number(player.rocketJumpActiveTimer) || 0) - dt);
 
     if (player.panzerLoadTimer > 0) {
       player.panzerLoadTimer = Math.max(0, player.panzerLoadTimer - dt);
@@ -299,6 +306,10 @@ export function createPlayerUpdateSystem({
     player.portraitReactionTimer = Math.max(0, (player.portraitReactionTimer || 0) - dt);
     if (player.portraitReactionTimer <= 0) { player.portraitReaction = ''; player.portraitReactionDuration = 0; }
     player.pickupAnim = Math.max(0, (player.pickupAnim || 0) - dt);
+    if (player.medallionPickupLineTimer > 0) {
+      player.medallionPickupLineTimer = Math.max(0, player.medallionPickupLineTimer - dt);
+      if (player.medallionPickupLineTimer === 0) player.medallionPickupLine = '';
+    }
     if (player.idleGestureTimer > 0) {
       player.idleGestureTimer = Math.max(0, player.idleGestureTimer - dt);
       if (player.idleGestureTimer === 0) { player.idleGesture = null; player.idleGestureDuration = 0; }

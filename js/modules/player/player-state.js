@@ -38,6 +38,7 @@ export function createPlayerState({ x = 210, y = 590, width = 42, height = 86 } 
     hasCombatKnife: false, meleeMode: 'fist', knifeComboStep: 0, knifeComboTimer: 0, meleeAnimKind: 'fist',
     climbTargetY: null, climbBuildingId: null, climbStartY: null, floorIndex: 0, climbLatch: false,
     stairBuildingId: null, stairTravel: null, stairProgress: 0, bypassRouteId: null, verticalPlatformId: null,
+    storyRouteFloorY: null,
     grenades: 0, sprintEnergy: 1, sprintCooldown: 0, exhausted: 0,
     reloadAnim: 0, reloadTimer: 0, reloadTarget: -1, emptyClickCooldown: 0, throwAnim: 0,
     stoneThrowAnim: 0, stoneThrowFacing: 1,
@@ -48,6 +49,6 @@ export function createPlayerState({ x = 210, y = 590, width = 42, height = 86 } 
     pickupAnim: 0,
     damagePulse: 0, damagePulseKind: null,
     fireAnim: 0, grenadeThrowAnim: 0, landAnim: 0, airborneLastFrame: false, jumpAnimPhase: null,
-    weaponThrown: false
+    rocketJumpCooldown: 0, rocketJumpActiveTimer: 0, weaponThrown: false
   };
 }

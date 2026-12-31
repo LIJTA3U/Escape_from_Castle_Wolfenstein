@@ -40,6 +40,7 @@ import { createDeveloperConsole } from './modules/ui/developer-console.js';
 import { createComicIntro } from './modules/ui/comic-intro.js';
 import { createStoryMissionPanel } from './modules/ui/story-mission-panel.js';
 import { getInitialBlazkowiczRenderMode, persistBlazkowiczRenderMode } from './modules/player/player-sprite-atlas.js';
+import './modules/input/touch-layout-editor.js';
 let activeRuntime = null;
 let gameLifecycle = null;
 let storyComicPausePending = false;
@@ -425,7 +426,7 @@ replayController = createReplayController({
   getTick: () => gameClock, getInputBus: () => inputCommandBus,
   getLifecycle: () => gameLifecycle, getMenuController: () => menuController,
   setNotice: (message, duration) => { notice = message; noticeTimer = duration; },
-  runtimeVersion: '4.65.0'
+  runtimeVersion: '4.75.0'
 });
 const onPlayerRenderToggleClick = () => togglePlayerRenderMode();
 for (const button of playerRenderToggleButtons) button.addEventListener('click', onPlayerRenderToggleClick);

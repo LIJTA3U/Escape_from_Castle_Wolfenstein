@@ -11,6 +11,7 @@ import { createPlayerState } from '../js/modules/player/player-state.js';
 import { createStairTravel, advanceStairTraversal, advanceLadderTraversal, getPlayerRenderPose } from '../js/modules/player/player-controller.js';
 import { applyDamage, claimDeath } from '../js/modules/combat/damage-system.js';
 import { getPlayerMuzzlePose, createPlayerProjectiles } from '../js/modules/player/player-combat.js';
+import { createPlayerProjectileSystem } from '../js/modules/player/player-projectile-system.js';
 import { buildHudSnapshot } from '../js/modules/ui/hud-system.js';
 import { bindTouchInput } from '../js/modules/input/touch-input.js';
 import { evaluateEnemyAwareness } from '../js/modules/enemies/enemy-perception.js';
@@ -286,6 +287,46 @@ test('player combat module preserves distinct Panzerfaust and Rail Cannon projec
   assert.equal(rail[0].type, 5);
   assert.equal(rail[0].vx, 25);
   assert.equal(panzer[0].floorY, 590);
+});
+
+test('Panzerfaust only arms a rocket-jump for near-vertical downward fire while airborne', () => {
+  const player = createPlayerState({ x: 100, y: 450 });
+  player.onGround = false;
+  const weapon = { pellets: 1, spread: 0, speed: 10, damage: 9, color: '#ff9b4a' };
+  const down = createPlayerProjectiles({ weapon, weaponIndex: 4, player, angle: Math.PI / 2, randomRange: () => 0 })[0];
+  assert.equal(down.rocketJumpEligible, true);
+  assert.equal(createPlayerProjectiles({ weapon, weaponIndex: 4, player, angle: 0, randomRange: () => 0 })[0].rocketJumpEligible, false,
+    'horizontal rockets must not propel the player');
+  player.onGround = true;
+  assert.equal(createPlayerProjectiles({ weapon, weaponIndex: 4, player, angle: Math.PI / 2, randomRange: () => 0 })[0].rocketJumpEligible, false,
+    'grounded firing must not enable rocket jump');
+});
+
+test('downward Panzerfaust ground detonation gives the airborne player a small rocket jump', () => {
+  const player = createPlayerState({ x: 100, y: 450 });
+  player.onGround = false;
+  player.vy = 2.5;
+  const projectile = { kind: 'panzerRocket', x: 121, y: 565, vx: 0, vy: 5,
+    w: 12, h: 20, damage: 9, life: 1, floorY: 590, rocketJumpEligible: true };
+  const game = { player, bullets: [projectile], enemies: [], obstacles: [], covers: [],
+    buildings: [], enemyBullets: [], pickups: [], visualFx: [], score: 0, notice: '' };
+  let detonations = 0;
+  const quiet = () => {};
+  const system = createPlayerProjectileSystem({ game, ground: 590,
+    advanceProjectile(item, dt) { const previous = { x: item.x, y: item.y }; item.y += item.vy * 60 * dt; return previous; },
+    sweptRect: (x1, y1, x2, y2, w, h) => ({ x: Math.min(x1, x2)-w/2, y: Math.min(y1, y2)-h/2,
+      w: Math.abs(x2-x1)+w, h: Math.abs(y2-y1)+h }),
+    traceWorldImpact: () => null, resolveWorldImpact: quiet, getRailEnemyHits: () => [],
+    classifyEnemyHit: () => null, damageEnemy: quiet, detonatePanzerRocket: () => { detonations += 1; },
+    canRailPenetrateWorldImpact: () => false, registerRailObstaclePenetration: () => false,
+    filterRailHitsBeforeImpact: () => [], registerRailEnemyHit: () => false, addParticles: quiet });
+  system.update(.1);
+  assert.equal(detonations, 1, 'a rocket crossing its logical floor detonates on the ground');
+  assert.equal(player.onGround, false);
+  assert.ok(player.vy <= -9.8 && player.vy >= -17.2, `a small upward impulse is applied (vy=${player.vy})`);
+  assert.equal(player.jumpAnimPhase, 'up');
+  assert.ok(player.rocketJumpCooldown > 0);
+  assert.equal(game.bullets.length, 0);
 });
 
 test('HUD snapshot shows independent two-rocket ammunition and cover exposure state', () => {

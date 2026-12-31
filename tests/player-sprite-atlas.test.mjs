@@ -90,7 +90,7 @@ test('weapon atlas owns firearm geometry only and uses the player pose as its si
   assert.match(weaponRig, /PLAYER_WEAPON_HAND_RIG/);
   assert.match(weaponRig, /pistol:[\s\S]*?longGun:/,
     'pistol and long-gun grips use dedicated attachment transforms');
-  assert.match(playerRenderer, /drawHeldWeapon\(x,y,0,\{spriteAtlas:true,facing,aimAngle\}\)/,
+  assert.match(playerRenderer, /drawHeldWeapon\(x,y,0,\{spriteAtlas:true,facing,aimAngle(?:,rigOverride:motionRig,bodyFrameOrigin)?\}\)/,
     'the firearm attaches to the authored player pose; hands remain part of the player model');
   assert.match(generator, /def draw_mp40\(d, state\)/);
   assert.match(generator, /def draw_mp43\(d, state\)/);
@@ -148,13 +148,13 @@ test('Sprite mode keeps one 42-frame model and a separate hand-authored weapon l
   assert.doesNotMatch(compositor, /armedSeamY|lowerFrame|upperFrame|height - 72/, 'all body parts come from one complete source frame');
   assert.match(block, /BLAZKOWICZ_WEAPON_READY_FRAME/);
   assert.match(block, /playerSpriteAtlas/);
-  assert.match(block, /drawHeldWeapon\(x,y,0,\{spriteAtlas:true,facing,aimAngle\}\)/);
+  assert.match(block, /drawHeldWeapon\(x,y,0,\{spriteAtlas:true,facing,aimAngle(?:,rigOverride:motionRig,bodyFrameOrigin)?\}\)/);
   assert.doesNotMatch(block, /drawSpriteWeaponSleeves/, 'the player pose owns the only arm/hand layer');
   assert.match(block, /selectBlazkowiczActionSpriteFrame/);
   assert.match(block, /selectBlazkowiczSpriteFrame/);
   assert.doesNotMatch(block, /handLayer|playerWeaponPoseAtlas|ctx\.clip\(/, 'there is no second hand patch or duplicated arm pass');
   assert.match(block, /BLAZKOWICZ_WEAPON_READY_FRAME/);
-  assert.match(block, /drawHeldWeapon\(x,y,0,\{spriteAtlas:true,facing,aimAngle\}\)/, 'the selected weapon overlays the grip of the canonical full-body pose');
+  assert.match(block, /drawHeldWeapon\(x,y,0,\{spriteAtlas:true,facing,aimAngle(?:,rigOverride:motionRig,bodyFrameOrigin)?\}\)/, 'the selected weapon overlays the grip of the canonical full-body pose');
   assert.doesNotMatch(block, /drawWeaponArms\(/, 'the selected player pose owns the only pair of arms');
 });
 

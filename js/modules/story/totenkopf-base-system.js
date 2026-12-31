@@ -4,6 +4,9 @@ import { getChapterOneObjectivePresentation } from './story-objective-adapter.js
 const STORY_BAND_START = 5850;
 const STORY_BASE_START = 6000;
 const STORY_BAND_END = 6550;
+const COMMAND_HALL_HEIGHT_BOOST = 48;
+const COMMAND_HALL_SILO_OFFSET = 166;
+const OUTER_COMPOUND_AHEAD_DISTANCE = 360;
 const BASE_LAYOUT = Object.freeze([
   Object.freeze({ role: 'industrial-approach', type: 1, offset: 80, label: 'INDUSTRIAL APPROACH' }),
   Object.freeze({ role: 'rocket-command', type: 4, offset: 1120, label: 'RAKETENLEITSTELLE' }),
@@ -88,6 +91,42 @@ export function createTotenkopfBaseSystem({
     return building;
   }
 
+  function raiseCommandHallRoof() {
+    if (!commandBuilding || commandBuilding.storyCommandHallHeightAdjusted) return false;
+    if (Number.isFinite(commandBuilding.top)) commandBuilding.top -= COMMAND_HALL_HEIGHT_BOOST;
+    commandBuilding.storyCommandHallHeightAdjusted = true;
+    return true;
+  }
+
+  function spawnCommandGuards() {
+    if (!commandBuilding || typeof spawnEnemy !== 'function') return 0;
+    const floorY = commandBuilding.floorYs?.[1] ?? ground - 160;
+    const guardSlots = [
+      { id: 'command-console-west', dx: 238, type: 0 },
+      { id: 'command-console-centre', dx: 326, type: 8 },
+      { id: 'command-console-east', dx: 408, type: 1 },
+      { id: 'command-crypt-guard', dx: 598, type: 2 },
+      { id: 'command-overwatch', dx: 786, type: 8 }
+    ];
+    let spawnedGuards = 0;
+    for (const slot of guardSlots) {
+      if ((game.enemies || []).some(enemy => enemy?.storyCommandGuardId === slot.id && !enemy.dead)) continue;
+      const enemy = spawnEnemy(0, slot.type, {
+        x: commandBuilding.x + slot.dx, floorY, floorIndex: 1,
+        buildingId: commandBuilding.id, ignoreCap: true, guardLookDir: -1
+      });
+      if (!enemy) continue;
+      enemy.storyFacilityId = 'totenkopf';
+      enemy.storyCommandGuardId = slot.id;
+      enemy.storyCommandGuard = true;
+      enemy.alerted = true;
+      enemy.awarenessState = 'alert';
+      enemy.guardLookDir = -1;
+      spawnedGuards++;
+    }
+    return spawnedGuards;
+  }
+
   function createFence(id, x, generatorId) {
     const fence = {
       id, type: 'electric', x, y: ground - 118, w: 42, h: 118,
@@ -131,6 +170,7 @@ export function createTotenkopfBaseSystem({
       onCompleted: () => {
         if (rocket) rocket.destroyed = true;
         if (commandBuilding?.storyRocketSilo) commandBuilding.storyRocketSilo.rocketDestroyed = true;
+        game.storyRocketYardDestroyed = true;
         if (consoleObject) { consoleObject.dead = true; consoleObject.sabotageProgress = 1; }
         const blastX = rocket ? rocket.x + rocket.w * .5 : commandBuilding.x + commandBuilding.w * .5;
         const blastY = rocket ? rocket.y + rocket.h * .62 : ground - 180;
@@ -181,13 +221,15 @@ export function createTotenkopfBaseSystem({
     outerCompoundRoutes = outerCompoundObjects.filter(item => item.storyEvacuationRoute === true);
     spawned = !!commandBuilding && !!consoleObject && !!rocket;
     if (!spawned) return false;
+    raiseCommandHallRoof();
+    spawnCommandGuards();
     if (commandBuilding && rocket) {
       // R37 snapshots stored the V2 as a freestanding yard prop. Re-adoption
       // migrates only its world-object placement into the R38 shaft; the
       // durable destroyed flag always comes from CampaignSave.
       const siloWidth = 276;
       const siloCenterX = commandBuilding.x + commandBuilding.w * .565;
-      const siloTopY = commandBuilding.top - 214;
+      const siloTopY = commandBuilding.top - COMMAND_HALL_SILO_OFFSET;
       commandBuilding.storyRocketSilo ||= {
         id: 'totenkopf-v2-launch-shaft', centerX: siloCenterX,
         left: siloCenterX - siloWidth * .5, width: siloWidth,
@@ -203,6 +245,7 @@ export function createTotenkopfBaseSystem({
         decorative: true, renderedInBuilding: true
       });
       commandBuilding.storyRocketSilo.rocketDestroyed = !!(campaign().main?.rocketDestroyed || campaign().main?.rocketLaunchPrevented);
+      game.storyRocketYardDestroyed = commandBuilding.storyRocketSilo.rocketDestroyed;
     }
     const saved = campaign();
     alarmSent = !!saved.main?.rocketDestroyed;
@@ -231,6 +274,9 @@ export function createTotenkopfBaseSystem({
       return tagFacility(building, layout.role, layout.label);
     });
     [commandBuilding, teslaBuilding, radioBuilding] = [facilities[1], facilities[2], facilities[3]];
+    raiseCommandHallRoof();
+    spawnCommandGuards();
+    game.storyRocketYardDestroyed = !!(campaign().main?.rocketDestroyed || campaign().main?.rocketLaunchPrevented);
 
     const teslaGenerators = (game.obstacles || []).filter(obstacle => obstacle.type === 'tesla_generator' && obstacle.buildingId === teslaBuilding.id);
     primaryGenerator = teslaGenerators[1] || teslaGenerators[0] || null;
@@ -255,7 +301,7 @@ export function createTotenkopfBaseSystem({
     // type-4 crypt. The vertical shaft is an authored part of this facility.
     const siloWidth = 276;
     const siloCenterX = commandBuilding.x + commandBuilding.w * .565;
-    const siloTopY = commandBuilding.top - 214;
+    const siloTopY = commandBuilding.top - COMMAND_HALL_SILO_OFFSET;
     commandBuilding.storyRocketSilo = {
       id: 'totenkopf-v2-launch-shaft', centerX: siloCenterX,
       left: siloCenterX - siloWidth * .5, width: siloWidth,
@@ -332,7 +378,10 @@ export function createTotenkopfBaseSystem({
 
   function createOuterCompound() {
     if (outerExitGate || !outerExit) return false;
-    const routeX = outerExit.x + outerExit.w - 24;
+    // Build the north-wall approach well ahead of the exit trigger. The old
+    // route began at the player's feet and spawned a full-height wall around
+    // the actor in the same frame the trigger was crossed.
+    const routeX = outerExit.x + outerExit.w - 24 + OUTER_COMPOUND_AHEAD_DISTANCE;
     const routeWidth = 610;
     const lowerRoute = {
       id: 'chapter1-evac-service-ditch-route', type: 'bypass_route',
@@ -518,6 +567,9 @@ export function createTotenkopfBaseSystem({
     }
     if (!spawned && game.distance >= STORY_BASE_START && game.distance <= STORY_BAND_END) spawnBase();
     if (!spawned) return;
+    const rocketDestroyed = !!(campaign().main?.rocketDestroyed || campaign().main?.rocketLaunchPrevented);
+    game.storyRocketYardDestroyed = rocketDestroyed;
+    if (commandBuilding?.storyRocketSilo) commandBuilding.storyRocketSilo.rocketDestroyed = rocketDestroyed;
 
     // Discover the room from proximity to its authored console, not a waypoint marker.
     if (nearConsole() && snapshot().phase === 'baseEntered') {

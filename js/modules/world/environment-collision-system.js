@@ -1,6 +1,7 @@
 import { WORLD_PLATFORM_TYPES } from './world-generation.js';
 import { PLAYER_RUNUP_CHARGE_REQUIRED, PLAYER_RUNUP_SPEED_REQUIRED } from '../player/player-update-system.js';
 import { getPlayerLogicalFloorY } from '../player/player-floor-utils.js';
+import { resolveObstacleContactPolicy } from './obstacle-contact-policy.js';
 const SOLID_PLAYER_OBSTACLES = new Set([
   'jump_barrier', 'low_stone_barricade', 'runup_vault_wall', 'debris', 'barbed',
   'concrete', 'pillar', 'sandbag', 'halftrack', 'overhang', 'signal_mast',
@@ -121,10 +122,11 @@ export function createEnvironmentCollisionSystem({ game, ground = 590, rectHit, 
         if (!rectHit(playerBox, box)) continue;
         // A non-run-up jump reaches the wall but cannot clear its top. Stop the
         // scroll and kill only upward velocity; the player falls back naturally.
-        game.worldSpeed = 0;
-        player.vx = 0;
+        // Contact is a damage event, not a movement debuff. Preserve runner momentum.
         if (player.vy < 0) player.vy = 0;
         obstacle.contactFlash = Math.max(obstacle.contactFlash || 0, .14);
+        const contact = resolveObstacleContactPolicy(obstacle);
+        if (contact.damaging && game.damageCooldown <= 0) hurt(contact.damage, contact.cause);
         if (!obstacle.noticeCooldown || obstacle.noticeCooldown <= 0) {
           game.notice = 'ПРЕПЯТСТВИЕ: НУЖЕН РАЗБЕГ И ПРЫЖОК';
           obstacle.noticeCooldown = .8;
@@ -143,9 +145,24 @@ export function createEnvironmentCollisionSystem({ game, ground = 590, rectHit, 
       if (solidForPlayer) {
         // A solid prop stops the scenery scroll at contact. Low barriers remain
         // jumpable because their box is below the airborne player's feet.
-        game.worldSpeed = 0;
-        player.vx = 0;
+        // Solid scenery registers damage but never brakes the player or world scroll.
         obstacle.contactFlash = Math.max(obstacle.contactFlash || 0, .1);
+        // Every solid obstacle is a damaging physical contact unless explicitly
+        // authored as harmless scenery. Previously this branch continued before
+        // the shared damage path, making nearly all solid props safe to touch.
+        const contact = resolveObstacleContactPolicy(obstacle);
+        if (contact.damaging && game.damageCooldown <= 0) {
+          hurt(contact.damage, contact.cause);
+          if (contact.barrier) {
+            game.notice = 'ПОЛЕВОЙ БАРЬЕР · УДАР ЭЛЕКТРИЧЕСКИМ ПОЛЕМ';
+            addParticles(playerBox.x + playerBox.w * .5, playerBox.y + playerBox.h * .5, '#78eaff', 10);
+            tone(185, .13, 'sawtooth', .045);
+          } else {
+            addParticles(playerBox.x + playerBox.w * .5, playerBox.y + playerBox.h * .5, '#c5a27c', 5);
+            tone(105, .08, 'square', .025);
+          }
+          obstacle.contactFlash = Math.max(obstacle.contactFlash, contact.barrier ? .24 : .16);
+        }
         continue;
       }
       if (obstacle.type === 'mine') {

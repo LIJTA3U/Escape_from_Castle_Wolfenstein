@@ -3,6 +3,7 @@ import { triggerPlayerPortraitReaction } from './player-state.js';
 import { reportEnemyUnderFire } from '../enemies/enemy-perception.js';
 import { isMeleeTargetReachable } from '../combat/melee-targeting.js';
 import { getPlayerMuzzlePose, createPlayerProjectiles } from './player-combat.js';
+import { getPlayerLogicalFloorY } from './player-floor-utils.js';
 import { createEnemyAttackProjectiles } from '../enemies/enemy-attack-system.js';
 import { findNextUnlockedWeapon, dropEmptyWeapon, dropWeapon as dropAnyWeapon } from '../weapons/weapon-inventory.js';
 import { calculateThrownWeaponDamage, calculateThrownWeaponVelocity } from '../weapons/thrown-weapon-physics.js';
@@ -21,6 +22,12 @@ export function getTeslaDamageMultiplier(enemy, definitions = DEFAULT_ENEMY_TYPE
   if (kind === 'uber') return 1.5;
   if (REDUCED_TESLA_DAMAGE_KINDS.has(kind)) return 0.7;
   return 1;
+}
+
+/** Tesla deals exactly 1.25 HP per contact against the Scribe, independent of chain position. */
+export function getTeslaHitDamage(enemy, baseDamage, definitions = DEFAULT_ENEMY_TYPES) {
+  if (enemy?.storyBossManaged === true || enemy?.storyBossId === 'chapter1-scribe-boss' || enemy?.type === 14) return 1.25;
+  return Math.max(0, Number(baseDamage) || 0) * getTeslaDamageMultiplier(enemy, definitions);
 }
 
 /** Trace a Tesla ray to the last unobstructed point before a world blocker. */
@@ -159,7 +166,7 @@ export function createPlayerActions({
 
   function fireTesla(originX, originY, angle) {
     const actor = player();
-    const floor = getBuildingFloorY(ground, actor.floorIndex || 0);
+    const floor = getPlayerLogicalFloorY(actor, ground);
     const conductiveNetwork = createConductiveNetwork(game);
     const sourceContext = { buildingId: actor.buildingId ?? null, floorIndex: actor.floorIndex || 0, floorY: floor };
     const candidates = game.enemies
@@ -293,7 +300,7 @@ export function createPlayerActions({
       } else {
         const baseDamage = index === 0 ? weapons[6].damage : 1.1;
         reportEnemyUnderFire(enemy, game.player, { duration: 4.5 });
-        damageEnemyWithFeedback(enemy, baseDamage * getTeslaDamageMultiplier(enemy, enemyTypes), 'tesla');
+        damageEnemyWithFeedback(enemy, getTeslaHitDamage(enemy, baseDamage, enemyTypes), 'tesla');
         enemy.hit = 0.14;
         // The beam must remain on the same enemy for 2.5 seconds before a
         // single stun is earned. All subsequent contacts apply a movement slow

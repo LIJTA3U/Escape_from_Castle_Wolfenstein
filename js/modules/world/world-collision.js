@@ -7,7 +7,8 @@ const EMPTY_LIST = Object.freeze([]);
 const NON_BLOCKING_OBSTACLES = new Set([
   'bypass_route', ...WORLD_PLATFORM_TYPES, 'secret_exit', 'rocket_control_console', 'totenkopf_v2', 'totenkopf_outer_exit',
   'story_river_water', 'story_river_gap', 'story_river_approach_trigger', 'story_bridge_panel',
-  'story_outer_wall', 'story_outer_tower', 'story_outer_compound_gate', 'story_alarm_beacon'
+  'story_outer_wall', 'story_outer_tower', 'story_outer_compound_gate', 'story_alarm_beacon',
+  'story_sawmill_workshop', 'story_checkpoint_beacon'
 ]);
 
 function overlapsBounds(a, b) {
@@ -70,7 +71,7 @@ export function createWorldCollisionSystem({ game, ground = 590, pointBlockedByC
         const atRightWall = x + halfWidth >= building.x + building.w - wall && x - halfWidth <= building.x + building.w;
         if (atLeftWall || atRightWall) {
           const inOpenOuterDoor = (building.doors || []).some(door => {
-            if (!door.outer || !door.open) return false;
+            if (!door.open) return false;
             const doorFloor = building.floorYs?.[door.floor] ?? ground - BUILDING_FLOOR_SPACING * door.floor;
             const doorHeight = door.height ?? BUILDING_DOOR_HEIGHT;
             const doorWidth = door.width ?? BUILDING_DOOR_WIDTH;
@@ -119,7 +120,12 @@ export function createWorldCollisionSystem({ game, ground = 590, pointBlockedByC
         for (let floor = 0; floor < (building.floorYs?.length || 2) - 1; floor++) {
           const slabY = building.floorYs[floor + 1];
           for (const local of (floor === 0 ? building.lowerDividers : building.upperDividers) || []) {
-            if (Math.abs(x - (building.x + local)) <= 6 && y >= slabY + 17 && y <= building.floorYs[floor] - 96) return true;
+            const dividerX = building.x + local;
+            const openPortal = (building.doors || []).some(door => door.open && door.floor === floor
+              && Math.abs(door.x - local) <= (door.width ?? BUILDING_DOOR_WIDTH) * .5 + halfWidth + 4
+              && y >= (building.floorYs?.[door.floor] ?? ground) - (door.height ?? BUILDING_DOOR_HEIGHT) - halfHeight
+              && y <= (building.floorYs?.[door.floor] ?? ground) + halfHeight + 4);
+            if (!openPortal && Math.abs(x - dividerX) <= 6 + halfWidth && y >= slabY + 17 && y <= building.floorYs[floor] - 96) return true;
           }
         }
       }

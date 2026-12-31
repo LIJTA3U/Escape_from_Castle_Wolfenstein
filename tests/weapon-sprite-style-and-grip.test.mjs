@@ -34,6 +34,19 @@ test('seven weapon sprites use their own calibrated grip point and scale at the 
   assert.equal('handLayer' in PLAYER_WEAPON_HAND_RIG, false);
 });
 
+test('heavy and full-length weapon sprites are visually compact while both grip points remain exact', () => {
+  const rigs = PLAYER_WEAPON_HAND_RIG.weapons;
+  assert.deepEqual(rigs[3].canvasBounds, { width: 44, height: 18 });
+  assert.deepEqual(rigs[4].canvasBounds, { width: 42, height: 17 });
+  assert.deepEqual(rigs[5].canvasBounds, { width: 44, height: 18 });
+  for (const index of [3, 4, 5]) {
+    const rig = rigs[index];
+    assert.equal(rig.pivot, PLAYER_WEAPON_HAND_RIG.bodyHand);
+    assert.ok(Math.abs(rig.pivot.x + (rig.secondaryGrip.x-rig.grip.x)*rig.scaleX-PLAYER_WEAPON_HAND_RIG.supportHand.x)<.02);
+    assert.ok(Math.abs(rig.pivot.y + (rig.secondaryGrip.y-rig.grip.y)*rig.scaleY-PLAYER_WEAPON_HAND_RIG.supportHand.y)<.02);
+  }
+});
+
 test('historical MP40 has steel muzzle rather than cyan energy trim; all weapon cells get pixel surface wear', async () => {
   const source = await readFile(new URL('../scripts/generate-weapon-sprite-atlas.py', import.meta.url), 'utf8');
   const mp40 = source.slice(source.indexOf('def draw_mp40'), source.indexOf('def draw_shotgun'));
@@ -51,4 +64,11 @@ test('sprite suppressor remains in the same scaled coordinate space as its firea
   assert.match(renderer, /ctx\.lineTo\(35, 2\)/);
   assert.match(renderer, /ctx\.moveTo\(38,-5\)/, 'legacy Canvas mode also uses a shaped muzzle-mounted cylinder');
   assert.doesNotMatch(renderer, /fillRect\(39,-7,26,8\)/, 'the old flat bar attachment is removed');
+});
+
+
+test('Canvas weapon and arms follow the same running torso bob instead of floating above the gait', async () => {
+  const renderer = await readFile(new URL('../js/modules/player/player-renderer.js', import.meta.url), 'utf8');
+  assert.match(renderer, /drawWeaponArms\(x,y\+bodyBob,false,facing,aimAngle\)/);
+  assert.match(renderer, /drawHeldWeapon\(x,y\+bodyBob,0,\{facing,aimAngle\}\)/);
 });

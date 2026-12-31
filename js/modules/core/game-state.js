@@ -9,7 +9,7 @@ const ARRAY_FIELDS = new Set([
 ]);
 const OBJECT_FIELDS = new Set(['player', 'mouseAim', 'keys', 'blockedOuterDoor', 'deathSequence',
   'storyRiverState', 'cinematicCamera', 'cinematicFolder']);
-const BOOLEAN_FIELDS = new Set(['mouseAimActive', 'exitWallBlocked', 'secretWallBlocked', 'storyCinematicActive']);
+const BOOLEAN_FIELDS = new Set(['mouseAimActive', 'exitWallBlocked', 'secretWallBlocked', 'storyCinematicActive', 'storyRocketYardDestroyed']);
 const STRING_FIELDS = new Set(['mode']);
 const NULLABLE_STRING_FIELDS = new Set(['chapterId']);
 const NUMBER_FIELDS = new Set([
@@ -23,7 +23,8 @@ const STATE_FIELDS = new Set([
   'worldOffset', 'runCharge', 'spawnTimer', 'coverTimer', 'healthNext', 'flash', 'shake',
   'enemies', 'covers', 'obstacles', 'pickups', 'bullets', 'enemyBullets', 'hazards', 'particles',
   'muzzleFlashes', 'visualFx', 'drops', 'buildings', 'unlocked', 'player', 'weapons', 'weaponIndex', 'deathSequence',
-  'storyRiverState', 'cinematicCamera', 'cinematicFolder', 'storyCinematicActive', 'attackCooldown', 'meleeCooldown', 'damageCooldown', 'notice', 'mode', 'chapterId'
+  'storyRiverState', 'cinematicCamera', 'cinematicFolder', 'storyCinematicActive', 'storyRocketYardDestroyed',
+  'attackCooldown', 'meleeCooldown', 'damageCooldown', 'notice', 'mode', 'chapterId'
 ]);
 const VALID_STATES = new Set(['start', 'playing', 'paused', 'gameover']);
 
@@ -54,6 +55,7 @@ export function createGameState(bindings) {
   let defaultCinematicCamera = null;
   let defaultCinematicFolder = null;
   let defaultStoryCinematicActive = false;
+  let defaultStoryRocketYardDestroyed = false;
   const optionalBindings = {
     mode: { get: () => defaultMode, set: value => { defaultMode = value; } },
     // Optional only for older isolated test harnesses; the production coordinator binds the live counter.
@@ -62,7 +64,9 @@ export function createGameState(bindings) {
     storyRiverState: { get: () => defaultStoryRiverState, set: value => { defaultStoryRiverState = value; } },
     cinematicCamera: { get: () => defaultCinematicCamera, set: value => { defaultCinematicCamera = value; } },
     cinematicFolder: { get: () => defaultCinematicFolder, set: value => { defaultCinematicFolder = value; } },
-    storyCinematicActive: { get: () => defaultStoryCinematicActive, set: value => { defaultStoryCinematicActive = value; } }
+    storyCinematicActive: { get: () => defaultStoryCinematicActive, set: value => { defaultStoryCinematicActive = value; } },
+    storyRocketYardDestroyed: { get: () => defaultStoryRocketYardDestroyed,
+      set: value => { defaultStoryRocketYardDestroyed = value; } }
   };
   for (const key of STATE_FIELDS) {
     const candidate = bindings[key];

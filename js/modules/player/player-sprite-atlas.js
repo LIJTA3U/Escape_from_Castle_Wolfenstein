@@ -277,7 +277,7 @@ export function selectBlazkowiczActionSpriteFrame({ player = {}, gameClock = 0, 
  */
 
 /** Loads the local atlas once and draws a selected frame when it is ready. */
-export function createPlayerSpriteAtlas({ documentRef = globalThis.document, consoleRef = globalThis.console, src = new URL('../../../assets/sprites/blazkowicz/blazkowicz-full-atlas.png?v=4.65.0', import.meta.url).href, actionSrc = new URL('../../../assets/sprites/blazkowicz/blazkowicz-action-atlas.png?v=4.65.0', import.meta.url).href } = {}) {
+export function createPlayerSpriteAtlas({ documentRef = globalThis.document, consoleRef = globalThis.console, src = new URL('../../../assets/sprites/blazkowicz/blazkowicz-full-atlas.png?v=4.75.0', import.meta.url).href, actionSrc = new URL('../../../assets/sprites/blazkowicz/blazkowicz-action-atlas.png?v=4.75.0', import.meta.url).href } = {}) {
   let image = null;
   let actionImage = null;
   let actionReady = false;

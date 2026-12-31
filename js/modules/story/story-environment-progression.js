@@ -9,7 +9,8 @@ export function getStoryEnvironmentBlend(worldDistance = 0, riverState = null) {
   const crossed = riverState?.riverCrossed === true;
   const crossingDistance = Number.isFinite(riverState?.riverCrossedDistance)
     ? riverState.riverCrossedDistance : crossed ? distance : 0;
-  const riverToSawmill = crossed ? smoothStep((distance - crossingDistance) / 1100) : 0;
+  // Let the Black Forest canopy and the mill yard fade in over the far-bank approach, reaching the mill clearing before the player reaches the yard.
+  const riverToSawmill = crossed ? smoothStep((distance - crossingDistance - 85) / 520) : 0;
   const weights = {
     castle: 1 - castleToPerimeter,
     perimeter: castleToPerimeter * (1 - perimeterToRiver),

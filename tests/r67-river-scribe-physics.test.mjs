@@ -12,7 +12,8 @@ import { createCampaignSaveSystem, CAMPAIGN_SAVE_STORAGE_KEY } from '../js/modul
 import { traceTeslaRayEndpoint } from '../js/modules/player/player-actions.js';
 import { advanceProjectileMotion, advanceEnemyProjectile } from '../js/modules/combat/projectile-system.js';
 import { getStoryCastlePresentation } from '../js/modules/world/world-renderer-systems.js';
-import { STORY_RIVER_BRIDGE_MIN_LENGTH_METRES } from '../js/modules/story/story-river-system.js';
+import { STORY_RIVER_BRIDGE_MIN_LENGTH_METRES, STORY_RIVER_BRIDGE_WATER_OFFSET } from '../js/modules/story/story-river-system.js';
+import { STORY_CASTLE_SPRITE_SINK } from '../js/modules/world/world-renderer-systems.js';
 import { selectScribeSpriteFrame } from '../js/modules/enemies/scribe-sprite-atlas.js';
 
 const GROUND = 590;
@@ -21,7 +22,7 @@ const overlaps = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h
 function makeCollisionGame({ feetY, x = 700, routeY = 430 } = {}) {
   const player = { x: 210, y: feetY, w: 42, h: 72, floorIndex: 0, hp: 5, vx: 0, riverDrowned: false };
   const gap = { id: 'chapter1-river-gap', x: 100, y: GROUND - 18, w: 16667, h: 330, dead: false, decorative: true };
-  const water = { id: 'chapter1-river-water', type: 'story_river_water', x: 100, y: GROUND + 56,
+  const water = { id: 'chapter1-river-water', type: 'story_river_water', x: 100, y: GROUND + STORY_RIVER_BRIDGE_WATER_OFFSET,
     w: 16667, h: 320, dead: false, decorative: true };
   const deck = { id: 'chapter1-bridge-deck', type: 'bypass_route', storyBridgeDeck: true,
     x: 100, w: 17507, platformY: routeY, transitionRampLength: 420, active: true, dead: false };
@@ -59,6 +60,18 @@ test('Story castle uses the exact same x/y anchor as Endless and only recedes in
   for (const item of [near, middle, far]) { assert.equal(item.x, 160); assert.equal(item.y, GROUND); }
   assert.equal(near.scale, 1.08);
   assert.ok(near.scale > middle.scale && middle.scale > far.scale);
+  assert.equal(STORY_CASTLE_SPRITE_SINK, 50, 'the sprite is clipped at the road plane and side piers extend to ground');
+  const source = readFileSync(new URL('../js/modules/world/world-renderer-systems.js', import.meta.url), 'utf8');
+  assert.match(source, /rect\(0, 0, W, GROUND\)/);
+  assert.match(source, /drawCastleSideSupport\(presentation\.x, presentation\.scale, 1\)/);
+  assert.match(source, /drawCastleSideSupport\(castleX,castleScale,1\)/);
+});
+
+test('bridge water begins close under the truss so the moving river is visible', () => {
+  const game = makeCollisionGame({ feetY: 430 });
+  const water = game.obstacles.find(item => item.id === 'chapter1-river-water');
+  assert.equal(water.y, GROUND + 24);
+  assert.equal(STORY_RIVER_BRIDGE_WATER_OFFSET, 24);
 });
 
 test('a player above the raised bridge can run or jump without being treated as submerged', () => {
@@ -199,9 +212,9 @@ test('run-up vault wall blocks a standing jump and permits a qualified running j
   };
   const ordinary = create({ runupJumping: false, runupJumpTimer: 0, runupJumpCharge: 0, runupJumpSpeed: 0, vy: -14 });
   ordinary.system.update({ playerBox: { x: 210, y: 500, w: 42, h: 86 } });
-  assert.equal(ordinary.game.worldSpeed, 0);
+  assert.equal(ordinary.game.worldSpeed, 14, 'failed vault contact does not brake movement');
   assert.equal(ordinary.game.player.vy, 0);
-  assert.deepEqual(ordinary.hurtCalls, []);
+  assert.deepEqual(ordinary.hurtCalls, [[1, 'obstacle-contact']], 'a failed vault attempt also hurts on physical contact');
   assert.match(ordinary.game.notice, /РАЗБЕГ И ПРЫЖОК/);
 
   const runner = create({ runupJumping: true, runupJumpTimer: .7, runupJumpCharge: .8, runupJumpSpeed: 14, vy: -4 });

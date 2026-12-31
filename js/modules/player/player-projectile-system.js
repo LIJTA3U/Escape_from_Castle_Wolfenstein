@@ -69,6 +69,30 @@ export function createPlayerProjectileSystem({
     return true;
   }
 
+  function applyPanzerRocketJump(projectile) {
+    const player = game.player;
+    if (!projectile?.rocketJumpEligible || !player || player.onGround !== false ||
+        (Number(player.rocketJumpCooldown) || 0) > 0) return false;
+    const playerCenter = (Number(player.x) || 0) + (Number(player.w) || 42) * .5;
+    const floorY = Number.isFinite(projectile.floorY) ? projectile.floorY : ground;
+    const feetY = Number.isFinite(player.y) ? player.y : floorY;
+    // The launcher needs to be close to the player's feet and support surface;
+    // distant rockets remain ordinary explosives and cannot propel the player.
+    if (Math.abs(projectile.x - playerCenter) > 142 || floorY - feetY < -8 || floorY - feetY > 220) return false;
+    const currentVelocity = Number(player.vy) || 0;
+    player.vy = Math.max(-17.2, Math.min(-9.8, currentVelocity - 3.2));
+    player.onGround = false;
+    player.crouchJump = false;
+    player.jumpAnimPhase = 'up';
+    player.rocketJumpCooldown = .82;
+    player.rocketJumpActiveTimer = .24;
+    game.visualFx.push({ kind: 'rocketJumpBurst', x: playerCenter, y: floorY - 12,
+      life: .32, max: .32, radius: 42 });
+    addParticles(playerCenter, floorY - 10, '#f4a04d', 12);
+    addParticles(playerCenter, floorY - 14, '#d7d4ca', 7);
+    return true;
+  }
+
   function createThrownWeaponPickup(projectile, x = projectile.x, y = projectile.y) {
     if (!projectile || projectile.pickupCreated) return false;
     projectile.pickupCreated = true;
@@ -253,6 +277,20 @@ export function createPlayerProjectileSystem({
         break;
       }
 
+      if (projectile.kind === 'panzerRocket' && !blockedByWorld) {
+        const floorY = Number.isFinite(projectile.floorY) ? projectile.floorY : ground;
+        const previousBottom = previousY + projectile.h * .5;
+        const currentBottom = projectile.y + projectile.h * .5;
+        const hitGround = projectile.vy > 0 && previousBottom < floorY && currentBottom >= floorY;
+        if (hitGround) {
+          projectile.y = floorY - projectile.h * .5;
+          applyPanzerRocketJump(projectile);
+          detonatePanzerRocket(projectile);
+          projectile.life = 0;
+          continue;
+        }
+      }
+
       if (projectile.kind === 'thrownWeapon') {
         let hitEnemy = thrownWeaponTarget;
         if (!hitEnemy && !blockedByWorld) {
@@ -398,9 +436,18 @@ export function createPlayerProjectileSystem({
           rectanglesIntersect(sweptBox, getEnemyShieldHitbox(enemy));
         if (!hitPart && !shieldSurfaceHit) continue;
 
-        if (enemy.type === SHIELD_SOLDIER_TYPE && hitPart !== 'head' &&
-            isShieldFrontProjectile(enemy, projectile.vx, previousX)) {
-          deflectFromShield(enemy, projectile, projectile.x, projectile.y);
+        const scribeReflecting = enemy.storyBossManaged === true && enemy.type === 14 &&
+          enemy.scribeEmpowered === true && enemy.scribeShieldActive === true;
+        const shieldFacing = scribeReflecting
+          ? { ...enemy, type: SHIELD_SOLDIER_TYPE, lookDir: enemy.facingPlayer ? -1 : 1 }
+          : enemy;
+        if ((enemy.type === SHIELD_SOLDIER_TYPE || scribeReflecting) && hitPart !== 'head' &&
+            isShieldFrontProjectile(shieldFacing, projectile.vx, previousX)) {
+          deflectFromShield(shieldFacing, projectile, projectile.x, projectile.y);
+          if (scribeReflecting) {
+            enemy.shieldFlash = .3;
+            game.visualFx.push({ kind: 'scribeShieldRicochet', x: projectile.x, y: projectile.y, life: .34, max: .34, radius: 34 });
+          }
           struck = true;
           break;
         }

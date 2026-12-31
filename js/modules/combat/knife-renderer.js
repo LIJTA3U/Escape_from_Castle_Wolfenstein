@@ -1,4 +1,4 @@
-const knifeSpriteUrl = new URL('../../../assets/sprites/weapons/source/knife_1.png?v=4.65.0', import.meta.url).href;
+const knifeSpriteUrl = new URL('../../../assets/sprites/weapons/source/knife_1.png?v=4.75.0', import.meta.url).href;
 let knifeSprite = null;
 let knifeSpriteFailed = false;
 
@@ -34,7 +34,7 @@ export function drawCombatKnife(ctx, {
     // The supplied illustration is a vertical blade with its handle at the
     // bottom, matching this renderer's grip origin and existing ~46 px length.
     ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(sprite, -4, -36, 8, 46);
+    ctx.drawImage(sprite, 486, 363, 52, 300, -6, -40, 12, 41);
   } else {
     ctx.fillStyle = '#1a2327';
     ctx.fillRect(-2, -1, 7, 12);

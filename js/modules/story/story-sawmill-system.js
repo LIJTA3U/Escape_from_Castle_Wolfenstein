@@ -36,6 +36,8 @@ export function createStorySawmillSystem({
   let ambientClock = 0;
   let ambientIndex = 0;
   let wasFarFromNpc = true;
+  let autoStartRetry = 0;
+  let autoSceneStarted = false;
 
   const campaign = () => storyRuntime.getCampaignSave() || {};
   const snapshot = () => storyRuntime.debug.getSnapshot?.() || campaign();
@@ -50,7 +52,7 @@ export function createStorySawmillSystem({
   function updateHud(_state = snapshot(), showHint = false) {
     // The shared StoryMissionPanel owns the single primary objective label.
     if (game.mode !== 'story') return;
-    if (showHint && kessler) setNotice('ЛЮДВИГ КЕССЛЕР · E — ИНИЦИИРОВАТЬ ВСТРЕЧУ', 2.4);
+    if (showHint && kessler) setNotice('ЛЮДВИГ КЕССЛЕР · ПОДОЙДИТЕ ДЛЯ ВСТРЕЧИ', 2.4);
   }
 
   function removeScene() {
@@ -62,6 +64,8 @@ export function createStorySawmillSystem({
     npcHintShown = false;
     turnTimer = gestureTimer = animationClock = ambientClock = 0;
     wasFarFromNpc = true;
+    autoStartRetry = 0;
+    autoSceneStarted = false;
   }
 
   function addObstacle(data) {
@@ -92,40 +96,54 @@ export function createStorySawmillSystem({
     });
     workshop ||= addObstacle({
       id: 'chapter1-sawmill-main-workshop', type: 'story_sawmill_workshop',
-      x: startX + 160, y: ground - 390, w: 620, h: 390, worldY: true, floorY: ground,
+      x: startX + 120, y: ground - 448, w: 940, h: 448, worldY: true, floorY: ground,
       storySawmill: true, decorative: true, keepInsideBuilding: true, dead: false
     });
+    // Upgrade geometry from checkpoint snapshots created before the larger
+    // mill layout; preserve object identity so actor and renderer references
+    // remain valid across load/restore.
+    Object.assign(workshop, { x: startX + 120, y: ground - 448, w: 940, h: 448,
+      worldY: true, floorY: ground, storySawmill: true, decorative: true,
+      keepInsideBuilding: true, dead: false });
     westFence ||= addObstacle({
       id: 'chapter1-sawmill-west-fence', type: 'story_sawmill_fence',
-      x: startX - 60, y: ground - 84, w: 170, h: 84, worldY: true,
+      x: startX - 86, y: ground - 96, w: 206, h: 96, worldY: true,
       gateGap: true, storySawmill: true, decorative: true, keepInsideBuilding: true, dead: false
     });
+    Object.assign(westFence, { x: startX - 86, y: ground - 96, w: 206, h: 96, worldY: true });
     eastFence ||= addObstacle({
       id: 'chapter1-sawmill-east-fence', type: 'story_sawmill_fence',
-      x: startX + 1290, y: ground - 84, w: 180, h: 84, worldY: true,
+      x: startX + 1460, y: ground - 96, w: 220, h: 96, worldY: true,
       gateGap: false, storySawmill: true, decorative: true, keepInsideBuilding: true, dead: false
     });
+    Object.assign(eastFence, { x: startX + 1460, y: ground - 96, w: 220, h: 96, worldY: true });
     bandsaw ||= addObstacle({
       id: 'chapter1-sawmill-bandsaw', type: 'story_sawmill_bandsaw',
-      x: startX + 560, y: ground - 156, w: 190, h: 156, worldY: true,
+      x: startX + 860, y: ground - 190, w: 210, h: 190, worldY: true,
       phase: .4, storySawmill: true, decorative: true, keepInsideBuilding: true, dead: false
     });
+    Object.assign(bandsaw, { x: startX + 860, y: ground - 190, w: 210, h: 190, worldY: true });
     resistanceTraces ||= addObstacle({
       id: 'chapter1-sawmill-resistance-traces', type: 'story_sawmill_resistance_traces',
-      x: startX + 1050, y: ground - 86, w: 190, h: 86, worldY: true,
+      x: startX + 1180, y: ground - 104, w: 210, h: 104, worldY: true,
       phase: .8, storySawmill: true, decorative: true, keepInsideBuilding: true, dead: false
     });
+    Object.assign(resistanceTraces, { x: startX + 1180, y: ground - 104, w: 210, h: 104, worldY: true });
     const logs = new Set((game.covers || []).map(item => item.id));
     if (!logs.has('chapter1-sawmill-log-pile-west')) game.covers.push({
       id: 'chapter1-sawmill-log-pile-west', type: 'story_sawmill_logs',
-      x: startX + 120, w: 152, h: 68, floorY: ground, decorative: true,
+      x: startX - 8, w: 170, h: 72, floorY: ground, decorative: true,
       storySawmill: true, blocksProjectiles: true
     });
     if (!logs.has('chapter1-sawmill-log-pile-east')) game.covers.push({
       id: 'chapter1-sawmill-log-pile-east', type: 'story_sawmill_logs',
-      x: startX + 1110, w: 138, h: 54, floorY: ground, decorative: true,
+      x: startX + 1240, w: 160, h: 62, floorY: ground, decorative: true,
       storySawmill: true, blocksProjectiles: true
     });
+    const westLogs = game.covers.find(item => item.id === 'chapter1-sawmill-log-pile-west');
+    const eastLogs = game.covers.find(item => item.id === 'chapter1-sawmill-log-pile-east');
+    if (westLogs) Object.assign(westLogs, { x: startX - 8, w: 170, h: 72, floorY: ground });
+    if (eastLogs) Object.assign(eastLogs, { x: startX + 1240, w: 160, h: 62, floorY: ground });
     sceneryCreated = true;
     if (campaign().sawmill?.kesslerSpawned || campaign().sawmill?.kesslerEncounterAvailable) createKessler();
     return true;
@@ -133,23 +151,39 @@ export function createStorySawmillSystem({
 
   function createKessler({ dispatchObjective = true } = {}) {
     const saved = campaign().sawmill || {};
-    if (kessler && (game.obstacles || []).includes(kessler)) return kessler;
-    kessler = (game.obstacles || []).find(item => item.id === 'chapter1-kessler-ludwig') || null;
+    if (!kessler || !(game.obstacles || []).includes(kessler)) {
+      kessler = (game.obstacles || []).find(item => item.id === 'chapter1-kessler-ludwig') || null;
+    }
+    const bayX = (workshop?.x || (zoneTrigger?.x || width + 210) + 120) + (workshop?.w || 940) * .53;
+    const safeSceneAnchor = { x: bayX, floorY: ground, floorIndex: 0 };
     if (!kessler) {
       // Fixed authored actor: floor anchor is shared with the environment sprite renderer.
       kessler = addObstacle({
         id: 'chapter1-kessler-ludwig', type: 'story_kessler_actor',
-        x: (zoneTrigger?.x || width + 210) + 800, y: ground - 140, w: 62, h: 140,
+        // Place Kessler inside the workshop's open central loading bay, not
+        // beyond the east wall. The bay is wide enough for the player and the
+        // cinematic two-shot while preserving the visible hall silhouette.
+        x: bayX,
+        y: ground - 140, w: 62, h: 140,
         floorY: ground, floorAnchorY: ground, floorIndex: 0, pivotX: .5,
         worldY: true, storyNpcId: 'ludwig-kessler', visualMode: 'old-blood-reference-guided',
         animationState: 'idle', animationTime: 0, lookAtPlayer: false,
-        safeSceneAnchor: { x: (zoneTrigger?.x || width + 210) + 800, floorY: ground, floorIndex: 0 },
+        safeSceneAnchor,
         storySawmill: true, decorative: true, keepInsideBuilding: true, dead: false
+      });
+    } else {
+      // Older checkpoints serialized Kessler just outside the original small
+      // shed. Re-anchor the same actor into the enlarged open loading bay so
+      // the cutscene's two-shot can find a safe, unobstructed staging point.
+      Object.assign(kessler, {
+        x: bayX, y: ground - 140, w: 62, h: 140,
+        floorY: ground, floorAnchorY: ground, floorIndex: 0,
+        safeSceneAnchor, storySawmill: true, decorative: true, keepInsideBuilding: true
       });
     }
     if (dispatchObjective && !saved.kesslerSpawned) {
       storyRuntime.debug.dispatch('sawmill-npc-spawned', {
-        actorId: 'ludwig-kessler', authoredSpawn: true, source: 'sawmill-meeting-yard',
+        actorId: 'ludwig-kessler', authoredSpawn: true, source: 'sawmill-workshop-bay',
         floorIndex: kessler.floorIndex, floorAnchorY: kessler.floorAnchorY
       });
     }
@@ -196,6 +230,35 @@ export function createStorySawmillSystem({
       npcHintShown = true;
       updateHud(snapshot(), true);
     } else if (d > 240) npcHintShown = false;
+  }
+
+  function tryAutoStartKesslerScene(dt = 0) {
+    if (autoSceneStarted || game.mode !== 'story' || snapshot().phase !== 'sawmillApproach' || !nearKessler()) return false;
+    autoStartRetry = Math.max(0, autoStartRetry - Math.max(0, dt));
+    const state = snapshot();
+    if (state.sawmill?.kesslerEncounterAvailable !== true) {
+      if (autoStartRetry > 0) return false;
+      const accepted = storyRuntime.debug.dispatch('kessler-encounter-available', {
+        physical: true, npcPresent: true, actorId: 'ludwig-kessler',
+        source: 'automatic-proximity', distance: npcDistance(), floorIndex: 0
+      });
+      if (accepted) {
+        gestureTimer = .75;
+        kessler.animationState = 'gesturing';
+        updateHud(snapshot());
+      }
+      autoStartRetry = accepted ? .2 : .65;
+    }
+    if (snapshot().sawmill?.kesslerEncounterAvailable !== true) return false;
+    if (onStartKesslerScene()) {
+      autoSceneStarted = true;
+      gestureTimer = 0;
+      return true;
+    }
+    // Actor staging can be delayed by a nearby obstacle. Retry while the
+    // player remains in the interaction radius rather than forcing an E key.
+    autoStartRetry = .45;
+    return false;
   }
 
   function updateAmbient(dt) {
@@ -254,6 +317,7 @@ export function createStorySawmillSystem({
     animationClock += Math.max(0, dt);
     confirmZone();
     updateKessler(dt);
+    tryAutoStartKesslerScene(dt);
     updateAmbient(dt);
     updateHud(snapshot());
   }
@@ -278,7 +342,7 @@ export function createStorySawmillSystem({
     });
   }
 
-  return Object.freeze({ update, handleInteract, adoptRestoredWorld, removeScene, getSnapshot,
+  return Object.freeze({ update, handleInteract, debugSpawn, adoptRestoredWorld, removeScene, getSnapshot, tryAutoStartKesslerScene,
     getKessler: () => kessler,
     selectFrame: (actor = kessler) => selectKesslerSpriteFrame(actor || {}, animationClock),
     isNearKessler: nearKessler,

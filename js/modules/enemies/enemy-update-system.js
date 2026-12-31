@@ -11,6 +11,7 @@ import { createEnemyCoverMeleeController } from './enemy-cover-melee-controller.
 import { createEnemyTacticalSurroundSystem } from './enemy-tactical-surround-system.js';
 import { getEnemyFamily } from './enemy-archetypes.js';
 import { getPlayerLogicalFloorY, isEnemyOnPlayerFloor } from '../player/player-floor-utils.js';
+import { alignEnemiesToStoryBridgeFloor } from './enemy-bridge-floor.js';
 import { createEnemyMovementStage } from './enemy-update-movement-stage.js';
 import { createEnemyDogUpdateStage } from './enemy-update-dog-stage.js';
 import { createEnemySSSquadBehaviorStage } from './enemy-update-ss-squad-stage.js';
@@ -162,6 +163,10 @@ export function createEnemyUpdateSystem({
     if (!Number.isFinite(dt) || dt < 0 || !Number.isFinite(scroll)) {
       throw new RangeError('Enemy update requires finite dt and scroll');
     }
+    // Building/world geometry is already scrolled for this frame while enemy
+    // coordinates are not. Project by the pending scroll before floor sync,
+    // then let the usual movement stage apply that same scroll exactly once.
+    alignEnemiesToStoryBridgeFloor(game.enemies, game.obstacles, { ground, scroll });
     const tick = prepareTick({ dt, scroll, pb, signature });
     const { player, enemies, buildings, covers, obstacles, enemyBullets, visualFx, state,
       damageCooldown, sightRangeScale, detectionRate, enemyWorldScroll, hiddenCache, hiddenByEnemy,

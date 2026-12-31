@@ -1,6 +1,6 @@
 const CASTLE_SPRITE_URLS = Object.freeze({
-  detailed: new URL('../../../assets/sprites/castle/castle-detailed.png?v=4.65.0', import.meta.url).href,
-  distant: new URL('../../../assets/sprites/castle/castle-distant.png?v=4.65.0', import.meta.url).href
+  detailed: new URL('../../../assets/sprites/castle/castle-detailed.png?v=4.75.0', import.meta.url).href,
+  distant: new URL('../../../assets/sprites/castle/castle-distant.png?v=4.75.0', import.meta.url).href
 });
 export const CASTLE_SPRITE_SIZE = Object.freeze({ width: 832, height: 584, baselineY: 584 });
 
@@ -52,16 +52,10 @@ export function createCastleSpriteRenderer({ ctx, documentRef = globalThis.docum
     const height = image.naturalHeight || CASTLE_SPRITE_SIZE.height;
     const oldSmoothing = ctx.imageSmoothingEnabled;
     ctx.save();
-    // The authored castle sheet has narrow lower supports and transparent
-    // pockets along its footprint. A shallow, broken stone-and-soil berm behind
-    // the sprite visually seats those supports on the shared terrain baseline.
-    const baseTop = baselineY - 20 * scale;
-    ctx.fillStyle = '#202a28';
-    ctx.fillRect?.(x + 42 * scale, baseTop + 7 * scale, ((width - 84) * scale), 17 * scale);
-    ctx.fillStyle = '#344039';
-    ctx.fillRect?.(x + 76 * scale, baseTop + 2 * scale, ((width - 152) * scale), 6 * scale);
-    ctx.fillStyle = '#495143';
-    ctx.fillRect?.(x + 128 * scale, baseTop, ((width - 256) * scale), 3 * scale);
+    // This renderer preserves the authored pixel baseline. Story/Endless
+    // placement deliberately sinks the fortress into the foreground terrain;
+    // drawing a fake footing here would put that footing behind the PNG and
+    // make the fortress appear to float above the actual ground layer.
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(image, x, baselineY - height * scale, width * scale, height * scale);
     ctx.restore();

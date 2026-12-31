@@ -6,8 +6,8 @@ const read = path => readFile(new URL(path, import.meta.url), 'utf8');
 
 test('browser loads the composition root before the thin bootstrap module', async () => {
   const html = await read('../index.html');
-  const gameScript = html.indexOf('<script type="module" src="./js/game.js?v=4.65.0"></script>');
-  const bootstrapScript = html.indexOf('<script type="module" src="./js/game-bootstrap.js?v=4.65.0"></script>');
+  const gameScript = html.indexOf('<script type="module" src="./js/game.js?v=4.75.0"></script>');
+  const bootstrapScript = html.indexOf('<script type="module" src="./js/game-bootstrap.js?v=4.75.0"></script>');
   assert.ok(gameScript >= 0 && bootstrapScript > gameScript, 'deferred module scripts execute in document order');
   assert.equal((html.match(/<script type="module"/g) || []).length, 2);
   const bootstrap = await read('../js/game-bootstrap.js');

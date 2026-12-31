@@ -101,6 +101,10 @@ function drawHeldWeaponVector(x,y,offsetY=0,options={}){
  ctx.save();ctx.translate(x+(selectedWeaponIndex===0?canvasPistolRig.weaponOrigin.x:(options.spriteAtlas && options.spriteAnchor !== 'canvas'?20:39)),y+(selectedWeaponIndex===0?canvasPistolRig.weaponOrigin.y:-50)+offsetY);
  if(options.spritePose){ctx.translate(options.spritePose.x||0,options.spritePose.y||0);ctx.rotate(options.spritePose.angle||0);}
  ctx.rotate(localAngle);
+ // Heavy weapons were authored at pickup/UI scale and looked oversized when
+ // attached to the 1.15x character rig. Shrink the held model around its grip.
+ const heldScale = pickup ? 1 : ({ 3: .78, 4: .68 * 1.2, 5: .72 * 1.2, 6: 1.2 }[selectedWeaponIndex] || 1);
+ ctx.scale(heldScale, heldScale);
  const dark='#20282b',edge='#566367',metal='#a6b0ac',wood='#79563b';
  if(player.weaponThrown&&!pickup&&!options.spriteSnapshot){ctx.restore();return;}
  if(selectedWeaponIndex===0){
@@ -376,8 +380,9 @@ function drawHeldWeapon(x, y, offsetY = 0, options = {}) {
   // player pose. The firearm atlas deliberately contains no sleeves or hands.
   const rig = options.rigOverride || PLAYER_WEAPON_HAND_RIG.weapons[selectedWeaponIndex] || PLAYER_WEAPON_HAND_RIG.pistol;
   const bodyFrameOrigin = options.bodyFrameOrigin || PLAYER_WEAPON_HAND_RIG.bodyFrameOrigin;
-  const scaleX = rig.scaleX ?? rig.scale;
-  const scaleY = rig.scaleY ?? rig.scale;
+  const weaponSizeFactor = [4, 5, 6].includes(selectedWeaponIndex) ? 1.2 : 1;
+  const scaleX = (rig.scaleX ?? rig.scale) * weaponSizeFactor;
+  const scaleY = (rig.scaleY ?? rig.scale) * weaponSizeFactor;
   const facing = options.facing ?? (player.facing || 1);
   const localAngle = Math.atan2(Math.sin(aim), facing * Math.cos(aim));
   const bodyX = x + bodyFrameOrigin.x;

@@ -25,8 +25,9 @@ function progressedStory(director) {
   director.dispatch('bridge-motor-activated', { physical: true, panelAccessible: true });
   director.dispatch('bridge-progress', { progress: 1 });
   director.dispatch('river-crossed', { physical: true, route: 'bridge', distance: 8200 });
+  assert.equal(director.getSnapshot().escape.riverCrossedDistance, 8200);
 }
-function createHarness({ mode = 'story' } = {}) {
+function createHarness({ mode = 'story', onStartKesslerScene = () => false } = {}) {
   const storage = memoryStorage();
   const campaignSave = createCampaignSaveSystem({ storage });
   const director = makeDirector(campaignSave);
@@ -50,7 +51,7 @@ function createHarness({ mode = 'story' } = {}) {
   getPlayerBox: () => ({ x: game.player.x, y: game.player.y - 60, w: game.player.w, h: 70 }),
   rectHit: hit, setNotice: (...args) => notices.push(args),
   playWoodSound: gain => sounds.push(['wood', gain]), playMechanismSound: gain => sounds.push(['mechanism', gain]),
-  documentRef: null });
+  onStartKesslerScene, documentRef: null });
   return { game, storage, campaignSave, director, system, sounds, notices };
 }
 
@@ -103,6 +104,34 @@ test('distance 8500 m only locates Story sawmill encounter; Endless and pre-cros
   assert.equal(story.director.getSnapshot().phase, 'riverCrossed');
 });
 
+test('Story sawmill debug hook creates the authored workshop and optional Kessler in one deterministic call', () => {
+  const { game, system } = createHarness();
+  const spawned = system.debugSpawn({ includeKessler: true });
+  assert.equal(spawned.workshop.type, 'story_sawmill_workshop');
+  assert.equal(spawned.workshop.w, 940);
+  assert.equal(spawned.kessler.storyNpcId, 'ludwig-kessler');
+  assert.ok(game.obstacles.includes(spawned.workshop));
+  assert.ok(game.obstacles.includes(spawned.kessler));
+});
+
+test('Kessler encounter automatically starts when the player enters the ground-floor meeting radius', () => {
+  const starts = [];
+  const { game, director, system } = createHarness({ onStartKesslerScene: () => { starts.push('started'); return true; } });
+  system.update(0);
+  const trigger = game.obstacles.find(item => item.id === 'chapter1-sawmill-zone-trigger');
+  game.player.x = trigger.x;
+  system.update(0);
+  const npc = system.getKessler();
+  assert.ok(npc);
+  assert.equal(director.getSnapshot().phase, 'sawmillApproach');
+  game.player.x = npc.x - 100;
+  game.player.y = 590;
+  game.player.floorIndex = 0;
+  system.update(.25);
+  assert.deepEqual(starts, ['started']);
+  assert.equal(director.getSnapshot().sawmill.kesslerEncounterAvailable, true);
+});
+
 test('sawmill yard entry is physical; NPC spawns once, is floor-anchored and persists in checkpoint snapshot', () => {
   let captured = null;
   const storage = memoryStorage();
@@ -133,8 +162,12 @@ test('sawmill yard entry is physical; NPC spawns once, is floor-anchored and per
   assert.equal(npc.floorAnchorY, 590);
   const workshop = game.obstacles.find(item => item.id === 'chapter1-sawmill-main-workshop');
   const bandsaw = game.obstacles.find(item => item.id === 'chapter1-sawmill-bandsaw');
-  assert.ok(npc.x >= workshop.x + workshop.w, 'the actor stands clear of the work-hall silhouette');
-  assert.ok(npc.x >= bandsaw.x + bandsaw.w, 'the actor stands clear of the bandsaw machinery');
+  assert.ok(workshop.w >= 900 && workshop.h >= 440, 'the sawmill is a substantially larger workshop');
+  const bayLeft = workshop.x + workshop.w * .39;
+  const bayRight = workshop.x + workshop.w * .73;
+  assert.ok(npc.x >= bayLeft && npc.x + npc.w <= bayRight,
+    'Kessler stands inside the open central loading bay');
+  assert.ok(npc.x + npc.w < bandsaw.x, 'Kessler stands clear of the relocated bandsaw machinery');
   assert.equal(npc.y + npc.h, 590);
   assert.equal(director.getSnapshot().sawmill.kesslerSpawned, true);
   assert.equal(director.getSnapshot().checkpointId, 'sawmill-arrival');
@@ -237,6 +270,22 @@ test('Kessler sprite atlas file is a transparent RGBA PNG matching its declared 
 test('sawmill workshop is a large period-industrial hall with expanded machinery footprint', async () => {
   const fs = await import('node:fs/promises');
   const source = await fs.readFile(new URL('../js/modules/story/story-sawmill-system.js', import.meta.url), 'utf8');
-  assert.match(source, /w: 620, h: 390/);
-  assert.match(source, /x: startX \+ 560, y: ground - 156, w: 190, h: 156/);
+  assert.match(source, /w: 940, h: 448/);
+  assert.match(source, /x: startX \+ 860, y: ground - 190, w: 210, h: 190/);
+});
+
+
+test('sawmill backdrop paints forest grasses above soil and layers multiple pine, shrub and yard props', async () => {
+  const source = await readFile(new URL('../js/modules/world/world-renderer-systems.js', import.meta.url), 'utf8');
+  const backdrop = source.slice(source.indexOf('function drawStorySawmillBackdrop'), source.indexOf('function drawStoryBackdrop'));
+  assert.match(backdrop, /drawPineLayer\(24,88/);
+  assert.match(backdrop, /drawPineLayer\(22,96/);
+  assert.match(backdrop, /drawPineLayer\(19,114/);
+  assert.match(backdrop, /bezierCurveTo\(W\*\.10,GROUND-188/);
+  assert.equal((backdrop.match(/drawMountain\(/g) || []).length, 2, 'distant mountains sit behind the pine canopy');
+  assert.match(backdrop, /for\(let i=0;i<28;i\+\+\)\s*\{/);
+  assert.match(backdrop, /Forest-floor grasses are painted after the earth layer/);
+  assert.ok(backdrop.indexOf('soil.addColorStop') < backdrop.indexOf('Forest-floor grasses are painted after the earth layer'));
+  assert.match(backdrop, /Low fern clusters and young spruce saplings/);
+  assert.match(backdrop, /Distant log sheds, stacking racks, a timber tram/);
 });

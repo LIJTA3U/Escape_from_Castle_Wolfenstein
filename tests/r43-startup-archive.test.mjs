@@ -140,3 +140,13 @@ test('main-menu reference actions remain in the visible rail on desktop and comp
   assert.match(css, /\.pcMenuToolButton\s*\{[^}]*min-height:\s*(?:48|58|62|64)px/s);
   assert.match(css, /\.pcMenuToolButton--comic\s*\{[^}]*border-left-color/s);
 });
+
+
+test('game-over retry preserves Story mode and continues the saved Story campaign', async () => {
+  const menu = await read('../js/modules/ui/menu-controller.js');
+  const block = menu.slice(menu.indexOf("if (kind === 'gameover')"), menu.indexOf("if (kind === 'chapterComplete')"));
+  assert.match(menu, /let lastStartRequest = \{ mode: 'endless', options: \{\} \}/);
+  assert.match(menu, /lastStartRequest = \{ mode: selectedMode, options: requestOptions \}/);
+  assert.match(block, /if \(request\.mode === 'story'\) startGame\('story', \{ continueCampaign: true \}\)/);
+  assert.match(block, /else startGame\('endless', request\.options \|\| \{\}\)/);
+});

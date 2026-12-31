@@ -52,7 +52,10 @@ export function bindTouchInput({
   const dispatch = (name, ...args) => commands ? commands.trigger(name, ...args) : (handlers[name]?.(...args), true);
   const clearSource = source => {
     for (const [key, sources] of heldSources) {
-      if (sources.delete(source) && !commands) keys[key] = sources.size > 0;
+      if (sources.delete(source)) {
+        if (commands) commands.setHeld(key, source, false);
+        else keys[key] = sources.size > 0;
+      }
       if (!sources.size) heldSources.delete(key);
     }
   };
@@ -158,6 +161,7 @@ export function bindTouchInput({
         case 'reload': dispatch('reload'); break;
         case 'grenade': dispatch('grenade'); break;
         case 'pause': dispatch('pause'); break;
+        case 'weaponWheel': { const wheel = actionPad.ownerDocument?.getElementById('weaponWheel'); if (wheel) wheel.hidden = !wheel.hidden; break; }
         default: break;
       }
     };
@@ -169,6 +173,17 @@ export function bindTouchInput({
     listen(actionPad, 'pointercancel', endActionPointer);
     listen(actionPad, 'lostpointercapture', endActionPointer);
     listen(actionPad, 'pointerleave', leaveActionPad);
+    const wheel = actionPad.ownerDocument?.getElementById('weaponWheel');
+    if (wheel) {
+      const chooseWeapon = event => {
+        const choice = event.target?.closest?.('[data-weapon-index]');
+        if (!choice) return;
+        event.preventDefault();
+        dispatch('selectWeapon', Number(choice.dataset.weaponIndex));
+        wheel.hidden = true;
+      };
+      listen(wheel, 'pointerdown', chooseWeapon);
+    }
   }
 
   const endTouchPointer = event => {
@@ -211,6 +226,7 @@ export function bindTouchInput({
     actionPad?.querySelectorAll?.('button.active').forEach(button => button.classList.remove('active'));
   };
   listen(windowRef, 'blur', releaseAll);
+  listen(actionPad?.ownerDocument, 'visibilitychange', () => { if (actionPad?.ownerDocument?.hidden) releaseAll(); });
 
   return () => {
     releaseAll();

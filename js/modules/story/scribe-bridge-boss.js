@@ -2,6 +2,8 @@ const BOSS_ID = 'chapter1-scribe-boss';
 const CRATE_BEFORE_ID = 'chapter1-scribe-prebattle-supplies';
 const CRATE_BLACKSUN_ID = 'chapter1-scribe-blacksun-supplies';
 const BOSS_MAX_HP = 60;
+const SCRIBE_CRATE_WIDTH = 88;
+const SCRIBE_CRATE_HEIGHT = 62;
 const WORLD_DISTANCE_PER_PIXEL = .075;
 const BLACK_SUN_DURATION = 15;
 const BLACK_SUN_GHOSTS = 15;
@@ -65,7 +67,7 @@ export function createScribeBridgeBossSystem({
   const near = (a, b, radius = 108) => Math.abs(centerX(a) - centerX(b)) <= radius &&
     Math.abs((Number(a?.y) || ground) - (Number(b?.floorY) || floorY())) <= 72;
   const makeCrate = (id, x, label, floor) => ({
-    id, type: 'scribe_supply_crate', x, y: floor - 42, w: 56, h: 42, floorY: floor,
+    id, type: 'scribe_supply_crate', x, y: floor - SCRIBE_CRATE_HEIGHT, w: SCRIBE_CRATE_WIDTH, h: SCRIBE_CRATE_HEIGHT, floorY: floor,
     storyScribeCrate: true, crateLabel: label, opened: false, dead: false,
     blocksActors: false, blocksProjectiles: false, blocksSight: false, decorative: true,
     keepInsideBuilding: true
@@ -79,7 +81,9 @@ export function createScribeBridgeBossSystem({
       preBattleCrate = game.obstacles.find(item => item.id === CRATE_BEFORE_ID && !item.dead) ||
         makeCrate(CRATE_BEFORE_ID, deck.x + ramp + 96, 'RAIL CANNON', floor);
       preBattleCrate.x = deck.x + ramp + 96;
-      preBattleCrate.y = floor - preBattleCrate.h;
+      preBattleCrate.w = SCRIBE_CRATE_WIDTH;
+      preBattleCrate.h = SCRIBE_CRATE_HEIGHT;
+      preBattleCrate.y = floor - SCRIBE_CRATE_HEIGHT;
       preBattleCrate.floorY = floor;
       preBattleCrate.dead = false;
       if (!game.obstacles.includes(preBattleCrate)) game.obstacles.push(preBattleCrate);
@@ -158,11 +162,13 @@ export function createScribeBridgeBossSystem({
     }
     const distance = Math.max(0, Number(game.distance) || 0);
     const playerCenter = centerX(player());
-    // The lock is calculated from the actual bridge endpoints. game.distance
-    // advances by 0.075 units per world pixel, so these bounds follow the deck
-    // exactly as the camera scrolls and cannot trap the player before the boss.
-    const leftBound = Math.max((Number(deck?.x) || 0) + 38, playerCenter - 1050);
-    const rightBound = Math.min((Number(deck?.x) || 0) + (Number(deck?.w) || 0) - 38, playerCenter + 1050);
+    // Recompute the world-distance lock from the *current* bridge endpoints.
+    // The old one-time snapshot became stale as the deck scrolled under the
+    // stationary camera anchor, eventually clamping both movement directions.
+    // Do not add a player-relative +/-1050px window: it can collapse a long deck
+    // into an artificial moving cage as the encounter progresses.
+    const leftBound = (Number(deck.x) || 0) + 38;
+    const rightBound = (Number(deck.x) || 0) + (Number(deck.w) || 0) - 38;
     player().storyBossLock = {
       active: true,
       minDistance: Math.max(0, distance + (leftBound - playerCenter) * WORLD_DISTANCE_PER_PIXEL),
@@ -191,7 +197,7 @@ export function createScribeBridgeBossSystem({
       w: 88, h: 166, hp: clamp(Number.isFinite(saved.scribeHp) ? saved.scribeHp : BOSS_MAX_HP, 1, BOSS_MAX_HP),
       maxHp: BOSS_MAX_HP, dead: false, deathProcessed: false, hit: 0, stun: 0,
       facingPlayer: true, aim: 0, attackPhase: 0, runPhase: 0, walkBlend: 0,
-      scribeCastTimer: 0, scribePhaseShiftActive: false, scribeShieldActive: false,
+      scribeCastTimer: 0, scribePhaseShiftActive: false, scribeShieldActive: false, scribeAttackWarning: null,
       scribeAfterimageTimer: 0, scribeDialogue: '', dialogueTimer: 0,
       scribeSummonIndex: 0, scribeBossDamageSource: null
     };
@@ -213,6 +219,12 @@ export function createScribeBridgeBossSystem({
     actor.storyBossManaged = true;
     actor.storyBossId = BOSS_ID;
     actor.family = 'boss'; actor.subtype = 'scribe'; actor.role = 'veil-caster';
+    // Give the player a readable opening window before the first Veil spell
+    // and reposition. Later cycles use the same visible countdown telegraph.
+    teleportTimer = 4.8;
+    orbTimer = 2.35;
+    doubleOrbTimer = 3.25;
+    actor.scribeAttackWarning = null;
     if (!game.enemies.includes(actor)) game.enemies.push(actor);
     persist({ scribeSpawned: true, scribeHp: clamp(actor.hp, 0, BOSS_MAX_HP) });
     fightActive = true;
@@ -353,10 +365,10 @@ export function createScribeBridgeBossSystem({
     const active = game.enemies.filter(enemy => !enemy.dead && enemy.storyBossSummon && (enemy.type === 9 || enemy.type === 13)).length;
     if (active >= 5) return false;
     const type = (Math.floor(elapsed / 3.1) % 2) === 0 ? 13 : 9;
-    const x = Math.min((Number(player().x) || 0) - 230, -118) - (Math.floor(elapsed * 2) % 2) * 18;
+    const x = Math.max(1420, centerX(player()) + 520) + (Math.floor(elapsed * 2) % 3) * 28;
     const summoned = spawnEnemy(90, type, {
       x, floorY: deck.platformY ?? floorY(), floorIndex: 0,
-      allowOffscreenBehindPlayer: true, allowVisibleSpawn: true, ignoreCap: true,
+      allowVisibleSpawn: false, scribeOffscreenSummon: true, ignoreCap: true,
       storyBossSummon: true, bossId: BOSS_ID
     });
     if (summoned) {
@@ -375,10 +387,10 @@ export function createScribeBridgeBossSystem({
   function spawnBlackSunGhost(deck) {
     const index = bossState().ghostsSpawned ?? 0;
     if (index >= BLACK_SUN_GHOSTS) return false;
-    const x = Math.min((Number(player().x) || 0) - 220, -112) - (index % 3) * 22;
+    const x = Math.max(1460, centerX(player()) + 560) + (index % 3) * 34;
     const ghost = spawnEnemy(90, 10, {
       x, single: true, floorY: deck.platformY ?? floorY(), floorIndex: 0,
-      allowOffscreenBehindPlayer: true, allowVisibleSpawn: true, ignoreCap: true,
+      allowVisibleSpawn: false, scribeOffscreenSummon: true, ignoreCap: true,
       storyBossSummon: true, bossId: BOSS_ID
     });
     if (!ghost) return false;
@@ -420,8 +432,10 @@ export function createScribeBridgeBossSystem({
     player().blackSunPhaseRemaining = 0;
     persist({ phaseTwoCompleted: true, ghostsSpawned: BLACK_SUN_GHOSTS, blackSunEnergy: Math.round(blackSunEnergy) });
     if (actorRef) {
-      actorRef.scribeShieldActive = false;
-      actorRef.scribeShieldTimer = 0;
+      // The empowered Scribe keeps a persistent directional shield after returning.
+      actorRef.scribeShieldActive = true;
+      actorRef.scribeShieldTimer = 999999;
+      actorRef.scribeReflectiveShield = true;
       actorRef.scribePhaseShiftActive = false;
       actorRef.scribePhaseShiftTimer = 0;
       actorRef.scribeBlackSunAbsorbing = false;
@@ -435,10 +449,15 @@ export function createScribeBridgeBossSystem({
 
   function ensureThulianMedallion(actorRef = null) {
     if (game.mode !== 'story' || bossState().scribeMedallionCollected || player().hasThulianMedallion) return false;
-    if (game.pickups.some(item => item.kind === 'thulian_medallion' && !item.gone)) return true;
-    const x = actorRef ? actorRef.x + actorRef.w * .5 - 16 : player().x + 56;
+    const existing = game.pickups.find(item => item.kind === 'thulian_medallion' && !item.gone);
+    if (existing) {
+      const center = existing.x + (Number(existing.w) || 32) * .5;
+      existing.w = 48; existing.h = 48; existing.x = center - 24; existing.y = floorY() - 48;
+      return true;
+    }
+    const x = actorRef ? actorRef.x + actorRef.w * .5 - 24 : player().x + 56;
     game.pickups.push({ id: 'chapter1-scribe-thulian-medallion', kind: 'thulian_medallion',
-      x, y: floorY() - 34, w: 32, h: 32, bob: 0, stayOnSurface: true, dead: false, gone: false,
+      x, y: floorY() - 48, w: 48, h: 48, bob: 0, stayOnSurface: true, dead: false, gone: false,
       storyScribeReward: true, description: 'ТУЛИЙСКИЙ МЕДАЛЬОН БЕЗ КРИСТАЛЛОВ' });
     persist({ scribeMedallionDropped: true });
     return true;
@@ -585,10 +604,10 @@ export function createScribeBridgeBossSystem({
 
     // Keep the entire encounter on the lowered deck and stop the player at the
     // two world-distance limits. Jump/crouch/aim/fire remain fully available.
-    if (!endlessDebugActive && player().storyBossLock?.active !== true) setArenaLock();
+    if (!endlessDebugActive) setArenaLock(deck);
 
     summonTimer -= delta;
-    if (summonTimer <= 0) {
+    if (!actor.scribeBlackSunAbsorbing && summonTimer <= 0) {
       spawnControlledAlly(deck);
       summonTimer = 3.25;
     }
@@ -600,19 +619,34 @@ export function createScribeBridgeBossSystem({
     }
 
     teleportTimer -= delta;
-    if (teleportTimer <= 0 && !actor.scribePhaseShiftActive) {
+    if (teleportTimer <= 0 && !actor.scribePhaseShiftActive && !actor.scribeBlackSunAbsorbing) {
       teleport(actor, deck);
       teleportTimer = 4.8;
     }
 
     orbTimer -= delta;
-    if (orbTimer <= 0 && !actor.scribePhaseShiftActive) {
+    if (orbTimer <= 0 && !actor.scribePhaseShiftActive && !actor.scribeBlackSunAbsorbing) {
       launchShadowOrb(actor);
       orbTimer = 2.35;
     }
 
     doubleOrbTimer -= delta;
-    if (bossState().phaseTwoCompleted && actor.scribeEmpowered && doubleOrbTimer <= 0 && !actor.scribePhaseShiftActive) {
+    const attackWarnings = [
+      { kind: 'shadow-orb', label: 'СФЕРА ТЕНИ', timer: orbTimer, total: 2.35 },
+      { kind: 'veil-shift', label: 'СДВИГ ЗАВЕСЫ', timer: teleportTimer, total: 4.8 },
+      ...(bossState().phaseTwoCompleted && actor.scribeEmpowered
+        ? [{ kind: 'double-orb', label: 'ДВОЙНАЯ СФЕРА', timer: doubleOrbTimer, total: 3.25 }] : [])
+    ].filter(item => item.timer > 0 && item.timer <= 1.55)
+      .sort((a, b) => a.timer - b.timer);
+    actor.scribeAttackWarning = !actor.scribePhaseShiftActive && !actor.scribeBlackSunAbsorbing && attackWarnings.length
+      ? { ...attackWarnings[0], remaining: attackWarnings[0].timer }
+      : null;
+    // Reuse the same neutral overhead progress bar as ordinary enemies. The
+    // renderer consumes `aim` only; attack labels/countdown cards are not shown.
+    actor.aim = actor.scribeAttackWarning
+      ? clamp((1 - actor.scribeAttackWarning.remaining / Math.max(.01, actor.scribeAttackWarning.total)) * 3, 0, 3)
+      : 0;
+    if (bossState().phaseTwoCompleted && actor.scribeEmpowered && doubleOrbTimer <= 0 && !actor.scribePhaseShiftActive && !actor.scribeBlackSunAbsorbing) {
       launchDoubleShadowOrbs(actor);
       doubleOrbTimer = 3.25;
     }
@@ -691,7 +725,16 @@ export function createScribeBridgeBossSystem({
     actor = null;
     fightActive = false;
     phaseTwoTimer = 0;
+    ghostSpawnTimer = 0;
+    summonTimer = 0;
+    shieldTimer = 0;
     teleportTimer = 0;
+    phaseShiftTimer = 0;
+    orbTimer = 0;
+    doubleOrbTimer = 0;
+    blackSunEnergy = 0;
+    afterimageTimer = 0;
+    if (actor) actor.scribeAttackWarning = null;
     lastVoiceAt = -Infinity;
     playedVoiceLines.clear();
     firstVeilShiftVoicePlayed = false;

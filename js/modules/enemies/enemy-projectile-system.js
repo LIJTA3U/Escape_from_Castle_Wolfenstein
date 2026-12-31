@@ -1,3 +1,4 @@
+import { createInteriorLightBreakEffect } from '../world/interior-light-fixtures.js';
 import { triggerPlayerPortraitReaction } from '../player/player-state.js';
 import { createConductiveNetwork } from '../world/conductive-network.js';
 
@@ -290,7 +291,7 @@ export function createEnemyProjectileSystem({
         if (sweptWorldImpact.kind === 'obstacle' && sweptWorldImpact.object?.type === 'interior_light') {
           const fixture = sweptWorldImpact.object;
           fixture.active = false; fixture.broken = true;
-          game.visualFx.push({ kind: 'interiorLightBreak', x: hitX, y: hitY, life: .34, max: .34, radius: 28 });
+          game.visualFx.push(createInteriorLightBreakEffect(fixture, hitX, hitY));
         }
         if (b.type === 'grenade') {
           b.x = hitX; b.y = hitY; b.dead = true;

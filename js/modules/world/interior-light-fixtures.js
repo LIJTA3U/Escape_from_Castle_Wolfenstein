@@ -50,3 +50,17 @@ export function getInteriorLightWorldPosition(building, fixture, ground = 590) {
     buildingId: building.id ?? null,
   });
 }
+
+
+const INTERIOR_LIGHT_BREAK_EFFECTS = Object.freeze({
+  wall_torch: 'wallTorchExtinguish', wall_lamp: 'wallLampShatter',
+  ceiling_lamp: 'ceilingLampShatter', industrial_lamp: 'industrialLampShort',
+  signal_lamp: 'signalLampBurst', chandelier: 'chandelierCrash', candelabra: 'candelabraExtinguish'
+});
+
+export function createInteriorLightBreakEffect(fixture, x, y) {
+  const fixtureKind = fixture?.kind || 'wall_lamp';
+  return { kind: INTERIOR_LIGHT_BREAK_EFFECTS[fixtureKind] || 'wallLampShatter', fixtureKind,
+    x, y, life: .82, max: .82, radius: fixtureKind === 'chandelier' ? 54 : 32,
+    seed: Math.round((Number(x) || 0) * 13 + (Number(y) || 0) * 7) };
+}

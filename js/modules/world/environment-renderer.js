@@ -287,6 +287,21 @@ function drawObstacle(o){
   ctx.fillStyle=o.hitFlash>0?'#d7f0dd':'rgba(115,190,190,.48)';
   ctx.fillRect(x+Math.floor(o.w*.5)-1,y+20,2,o.h-40);
   ctx.fillStyle='#c0a36e';for(const by of [y+12,y+o.h-14])ctx.fillRect(x+7,by,3,2);
+ }else if(o.type==='story_checkpoint_beacon'){
+  const pulse=.5+.5*Math.sin((gameClock||0)*3.2+(o.phase||0));
+  const floor=Number.isFinite(o.floorY)?o.floorY:GROUND;
+  // Small brass/steel field relay with a bright, unique checkpoint lamp.
+  ctx.fillStyle='rgba(0,0,0,.32)';ctx.beginPath();ctx.ellipse(x+o.w*.5,floor-2,24,5,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#283437';ctx.fillRect(x+o.w*.5-5,floor-58,10,57);
+  ctx.fillStyle='#7b806b';ctx.fillRect(x+o.w*.5-12,floor-60,24,5);
+  ctx.fillStyle='#ad9562';ctx.fillRect(x+o.w*.5-10,floor-53,20,3);
+  ctx.strokeStyle='#9da99c';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+o.w*.5-14,floor-55);ctx.lineTo(x+o.w*.5-14,floor-10);ctx.moveTo(x+o.w*.5+14,floor-55);ctx.lineTo(x+o.w*.5+14,floor-10);ctx.stroke();
+  ctx.fillStyle='#161f21';ctx.fillRect(x+o.w*.5-13,floor-79,26,23);
+  ctx.fillStyle=`rgba(255,209,111,${.48+.38*pulse})`;ctx.shadowColor='#ffd36d';ctx.shadowBlur=14+12*pulse;
+  ctx.beginPath();ctx.arc(x+o.w*.5,floor-68,7+2*pulse,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
+  ctx.fillStyle='#f6e8be';ctx.font='bold 6px Consolas,monospace';ctx.textAlign='center';ctx.fillText('CP',x+o.w*.5,floor-65);
+  ctx.fillStyle='#d5c18b';ctx.font='bold 7px Consolas,monospace';ctx.fillText(String(o.label||'CHECKPOINT'),x+o.w*.5,floor-87);
+  ctx.fillStyle='#424d4b';ctx.fillRect(x+o.w*.5-16,floor-8,32,8);ctx.fillStyle='#9c8b65';ctx.fillRect(x+o.w*.5-18,floor-10,36,3);
  }else if(o.type==='story_sawmill_trigger'){
   const pulse=.5+.5*Math.sin((gameClock||0)*2.1);
   ctx.fillStyle='#283638';ctx.fillRect(x+8,y+18,o.w-16,o.h-18);
@@ -296,24 +311,71 @@ function drawObstacle(o){
   ctx.fillStyle=`rgba(212,166,99,${.35+.48*pulse})`;ctx.fillRect(x+o.w/2-3,y+69,6,6);
   ctx.strokeStyle='#899184';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+5,y+18);ctx.lineTo(x+5,y+o.h);ctx.moveTo(x+o.w-5,y+18);ctx.lineTo(x+o.w-5,y+o.h);ctx.stroke();
  }else if(o.type==='story_sawmill_workshop'){
-  // Large 1940s timber-processing hall: steel trusses, sawtooth roof, loading bays and tall clerestory windows.
-  const roof=ctx.createLinearGradient(x,y,x,y+44);roof.addColorStop(0,'#677067');roof.addColorStop(1,'#343f3e');
-  ctx.fillStyle='rgba(3,8,10,.42)';ctx.fillRect(x+10,y+18,o.w+8,o.h-2);
-  ctx.fillStyle='#303c3b';ctx.fillRect(x+5,y+48,o.w-10,o.h-48);
-  ctx.fillStyle='#4b5952';ctx.fillRect(x+14,y+60,o.w-28,o.h-72);
-  ctx.fillStyle=roof;ctx.beginPath();ctx.moveTo(x-12,y+48);ctx.lineTo(x+72,y+5);ctx.lineTo(x+o.w*.42,y+5);ctx.lineTo(x+o.w*.49,y+26);ctx.lineTo(x+o.w*.57,y+5);ctx.lineTo(x+o.w-72,y+5);ctx.lineTo(x+o.w+12,y+48);ctx.closePath();ctx.fill();
-  ctx.strokeStyle='#a0a18b';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(x+18,y+50);ctx.lineTo(x+o.w-18,y+50);ctx.stroke();
-  for(let bx=x+38;bx<x+o.w-26;bx+=82){ctx.fillStyle='#202d30';ctx.fillRect(bx,y+70,54,46);ctx.fillStyle='rgba(167,190,178,.28)';ctx.fillRect(bx+5,y+75,44,34);ctx.strokeStyle='#9aa18e';ctx.lineWidth=1.5;ctx.strokeRect(bx+5,y+75,44,34);ctx.fillStyle='#8d795b';ctx.fillRect(bx+25,y+70,3,46);}
-  // Bay opening leaves the middle walkable and gives the mill machinery depth.
-  ctx.fillStyle='#10191d';ctx.fillRect(x+o.w*.39,y+132,o.w*.34,o.h-132);
-  ctx.fillStyle='#4b5148';ctx.fillRect(x+o.w*.37,y+124,14,o.h-124);ctx.fillRect(x+o.w*.74,y+124,14,o.h-124);
-  ctx.fillStyle='#7b755f';ctx.fillRect(x+o.w*.38,y+124,o.w*.35,7);
-  ctx.fillStyle='#252f30';ctx.fillRect(x+o.w*.08,y+145,o.w*.18,o.h-158);ctx.fillRect(x+o.w*.78,y+145,o.w*.14,o.h-158);
-  ctx.strokeStyle='#9b8a69';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x+o.w*.08,y+146);ctx.lineTo(x+o.w*.26,y+146);ctx.moveTo(x+o.w*.78,y+146);ctx.lineTo(x+o.w*.92,y+146);ctx.stroke();
-  ctx.fillStyle='rgba(188,151,94,.12)';ctx.fillRect(x+o.w*.41,y+133,o.w*.29,o.h-138);
-  ctx.strokeStyle='#796d55';ctx.lineWidth=2;for(let rib=0;rib<6;rib++){const rx=x+24+rib*96;ctx.beginPath();ctx.moveTo(rx,y+43);ctx.lineTo(rx,y+o.h-10);ctx.stroke();}
-  ctx.fillStyle='#171f20';ctx.fillRect(x+12,y+o.h-14,o.w-24,14);ctx.fillStyle='#8a8067';ctx.fillRect(x+12,y+o.h-14,o.w-24,4);
-  ctx.fillStyle='#657064';ctx.fillRect(x+o.w*.18,y+o.h-38,o.w*.64,5);ctx.fillStyle='#283638';ctx.fillRect(x+o.w*.2,y+o.h-33,o.w*.6,18);
+  // Distinct 1940s Black Forest sawmill: weathered timber siding, iron gantry,
+  // sawtooth clerestory, extraction stack and a broad loading bay for Kessler.
+  const facade=ctx.createLinearGradient(x,y,x+o.w,y+o.h);
+  facade.addColorStop(0,'#5b604f');facade.addColorStop(.38,'#414b42');facade.addColorStop(1,'#293634');
+  ctx.fillStyle='rgba(3,8,10,.48)';ctx.fillRect(x+14,y+16,o.w+12,o.h+1);
+  ctx.fillStyle=facade;ctx.fillRect(x+4,y+47,o.w-8,o.h-47);
+  ctx.fillStyle='#353f38';ctx.fillRect(x+14,y+60,o.w-28,o.h-72);
+  // Vertical rough-sawn boards with alternating weathered tones.
+  for(let board=0;board<Math.floor(o.w/15);board++){
+   const bx=x+17+board*15;
+   if(bx>x+o.w-15)break;
+   ctx.fillStyle=board%4===0?'rgba(130,113,80,.17)':board%3===0?'rgba(19,31,29,.23)':'rgba(171,149,106,.07)';
+   ctx.fillRect(bx,y+61,9,o.h-80);
+   ctx.strokeStyle='rgba(15,24,23,.32)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(bx+11,y+64);ctx.lineTo(bx+11,y+o.h-22);ctx.stroke();
+  }
+  // Roof is deliberately irregular and stepped like a timber-processing shed.
+  const roof=ctx.createLinearGradient(x,y,x,y+62);roof.addColorStop(0,'#7a7966');roof.addColorStop(.46,'#555d53');roof.addColorStop(1,'#303a37');
+  ctx.fillStyle=roof;ctx.beginPath();ctx.moveTo(x-14,y+49);ctx.lineTo(x+62,y+8);ctx.lineTo(x+o.w*.31,y+8);ctx.lineTo(x+o.w*.39,y+28);ctx.lineTo(x+o.w*.48,y+4);ctx.lineTo(x+o.w*.71,y+4);ctx.lineTo(x+o.w*.79,y+27);ctx.lineTo(x+o.w-60,y+7);ctx.lineTo(x+o.w+15,y+50);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='#b1a17c';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(x+10,y+51);ctx.lineTo(x+o.w-10,y+51);ctx.stroke();
+  ctx.strokeStyle='#282f2b';ctx.lineWidth=5;
+  for(const bx of [x+25,x+o.w*.28,x+o.w*.76,x+o.w-28]){ctx.beginPath();ctx.moveTo(bx,y+53);ctx.lineTo(bx,y+o.h-9);ctx.stroke();}
+  ctx.strokeStyle='#927f5c';ctx.lineWidth=3;
+  for(const bx of [x+25,x+o.w*.28,x+o.w*.76,x+o.w-28]){ctx.beginPath();ctx.moveTo(bx,y+58);ctx.lineTo(bx+32,y+o.h-18);ctx.stroke();}
+  // Clerestory windows and sawdust-duct roof vents.
+  for(let bay=0;bay<5;bay++){
+   const bx=x+o.w*.08+bay*o.w*.17,by=y+67+(bay%2)*4;
+   ctx.fillStyle='#172426';ctx.fillRect(bx,by,54,43);
+   ctx.fillStyle='rgba(183,202,182,.3)';ctx.fillRect(bx+4,by+4,46,34);
+   ctx.strokeStyle='#b0a487';ctx.lineWidth=2;ctx.strokeRect(bx+2,by+2,50,38);
+   ctx.strokeStyle='#6b604b';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(bx+27,by+3);ctx.lineTo(bx+27,by+39);ctx.moveTo(bx+3,by+21);ctx.lineTo(bx+51,by+21);ctx.stroke();
+  }
+  // Extraction chimney with bent hood and dust pipe on the eastern roof.
+  const stackX=x+o.w*.82;
+  ctx.fillStyle='#222d2e';ctx.fillRect(stackX,y-92,34,98);ctx.fillStyle='#748074';ctx.fillRect(stackX-5,y-96,44,8);
+  ctx.fillStyle='#4b574e';ctx.fillRect(stackX+8,y-121,18,30);ctx.fillStyle='#8c8a70';ctx.fillRect(stackX+3,y-125,28,5);
+  ctx.strokeStyle='#a18e66';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(stackX+17,y-122);ctx.lineTo(stackX+17,y-146);ctx.lineTo(stackX+48,y-146);ctx.stroke();
+  // Main loading arch remains open; internal conveyor and circular blade are visible in depth.
+  const bayLeft=x+o.w*.36,bayRight=x+o.w*.74,bayTop=y+132;
+  ctx.fillStyle='#111b1e';ctx.fillRect(bayLeft,bayTop,bayRight-bayLeft,o.h-132);
+  ctx.fillStyle='#4c554a';ctx.fillRect(bayLeft-14,bayTop-10,15,o.h-122);ctx.fillRect(bayRight-1,bayTop-10,15,o.h-122);
+  ctx.fillStyle='#9a8b6a';ctx.fillRect(bayLeft-10,bayTop-12,bayRight-bayLeft+20,8);
+  ctx.fillStyle='#263632';ctx.fillRect(bayLeft+12,bayTop+12,bayRight-bayLeft-24,o.h-157);
+  // Timber feed rollers on the left of the open bay.
+  for(let roller=0;roller<4;roller++){
+   const ry=y+o.h-112+roller*18;
+   ctx.fillStyle='#755b3d';ctx.fillRect(x+42,ry,o.w*.29,9);
+   ctx.strokeStyle='#b08b5f';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+48,ry+2);ctx.lineTo(x+o.w*.32,ry+2);ctx.stroke();
+   for(let end=0;end<3;end++){const rx=x+52+end*58;ctx.fillStyle='#b28e60';ctx.beginPath();ctx.arc(rx,ry+4,4,0,Math.PI*2);ctx.fill();}
+  }
+  // The right-hand machine bay has the recognizable circular saw silhouette.
+  const sawX=x+o.w*.84,sawY=y+o.h-150;
+  ctx.fillStyle='#202c2e';ctx.fillRect(sawX-72,sawY+45,140,68);
+  ctx.fillStyle='#657064';ctx.fillRect(sawX-78,sawY+37,152,11);
+  ctx.fillStyle='#151f22';ctx.beginPath();ctx.arc(sawX,sawY+8,43,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='#c1b58d';ctx.lineWidth=3;ctx.beginPath();ctx.arc(sawX,sawY+8,37,0,Math.PI*2);ctx.stroke();
+  for(let spoke=0;spoke<10;spoke++){const a=spoke*Math.PI/5;ctx.beginPath();ctx.moveTo(sawX+Math.cos(a)*8,sawY+8+Math.sin(a)*8);ctx.lineTo(sawX+Math.cos(a)*34,sawY+8+Math.sin(a)*34);ctx.stroke();}
+  ctx.fillStyle='#5e4d35';ctx.fillRect(sawX-10,sawY+53,20,20);
+  // Steel name plate and old German timber-yard insignia over the open bay.
+  ctx.fillStyle='#1b2829';ctx.fillRect(bayLeft+18,y+96,bayRight-bayLeft-36,24);
+  ctx.strokeStyle='#b49b69';ctx.lineWidth=1.5;ctx.strokeRect(bayLeft+18,y+96,bayRight-bayLeft-36,24);
+  ctx.fillStyle='#d5c59b';ctx.font='bold 11px Georgia,serif';ctx.textAlign='center';ctx.fillText('WALDWERK  ·  SÄGEWERK',x+o.w*.55,y+112);
+  ctx.fillStyle='#9d906e';ctx.font='bold 7px Consolas,monospace';ctx.fillText('HOLZVERARBEITUNG · 1943',x+o.w*.55,y+129);
+  // Weathered stone sill and apron tie the walls into the ground plane.
+  ctx.fillStyle='#222d2e';ctx.fillRect(x+8,y+o.h-16,o.w-16,16);ctx.fillStyle='#8f856b';ctx.fillRect(x+8,y+o.h-16,o.w-16,4);
+  for(let seam=0;seam<20;seam++){const sx=x+16+seam*45;ctx.strokeStyle='rgba(14,22,22,.55)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(sx,y+o.h-12);ctx.lineTo(sx+18,y+o.h-3);ctx.stroke();}
  }else if(o.type==='story_sawmill_fence'){
   ctx.fillStyle='#303a39';ctx.fillRect(x,y+o.h-12,o.w,7);
   ctx.strokeStyle='#655f4c';ctx.lineWidth=4;
@@ -409,15 +471,17 @@ function drawObstacle(o){
   ctx.strokeStyle='#969b8d';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+5,y+17);ctx.lineTo(x+5,y+o.h-2);ctx.moveTo(x+o.w-5,y+17);ctx.lineTo(x+o.w-5,y+o.h-2);ctx.stroke();
  }else if(o.type==='scribe_supply_crate'){
   const pulse=.5+.5*Math.sin((gameClock||0)*2.1);
-  ctx.fillStyle='rgba(0,0,0,.32)';ctx.beginPath();ctx.ellipse(x+o.w*.5,(Number.isFinite(o.floorY)?o.floorY:GROUND)-2,34,8,0,0,Math.PI*2);ctx.fill();
-  ctx.fillStyle='#242b2a';ctx.fillRect(x+2,y+8,o.w-4,o.h-8);
-  ctx.fillStyle='#596252';ctx.fillRect(x+4,y+2,o.w-8,16);
-  ctx.fillStyle='#79816b';ctx.fillRect(x+7,y+4,o.w-14,4);
-  ctx.fillStyle='#303b34';ctx.fillRect(x+10,y+18,o.w-20,o.h-25);
-  ctx.strokeStyle='#9e9a7a';ctx.lineWidth=2;ctx.strokeRect(x+3,y+7,o.w-6,o.h-9);
-  ctx.fillStyle='#bd9d5c';ctx.fillRect(x+o.w*.5-8,y+12,16,5);
-  ctx.fillStyle='#d5ba7b';ctx.font='bold 6px Consolas';ctx.textAlign='center';ctx.fillText('FIELD KIT',x+o.w*.5,y+31);
-  ctx.fillStyle=`rgba(114,222,239,${.35+.35*pulse})`;ctx.fillRect(x+o.w*.5-10,y+o.h-5,20,2);
+  const cx=x+o.w*.5;
+  ctx.fillStyle='rgba(0,0,0,.34)';ctx.beginPath();ctx.ellipse(cx,(Number.isFinite(o.floorY)?o.floorY:GROUND)-2,o.w*.48,9,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#242b2a';ctx.fillRect(x+3,y+13,o.w-6,o.h-13);
+  ctx.fillStyle='#596252';ctx.fillRect(x+4,y+2,o.w-8,19);
+  ctx.fillStyle='#79816b';ctx.fillRect(x+8,y+4,o.w-16,5);
+  ctx.fillStyle='#303b34';ctx.fillRect(x+11,y+23,o.w-22,o.h-31);
+  ctx.fillStyle='#202a27';ctx.fillRect(x+14,y+26,6,o.h-36);ctx.fillRect(x+o.w-20,y+26,6,o.h-36);
+  ctx.strokeStyle='#9e9a7a';ctx.lineWidth=2;ctx.strokeRect(x+3,y+12,o.w-6,o.h-14);
+  ctx.fillStyle='#bd9d5c';ctx.fillRect(cx-10,y+17,20,6);
+  ctx.fillStyle='#d5ba7b';ctx.font='bold 8px Consolas';ctx.textAlign='center';ctx.fillText('FIELD KIT',cx,y+43);
+  ctx.fillStyle=`rgba(114,222,239,${.35+.35*pulse})`;ctx.fillRect(cx-15,y+o.h-6,30,3);
  }else if(o.type==='story_river_water'){
   const t=(gameClock||0)*.46+(o.phase||0);
   const gradient=ctx.createLinearGradient(0,y,0,y+o.h+38);
@@ -664,7 +728,9 @@ function drawObstacle(o){
    const deckTop=Number.isFinite(o.platformY)?o.platformY:GROUND-100;
    const ramp=Math.max(120,Number(o.transitionRampLength)||420);
    const deckStart=x+ramp,deckEnd=x+o.w-ramp,deckWidth=Math.max(0,deckEnd-deckStart);
-   const waterTop=GROUND+56,pulse=.5+.5*Math.sin((o.phase||0)*2.4+(gameClock||0)*.6);
+   // Match the authored river surface, which sits 24 px below the bank so it
+   // remains visible beneath the raised truss rather than disappearing low.
+   const waterTop=GROUND+24,pulse=.5+.5*Math.sin((o.phase||0)*2.4+(gameClock||0)*.6);
    // Raised 1,250 m steel truss bridge. The deck top is read from the same
    // platformY consumed by movement/collision; no separate visual floor exists.
    ctx.save();
@@ -908,9 +974,32 @@ function drawPickup(p){
  const documentPickup=p.kind==='secret_documents';
  const medallionPickup=p.kind==='thulian_medallion';
  const color=documentPickup?'#8eeaf2':p.kind==='health'?'#64c79e':p.kind==='armor'?'#80a9b8':p.kind==='weapon'?'#d3a74f':p.kind==='ammo_belt'?'#c99a4e':p.kind==='knife'||p.kind==='mp43_bayonet'?'#b8c5c2':p.kind==='luger_suppressor'?'#7b8b8b':goldPickup?'#f1c75d':p.kind==='grenade'?'#8d9b65':'#629bd0';
- if(goldPickup||documentPickup||medallionPickup){ctx.fillStyle='rgba(0,0,0,.42)';ctx.beginPath();ctx.ellipse(p.x+p.w*.5,y+p.h-1,p.w*.48,4.2,0,0,Math.PI*2);ctx.fill();ctx.shadowColor=documentPickup?'rgba(71,224,244,.62)':medallionPickup?'rgba(176,197,221,.72)':'rgba(244,190,76,.42)';ctx.shadowBlur=documentPickup||medallionPickup?13:7;ctx.translate(p.x+p.w*.5,y+p.h*.5);ctx.scale(1.14,1.14);ctx.translate(-(p.x+p.w*.5),-(y+p.h*.5));}else if(!['ammo_belt','knife','mp43_bayonet','luger_suppressor','weapon'].includes(p.kind)){ctx.fillStyle=color;ctx.fillRect(p.x,y,p.w,p.h);}ctx.fillStyle='#14232a';
+ if(goldPickup||documentPickup||medallionPickup){ctx.fillStyle='rgba(0,0,0,.42)';ctx.beginPath();ctx.ellipse(p.x+p.w*.5,y+p.h-1,p.w*.48,4.2,0,0,Math.PI*2);ctx.fill();ctx.shadowColor=documentPickup?'rgba(71,224,244,.62)':medallionPickup?'rgba(194,164,103,.76)':'rgba(244,190,76,.42)';ctx.shadowBlur=documentPickup||medallionPickup?13:7;ctx.translate(p.x+p.w*.5,y+p.h*.5);ctx.scale(1.14,1.14);ctx.translate(-(p.x+p.w*.5),-(y+p.h*.5));}else if(!['ammo_belt','knife','mp43_bayonet','luger_suppressor','weapon'].includes(p.kind)){ctx.fillStyle=color;ctx.fillRect(p.x,y,p.w,p.h);}ctx.fillStyle='#14232a';
  if(p.kind==='thulian_medallion'){
-  ctx.fillStyle='#777f88';ctx.beginPath();ctx.arc(p.x+16,y+16,12,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#d3d9d8';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='#333b42';ctx.beginPath();ctx.arc(p.x+16,y+16,7,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#aeb8bf';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(p.x+16,y+9);ctx.lineTo(p.x+16,y+23);ctx.moveTo(p.x+9,y+16);ctx.lineTo(p.x+23,y+16);ctx.stroke();ctx.fillStyle='#d8d1b5';ctx.fillRect(p.x+12,y+1,8,4);
+  // Crystal-free Thule relic: a broad, gear-edged metal sun disc with layered
+  // concentric bezels, radial engravings and an integral suspension loop.
+  const mx=p.x+p.w*.5,my=y+p.h*.53,outer=Math.min(p.w,p.h)*.43;
+  ctx.save();ctx.translate(mx,my);
+  const metal=ctx.createRadialGradient(-outer*.3,-outer*.38,1,0,0,outer*1.25);
+  metal.addColorStop(0,'#c1b58d');metal.addColorStop(.42,'#776b50');metal.addColorStop(.76,'#424b4d');metal.addColorStop(1,'#202a2d');
+  ctx.strokeStyle='#4b4d45';ctx.lineWidth=3.2;ctx.beginPath();ctx.arc(0,-outer-.8,4.2,0,Math.PI*2);ctx.stroke();
+  ctx.strokeStyle='#b9a875';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,-outer+2);ctx.lineTo(0,-outer-3);ctx.stroke();
+  ctx.fillStyle=metal;ctx.beginPath();
+  for(let i=0;i<24;i++){const a=-Math.PI/2+i*Math.PI/12,r=i%2===0?outer:outer*.88;const px=Math.cos(a)*r,py=Math.sin(a)*r;if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);}ctx.closePath();ctx.fill();
+  ctx.strokeStyle='#c2b58a';ctx.lineWidth=1.5;ctx.stroke();
+  ctx.fillStyle='#394449';ctx.beginPath();ctx.arc(0,0,outer*.77,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='#a99a6e';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,outer*.69,0,Math.PI*2);ctx.stroke();
+  ctx.strokeStyle='#d0c39a';ctx.lineWidth=1.1;
+  for(let i=0;i<12;i++){const a=-Math.PI/2+i*Math.PI/6;ctx.beginPath();ctx.moveTo(Math.cos(a)*outer*.37,Math.sin(a)*outer*.37);ctx.lineTo(Math.cos(a)*outer*.64,Math.sin(a)*outer*.64);ctx.stroke();}
+  ctx.fillStyle='#756344';ctx.beginPath();ctx.arc(0,0,outer*.34,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='#d1c093';ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(0,0,outer*.29,0,Math.PI*2);ctx.stroke();
+  ctx.strokeStyle='#d6c9a1';ctx.lineWidth=1.1;ctx.beginPath();
+  ctx.moveTo(-outer*.19,0);ctx.lineTo(outer*.19,0);ctx.moveTo(0,-outer*.19);ctx.lineTo(0,outer*.19);
+  ctx.moveTo(-outer*.13,-outer*.13);ctx.lineTo(outer*.13,outer*.13);ctx.moveTo(outer*.13,-outer*.13);ctx.lineTo(-outer*.13,outer*.13);ctx.stroke();
+  // Small dark punch marks stand in for engraved runes; the centre remains
+  // solid metal—there is deliberately no crystal, lens or Nachtsonne shard.
+  ctx.fillStyle='#272e2e';for(let i=0;i<8;i++){const a=-Math.PI/2+i*Math.PI/4;ctx.fillRect(Math.cos(a)*outer*.52-1,Math.sin(a)*outer*.52-1,2,2);}
+  ctx.restore();
  }else if(p.kind==='secret_documents'){
   // Blue-grey intelligence folder with stamped red classification strip.
   ctx.fillStyle='#26383e';ctx.beginPath();ctx.roundRect(p.x+3,y+5,25,22,3);ctx.fill();

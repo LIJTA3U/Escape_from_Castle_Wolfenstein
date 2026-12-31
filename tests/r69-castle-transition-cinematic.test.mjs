@@ -30,15 +30,39 @@ test('castle sprite remains exclusive to Sprite mode and uses the shared ground-
   assert.equal(y + height, 590);
   assert.equal(width, 832 * 1.08);
   assert.equal(height, 584 * 1.08);
-  assert.equal(ctx.fills.length, 3, 'a shallow stone-and-earth footing fills the transparent gaps under the castle');
-  assert.equal(ctx.fills[0].args[2], (832 - 84) * 1.08, 'the ground footing uses the scaled sprite width');
-  assert.ok(Math.abs(ctx.fills[0].args[1] + ctx.fills[0].args[3] - 590 - 4.32) < 1e-9, 'the earth footing seats under the sprite baseline');
+  assert.equal(ctx.fills.length, 0, 'the sprite does not paint a fake footing behind itself; the world renderer owns the foreground ground lip');
   assert.equal(ctx.imageSmoothingEnabled, true, 'the renderer restores the previous smoothing setting');
   assert.match(source, /castle-detailed\.png/);
   assert.deepEqual(CASTLE_SPRITE_SIZE, { width: 832, height: 584, baselineY: 584 });
   assert.equal(getCastleSpriteVariant(.67), 'distant');
   assert.equal(getCastleSpriteVariant(.68), 'detailed');
   renderer.dispose();
+});
+
+test('Story castle side supports reach the road while the foreground road stays clear', async () => {
+  const source = await readFile(new URL('../js/modules/world/world-renderer-systems.js', import.meta.url), 'utf8');
+  assert.equal((await import('../js/modules/world/world-renderer-systems.js')).STORY_CASTLE_SPRITE_SINK, 50);
+  assert.match(source, /rect\(0, 0, W, GROUND\)/);
+  const order = [
+    source.indexOf('const castlePresentation = drawStoryCastleLandmark(blend);'),
+    source.indexOf('drawStoryTransitionArchitecture(blend);', source.indexOf('function drawStoryBackground')),
+    source.indexOf('drawStoryTransitionVegetation(blend);', source.indexOf('function drawStoryBackground')),
+    source.indexOf('drawStoryTransitionTerrain(blend);', source.indexOf('function drawStoryBackground')),
+    source.indexOf('drawStoryTransitionLighting(blend);', source.indexOf('function drawStoryBackground'))
+  ];
+  assert.ok(order.every((value, index) => value >= 0 && (index === 0 || value > order[index - 1])),
+    'distant architecture and castle are painted before vegetation and the unbroken foreground road');
+  assert.match(source, /presentation\.y \+ spriteSink/);
+  assert.match(source, /const topY = GROUND - 172 \* scale/);
+  assert.match(source, /ctx\.fillRect\(left, topY, width, GROUND - topY \+ 2\)/);
+  assert.doesNotMatch(source, /drawCastleGroundLip\(castlePresentation/);
+  assert.match(source, /function drawCastleSideSupport/);
+  assert.match(source, /drawCastleSideSupport\(presentation\.x, presentation\.scale, 1\)/);
+  assert.match(source, /drawCastleSideSupport\(presentation\.x, presentation\.scale, -1\)/);
+  assert.match(source, /const storyFade = environmentBlend \? 1 - Math\.max/);
+  assert.match(source, /drawStoryCastleLandmark\(blend\)/);
+  assert.doesNotMatch(source, /function drawCastleGroundLip/);
+  assert.doesNotMatch(source, /fillRect\(left, GROUND \+ 5/);
 });
 
 test('distant castle fallback uses a separate authored lower-detail image', () => {
@@ -72,6 +96,8 @@ test('continuous location weights remain normalized while terrain and zones blen
   assert.ok(river.perimeter > 0 && river.river > 0);
   const sawmill = getStoryEnvironmentBlend(8200, { riverCrossed: true, riverCrossedDistance: 7700 });
   assert.ok(sawmill.river > 0 && sawmill.sawmill > 0);
+  const arrival = getStoryEnvironmentBlend(8838, { riverCrossed: true, riverCrossedDistance: 8200 });
+  assert.ok(arrival.sawmill > .99, 'the Black Forest fully replaces the river backdrop by the 8.8 km yard arrival');
 });
 
 test('ambient cues follow the Story location blend but stay silent in Endless and paused states', () => {

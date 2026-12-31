@@ -10,7 +10,7 @@ test('sprite player uses the atlas arms once and does not overlay a second arm/h
   const end = renderer.indexOf('\nfunction ', start + 10);
   assert.ok(start >= 0 && end > start);
   const spritePath = renderer.slice(start, end);
-  assert.match(spritePath, /drawHeldWeapon\(x,y,0,\{spriteAtlas:true,facing,aimAngle\}\)/);
+  assert.match(spritePath, /drawHeldWeapon\(x,y,0,\{spriteAtlas:true,facing,aimAngle(?:,rigOverride:motionRig,bodyFrameOrigin)?\}\)/);
   assert.match(spritePath, /drawPlayerSpriteComposition/);
   assert.match(renderer, /rendering\/player-sprite-compositor\.js/);
   assert.match(spritePath, /const showHeldWeapon=.*&&\(!actionFrame\|\|weaponCompatibleAction\|\|bayonetAttack\)/);

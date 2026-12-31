@@ -63,7 +63,10 @@ export function createPickupSystem({
         }
       } else if (pickup.kind === 'thulian_medallion') {
         player.hasThulianMedallion = true;
-        game.notice = 'БЛАСКОВИЦ: «Что это за медальон?.. Кристаллов нет. Кесслер должен знать, что это такое.»';
+        player.medallionPickupLine = 'БЛАСКОВИЦ: «Туллийский медальон… Но где кристаллы? Кесслер должен знать, что это такое.»';
+        player.medallionPickupLineDuration = 5.2;
+        player.medallionPickupLineTimer = 5.2;
+        game.notice = 'БЛАСКОВИЦ: «Туллийский медальон… Но где кристаллы? Кесслер должен знать, что это такое.»';
         tone(410, .28, 'triangle', .05);
         addParticles(pickup.x + pickup.w * .5, pickup.y + pickup.h * .5, '#a7b6c8', 22);
         collected = true;

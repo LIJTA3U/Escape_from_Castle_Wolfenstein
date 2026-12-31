@@ -8,6 +8,13 @@ export function getPlayerLogicalFloorY(player, ground = 590) {
   if (!player) return ground;
   const traversing = player.climbTargetY != null || !!player.stairBuildingId || !!player.climbBuildingId;
   if (traversing && Number.isFinite(player.y)) return player.y;
+  // Bypass routes (notably the raised story bridge) are not building storeys:
+  // floorIndex remains zero there, so preserve the authored support surface.
+  // Keep it while airborne after a jump until the next real landing is resolved.
+  if (Number.isFinite(player.storyRouteFloorY) &&
+      (player.bypassRouteId != null || player.verticalPlatformId != null || !player.onGround)) {
+    return player.storyRouteFloorY;
+  }
   const floorIndex = Number.isFinite(Number(player.floorIndex))
     ? Math.max(0, Math.floor(Number(player.floorIndex))) : 0;
   return ground - floorIndex * BUILDING_FLOOR_SPACING;

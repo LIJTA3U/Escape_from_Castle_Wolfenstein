@@ -41,7 +41,7 @@ test('Luger, MP40 and knife source sprites are restricted to Sprite mode while C
     'weapon images are selected only by the explicit Sprite atlas path');
   assert.doesNotMatch(canvasRenderer, /drawSuppliedCanvasWeapon|suppliedWeaponImages/);
   assert.match(playerRenderer, /playerRenderMode!==\'sprite\'/);
-  assert.match(playerRenderer, /drawHeldWeapon\(x,y,0,\{spriteAtlas:true,facing,aimAngle\}\)/);
+  assert.match(playerRenderer, /drawHeldWeapon\(x,y,0,\{spriteAtlas:true,facing,aimAngle(?:,rigOverride:motionRig,bodyFrameOrigin)?\}\)/);
   assert.match(knifeRenderer, /useSprite = false/);
   assert.match(knifeRenderer, /const sprite = useSprite \? getKnifeSprite\(\) : null/,
     'the knife PNG is opt-in and does not leak into Canvas rendering');

@@ -1198,3 +1198,145 @@ button { min-height:44px; }
 /* R61: reclaim 10px from VISIBILITY for the classic face cell. */
 @media(min-width:901px){#classicHud{grid-template-columns:minmax(72px,.72fr) minmax(90px,.9fr) minmax(48px,.48fr) 80px 74px minmax(52px,.52fr) minmax(52px,.52fr) minmax(46px,.46fr) minmax(62px,.64fr) minmax(82px,.82fr) minmax(122px,1.15fr) minmax(62px,.62fr) minmax(54px,.56fr)}.retroFaceCell{width:74px;min-width:74px}}
 @media(max-width:900px) and (min-width:621px){#classicHud{grid-template-columns:minmax(56px,.7fr) minmax(68px,.85fr) minmax(50px,.5fr) 64px 74px minmax(46px,.5fr) minmax(46px,.5fr) minmax(48px,.5fr) minmax(58px,.62fr) minmax(68px,.72fr) minmax(82px,.95fr) minmax(54px,.56fr) minmax(48px,.5fr)}.retroFaceCell{width:74px;min-width:74px}}
+
+
+/* Compact landscape touch deck: one action grid between the two thumb sticks. */
+@media (pointer:coarse) and (orientation:landscape) {
+  #touchActions { display: none !important; }
+  #actionPad { left: 122px; right: 122px; bottom: calc(82px + env(safe-area-inset-bottom));
+    transform: none; width: auto; max-width: none; max-height: 116px; overflow-y: auto;
+    display: flex; flex-wrap: wrap; align-content: flex-end; justify-content: center; gap: 3px; }
+  #actionPad button { flex: 1 1 15%; min-width: 62px; min-height: 32px; padding: 3px 4px; font-size: 7px; line-height: 1.05; }
+}
+@media (pointer:coarse) {
+  #shell.game-rotated #touchActions { display: none !important; }
+  #shell.game-rotated #actionPad { left: 122px; right: 122px; bottom: 82px; transform: none;
+    width: auto; max-width: none; max-height: 116px; overflow-y: auto; display: flex;
+    flex-wrap: wrap; align-content: flex-end; justify-content: center; gap: 3px; }
+  #shell.game-rotated #actionPad button { flex: 1 1 15%; min-width: 62px; min-height: 32px; padding: 3px 4px; font-size: 7px; line-height: 1.05; }
+}
+
+
+/* R75: compact PUBG-like mobile combat cluster. Movement stays on the left;
+   aim remains on the upper-right thumb zone; action buttons sit low-right. */
+@media (pointer:coarse) {
+  #touchActions { display:none !important; }
+  #actionPad { left:auto; right:max(14px, env(safe-area-inset-right));
+    bottom:max(14px, env(safe-area-inset-bottom)); transform:none;
+    width:clamp(150px, 27vw, 250px); max-width:none; display:grid;
+    grid-template-columns:repeat(3,minmax(0,1fr)); grid-auto-rows:clamp(38px,7.2vw,56px);
+    gap:7px; align-items:end; justify-items:stretch; pointer-events:auto; }
+  #actionPad button { min-width:0; width:100%; min-height:0; height:100%; flex:none;
+    padding:4px 3px; border-radius:50%; border:1px solid #d5d9c8a8;
+    background:radial-gradient(circle at 35% 25%,#52636bdc,#111d27ed 72%);
+    color:#f3f1e7; font:700 clamp(8px,1.35vw,11px)/1.05 Consolas,monospace;
+    letter-spacing:.15px; box-shadow:0 3px 9px #0009,inset 0 1px #ffffff25; }
+  #actionPad button[data-action=fire] { grid-column:3; grid-row:1 / span 2;
+    height:clamp(72px,13vw,108px); align-self:end; border:2px solid #d99a61;
+    background:radial-gradient(circle at 35% 25%,#a65c38,#48251f 76%); font-size:11px; }
+  #actionPad button[data-action=jump] { grid-column:2; grid-row:2; }
+  #actionPad button[data-action=crouch] { grid-column:1; grid-row:2; }
+  #actionPad button[data-action=melee] { grid-column:2; grid-row:1; }
+  #actionPad button[data-action=reload] { grid-column:1; grid-row:1; }
+  #actionPad button[data-action=grenade] { grid-column:3; grid-row:3; }
+  #actionPad button[data-action=interact] { grid-column:2; grid-row:3; }
+  #actionPad button[data-action=knife] { grid-column:1; grid-row:3; }
+  #touchStick { left:max(14px, env(safe-area-inset-left)); bottom:max(16px, env(safe-area-inset-bottom));
+    width:clamp(104px,19vw,142px); height:clamp(104px,19vw,142px); }
+  #touchKnob { left:calc(50% - 24px); top:calc(50% - 24px); }
+  #touchAim { right:clamp(170px,30vw,275px); top:16%; bottom:auto;
+    width:clamp(88px,15vw,118px); height:clamp(88px,15vw,118px); opacity:.5; }
+  #touchAimKnob { left:calc(50% - 22px); top:calc(50% - 22px); }
+}
+@media (pointer:coarse) and (orientation:portrait) {
+  #actionPad { width:clamp(142px,43vw,190px); grid-auto-rows:clamp(38px,10vw,48px); }
+  #actionPad button[data-action=fire] { height:clamp(76px,20vw,96px); }
+  #touchStick { width:112px; height:112px; }
+  #touchAim { right:clamp(150px,45vw,205px); top:auto; bottom:16px; }
+}
+@media (pointer:fine) { #actionPad,#touchStick,#touchAim,#touchActions { display:none !important; } }
+
+
+/* Previous R76 mobile override removed; v4.75.0 layout below is the single source of truth. */
+
+
+
+/* v4.75.0 mobile combat HUD and editable touch layout */
+@media (pointer:coarse) {
+  #topbar {
+    top: max(7px, env(safe-area-inset-top)); left: max(7px, env(safe-area-inset-left));
+    right: max(7px, env(safe-area-inset-right)); gap: 4px; z-index: 12;
+    align-items:flex-start; flex-wrap:nowrap;
+  }
+  .statgroup { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:3px; width:calc(56% - 50px); max-width:calc(56% - 50px); margin-left:50px; }
+  .stat { min-width:0; padding:3px 5px; background:#101922b8; border-color:#71818a66; }
+  .stat small {font-size:7px;letter-spacing:.55px;white-space:nowrap}
+  .stat b {font-size:10px;margin-top:1px;white-space:nowrap}
+  .rightHudStack {display:flex;flex-direction:column;align-items:flex-end;gap:3px;min-width:0;max-width:42%}
+  .rightstats {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
+  .rightstats .stat {padding:3px 5px}
+  .rightstats .pill {grid-column:1/-1;padding:3px 5px;font-size:8px;text-align:right}
+  #hudModeToggle,#playerRenderToggle {min-width:0!important;padding:4px 6px!important;font-size:7px!important;letter-spacing:.2px!important;border-width:1px!important}
+  #storyRunline {max-width:100%;font-size:8px}
+  #storyMissionPanel {max-width:min(65vw,280px);font-size:9px}
+  #bottomHint {display:none}
+  #actionPad {inset:0!important;width:auto!important;height:auto!important;max-width:none!important;transform:none!important;display:block!important;pointer-events:none;z-index:9}
+  #actionPad button[data-action] {
+    position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+    min-width:0;min-height:0;width:48px;height:48px;padding:2px;
+    border-radius:50%;font-size:8px;line-height:1.05;letter-spacing:0;
+    background:#101d2bb8;border:1px solid #c5d4d477;
+    box-shadow:0 2px 8px #0007;backdrop-filter:blur(3px);
+    pointer-events:auto;display:flex;align-items:center;justify-content:center;
+  }
+  #actionPad button[data-action="fire"] {background:#9e493cbb;border:2px solid #f0b09a;font-size:10px;font-weight:900}
+  #actionPad button[data-action="pause"] {
+    position:fixed;left:max(10px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));
+    width:46px;height:38px;border-radius:6px;transform:none;z-index:16;
+  }
+  #touchStick {z-index:8;bottom:auto;left:8%;top:76%;width:132px;height:132px;transform:translate(-50%,-50%);background:#101c2877}
+  #touchAim {z-index:7;bottom:auto;right:auto;left:82%;top:76%;width:112px;height:112px;transform:translate(-50%,-50%);background:#101c2838}
+  #touchKnob,#touchAimKnob {pointer-events:none}
+  #weaponWheel {z-index:15;max-width:80vw;max-height:70vh}
+  #editControlsButton {position:fixed;right:max(8px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));z-index:14}
+  #classicHud {z-index:11;max-height:20vh;overflow:hidden}
+}
+@media (pointer:coarse) and (orientation:landscape) {
+  #topbar {max-width:calc(100% - 115px)}
+  .statgroup {width:calc(48% - 50px);max-width:calc(48% - 50px);margin-left:50px;grid-template-columns:repeat(3,minmax(45px,1fr))}
+  .rightHudStack {max-width:48%;flex-direction:row;align-items:flex-start}
+  .rightstats {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .rightstats .pill {grid-column:auto}
+  #touchStick {top:72%}
+  #touchAim {top:72%}
+}
+.touchEditEntry,.touchEditMenuEntry {
+  border:1px solid #a9bdc2;background:#172832e8;color:#f0d39a;
+  border-radius:4px;padding:7px 10px;font:800 9px Consolas,monospace;
+  letter-spacing:.6px;touch-action:manipulation;
+}
+.touchEditMenuEntry {display:block;margin:10px 0 0}
+#touchLayoutEditor {position:fixed;inset:0;z-index:40;background:transparent;display:flex;align-items:flex-start;justify-content:center;pointer-events:none;padding:env(safe-area-inset-top) 8px max(8px,env(safe-area-inset-bottom));}
+#touchLayoutEditor[hidden] {display:none}
+.touchEditorPanel {pointer-events:auto;width:min(720px,100%);max-height:34vh;overflow:auto;background:#111e28f2;border:1px solid #a1b3b7;border-radius:8px;padding:10px;box-shadow:0 8px 40px #000c}
+.touchEditorPanel header {display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:11px;color:#f0d39a}
+.touchEditorPanel header span,.touchEditorSettings p {font-size:9px;color:#b5c3c5}
+.touchEditorBody {display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:9px 0}
+.touchEditorList {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;max-height:18vh;overflow:auto}
+.touchEditorList button,.touchEditorPanel footer button {padding:7px 5px;background:#23343e;color:#e8eeee;border:1px solid #687c84;border-radius:4px;font:800 8px Consolas}
+.touchEditorList button.selected {border-color:#e4bd70;color:#f2d49a}
+.touchEditorSettings label {display:block;font-size:9px;color:#d4dfdc;margin:5px 0}
+.touchEditorSettings input {display:block;width:100%;accent-color:#d6ad61}
+.touchEditorPanel footer {display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
+.touchEditorPanel footer button {min-width:58px}
+.touch-layout-editing #actionPad button[data-action],.touch-layout-editing #touchStick,.touch-layout-editing #touchAim {
+  outline:2px dashed #f0d08a;outline-offset:2px;opacity:.85!important;z-index:20!important;pointer-events:auto!important;
+}
+.touch-layout-editing #actionPad {pointer-events:none!important}
+.touch-layout-editing #actionPad button {pointer-events:auto!important}
+.touch-layout-editing #touchStick:after,.touch-layout-editing #touchAim:after {content:'MOVE';position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-size:9px;text-shadow:0 1px 3px #000}
+@media(max-width:520px) {
+ .touchEditorPanel {max-height:52vh}
+ .touchEditorPanel header {font-size:9px}
+ .touchEditorBody {grid-template-columns:1fr 1fr}
+}

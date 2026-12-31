@@ -111,7 +111,7 @@ test('retro HUD is wired into the live browser update and offers a visible toggl
   assert.match(html, /rightHudStack/);
   assert.match(html, /classicHudControls[\s\S]*?retroHudModeToggle[\s\S]*?classicPlayerRenderToggle/);
   assert.doesNotMatch(html, /retroSprint[\s\S]*?retroHudModeToggle/);
-  assert.match(html, /application-version" content="4\.65\.0"/);
+  assert.match(html, /application-version" content="4\.75\.0"/);
 });
 
 test('current records interface is local history, not an online or top-ten leaderboard', async () => {
@@ -122,9 +122,11 @@ test('current records interface is local history, not an online or top-ten leade
   assert.doesNotMatch(menu, /ТОП[- ]?(?:5|10)|TOP\s*10|онлайн-рейтинг|online leaderboard/i);
 });
 
-test('castle uses the historical 4.5.9 placement and scale, not the undersized raised variant', async () => {
+test('castle keeps its historical scale while the sprite baseline is sunk into the terrain', async () => {
   const source = await readFile(new URL('../js/modules/world/world-renderer-systems.js', import.meta.url), 'utf8');
   assert.match(source, /ctx\.translate\(-worldOffset\*\.022,0\)/);
-  assert.match(source, /drawCastleLandmark\(i\*1320\+160,GROUND,1\.08\)/);
+  assert.match(source, /export const STORY_CASTLE_SPRITE_SINK = 50/);
+  assert.match(source, /drawCastleLandmark\(castleX,GROUND\+STORY_CASTLE_SPRITE_SINK\*castleScale,castleScale\)/);
+  assert.match(source, /drawCastleSideSupport\(castleX,castleScale,1\)/);
   assert.doesNotMatch(source, /drawCastle\(i\*1820\+160,GROUND-88,\.56\)/);
 });

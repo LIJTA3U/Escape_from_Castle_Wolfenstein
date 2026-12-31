@@ -47,7 +47,10 @@ test('Blazkowicz idle and walk draw complete poses instead of splicing hips from
   assert.match(sprite, /selectedFrame\.animation==='idle'&&showHeldWeapon/);
   assert.match(sprite, /const fullBodyLocomotion = \['walk','run','jumpUp','jumpApex','jumpDown','landing','crouchJump','crouch','crouchWalk'\]\.includes\(frame\.animation\)/);
   assert.match(sprite, /if \(fullBodyLocomotion\) \{[\s\S]*?playerSpriteAtlas\.draw\(ctx, frame, dx, spriteTop, 128, 112\)/);
-  assert.match(sprite, /pivot: Object\.freeze\(\['walk','crouchWalk'\]\.includes\(frame\.animation\) \? \{ x: 90, y: 64 \}[\s\S]*?\{ x: 104, y: 43 \}\)/);
+  assert.match(sprite, /3: \{ x: 100, y: 51 \}, 4: \{ x: 99, y: 54 \}, 5: \{ x: 95, y: 61 \}/);
+  assert.match(sprite, /6: \{ x: 101, y: 41 \}, 7: \{ x: 102, y: 39 \}, 8: \{ x: 104, y: 46 \}/);
+  assert.match(sprite, /10: \{ x: 102, y: 42 \}, 11: \{ x: 103, y: 43 \}/);
+  assert.match(sprite, /\{ x: 94, y: 47 \}/);
 });
 
 test('suppressed P08 muzzle attachment is drawn forward of the barrel tip', async () => {

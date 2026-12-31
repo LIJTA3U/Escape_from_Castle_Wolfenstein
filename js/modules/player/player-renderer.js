@@ -7,7 +7,11 @@ import { createPlayerSpriteAtlas, isBlazkowiczSpritePreviewEnabled,
   BLAZKOWICZ_WEAPON_READY_FRAME } from './player-sprite-atlas.js';
 import { PLAYER_WEAPON_HAND_RIG } from '../weapons/weapon-sprite-atlas.js';
 
-export const BLAZKOWICZ_RENDER_SCALE = 1.05;
+// Kessler's authored standing sprite is about 118 px tall (123 px frame with
+// a 138/144 ground anchor). BJ's visible atlas silhouette is ~108 px; 1.15
+// makes him ~124 px tall, approximately 5% taller than Kessler. The same
+// transform scales the held weapon and hand rig proportionally.
+export const BLAZKOWICZ_RENDER_SCALE = 1.15;
 /**
  * Resolves the Canvas locomotion pose from the actual horizontal speed.
  * A stationary actor always returns both boots to the shared floor baseline;
@@ -151,13 +155,16 @@ function drawStoneThrowArm(x,y,t){
 }
 
 
-function drawKnifeBladeOverlay(x,y,progress,step=1,frame=null){
+function drawKnifeBladeOverlay(x,y,progress,step=1,frame=null,handAnchor=null){
  const atlasFrame=Number(frame?.atlasFrame);
- // The fist pivot is measured in each 128x112 authored attack cell. The old
- // world-space estimate placed the knife under the forearm rather than in hand.
- const hand=atlasFrame===33?{x:x+49,y:y-65}:{x:x+51,y:y-74};
- const angle=atlasFrame===33?-.42:-1.38;
- drawCombatKnife(ctx,{x:hand.x+1,y:hand.y-2,angle:angle+(step-1)*.08,useSprite:playerRenderMode==='sprite'});
+ // Prefer the same calibrated fist pivot as the firearm mount for every gait
+ // frame. This prevents the knife from lagging behind the hand as the wrist
+ // travels through the run/walk cycle.
+ const hand=handAnchor || (atlasFrame===33?{x:x+53,y:y-73}:{x:x+52,y:y-72});
+ const angle=atlasFrame===33?-.5:-1.22;
+ // The source knife is a vertical hilt-down sprite; the origin is its actual
+ // grip end. Slightly enlarge the blade to keep the steel edge legible at play scale.
+ drawCombatKnife(ctx,{x:hand.x,y:hand.y,angle:angle+(step-1)*.08,scale:1.12,useSprite:playerRenderMode==='sprite'});
  const alpha=Math.sin(Math.max(0,Math.min(1,progress))*Math.PI)*.68;
  if(alpha>.01){ctx.save();ctx.globalAlpha=alpha;ctx.strokeStyle='#e7eee8';ctx.lineWidth=2;
   ctx.beginPath();ctx.moveTo(hand.x+17,hand.y-8);ctx.lineTo(hand.x+39,hand.y-11);ctx.stroke();ctx.restore();}
@@ -375,7 +382,7 @@ function drawExperimentalSpritePlayer(x,y){
  const dx=x-43;
  const spriteTop=y-(frame.groundAnchorY??frame.sh);
  ctx.save();
- // R64 adds the requested 5% size increment; the enlarged source atlas brings BJ to standard-soldier height.
+ // Scale the full character and weapon together; the shared ground-baseline transform preserves boot alignment.
  ctx.translate(x, y); ctx.scale(BLAZKOWICZ_RENDER_SCALE, BLAZKOWICZ_RENDER_SCALE); ctx.translate(-x, -y);
  ctx.imageSmoothingEnabled=false;
  if(player.invuln>0&&Math.floor(performance.now()/90)%2)ctx.globalAlpha=.45;
@@ -387,12 +394,21 @@ function drawExperimentalSpritePlayer(x,y){
    ...(PLAYER_WEAPON_HAND_RIG.weapons[Number.isInteger(weaponIndex) ? weaponIndex : 0] || PLAYER_WEAPON_HAND_RIG.pistol),
    // The full-body gait frames keep both arms and legs from one source frame.
    // Their forward hand sits lower than the neutral standing hand.
-   pivot: Object.freeze(['walk','crouchWalk'].includes(frame.animation) ? { x: 90, y: 64 }
-     : ['jumpUp','jumpApex','jumpDown','landing','crouchJump'].includes(frame.animation) ? { x: 103, y: 57 }
-       : frame.animation === 'crouch' ? { x: 94, y: 70 } : { x: 104, y: 43 }),
+   pivot: Object.freeze(({
+     // Walk (atlas frames 3–5): the forward fist drops and moves back with gait.
+     3: { x: 100, y: 51 }, 4: { x: 99, y: 54 }, 5: { x: 95, y: 61 },
+     // Run (frames 6–11): the right fist cycles high in front of the chest.
+     6: { x: 101, y: 41 }, 7: { x: 102, y: 39 }, 8: { x: 104, y: 46 },
+     9: { x: 101, y: 41 }, 10: { x: 102, y: 42 }, 11: { x: 103, y: 43 },
+     // Crouch-walk and crouch keep the hand low, but still on the authored fist.
+     13: { x: 93, y: 61 }, 14: { x: 96, y: 59 }, 15: { x: 93, y: 64 }, 16: { x: 92, y: 62 },
+     18: { x: 94, y: 70 }, 19: { x: 94, y: 70 }
+   })[frame.atlasFrame] || (['jumpUp','jumpApex','jumpDown','landing','crouchJump'].includes(frame.animation)
+     ? { x: 103, y: 57 } : { x: 94, y: 47 })),
    showSupportHandOverlay: false
  }) : null;
- const drawMotionWeapon = () => drawHeldWeapon(x,y,0,{spriteAtlas:true,facing,aimAngle,rigOverride:motionRig});
+ const bodyFrameOrigin = Object.freeze({ x: -43, y: spriteTop - y });
+ const drawMotionWeapon = () => drawHeldWeapon(x,y,0,{spriteAtlas:true,facing,aimAngle,rigOverride:motionRig,bodyFrameOrigin});
  if (fullBodyLocomotion) {
    // Never splice a still upper body onto a different gait's thighs/shins.
    // This is the source of the visible horizontal tear in the previous rig.
@@ -400,13 +416,16 @@ function drawExperimentalSpritePlayer(x,y){
    if (showHeldWeapon) drawMotionWeapon();
    if (meleeActive && player.meleeAnimKind === 'knife') {
      const progress = Math.max(0, Math.min(1, 1 - player.meleeAnim / .34));
-     drawKnifeBladeOverlay(x, y, progress, player.meleeComboStep || 1, frame);
+     const knifePivot = motionRig?.pivot || (frame.atlasFrame === 33 ? { x: 96, y: 35 } : { x: 95, y: 36 });
+     const knifeAnchor = { x: x + PLAYER_WEAPON_HAND_RIG.bodyFrameOrigin.x + knifePivot.x,
+       y: y + PLAYER_WEAPON_HAND_RIG.bodyFrameOrigin.y + knifePivot.y };
+     drawKnifeBladeOverlay(x, y, progress, player.meleeComboStep || 1, frame, knifeAnchor);
    }
  } else drawPlayerSpriteComposition({
   ctx, atlas: playerSpriteAtlas, frame,
   armed: showHeldWeapon,
   x: dx, top: spriteTop,
-  drawWeapon: () => drawHeldWeapon(x,y,0,{spriteAtlas:true,facing,aimAngle}),
+  drawWeapon: () => drawHeldWeapon(x,y,0,{spriteAtlas:true,facing,aimAngle,bodyFrameOrigin}),
   drawHands: ({ x: handX, top: handTop, weaponPose }) => {
     const hands = PLAYER_WEAPON_HAND_RIG.handOverlay;
     const bodyFrame = frame;
@@ -425,10 +444,49 @@ function drawExperimentalSpritePlayer(x,y){
  });
  if (meleeActive && player.meleeAnimKind === 'knife' && !fullBodyLocomotion) {
    const progress = Math.max(0, Math.min(1, 1 - player.meleeAnim / .34));
-   drawKnifeBladeOverlay(x, y, progress, player.meleeComboStep || 1, frame);
+   const knifePivot = frame.atlasFrame === 33 ? { x: 96, y: 35 } : { x: 95, y: 36 };
+   const knifeAnchor = { x: x + PLAYER_WEAPON_HAND_RIG.bodyFrameOrigin.x + knifePivot.x,
+     y: y + PLAYER_WEAPON_HAND_RIG.bodyFrameOrigin.y + knifePivot.y };
+   drawKnifeBladeOverlay(x, y, progress, player.meleeComboStep || 1, frame, knifeAnchor);
  }
  ctx.restore();
  return true;
+}
+
+
+function drawMedallionPickupDialogue(x, y) {
+ const source = String(player?.medallionPickupLine || '');
+ const timer = Number(player?.medallionPickupLineTimer) || 0;
+ if (!source || timer <= 0) return;
+ ctx.save();
+ ctx.font = 'bold 11px Georgia, serif';
+ const maxTextWidth = Math.min(300, W - 28);
+ const words = source.split(/\s+/);
+ const lines = [];
+ let line = '';
+ for (const word of words) {
+  const candidate = line ? `${line} ${word}` : word;
+  if (line && ctx.measureText(candidate).width > maxTextWidth - 20) {
+   lines.push(line); line = word;
+  } else line = candidate;
+ }
+ if (line) lines.push(line);
+ const boxWidth = Math.min(maxTextWidth, Math.max(180, ...lines.map(item => ctx.measureText(item).width + 20)));
+ const boxHeight = lines.length * 15 + 13;
+ const center = Math.max(boxWidth * .5 + 6, Math.min(W - boxWidth * .5 - 6, x + 24));
+ const top = Math.max(12, y - 135 - boxHeight);
+ const alpha = Math.min(1, timer / .45);
+ ctx.globalAlpha = alpha;
+ ctx.fillStyle = 'rgba(9, 15, 19, .94)';
+ ctx.fillRect(center - boxWidth * .5, top, boxWidth, boxHeight);
+ ctx.strokeStyle = '#c4a66a'; ctx.lineWidth = 1.5;
+ ctx.strokeRect(center - boxWidth * .5, top, boxWidth, boxHeight);
+ ctx.fillStyle = '#c4a66a'; ctx.beginPath();
+ ctx.moveTo(center - 6, top + boxHeight); ctx.lineTo(center + 6, top + boxHeight);
+ ctx.lineTo(center, top + boxHeight + 7); ctx.closePath(); ctx.fill();
+ ctx.fillStyle = '#f1e6cb'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+ lines.forEach((item, index) => ctx.fillText(item, center, top + 7 + index * 15 + 6, boxWidth - 14));
+ ctx.restore();
 }
 
 function drawPlayer(){
@@ -437,7 +495,7 @@ function drawPlayer(){
  const showDeath=!!player.deathPose || player.hp<=0 || player.alive===false;
  if(!pose.visible&&!showDeath)return;
  const x=pose.visible?pose.x:player.x, y=pose.visible?pose.y:player.y;
- if(drawExperimentalSpritePlayer(x,y))return;
+ if(drawExperimentalSpritePlayer(x,y)){drawMedallionPickupDialogue(x,y);return;}
  // Canvas and Sprite modes share the same immediate explosion-to-ash transition.
  if (deathSequence?.explosive) return;
  const aimAngle=getAimAngle();
@@ -447,7 +505,7 @@ function drawPlayer(){
  if(deathPose){ctx.translate(x+25,y-26+deathPose.offsetY);ctx.rotate(deathPose.rotation);ctx.translate(-(x+25),-(y-26));}
  if(!showDeath&&player.invuln>0&&Math.floor(performance.now()/90)%2)ctx.globalAlpha=.45;
  ctx.translate(x+34,0);ctx.scale(facing,1);ctx.translate(-(x+34),0);
- // Apply the requested +5% player scale around the boot baseline so body, hands and knife stay aligned.
+ // Scale body, weapon, hands and knife together around the boot baseline.
  ctx.translate(x, y); ctx.scale(BLAZKOWICZ_RENDER_SCALE, BLAZKOWICZ_RENDER_SCALE); ctx.translate(-x, -y);
  if(player.peekState?.active){ctx.translate(x+34,y-26);ctx.rotate(-player.peekState.side*.14);ctx.translate(-(x+34),-(y-26));}
  const crouched=!!player.crouch,meleeActive=player.meleeAnim>0;
@@ -501,7 +559,7 @@ function drawPlayer(){
   ctx.strokeStyle='#303d31';ctx.lineWidth=1.5;ctx.strokeRect(x+10,y-58,10,11);ctx.strokeRect(x+31,y-58,10,11);
   // Both sleeves now terminate at the rotated weapon-hand anchors; the rifle
   // forearm is supported along the fore-end instead of floating beside it.
-  if(!showDeath&&(!meleeActive||player.meleeAnimKind==='bayonet')&&!player.weaponThrown)drawWeaponArms(x,y,false,facing,aimAngle);
+  if(!showDeath&&(!meleeActive||player.meleeAnimKind==='bayonet')&&!player.weaponThrown)drawWeaponArms(x,y+bodyBob,false,facing,aimAngle);
   const look = player.idleGesture === 'lookAround' && player.idleGestureTimer > 0
     ? Math.sin((1-player.idleGestureTimer/Math.max(.1,player.idleGestureDuration))*Math.PI*2)*.10 : 0;
   ctx.save();ctx.translate(x+31,y-78);ctx.rotate(look);drawBlazkowiczFace(0,0,1);drawBJHair(1,0,1);ctx.restore();
@@ -510,13 +568,14 @@ function drawPlayer(){
   ctx.fillStyle='#536f91';ctx.fillRect(x+7,y-57,5,4);ctx.fillStyle='#c6b58c';ctx.fillRect(x+24,y-54,2,8);ctx.fillRect(x+27,y-49,3,4);
   drawBlazkowiczClothDetails(x,y,false);
   if(!showDeath&&(!meleeActive||player.meleeAnimKind==='bayonet')&&player.reloadAnim>0){ctx.save();ctx.translate(x+40,y-48);ctx.rotate(-.9*player.reloadAnim);ctx.fillStyle='#5b684f';ctx.fillRect(-4,-4,12,30);ctx.fillStyle='#c99f7b';ctx.fillRect(1,14,10,8);ctx.restore();}
-  if(!showDeath&&!player.cinematicUnarmed&&(!meleeActive||player.meleeAnimKind==='bayonet'))drawHeldWeapon(x,y,0,{facing,aimAngle});
+  if(!showDeath&&!player.cinematicUnarmed&&(!meleeActive||player.meleeAnimKind==='bayonet'))drawHeldWeapon(x,y+bodyBob,0,{facing,aimAngle});
   ctx.restore();
  }
  if(!showDeath)drawIdleGesture(x,y,crouched);
  if(!showDeath&&(player.stoneThrowAnim||0)>0){const t=1-(player.stoneThrowAnim/.42);drawStoneThrowArm(x,y,t);}
  if(!showDeath&&meleeActive){const t=Math.min(1,1-player.meleeAnim/.34);if(player.meleeAnimKind==='knife')drawKnifeArm(x,y,t,player.meleeComboStep||1);else if(player.meleeAnimKind!=='bayonet')drawPunchArm(x,y,t);}
  ctx.restore();
+ drawMedallionPickupDialogue(x,y);
 }
   return Object.freeze({
     beginFrame() { frameActive = false; sync(); frameActive = true; },

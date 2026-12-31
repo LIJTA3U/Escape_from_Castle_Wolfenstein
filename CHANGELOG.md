@@ -1,3 +1,80 @@
+## R76 — mobile viewport HUD, radial weapon selector and weapon scale · runtime 4.74.0
+
+- Increased held Panzerfaust, Rail Cannon and Tesla Gun render scale by 20% in both vector and sprite-atlas rendering, preserving the grip anchor.
+- Moved the Story castle behind transition architecture, vegetation and terrain so the road/grass foreground remains unobstructed.
+- Replaced the oversized mobile action panel with a compact translucent control cluster, reduced dual-stick opacity/footprint, hid desktop/classic HUD panels on touch devices, and retained safe-area spacing.
+- Added touch actions for weapon drop, peek and pause plus a Doom-style seven-slot quick weapon wheel wired to the existing selectWeapon command.
+
+## R80 — castle side extensions, clean road plane, non-braking obstacle hits and mobile action deck · runtime 4.73.0
+
+- Replaced the castle's broad sloped soil shoulders with simple straight masonry side extensions on both outer curtain walls. Both extensions reach the exact walkable ground baseline. The castle sprite is clipped at the road plane, and the old opaque ground-lip slab has been removed so castle earth can no longer cover the main road.
+- Obstacle contact now applies its configured damage without setting `worldSpeed` or player horizontal velocity to zero. A failed vault contact still cancels upward lift so the player falls back, but it does not brake forward movement. Dedicated river-bank and authored boundary constraints remain unchanged.
+- Consolidated touch actions into a compact PUBG-like thumb cluster: a large fire button, jump, crouch, melee, reload, grenade, interact and knife. The left movement stick and a separate upper-right aim zone remain independently multi-touch capable. Removed the duplicate touch action pad.
+- Projectile world collision now treats open doorways as actual portals in exterior walls and interior divider lines. Closed doors remain opaque and continue to block shots.
+- Added regression coverage for ground/upper-floor contact damage without movement slowdown and projectile passage through open exterior/interior doors. Updated castle render-layer assertions for the road-plane clip.
+- Browser verification: the real 211-module runtime boots in Chromium; Story castle Sprite mode renders with its side extensions reaching the road plane and an uninterrupted foreground road; phone-landscape touch simulation confirms movement and fire can be held by separate pointers and released independently. No page or console errors.
+
+## R79 — contact damage, attached locomotion weapons and empowered Scribe shield · runtime 4.72.0
+
+- Restored player contact damage for solid obstacles and run-up vault walls. Damage is centralized in `world/obstacle-contact-policy.js`; decorative props can opt out explicitly and obstacle-specific contact damage remains configurable.
+- Canvas weapon arms and held weapons now inherit the same gait bob as the torso, removing the independent floating offset during running.
+- Castle side buttresses now terminate at the exact ground plane on both outer edges. The foreground ground lip begins at/below the walkable ground baseline and no longer paints over the road.
+- During Black Sun charging, the Scribe is invulnerable to every weapon class, stays stationary, and suppresses its own attacks and new summons while energy streams play. On returning, the empowered directional shield persists and reflects incoming front-facing bullets using the existing shield ricochet pipeline.
+- Mobile controls retain multi-pointer ownership and now have regression coverage for simultaneous movement and fire; responsive control layout is checked at phone and tablet viewports.
+- Architecture documentation now defines the world-contact policy boundary and opt-out contract.
+
+## R78 — Story world art, checkpoints, light destruction and player rig polish · runtime 4.72.0
+
+- Destructible light fixtures now use distinct break/extinguish/shatter animations and effect palettes rather than sharing a generic impact burst.
+- Story game-over retry retains the last game mode and restores the campaign from its saved checkpoint instead of starting Endless. Each activated Story checkpoint gets a visible, persistent beacon and an activation flash; the beacon is included in the world snapshot.
+- Castle Sprite mode uses a layered ground installation: paired sloped side supports, a sunken fortress baseline, a natural irregular soil/stone lip, and foreground ground/vegetation in front of the plinth. The fortress fades out during the river-to-Black-Forest transition.
+- Blazkowicz's weapon renderer now uses compact in-hand scales for the MP-43 (44×18), Panzerfaust (42×17) and Rail Cannon (44×18) while recalculating the support grip against the same hand pivot. The strike-frame knife origin is aligned to the actual fist instead of a generic offset.
+- The sawmill has its own timber-framed industrial facade and props. Its forest backdrop is layered with a dense pine canopy, bushes, ferns and foreground grass; the transition from river is smooth and now reads its durable `riverCrossedDistance` instead of restarting the blend every frame.
+- Kessler's scene is proximity-triggered automatically once the player reaches the open workshop bay.
+- Active asset cache-busting/runtime version advanced to 4.72.0.
+
+## R77 — woodland transition completion and compact weapon grips · runtime 4.70.0
+
+- Castle side support shoulders now render in both Story and Endless Sprite castle paths. The original castle backdrop fades with the Black Forest/sawmill transition, so its alpine ridgeline no longer remains behind the mill yard.
+- Shortened the post-bridge blend to 520 m so the sawmill clearing is fully forested on arrival while the intermediate transition remains smooth.
+- Reduced the Sprite projections of MP-43, Panzerfaust and Rail Cannon. The weapon's primary and support grip anchors are recalculated from the same hand pivots, so the smaller guns remain attached during the full-body run frames.
+- Knife rendering uses the same per-frame fist pivot as the firearm mount and a slightly clearer steel silhouette, eliminating the fixed-point drift during running melee frames.
+
+## R76 — castle wing foundations, woodland transition and visual polish · runtime 4.70.0
+
+- Added separate sloped rock/earth shoulders beneath the left and right castle curtain-wall wings. The supports are painted behind the castle sprite, then the irregular foreground embankment/soil lip overlaps their lower edge; side wings now physically meet the ground visually instead of floating above the central plinth.
+- Shortened the continuous river-to-Black-Forest/sawmill transition from 700 m to 520 m, while retaining a long smooth blend. The river/mountain backdrop has fully faded out by the sawmill clearing.
+- Browser review captures now explicitly distinguish the active player sprite path from the Canvas fallback and hide completed chapter overlays during weapon/knife grip screenshots.
+
+## R75 — sawmill atmosphere, hand-attached weapon rig and Story progression · runtime 4.70.0
+
+- Story checkpoints now appear as visible, persistent beacon posts beside each newly activated checkpoint. They are included in checkpoint world snapshots and restored with the set-piece.
+- The game-over retry action remembers the last run mode. A Story death retries the campaign from its saved checkpoint instead of starting Endless.
+- Destructible light sources now receive distinct fixture-specific effects (torch extinguish, glass lamp shatter, industrial short, signal burst, chandelier crash, candelabra extinguish, searchlight break) rather than one generic impact effect.
+- Kessler's scene starts automatically after the player reaches him inside the sawmill yard. The sawmill debug hook is now exposed consistently from the Story bridge.
+- Sawmill visuals use an authored timber-processing hall, dense layered Black Forest canopy, shrubs, grass, fern clusters, distant log sheds, log racks and timber carts. Grass is drawn after the ground fill so it remains visible. The bridge-to-sawmill biome crossfade now reaches the mill clearing by the 8.8 km arrival instead of leaving the screenshot dominated by open mountains.
+- Held weapons use a frame-specific hand pivot during running/walking. MP-43, Panzerfaust and Rail Cannon have smaller render bounds/scales; the knife sprite is cropped to its opaque blade/hilt and placed directly at the fist.
+- The Story/Endless castle sprite is sunk into its ground plane, placed behind transition trees and terrain, and overlapped by a natural embankment contour rather than a flat plinth.
+- Active asset cache-busting version is 4.70.0.
+
+## R74 — grounded fortress, Panzerfaust rocket-jump and Scribe encounter polish · runtime 4.67.0
+
+- Reordered the Story castle layers so the detailed fortress sits behind transition vegetation and foreground terrain. The sprite baseline is sunk 50 source pixels into the terrain; an irregular earth-and-stone embankment, broken rock seams and sparse grass overlap its lower edge to visibly seat the keep instead of leaving a straight floating plinth. Endless retains the same fortress scale and now uses the shared footing.
+- Added a small Panzerfaust rocket-jump impulse when a near-vertical downward rocket detonates at the logical ground while Blazkowicz is airborne. Horizontal shots and grounded firing do not propel the player; a short cooldown prevents repeated impulses.
+- Removed Scribe-specific attack-name labels. The Scribe now uses the same compact attack-progress indicator as other enemies while retaining warning timing in its combat state.
+- Recalculated the Scribe arena bounds continuously from the live bridge deck, preventing stale scroll clamps from freezing player movement. Looper/Sniffer summons are constrained to the offscreen incoming lane and cannot spawn visibly beside the boss.
+- Updated browser smoke coverage to boot the real 210-module game graph in Chromium, render the Sprite castle, instantiate the Story Scribe arena, exercise forward movement during the lock, check offscreen summon placement, and execute a ground-detonating Panzerfaust rocket-jump. No browser console/page errors were recorded.
+
+## R73 — Blazkowicz scale, castle footing, field barrier and Thule/Scribe combat · runtime 4.66.0
+
+- Blazkowicz and his held weapon now scale together at 1.15 around the boot baseline, placing his visible Sprite silhouette approximately 5% above Kessler's standing height.
+- The Story castle sprite is no longer sunk/cropped above the ground. A deeper stepped earth-and-stone footing fills the transparent underside and meets the terrain baseline.
+- `jump_barrier` now inflicts one point of contact damage with a field-hit notice and electrical particles; jumping clear still avoids contact.
+- Scribe combat now displays pre-attack countdowns for shadow orbs, Veil shifts and empowered double orbs. The pre-fight weapon crate is enlarged to 88×62.
+- Rail Cannon/Panzerfaust projectiles and Tesla beams inherit the player's logical raised-bridge floor. Scribe's Veil shield accepts Rail, Tesla and Panzerfaust damage while phase-shift invulnerability remains intact; Tesla damage against the Scribe is exactly 1.25 HP per hit.
+- Replaced the Thulian pickup icon with a crystal-free, gear-edged metal sun-disc and visible engraved bezels. Collecting it displays Blazkowicz's timed dialogue bubble.
+- Bumped the active runtime/cache version to 4.66.0.
+
 ## R72 — balanced castle wings, mirrored masonry details and German Empire banners · runtime 4.65.0
 
 - Corrected the right curtain-wall support-height calculation so the left and right walls now follow matching mirrored height steps. Matched the flanking tower dimensions, palette and opposing light/shadow treatment; aligned the facade bays, shoulder towers, watchtowers and parapet details around the central axis.
@@ -322,3 +399,19 @@
 - Added reserve V2 silhouettes inside the Totenkopf launch shaft and a player-triggered V2 destruction blast that updates the shaft's persistent destroyed presentation.
 - Added regression coverage for objective impacts, Rail Cannon blocking and V2 destruction.
 - Full release checks: 926 tests pass; asset manifest and animation atlases validate.
+
+
+## 4.75.0 — Mobile HUD and touch layout
+- Kept the field and classic HUD available on touch screens with compact safe-area-aware placement.
+- Added a versioned local touch-layout editor for the movement stick, aim area, and combat actions.
+- Moved mobile PAUSE to the upper-left safe-area corner and retained the HUD/render-mode toggles in the upper-right HUD stack.
+- Deepened castle landmark placement consistently in Canvas and sprite rendering without moving the playfield or player.
+
+## 4.75.0
+- Kept the existing game composition root, input binding, Story/Endless modes, save data and gameplay systems.
+- Added `js/modules/input/touch-settings-storage.js`: versioned, clamped localStorage persistence for touch layout preferences.
+- Added `js/modules/input/touch-layout-editor.js`: editor UI, pointer-captured drag operations, control sizing/opacity, reset/save/cancel/exit and orientation re-application.
+- Retained `js/modules/input/touch-input.js` as the gameplay touch input owner. Its per-pointer held-source model and blur/cancel cleanup remain in use.
+- Updated mobile HUD placement and control layout in `styles.css`; the HUD/render toggles remain in the upper-right stack and mobile PAUSE is anchored to the upper-left safe area.
+- Composited the castle landmark before its sprite terrain shoulders and subsequent landscape layers in both Story and Endless background paths. The original ground anchor, scale and 50px sprite sink are retained.
+- Updated runtime/package/cache versions to 4.75.0 and added the new modules to the existing composition root.

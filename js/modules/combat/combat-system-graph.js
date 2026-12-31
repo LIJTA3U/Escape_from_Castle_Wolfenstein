@@ -20,6 +20,7 @@ import { createSecretArchiveSystem } from '../progression/secret-archive-system.
 import { createMG42DestructionSystem } from '../world/mg42-destruction-system.js';
 import { classifyEnemyHit } from './combat-hitboxes.js';
 import { getBuildingFloorY } from '../world/building-geometry.js';
+import { getPlayerLogicalFloorY } from '../player/player-floor-utils.js';
 import { applyLooperCounterWindowDamage } from './looper-counter-window.js';
 import { applyAmmoPickup, collectWeaponPickup } from '../weapons/weapon-inventory.js';
 import {
@@ -30,6 +31,8 @@ import {
 /** Resolve the player's logical floor for hostile projectile collision. */
 export function getCombatPlayerFloor(player, ground = 590, floorY = getBuildingFloorY) {
   if (!player) return ground;
+  const logicalFloor = getPlayerLogicalFloorY(player, ground);
+  if (Number.isFinite(logicalFloor)) return logicalFloor;
   const traversing = player.climbTargetY != null || !!player.stairBuildingId;
   return traversing ? player.y : floorY(ground, player.floorIndex || 0);
 }

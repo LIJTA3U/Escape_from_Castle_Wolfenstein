@@ -1,4 +1,4 @@
-import { BUILDING_FLOOR_SPACING } from '../world/building-geometry.js';
+import { getPlayerLogicalFloorY } from './player-floor-utils.js';
 /** Player weapon geometry and projectile construction; damage/impact remains in combat systems. */
 const MUZZLE_DISTANCE = Object.freeze([18, 43, 57, 63, 70, 74, 78]);
 
@@ -30,8 +30,10 @@ export function createPlayerProjectiles({
   const count = Math.min(maxCount, Math.max(1, Math.floor(weapon.pellets || 1)));
   const wide = weaponIndex === 4 ? 58 : weaponIndex === 5 ? 30 : weaponIndex === 2 ? 9 : weaponIndex === 1 ? 10 : weaponIndex === 3 ? 15 : 8;
   const thick = weaponIndex === 4 ? 15 : weaponIndex === 5 ? 2 : weaponIndex === 2 ? 7 : 4;
-  const traversing = player.climbTargetY != null || !!player.stairBuildingId;
-  const floorY = traversing ? player.y : groundY - Math.max(0, Number(player.floorIndex) || 0) * BUILDING_FLOOR_SPACING;
+  // Story bypass decks keep floorIndex=0 by design. Projectiles must inherit
+  // the same logical support surface as the player or raised-deck bosses are
+  // rejected by the floor filter and rocket blast radius.
+  const floorY = getPlayerLogicalFloorY(player, groundY);
   const pose = getPlayerMuzzlePose(player, angle, weaponIndex);
   const projectiles = [];
 
@@ -51,6 +53,10 @@ export function createPlayerProjectiles({
       life: weaponIndex === 4 ? 1.3 : weaponIndex === 5 ? 1.7 : 1.5,
       type: weaponIndex,
       kind: weaponIndex === 4 ? 'panzerRocket' : weaponIndex === 5 ? 'rail' : weaponIndex === 2 ? 'shotgunPellet' : 'bullet',
+      // A near-vertical downward Panzerfaust shot while airborne can kick the
+      // player upward when its blast reaches the support surface.
+      rocketJumpEligible: weaponIndex === 4 && player.onGround === false &&
+        shotAngle > 0 && Math.abs(shotAngle - Math.PI * .5) <= .24,
       trailTimer: 0,
       floorY,
       railEnemyHits: 0,

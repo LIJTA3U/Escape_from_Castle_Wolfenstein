@@ -118,7 +118,36 @@ export function createStoryGameplayRuntime({
   }
   const storyRuntime = createStoryRuntime({
     gameState: game, progressionSystem, eventJournal, documentRef, windowRef, storage, playAchievementSound,
-    onCheckpointActivated: () => captureCampaignWorldSnapshot(game, { width, seed: getSeed?.() ?? null }),
+    onCheckpointActivated: (checkpointId, context = {}) => {
+      const checkpointLabels = {
+        'totenkopf-main-control-room': 'КПП',
+        'totenkopf-emergency-evacuation': 'ЭВАКУАЦИЯ',
+        'totenkopf-outer-compound': 'ПЕРИМЕТР',
+        'river-approach': 'РЕКА',
+        'river-opposite-bank': 'БЕРЕГ',
+        'sawmill-arrival': 'ЛЕСОПИЛКА'
+      };
+      const id = `story-checkpoint-${checkpointId}`;
+      const playerX = Number(game.player?.x) || 0;
+      const playerFloor = Number.isFinite(context.playerY) ? context.playerY : (game.player?.y ?? ground);
+      let beacon = (game.obstacles || []).find(item => item.id === id);
+      const created = !beacon;
+      if (!beacon) {
+        beacon = { id, type: 'story_checkpoint_beacon', x: playerX + (game.player?.w || 42) + 52,
+          y: playerFloor - 78, w: 30, h: 78, floorY: playerFloor, floorIndex: context.floorIndex || 0,
+          label: checkpointLabels[checkpointId] || 'CHECKPOINT', checkpointId,
+          storyPersistent: true, storySetPiece: true, decorative: true, keepInsideBuilding: true, dead: false };
+        game.obstacles.push(beacon);
+      } else {
+        Object.assign(beacon, { x: playerX + (game.player?.w || 42) + 52, y: playerFloor - 78,
+          floorY: playerFloor, floorIndex: context.floorIndex || 0,
+          label: checkpointLabels[checkpointId] || beacon.label, dead: false });
+      }
+      if (created) game.visualFx?.push({ kind: 'checkpointActivated', x: beacon.x + beacon.w * .5,
+        y: beacon.y + 16, life: 1.15, max: 1.15, radius: 48 });
+      game.notice = `КОНТРОЛЬНАЯ ТОЧКА · ${beacon.label}`;
+      return captureCampaignWorldSnapshot(game, { width, seed: getSeed?.() ?? null });
+    },
     onAutosaveActivated: () => captureCampaignWorldSnapshot(game, { width, seed: getSeed?.() ?? null }),
     onAutosaveSaved: milestone => {
       setNotice(`АВТОСОХРАНЕНИЕ · ${milestone} М`, 1.8);

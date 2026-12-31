@@ -271,7 +271,7 @@ test('shooting an interior fixture destroys its light and disables its illuminat
     { kind: 'obstacle', object: fixture, x: 120, y: 470 }), true);
   assert.equal(fixture.active, false);
   assert.equal(fixture.broken, true);
-  assert.ok(game.visualFx.some(effect => effect.kind === 'interiorLightBreak'));
+  assert.ok(game.visualFx.some(effect => effect.kind === 'wallTorchExtinguish'), 'wall torches use their own burning-out debris animation');
 });
 
 test('Tesla generator is transparent to sight and sound but remains physically solid', () => {
@@ -344,4 +344,29 @@ test('Rail Cannon stops on radio bunkers and Tesla generators so the impact reso
   }
   assert.equal(canRailPenetrateWorldImpact({ kind: 'obstacle', object: { type: 'barrel' } }, projectile), true,
     'ordinary destructible obstacles retain the existing rail penetration behavior');
+});
+
+
+test('touch controls release only the matching pointer source while preserving another finger', async () => {
+  const { bindTouchInput } = await import('../js/modules/input/touch-input.js');
+  const makeTarget = () => {
+    const listeners = new Map();
+    return { addEventListener(type, fn) { listeners.set(type, fn); }, removeEventListener(type) { listeners.delete(type); },
+      fire(type, event) { listeners.get(type)?.(event); }, setPointerCapture() {}, getBoundingClientRect() { return { left: 0, top: 0, width: 100, height: 100 }; } };
+  };
+  const button = action => ({ ...makeTarget(), dataset: { touch: action }, classList: { add() {}, remove() {} }, closest() { return this; } });
+  const stick = makeTarget(), actions = makeTarget(), fireButton = button('fire');
+  actions.querySelectorAll = () => ({ forEach() {} });
+  const keys = Object.create(null), sources = new Map();
+  const commands = { setHeld(key, source, active) { let owners=sources.get(key)||new Set(); if(active)owners.add(source);else owners.delete(source); if(owners.size)sources.set(key,owners);else sources.delete(key); keys[key]=owners.size>0; }, trigger() {}, setAim() {}, setAimActive() {} };
+  const system = bindTouchInput({ moveStick: stick, touchActions: actions, keys, commands, windowRef: makeTarget() });
+  const event = (pointerId, clientX=82, target=stick) => ({ pointerId, clientX, clientY: 50, target, preventDefault() {} });
+  stick.fire('pointerdown', event(1));
+  actions.fire('pointerdown', event(2,50,fireButton));
+  assert.equal(keys.forward,true); assert.equal(keys.fire,true);
+  stick.fire('pointerup', event(1));
+  assert.equal(keys.forward,false); assert.equal(keys.fire,true,'releasing movement cannot cancel the fire finger');
+  actions.fire('pointerup', event(2,50,fireButton));
+  assert.equal(keys.fire,false,'the final finger release clears the held fire state');
+  system();
 });

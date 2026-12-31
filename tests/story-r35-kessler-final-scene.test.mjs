@@ -4,6 +4,8 @@ import { readFile } from 'node:fs/promises';
 import { createCampaignSaveSystem, CAMPAIGN_SAVE_VERSION, DEFAULT_CAMPAIGN_SAVE } from '../js/modules/story/campaign-save.js';
 import { createStoryChapterDirector } from '../js/modules/story/story-chapter-director.js';
 import { createKesslerFinalSceneSystem } from '../js/modules/story/kessler-final-scene.js';
+import { createWorldCollisionSystem } from '../js/modules/world/world-collision.js';
+import { createStoryCinematicSafetyAdapter } from '../js/modules/story/story-game-bridge.js';
 import { createProgressionSystem, PROGRESSION_STORAGE_KEY } from '../js/modules/progression/progression-system.js';
 import { createInputCommandBus } from '../js/modules/input/input-command-bus.js';
 import { KESSLER_SPRITE_LAYOUT, selectKesslerSpriteFrame } from '../js/modules/story/kessler-sprite-atlas.js';
@@ -31,6 +33,7 @@ function completeRiverAndSawmill(director) {
   assert.equal(director.dispatch('bridge-motor-activated', { physical: true, panelAccessible: true }), true);
   assert.equal(director.dispatch('bridge-progress', { progress: 1 }), true);
   assert.equal(director.dispatch('river-crossed', { physical: true, route: 'bridge', distance: 8200 }), true);
+  assert.equal(director.getSnapshot().escape.riverCrossedDistance, 8200, 'the far-bank crossing anchor is durable so the forest transition does not restart on every update');
   director.updateDistance(8500, 'story');
   assert.equal(director.dispatch('sawmill-zone-reached', { physical: true, source: 'test-yard-entry' }), true);
   assert.equal(director.dispatch('sawmill-npc-spawned', {
@@ -116,6 +119,28 @@ test('R35 scene refuses Endless, missing crossing, missing NPC and unconfirmed e
   const notReady = createReadyHarness();
   notReady.campaignSave.commit(draft => { draft.sawmill.kesslerSceneReady = false; });
   assert.equal(notReady.system.start(), false);
+});
+
+test('Kessler scene starts with the actor staged inside the larger workshop loading bay', () => {
+  let collisionGraph = null;
+  const safety = createStoryCinematicSafetyAdapter({ ground: 590, getCollisionGraph: () => collisionGraph });
+  const harness = createReadyHarness({ isPositionSafe: safety.isPositionSafe, hasLineOfSight: safety.hasLineOfSight });
+  const workshop = { id: 'sawmill-workshop', type: 'story_sawmill_workshop',
+    x: 320, y: 142, w: 940, h: 448, worldY: true, floorY: 590, dead: false };
+  const bandsaw = { id: 'sawmill-bandsaw', type: 'story_sawmill_bandsaw',
+    x: workshop.x + 740, y: 400, w: 210, h: 190, worldY: true, floorY: 590, dead: false };
+  harness.game.obstacles.push(workshop, bandsaw);
+  const bayX = workshop.x + workshop.w * .53;
+  Object.assign(harness.npc, { x: bayX, y: 450, floorAnchorY: 590, floorY: 590,
+    safeSceneAnchor: { x: bayX, floorY: 590, floorIndex: 0 } });
+  collisionGraph = createWorldCollisionSystem({ game: harness.game, ground: 590, pointBlockedByCover: () => false });
+
+  assert.ok(harness.npc.x >= workshop.x + workshop.w * .39 &&
+    harness.npc.x + harness.npc.w <= workshop.x + workshop.w * .73,
+  'Kessler is physically staged in the open central bay');
+  assert.equal(harness.system.start(), true,
+    'the workshop shell is decorative, so it must not block cinematic actor safety');
+  assert.equal(harness.game.storyCinematicActive, true);
 });
 
 test('sawmill Kessler scene can recover stale actor/player vertical anchors instead of silently refusing the cutscene', () => {

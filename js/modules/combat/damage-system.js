@@ -3,8 +3,8 @@ export function applyDamage(target, amount, source = 'weapon') {
   if (!target || target.dead || target.deathProcessed) return { applied: 0, hpBefore: target?.hp, hpAfter: target?.hp, lethal: false };
   const hpBefore = Number(target.hp);
   if (target.storyBossManaged && target.type === 14) {
-    if (target.scribePhaseShiftActive) return { applied: 0, hpBefore, hpAfter: hpBefore, lethal: false, blocked: 'phase-shift' };
-    if (target.scribeShieldActive && source !== 'rail') return { applied: 0, hpBefore, hpAfter: hpBefore, lethal: false, blocked: 'scribe-shield' };
+    if (target.scribePhaseShiftActive || target.scribeBlackSunAbsorbing) return { applied: 0, hpBefore, hpAfter: hpBefore, lethal: false, blocked: target.scribeBlackSunAbsorbing ? 'black-sun-charge' : 'phase-shift' };
+    if (target.scribeShieldActive && !['rail', 'tesla', 'panzerfaust'].includes(source)) return { applied: 0, hpBefore, hpAfter: hpBefore, lethal: false, blocked: 'scribe-shield' };
   }
   if (!Number.isFinite(hpBefore)) return { applied: 0, hpBefore, hpAfter: hpBefore, lethal: false };
   const rawDamage = Math.max(0, Number(amount) || 0);

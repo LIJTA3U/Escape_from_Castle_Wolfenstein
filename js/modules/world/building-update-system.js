@@ -388,6 +388,7 @@ export function createBuildingUpdateSystem({
         player.floorIndex = (bypass.storyBridgeDeck || bypass.storyAlternateDeck) ? 0
           : route.lift > 0.45 ? Math.max(1, Math.round((ground - player.y) / BUILDING_FLOOR_SPACING)) : 0;
         player.bypassRouteId = bypass.id;
+        player.storyRouteFloorY = surfaceY;
         supportedByBridge = true;
       }
     }
@@ -405,6 +406,7 @@ export function createBuildingUpdateSystem({
       player.vy = 0;
       player.floorIndex = 0;
       player.bypassRouteId = null;
+      player.storyRouteFloorY = ground;
     }
 
     updateStairTraversal(dt);
@@ -441,6 +443,7 @@ export function createBuildingUpdateSystem({
         player.onGround = true;
         player.floorIndex = Math.max(0, Math.round((ground - landing) / BUILDING_FLOOR_SPACING));
         player.verticalPlatformId = landingPlatformId;
+        player.storyRouteFloorY = landing;
         if (landingObstacle) onPlatformLand(landingObstacle);
         addParticles(player.x + 20, player.y - 3, '#c3b58e', 5);
       }

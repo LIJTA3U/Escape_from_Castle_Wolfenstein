@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   isValidCampaignWorldSnapshot,
-  restoreCampaignWorldSnapshot
+  restoreCampaignWorldSnapshot, captureCampaignWorldSnapshot
 } from '../js/modules/story/checkpoint-world-snapshot.js';
 import { createCampaignSaveSystem, DEFAULT_CAMPAIGN_SAVE } from '../js/modules/story/campaign-save.js';
 
@@ -69,4 +69,20 @@ test('R52 corrupt checkpoint snapshot can be cleared and the same checkpoint can
   assert.equal(saves.getState().checkpointState.worldSnapshot, null);
   assert.equal(saves.setCheckpoint('river-approach', { distance: 7100, worldSnapshot: validSnapshot }), true);
   assert.deepEqual(saves.getState().checkpointState.worldSnapshot, validSnapshot);
+});
+
+
+test('visible Story checkpoint beacons are persistent world entities in captured and restored snapshots', () => {
+  const game = makeGame();
+  const beacon = { id: 'story-checkpoint-river-opposite-bank', type: 'story_checkpoint_beacon',
+    x: 304, y: 512, w: 30, h: 78, floorY: 590, floorIndex: 0, label: 'БЕРЕГ',
+    storyPersistent: true, storySetPiece: true, decorative: true, dead: false };
+  game.obstacles.push(beacon);
+  const snapshot = captureCampaignWorldSnapshot(game, { width: 1280, seed: 77 });
+  assert.ok(snapshot.arrays.obstacles.some(item => item.id === beacon.id));
+  const target = makeGame();
+  assert.equal(restoreCampaignWorldSnapshot(target, snapshot), true);
+  const restored = target.obstacles.find(item => item.id === beacon.id);
+  assert.equal(restored.type, 'story_checkpoint_beacon');
+  assert.equal(restored.label, 'БЕРЕГ');
 });

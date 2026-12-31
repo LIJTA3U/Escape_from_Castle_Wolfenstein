@@ -25,6 +25,7 @@ export function createViewportController({
     const layout = `${vw}x${vh}:${rotateForGameplay ? 'rotated-gameplay' : 'upright-ui'}`;
     if (layout === lastLayout) return;
     lastLayout = layout;
+    shell.classList?.toggle('game-rotated', rotateForGameplay);
     if (rotateForGameplay) {
       shell.style.width = `${vh}px`;
       shell.style.height = `${vw}px`;

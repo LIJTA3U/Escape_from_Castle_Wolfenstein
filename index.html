@@ -8,9 +8,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="description" content="Escape from Castle Wolfenstein — browser action game">
-<meta name="application-version" content="4.65.0">
+<meta name="application-version" content="4.75.0">
 <title>Escape from Castle Wolfenstein</title>
-<link rel="stylesheet" href="./styles.css?v=4.65.0">
+<link rel="stylesheet" href="./styles.css?v=4.75.0">
 </head>
 <body>
 <div id="shell">
@@ -67,14 +67,14 @@
  <div class="signaturePosition" id="positionValue">X 0210 · FLOOR 1</div>
 </div>
 <div id="bottomHint">B НОЖ / КУЛАКИ · H КАМЕНЬ · E ДВЕРЬ / СУНДУК · C ВЫГЛЯНУТЬ · → ВПЕРЁД · ← НАЗАД · ↑ / SPACE ПРЫЖОК · SHIFT СПРИНТ · G ГРАНАТА · X БРОСИТЬ ОРУЖИЕ · R ПЕРЕЗАРЯДКА · ESC ПАУЗА · F3 CANVAS / СПРАЙТЫ</div>
-<div id="touchStick" aria-label="Движение: левый джойстик"><div id="touchKnob"></div></div><div id="touchAim" aria-label="Прицел: правый джойстик"><div id="touchAimKnob"></div></div><div id="touchActions"><button data-touch="jump">ПРЫЖОК</button><button data-touch="fire">ОГОНЬ</button><button data-touch="melee">УДАР</button><button data-touch="knife">НОЖ / КУЛАКИ</button><button data-touch="stone">КАМЕНЬ</button><button data-touch="peek">ВЫГЛЯНУТЬ</button></div><div id="actionPad" aria-label="Игровые действия"><button data-action="forward">ВПЕРЁД</button><button data-action="backward">НАЗАД</button><button data-action="jump">ПРЫЖОК</button><button data-action="crouch">ПРИСЕСТЬ</button><button data-action="peek">ВЫГЛЯНУТЬ</button><button data-action="fire">ОГОНЬ</button><button data-action="aimUp">↑ ПРИЦЕЛ</button><button data-action="aimDown">↓ ПРИЦЕЛ</button><button data-action="climb">ЛЕСТНИЦА</button><button data-action="descend">СПУСК ВНИЗ</button><button data-action="interact">E ДВЕРЬ</button><button data-action="melee">УДАР</button><button data-action="knife">B НОЖ / КУЛАКИ</button><button data-action="throw">БРОСИТЬ (X)</button><button data-action="stone">КАМЕНЬ (H)</button><button data-action="reload">ПЕРЕЗАРЯДКА</button><button data-action="grenade">ГРАНАТА</button><button data-action="pause">ПАУЗА</button></div>
+<div id="touchStick" aria-label="Движение: левый джойстик"><div id="touchKnob"></div></div><div id="touchAim" aria-label="Прицел: правый джойстик"><div id="touchAimKnob"></div></div><div id="touchActions" aria-hidden="true"></div><div id="actionPad" aria-label="Боевые действия"><button data-action="fire" aria-label="Огонь">FIRE</button><button data-action="jump" aria-label="Прыжок">JUMP</button><button data-action="crouch" aria-label="Присесть">CROUCH</button><button data-action="melee" aria-label="Удар">MELEE</button><button data-action="reload" aria-label="Перезарядка">RELOAD</button><button data-action="grenade" aria-label="Граната">GREN</button><button data-action="interact" aria-label="Взаимодействие">USE</button><button data-action="knife" aria-label="Нож">KNIFE</button><button data-action="throw" aria-label="Бросить оружие">DROP</button><button data-action="peek" aria-label="Выглянуть">PEEK</button><button data-action="weaponWheel" aria-label="Смена оружия">WEAPONS</button><button data-action="pause" aria-label="Пауза">PAUSE</button></div><div id="weaponWheel" aria-label="Быстрая смена оружия" hidden><button data-weapon-index="0">1<br><small>LUGER</small></button><button data-weapon-index="1">2<br><small>MP40</small></button><button data-weapon-index="2">3<br><small>SHOTGUN</small></button><button data-weapon-index="3">4<br><small>MP43</small></button><button data-weapon-index="4">5<br><small>PANZER</small></button><button data-weapon-index="5">6<br><small>RAIL</small></button><button data-weapon-index="6">7<br><small>TESLA</small></button></div>
 <div id="status"></div>
 <div id="achievementToasts" class="achievementToasts" aria-live="polite" aria-relevant="additions" aria-atomic="false"></div>
 <div id="overlay" class="pcMenuOverlay">
  <div class="pcMainMenu" id="menuPanel">
   <aside class="pcMenuRail">
-   <img class="pcMenuLogo" src="./assets/ui/escape-from-castle-wolfenstein-logo.svg?v=4.65.0" alt="Escape from Castle Wolfenstein">
-   <div class="pcMenuBuild">PC FIELD EDITION<br>FIELD BUILD 4.65.0 · STORY BUILD</div>
+   <img class="pcMenuLogo" src="./assets/ui/escape-from-castle-wolfenstein-logo.svg?v=4.75.0" alt="Escape from Castle Wolfenstein">
+   <div class="pcMenuBuild">PC FIELD EDITION<br>FIELD BUILD 4.75.0 · STORY BUILD</div>
    <nav class="pcMenuNav" aria-label="Главное меню">
     <button id="continueStoryBtn" disabled><span class="menuNavIcon">▶</span><span>ПРОДОЛЖИТЬ КАМПАНИЮ</span></button>
     <button id="newCampaignBtn"><span class="menuNavIcon">✦</span><span>НОВАЯ КАМПАНИЯ</span></button>
@@ -118,12 +118,12 @@
      <div class="pcHelpBody"><section><h3>ЗАДАЧА ОПЕРАЦИИ</h3><p>Покинуть внешний периметр замка, добраться до комплекса Тотенкопф, сорвать запуск V2 с химической боеголовкой, выбраться к реке и найти связного Людвига Кесслера у лесопилки.</p></section><section><h3>СКРЫТНОСТЬ И ОБНАРУЖЕНИЕ</h3><p>Шум привлекает патрули. Прожекторы увеличивают заметность. Приседание, укрытия и тень снижают вероятность обнаружения; брошенный камень отвлекает часовых.</p></section><section><h3>БОЙ И СНАРЯЖЕНИЕ</h3><p>Хедшоты наносят повышенный урон. Следи за боезапасом, используй гранаты против групп и держи дистанцию от тяжёлых противников.</p></section><section><h3>МИР И ВЗАИМОДЕЙСТВИЕ</h3><p>Клавиша E используется для дверей, контейнеров и сюжетных объектов. Лестницы, окна, разрушаемые укрытия и альтернативные маршруты меняют путь через здания.</p></section><section><h3>РЕЖИМЫ</h3><p>Сюжетная кампания сохраняет контрольные точки и задания. Бесконечный режим — отдельный забег. Глобальные достижения доступны из меню и паузы.</p></section></div>
     </article>
    </section>
-   <footer class="pcMenuFooter"><span>НАЧАТЬ ОТХОД</span><span>ENDLESS MODE · DEFAULT MODE</span><span>STORY MODE · CHAPTER I</span><span>BUILD 4.65.0</span></footer>
+   <footer class="pcMenuFooter"><span>НАЧАТЬ ОТХОД</span><span>ENDLESS MODE · DEFAULT MODE</span><span>STORY MODE · CHAPTER I</span><span>BUILD 4.75.0</span></footer>
   </main>
 </div>
 </div>
 </div>
-<script type="module" src="./js/game.js?v=4.65.0"></script>
-<script type="module" src="./js/game-bootstrap.js?v=4.65.0"></script>
+<script type="module" src="./js/game.js?v=4.75.0"></script>
+<script type="module" src="./js/game-bootstrap.js?v=4.75.0"></script>
 </body>
 </html>

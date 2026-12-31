@@ -173,9 +173,23 @@ export function createEnvironmentDestructionSystem({
       }
       return true;
     }
-    addParticles(x, y, '#b8aa8e', 18);
-    addParticles(x, y, '#7e8b8b', 10);
-    game.visualFx.push({ kind: 'uberObstacleBreak', x, y, life: .5, max: .5, radius: 48 });
+    if (obstacle.type === 'searchlight' || obstacle.type === 'searchlight_arc') {
+      game.visualFx.push({ kind: 'searchlightBreak', x, y: y - 10, life: .82, max: .82, radius: 64, fixtureKind: obstacle.type });
+      addParticles(x, y - 10, '#ffe4a0', 18); addParticles(x, y - 10, '#829094', 12);
+    } else if (obstacle.type === 'signal_mast') {
+      game.visualFx.push({ kind: 'signalMastBreak', x, y: y - 34, life: 1.05, max: 1.05, radius: 64 });
+      addParticles(x, y - 34, '#ff715f', 16); addParticles(x, y - 25, '#8a9690', 12);
+    } else if (obstacle.type === 'flame') {
+      game.visualFx.push({ kind: 'flameExtinguish', x, y: y - 12, life: .92, max: .92, radius: 40 });
+      addParticles(x, y - 10, '#c6c2b1', 14); addParticles(x, y - 12, '#a66f42', 5);
+    } else if (obstacle.type === 'electric' || obstacle.type === 'tesla_generator') {
+      game.visualFx.push({ kind: 'electricLightShort', x, y: y - 28, life: .72, max: .72, radius: 48 });
+      addParticles(x, y - 25, '#9ff7ff', 16); addParticles(x, y - 22, '#9da9a5', 8);
+    } else {
+      addParticles(x, y, '#b8aa8e', 18);
+      addParticles(x, y, '#7e8b8b', 10);
+      game.visualFx.push({ kind: 'uberObstacleBreak', x, y, life: .5, max: .5, radius: 48 });
+    }
     game.shake = Math.max(game.shake, 2.5);
     tone(82, .12, 'square', .035);
     return true;
