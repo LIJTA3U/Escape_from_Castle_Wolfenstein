@@ -811,10 +811,10 @@ The existing CampaignSave v5 schema and storage key are unchanged. The global pr
 - Deterministic replay helper, SHA-256 asset manifest validation and configured atlas-grid/alpha validation were added.
 
 
-### Mobile touch layout (4.76.0)
+### Mobile touch layout (4.77.0)
 `js/modules/input/touch-layout-editor.js` owns the editable presentation layout and versioned `localStorage` persistence (`wolfenstein.touch-layout`). `js/modules/input/touch-input.js` remains the owner of the left movement stick and action buttons, with independent Pointer Event IDs and held-source cleanup. The old right aim stick is hidden: `js/modules/input/mouse-input.js` also handles touch pointers on the gameplay canvas, setting the aim point and firing on `pointerdown`; pointer capture keeps aim tracking active while the finger is dragged. A touch press on the world is therefore aim + one shot, and a new press fires again.
 
 The viewport controller does not rotate the DOM shell. Coarse-pointer devices in portrait receive the full-screen `#orientationGate`; landscape uses the native viewport. The action pad becomes a transparent full-screen anchor, with individual controls positioned from the persisted normalized coordinates. The left stick remains in the lower-left and pause is pinned to the upper-left. The separate aim zone is hidden to keep the middle/right playfield open. On mobile, the classic HUD is a centered, narrow, 58 px strip showing only score, face, health, ammo, grenades and weapon; secondary values are hidden so the road and enemy lanes remain visible. `mobileTouchGuide` is shown on both the static/dynamic main menu and the pause panel. Layout values are clamped to normalized screen coordinates and re-applied on resize/orientation changes.
 
-### Castle background compositing (4.76.0)
+### Castle background compositing (4.77.0)
 `world-renderer-systems.js` uses `drawCastleBackgroundLandmark()` for both Story and Endless. It clips the castle sprite/procedural landmark and its side supports to the background region ending eight pixels above `GROUND`. This leaves the grass lip and the full road surface as later foreground layers rather than allowing the lower sprite footing to paint over them.

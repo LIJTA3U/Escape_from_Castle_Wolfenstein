@@ -9,8 +9,8 @@ test('4.76 touch layout editor is loaded through the existing composition root',
     read('../js/game.js'), read('../index.html'), read('../package.json')
   ]);
   assert.match(game, /modules\/input\/touch-layout-editor\.js/);
-  assert.match(pkg, /"version": "4\.76\.0"/);
-  assert.match(html, /application-version" content="4\.76\.0"/);
+  assert.match(pkg, /"version": "4\.77\.0"/);
+  assert.match(html, /application-version" content="4\.77\.0"/);
   assert.equal((html.match(/<script type="module"/g) || []).length, 2);
 });
 

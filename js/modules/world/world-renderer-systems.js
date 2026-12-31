@@ -747,9 +747,9 @@ function drawCastleSideSupport(x, scale, side){
  const masonry = ctx.createLinearGradient(left, 0, left + width, 0);
  masonry.addColorStop(0, '#202d33'); masonry.addColorStop(.18, '#43504d');
  masonry.addColorStop(.72, '#566159'); masonry.addColorStop(1, '#29363a');
- ctx.fillStyle = masonry; ctx.fillRect(left, topY, width, GROUND - topY + 2);
+ ctx.fillStyle = masonry; ctx.fillRect(left, topY, width, GROUND - topY + 7);
  ctx.fillStyle = 'rgba(20,29,32,.48)';
- ctx.fillRect(side < 0 ? left : left + width - 7 * scale, topY, 7 * scale, GROUND - topY + 2);
+ ctx.fillRect(side < 0 ? left : left + width - 7 * scale, topY, 7 * scale, GROUND - topY + 7);
  ctx.strokeStyle = '#7b806b'; ctx.lineWidth = Math.max(1.2, 1.8 * scale);
  ctx.beginPath(); ctx.moveTo(side < 0 ? left + width : left, topY);
  ctx.lineTo(side < 0 ? left + width : left, GROUND); ctx.stroke();
@@ -761,18 +761,75 @@ function drawCastleSideSupport(x, scale, side){
 }
 
 /**
- * Draw the distant fortress behind the final ground/road lip. The lower edge
- * of the sprite can sink into the terrain without painting over its grass,
- * road stones or playable lane.
+ * Draw the distant fortress behind the road plane but just beneath the
+ * foreground turf. The sprite extends to the top of the road; the irregular
+ * grass lip is composited afterwards and masks its foundation naturally.
  */
 function drawCastleBackgroundLandmark(x, baseY, scale = 1){
  ctx.save();
  ctx.beginPath();
- ctx.rect(0,0,W,Math.max(0,GROUND-8));
+ ctx.rect(0,0,W,Math.min(H,GROUND+7));
  ctx.clip();
  drawCastleLandmark(x,baseY,scale);
  drawCastleSideSupport(x,scale,1);
  drawCastleSideSupport(x,scale,-1);
+ ctx.restore();
+}
+
+/**
+ * Pixel-art foreground turf masks the bottom few pixels of the sprite castle.
+ * It is intentionally confined to the grass/earth lip and never enters the
+ * road plane (which begins at GROUND + 8) or the later actor/combat passes.
+ */
+function drawCastleForegroundGrassLip(opacity = 1){
+ const grassOpacity = Math.max(0, Math.min(1, Number(opacity) || 0));
+ if(getWorldRenderMode()!=='sprite' || grassOpacity <= .005) return;
+ ctx.save();
+ ctx.globalAlpha *= grassOpacity;
+ const offset=worldOffset*.16;
+ // Dark, uneven earth edge: a continuous base prevents a hard PNG cut line.
+ ctx.beginPath();
+ ctx.moveTo(0,GROUND+7);
+ ctx.lineTo(0,GROUND-5);
+ for(let x=0;x<=W+18;x+=18){
+  const y=GROUND-6+Math.sin((x+offset)*.031)*2.1+Math.sin((x-offset)*.079)*1.25;
+  ctx.lineTo(x,y);
+ }
+ ctx.lineTo(W,GROUND+7);
+ ctx.closePath();
+ ctx.fillStyle='#344333';
+ ctx.fill();
+ // A thin shaded seam and warm soil pixels make the grass read as a separate
+ // foreground plane rather than a flat green stripe.
+ ctx.strokeStyle='rgba(20,31,25,.82)';
+ ctx.lineWidth=2;
+ ctx.beginPath();
+ for(let x=0;x<=W+18;x+=18){
+  const y=GROUND-5+Math.sin((x+offset)*.031)*2.1+Math.sin((x-offset)*.079)*1.25;
+  if(x===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+ }
+ ctx.stroke();
+ for(let i=0;i<Math.ceil((W+60)/34);i++){
+  const x=((i*34-offset*1.35)%(W+80)+W+80)%(W+80)-40;
+  const base=GROUND+3+Math.sin(i*1.73)*1.2;
+  const green=i%3===0?'#687b4d':i%3===1?'#526a43':'#7b8952';
+  ctx.fillStyle=i%4===0?'#29392f':'#3e5739';
+  ctx.beginPath();
+  ctx.moveTo(x-7,base+1); ctx.lineTo(x-5,base-7-(i%3));
+  ctx.lineTo(x-1,base-2); ctx.lineTo(x+2,base-11-(i%4));
+  ctx.lineTo(x+4,base-3); ctx.lineTo(x+8,base-8-(i%2)*2);
+  ctx.lineTo(x+9,base+2); ctx.closePath(); ctx.fill();
+  ctx.fillStyle=green;
+  ctx.fillRect(x-4,base-5,2,5); ctx.fillRect(x+2,base-8,2,6);
+  if(i%2===0){ ctx.fillStyle='rgba(141,145,91,.58)'; ctx.fillRect(x-8,GROUND+4,3,1); }
+ }
+ // Short, sparse blades break up the horizon while staying above the stone road.
+ ctx.strokeStyle='#718254'; ctx.lineWidth=1.5;
+ for(let i=0;i<Math.ceil(W/23);i++){
+  const x=((i*23-offset)%(W+40)+W+40)%(W+40)-20;
+  const y=GROUND-4+Math.sin(i*2.1)*1.8;
+  ctx.beginPath(); ctx.moveTo(x,y+3); ctx.lineTo(x-2+(i%3),y-5-(i%2)*2); ctx.stroke();
+ }
  ctx.restore();
 }
 
@@ -815,6 +872,7 @@ function drawStoryBackground(){
  drawStoryTransitionVegetation(blend);
  drawStoryTransitionTerrain(blend);
  drawStoryTransitionLighting(blend);
+ drawCastleForegroundGrassLip(castlePresentation.opacity);
 
 }
 
@@ -837,6 +895,7 @@ function drawBackground(){
   }
   ctx.restore();
   drawCloudsAndFoliage();
+  drawCastleForegroundGrassLip();
  }
  if(player?.blackSunPhaseActive){
   ctx.save();ctx.fillStyle='rgba(5,7,18,.62)';ctx.fillRect(0,0,W,H);

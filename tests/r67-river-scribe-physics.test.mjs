@@ -62,7 +62,7 @@ test('Story castle uses the exact same x/y anchor as Endless and only recedes in
   assert.ok(near.scale > middle.scale && middle.scale > far.scale);
   assert.equal(STORY_CASTLE_SPRITE_SINK, 50, 'the sprite is clipped at the road plane and side piers extend to ground');
   const source = readFileSync(new URL('../js/modules/world/world-renderer-systems.js', import.meta.url), 'utf8');
-  assert.match(source, /ctx\.rect\(0,0,W,Math\.max\(0,GROUND-8\)\)/);
+  assert.match(source, /ctx\.rect\(0,0,W,Math\.min\(H,GROUND\+7\)\)/);
   assert.match(source, /drawCastleBackgroundLandmark\(presentation\.x, presentation\.y \+ spriteSink, presentation\.scale\)/);
   assert.match(source, /drawCastleBackgroundLandmark\(castleX,GROUND\+STORY_CASTLE_SPRITE_SINK\*castleScale,castleScale\)/);
 });

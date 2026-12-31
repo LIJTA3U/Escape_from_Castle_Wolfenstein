@@ -1,6 +1,6 @@
 # Escape from Castle Wolfenstein
 
-**Current release: 4.76.0** — landscape-only mobile layout, tap-to-aim/fire and compact HUD.
+**Current release: 4.77.0** — landscape mobile layout, classic Wolfenstein HUD sizing and sprite-castle grass foreground.
 
 **Браузерный side-scrolling action / stealth.** Игрок управляет Уильямом «Б.Дж.» Бласковицем, проникает на укреплённые объекты, ведёт бой с гарнизонами, использует укрытия, свет и шум, исследует многоэтажные здания и проходит сюжетную главу I.
 

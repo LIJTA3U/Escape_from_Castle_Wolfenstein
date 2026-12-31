@@ -1,3 +1,10 @@
+## R78 — classic mobile Wolfenstein HUD and castle grass masking · runtime 4.77.0
+
+- Preserved the original blue, beveled Wolfenstein 3D HUD on landscape phones. Expanded the status bar to roughly 68% of viewport width, increased portrait/readout sizing, and retained the original pixel-art face, weapon icon and in-game values.
+- Moved HUD-mode/player-render switches to the upper-right safe area, away from the lower-right fire cluster; removed the transformed-parent positioning issue that placed them over HUD cells.
+- Sprite-mode castles now extend a few pixels below the ground edge while staying clipped before the road plane. A separate irregular foreground turf lip masks the original PNG foundation in both Story and Endless; in Story it fades with the castle transition, without repainting road stones or covering later actor/combat passes.
+- Bumped the release/cache version to 4.77.0 and added regression tests for the mobile HUD layout and castle foreground mask.
+
 ## R77 — landscape-only touch controls, compact mobile HUD and castle foreground layers · runtime 4.76.0
 
 - Mobile gameplay is landscape-only. Portrait phones display an orientation gate rather than rotating the game shell or compressing the playfield.

@@ -624,9 +624,11 @@ test('castle sprites and supports are clipped behind the grass lip and road in b
   const { readFile } = await import('node:fs/promises');
   const source = await readFile(new URL('../js/modules/world/world-renderer-systems.js', import.meta.url), 'utf8');
   const helper = source.slice(source.indexOf('function drawCastleBackgroundLandmark'), source.indexOf('function drawStoryCastleLandmark'));
-  assert.match(helper, /ctx\.rect\(0,0,W,Math\.max\(0,GROUND-8\)\)/);
+  assert.match(helper, /ctx\.rect\(0,0,W,Math\.min\(H,GROUND\+7\)\)/);
   assert.match(helper, /drawCastleLandmark\(x,baseY,scale\)/);
   assert.match(helper, /drawCastleSideSupport\(x,scale,1\)/);
+  assert.match(helper, /function drawCastleForegroundGrassLip\(opacity = 1\)[\s\S]*?getWorldRenderMode\(\)!=='sprite'/);
+  assert.match(helper, /globalAlpha \*= grassOpacity/);
   assert.match(source, /drawCastleBackgroundLandmark\(presentation\.x,\s*presentation\.y\s*\+\s*spriteSink,\s*presentation\.scale\)/);
   assert.match(source, /drawCastleBackgroundLandmark\(castleX,GROUND\+STORY_CASTLE_SPRITE_SINK\*castleScale,castleScale\)/);
 });

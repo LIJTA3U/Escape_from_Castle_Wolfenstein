@@ -42,7 +42,7 @@ test('castle sprite remains exclusive to Sprite mode and uses the shared ground-
 test('Story castle side supports reach the road while the foreground road stays clear', async () => {
   const source = await readFile(new URL('../js/modules/world/world-renderer-systems.js', import.meta.url), 'utf8');
   assert.equal((await import('../js/modules/world/world-renderer-systems.js')).STORY_CASTLE_SPRITE_SINK, 50);
-  assert.match(source, /ctx\.rect\(0,0,W,Math\.max\(0,GROUND-8\)\)/);
+  assert.match(source, /ctx\.rect\(0,0,W,Math\.min\(H,GROUND\+7\)\)/);
   const order = [
     source.indexOf('const castlePresentation = drawStoryCastleLandmark(blend);'),
     source.indexOf('drawStoryTransitionArchitecture(blend);', source.indexOf('function drawStoryBackground')),
@@ -54,13 +54,14 @@ test('Story castle side supports reach the road while the foreground road stays 
     'distant architecture and castle are painted before vegetation and the unbroken foreground road');
   assert.match(source, /presentation\.y \+ spriteSink/);
   assert.match(source, /const topY = GROUND - 172 \* scale/);
-  assert.match(source, /ctx\.fillRect\(left, topY, width, GROUND - topY \+ 2\)/);
+  assert.match(source, /ctx\.fillRect\(left, topY, width, GROUND - topY \+ 7\)/);
   assert.doesNotMatch(source, /drawCastleGroundLip\(castlePresentation/);
   assert.match(source, /function drawCastleSideSupport/);
   assert.match(source, /drawCastleSideSupport\(x,scale,1\)/);
   assert.match(source, /drawCastleSideSupport\(x,scale,-1\)/);
   assert.match(source, /const storyFade = environmentBlend \? 1 - Math\.max/);
   assert.match(source, /drawStoryCastleLandmark\(blend\)/);
+  assert.match(source, /drawStoryTransitionLighting\(blend\);\s*drawCastleForegroundGrassLip\(castlePresentation\.opacity\)/);
   assert.doesNotMatch(source, /function drawCastleGroundLip/);
   assert.doesNotMatch(source, /fillRect\(left, GROUND \+ 5/);
 });

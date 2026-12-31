@@ -13,8 +13,8 @@ export function createAudioManager({
   isEnabled = () => true,
   visualRandomRange = (min, max) => min + Math.random() * (max - min),
   musicUrl = new URL('../../../assets/audio/overture.mp3', import.meta.url).href,
-  battleMusicUrl = new URL('../../../assets/audio/combat_theme.mp3?v=4.76.0', import.meta.url).href,
-  menuMusicUrl = new URL('../../../assets/audio/main_menu_theme.mp3?v=4.76.0', import.meta.url).href,
+  battleMusicUrl = new URL('../../../assets/audio/combat_theme.mp3?v=4.77.0', import.meta.url).href,
+  menuMusicUrl = new URL('../../../assets/audio/main_menu_theme.mp3?v=4.77.0', import.meta.url).href,
   musicVolume = .34,
   createMusicElement = null
 } = {}) {
@@ -392,7 +392,7 @@ export function createAudioManager({
   function sfxScribeVoice(index = 0) {
     if (!enabled()) return false;
     const file = scribeVoiceFiles[Math.max(0, Math.min(scribeVoiceFiles.length - 1, Math.floor(Number(index) || 0)))];
-    const url = new URL(`../../../assets/audio/scribe/${file}?v=4.76.0`, import.meta.url).href;
+    const url = new URL(`../../../assets/audio/scribe/${file}?v=4.77.0`, import.meta.url).href;
     let voice = scribeVoices.get(file);
     if (!voice) {
       const AudioCtor = globalThis.Audio || globalThis.window?.Audio;
